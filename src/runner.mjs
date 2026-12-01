@@ -3,6 +3,7 @@
 import { Hono } from 'hono';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { canon } from './canon.mjs';
+import { PAYPAL_MAX_BYTES } from './paypal.mjs';
 
 export const LIMITS = {
   runMs: 2000,               // time allowed per run
@@ -187,7 +188,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
   app.onError((e, c) => { log({ at: new Date().toISOString(), via: 'http', status: 500, error: 'E_SERVER' }); return c.json(err('E_SERVER', 'Something went wrong in the runner.'), 500); });
   app.notFound((c) => c.json(err('E_NOT_FOUND', 'No such route.'), 404));
 
-  app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/selftest', 'GET /v1/selftest/keyed', 'GET /v1/usage', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp'] }));
+  app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/selftest', 'GET /v1/selftest/keyed', 'GET /v1/usage', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp', 'POST /v1/paypal/webhook'] }));
   app.get('/v1/health', async (c) => {
     try { const s = await current(); return c.json({ ok: true, tools: s.tools.size, runnable: [...s.tools.values()].filter(t => t.runnable).length, passed: s.tests.passed, keySet: keys.configured(s.keys), build: env.RUNNER_BUILD || null }); }
     catch { return c.json({ ok: false, tools: 0, build: env.RUNNER_BUILD || null }, 503); }
@@ -291,6 +292,31 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
     const t = tools.get(c.req.param('id'));
     return t ? c.json({ ok: true, tool: detail(t) }) : c.json(err('E_NOT_FOUND', 'No tool with that id.'), 404);
   });
+  // PayPal payment notifications. No runner key: PayPal signs each one, and PayPal itself is asked to check that
+  // signature before anything changes. Any failure answers non-2xx so PayPal sends it again; the database applies
+  // each event id once, so a resend is harmless.
+  app.post('/v1/paypal/webhook', async (c) => {
+    const pp = opts.paypal;
+    if (!pp || !pp.verifier || !pp.apply) return c.json(err('E_PAYPAL_OFF', 'PayPal payments are not set up on this runner.'), 503);
+    const len = Number(c.req.header('content-length') || 0);
+    if (len > PAYPAL_MAX_BYTES) return c.json(err('E_TOO_LARGE', 'Notification too large.'), 413);
+    const raw = new TextDecoder().decode(await c.req.arrayBuffer());
+    if (raw.length > PAYPAL_MAX_BYTES) return c.json(err('E_TOO_LARGE', 'Notification too large.'), 413);
+    let event;
+    try { event = JSON.parse(raw); } catch { return c.json(err('E_JSON', 'The body is not valid JSON.'), 400); }
+    if (!event || typeof event !== 'object' || typeof event.id !== 'string' || typeof event.event_type !== 'string') return c.json(err('E_EVENT', 'Not a PayPal event.'), 400);
+    const at = new Date().toISOString();
+    let ok;
+    try { ok = await pp.verifier.verify((n) => c.req.header(n), raw); }
+    catch (e) { log({ at, event: 'paypal', type: event.event_type, error: 'E_VERIFY_UNAVAILABLE', detail: String(e && e.message).slice(0, 120) }); return c.json(err('E_VERIFY_UNAVAILABLE', 'Could not check this notification with PayPal just now.'), 503); }
+    if (!ok) { log({ at, event: 'paypal', type: event.event_type, error: 'E_SIGNATURE' }); return c.json(err('E_SIGNATURE', 'PayPal did not confirm this notification.'), 400); }
+    let result;
+    try { result = await pp.apply(event); }
+    catch (e) { log({ at, event: 'paypal', type: event.event_type, error: 'E_APPLY', detail: String(e && e.message).slice(0, 120) }); return c.json(err('E_APPLY', 'The payment could not be recorded just now.'), 500); }
+    log({ at, event: 'paypal', type: event.event_type, result: String(result).slice(0, 120) });
+    return c.json({ ok: true, result });
+  });
+
   app.post('/v1/tools/:id/run', async (c) => {
     const g = await guard(c); if (g.res) return g.res;
     const id = c.req.param('id');

@@ -72,6 +72,8 @@ export function neonSource(env, fetchImpl = fetch) {
       charge: async (hash, credits) => JSON.parse((await sql(`select public.runner_charge($1, $2)::text j`, [hash, credits]))[0].j),
       refund: async (hash, c) => (await sql(`select public.runner_refund($1, $2, $3, $4::timestamptz) j`, [hash, c.fromMonthly, c.fromBalance, c.periodStart]))[0].j,
     },
+    // Applies one PayPal notification that PayPal has already confirmed. See sql/002_paypal.sql.
+    paypalApply: async (event) => (await sql(`select public.runner_paypal_apply($1::jsonb) j`, [JSON.stringify(event)]))[0].j,
     // For the keyed end-to-end check only: the first key, used on this runner's own address and never returned.
     testKey: async () => { const k = await one(sql, `select coalesce(json_agg(key order by id), '[]')::text j from public.runner_key`); return k[0] || null; },
   };

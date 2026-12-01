@@ -17,7 +17,7 @@ Progress: `select * from finister_tools_progress;` (toward 3,000) and `select * 
 
 Live address: `https://br-sweet-glade-bdk1d7x0-tools.compute.c-8.us-east-2.aws.neon.tech`
 
-All routes except `/`, `/v1/health`, `/v1/selftest` and `/v1/selftest/keyed` need `Authorization: Bearer <runner key>`.
+All routes except `/`, `/v1/health`, `/v1/selftest`, `/v1/selftest/keyed` and `/v1/paypal/webhook` need `Authorization: Bearer <runner key>`.
 
 | Route | What it does |
 | - | - |
@@ -28,6 +28,7 @@ All routes except `/`, `/v1/health`, `/v1/selftest` and `/v1/selftest/keyed` nee
 | `GET /v1/tools?q=&set=` | Search or list tools |
 | `GET /v1/tools/{id}` | One tool: schemas, example, specs, whether it runs here and its last test |
 | `POST /v1/tools/{id}/run` | Run a tool; the body is its JSON input |
+| `POST /v1/paypal/webhook` | PayPal payment notifications (no key; each one is checked with PayPal first) |
 | `POST /mcp` | MCP (Streamable HTTP, stateless): `search_tools`, `describe_tool`, `run_tool` |
 
 A run answers `{ ok, tool, version, result, ms, credit }`. Input is checked against the tool's input schema before it runs, and the answer against its output schema. A listed tool whose page isn't pinned yet answers `409 E_NOT_RUNNABLE`.
@@ -58,6 +59,20 @@ In the Neon SQL Editor on branch `br-sweet-glade-bdk1d7x0`:
 - See every key and what's left: `select * from runner_buyer_keys;`
 
 A buyer can check their own credits with `GET /v1/usage`. Errors: 401 unknown key, 402 `E_NO_CREDITS`, 403 `E_KEY_REVOKED` or `E_KEY_EXPIRED`, 503 if keys can't be checked (the runner refuses rather than runs free).
+
+### PayPal payments
+
+`POST /v1/paypal/webhook` takes PayPal's notifications and updates buyer keys (tables and functions in `sql/002_paypal.sql`). Every notification is first checked with PayPal's own verify-webhook-signature API; one PayPal doesn't confirm changes nothing. Each notification is applied once, even if PayPal sends it again.
+
+It stays off (answers 503) until these are set in the function's environment: `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID` (from the PayPal developer app and its webhook), and `PAYPAL_ENV=live` for real payments (anything else uses the sandbox). In the PayPal app, point a webhook at the live address above plus `/v1/paypal/webhook`, with the `BILLING.SUBSCRIPTION.*` and `PAYMENT.CAPTURE.COMPLETED`, `REFUNDED` and `REVERSED` events.
+
+What it does:
+
+- Subscriptions: each PayPal plan is linked to a runner plan once: `insert into runner_paypal_plan (paypal_plan_id, plan) values ('P-...', 'starter');` A new subscription is recorded and waits for a key: `select * from runner_paypal_subscription where key_id is null;` then `select * from runner_paypal_issue_key('I-...', 'Buyer name or email');` (the key is shown once). A checkout that passes an existing key's label as `custom_id` upgrades that key instead. A suspended, cancelled or expired subscription moves its key to `credits`; reactivating moves it back.
+- Credit packs: a completed USD payment whose amount matches `runner_paypal_pack` ($10 = 5,000) and whose `custom_id` is a key label adds the credits. A refund or reversal takes them back, once, as far as the balance allows.
+- See what came in: `select * from runner_paypal_event order by received_at desc limit 20;`
+
+Not built yet: the checkout page buyers pay on, and sending a new key to the buyer automatically.
 
 ## Add pages (the sync)
 
