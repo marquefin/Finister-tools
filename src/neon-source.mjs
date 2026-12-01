@@ -45,6 +45,13 @@ export function neonSource(env, fetchImpl = fetch) {
       if (!head.ok) throw new Error('github answered ' + head.status);
       const commit = (await head.json()).sha;
       if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('no commit');
+      // GitHub can answer with an older main for a while after a push. Pins only move forward:
+      // if main is behind the newest pinned commit, leave every pin as it is.
+      const last = (await one(sql, `select coalesce(json_agg(commit order by pinned_at desc), '[]')::text j from (select commit, pinned_at from public.runner_pages order by pinned_at desc limit 1) x`))[0];
+      if (last && last !== commit && /^[0-9a-f]{40}$/.test(last)) {
+        const cmp = await fetchImpl(`https://api.github.com/repos/${repo}/compare/${last}...${commit}`, { headers: { 'User-Agent': 'finister-runner', Accept: 'application/vnd.github+json' } });
+        if (cmp.ok && (await cmp.json()).status === 'behind') return { commit, listed: 0, pinned: 0, stale: true };
+      }
       const idx = await fetchImpl(`https://raw.githubusercontent.com/${repo}/${commit}/pages/index.json`);
       if (!idx.ok) throw new Error('index answered ' + idx.status);
       const list = (await idx.json()).filter(e => /^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]{6,64}$/.test(e.page_url) && /^pages\/[A-Za-z0-9_-]+\.json$/.test(e.path) && /^[0-9a-f]{64}$/.test(e.sha256))
