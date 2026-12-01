@@ -3,7 +3,7 @@
 import { Hono } from 'hono';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { canon } from './canon.mjs';
-import { PAYPAL_MAX_BYTES } from './paypal.mjs';
+import { PAYPAL_MAX_BYTES, paypalVerifier } from './paypal.mjs';
 
 export const LIMITS = {
   runMs: 2000,               // time allowed per run
@@ -236,7 +236,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       // A made-up buyer key: refused with 401 shows the buyer key lookup reaches the database (a 503 would not).
       const stranger = buyers ? await call('unknown buyer key is refused', '/v1/tools', undefined, true, 'fin_' + randomBytes(32).toString('hex')) : null;
       // An unsigned PayPal notification: 503 while PayPal isn't set up, 400 once it is. Either way nothing changes.
-      const paypalOn = !!(opts.paypal && opts.paypal.verifier);
+      const paypalOn = !!(await paypalV());
       const unsigned = opts.paypal ? await call('unsigned PayPal notification is refused', '/v1/paypal/webhook', { id: 'WH-SELFTEST', event_type: 'SELFTEST' }, false) : null;
       const same = (x) => !!x && canon(x.result) === canon(pick.meta.example.output);
       const checks = {
@@ -296,12 +296,32 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
     const t = tools.get(c.req.param('id'));
     return t ? c.json({ ok: true, tool: detail(t) }) : c.json(err('E_NOT_FOUND', 'No tool with that id.'), 404);
   });
+  // PayPal settings come from the function's environment, or else from the runner_paypal_setting row
+  // (sql/003_paypal_setting.sql), read at most once a minute. A failed read keeps the last good settings.
+  let ppV = null, ppAt = 0, ppSig = null;
+  async function paypalV() {
+    const pp = opts.paypal;
+    if (!pp) return null;
+    if (pp.verifier) return pp.verifier;
+    if (!pp.settings || Date.now() - ppAt < 60000) return ppV;
+    ppAt = Date.now();
+    try {
+      const st = await pp.settings();
+      const sig = st ? [st.client_id, st.client_secret, st.webhook_id, st.env].join('\n') : '';
+      if (sig !== ppSig) {
+        ppSig = sig;
+        ppV = st ? paypalVerifier({ PAYPAL_CLIENT_ID: st.client_id, PAYPAL_CLIENT_SECRET: st.client_secret, PAYPAL_WEBHOOK_ID: st.webhook_id, PAYPAL_ENV: st.env }, pp.fetch) : null;
+      }
+    } catch { /* keep the last good settings */ }
+    return ppV;
+  }
+
   // PayPal payment notifications. No runner key: PayPal signs each one, and PayPal itself is asked to check that
   // signature before anything changes. Any failure answers non-2xx so PayPal sends it again; the database applies
   // each event id once, so a resend is harmless.
   app.post('/v1/paypal/webhook', async (c) => {
-    const pp = opts.paypal;
-    if (!pp || !pp.verifier || !pp.apply) return c.json(err('E_PAYPAL_OFF', 'PayPal payments are not set up on this runner.'), 503);
+    const pp = opts.paypal, verifier = await paypalV();
+    if (!pp || !verifier || !pp.apply) return c.json(err('E_PAYPAL_OFF', 'PayPal payments are not set up on this runner.'), 503);
     const len = Number(c.req.header('content-length') || 0);
     if (len > PAYPAL_MAX_BYTES) return c.json(err('E_TOO_LARGE', 'Notification too large.'), 413);
     const raw = new TextDecoder().decode(await c.req.arrayBuffer());
@@ -311,7 +331,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
     if (!event || typeof event !== 'object' || typeof event.id !== 'string' || typeof event.event_type !== 'string') return c.json(err('E_EVENT', 'Not a PayPal event.'), 400);
     const at = new Date().toISOString();
     let ok;
-    try { ok = await pp.verifier.verify((n) => c.req.header(n), raw); }
+    try { ok = await verifier.verify((n) => c.req.header(n), raw); }
     catch (e) { log({ at, event: 'paypal', type: event.event_type, error: 'E_VERIFY_UNAVAILABLE', detail: String(e && e.message).slice(0, 120) }); return c.json(err('E_VERIFY_UNAVAILABLE', 'Could not check this notification with PayPal just now.'), 503); }
     if (!ok) { log({ at, event: 'paypal', type: event.event_type, error: 'E_SIGNATURE' }); return c.json(err('E_SIGNATURE', 'PayPal did not confirm this notification.'), 400); }
     let result;

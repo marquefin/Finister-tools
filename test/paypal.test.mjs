@@ -50,5 +50,13 @@ await t('database failure is a 500 so PayPal resends', async () => { applyThrows
 await t('bad JSON is a 400', async () => { assert.equal((await post(app, '{')).status, 400); });
 await t('non-event is a 400', async () => { assert.equal((await post(app, '{"a":1}')).status, 400); });
 await t('oversized is a 413', async () => { assert.equal((await post(app, JSON.stringify({ id: 'x', event_type: 'y', pad: 'z'.repeat(300000) }))).status, 413); });
+// Settings kept in the database instead of the environment.
+let settingsRow = null, settingsReads = 0;
+const fromDb = createRunner(store, {}, () => {}, { paypal: { settings: async () => { settingsReads++; return settingsRow; }, apply: async () => 'added', fetch: fakePaypal() } });
+await t('no settings row: off', async () => { assert.equal((await post(fromDb, raw)).status, 503); });
+const fromDb2 = createRunner(store, {}, () => {}, { paypal: { settings: async () => ({ client_id: 'id', client_secret: 'sec', webhook_id: 'WHID', env: 'live' }), apply: async () => 'added', fetch: fakePaypal() } });
+await t('settings row: on, verified with the live API', async () => { calls.length = 0; const r = await post(fromDb2, raw); assert.equal(r.status, 200); assert.ok(calls.at(-1).url.startsWith('https://api-m.paypal.com/')); assert.equal(JSON.parse(calls.at(-1).init.body).webhook_id, 'WHID'); });
+await t('settings row: unsigned is refused', async () => { assert.equal((await fromDb2.fetch(new Request('http://local/v1/paypal/webhook', { method: 'POST', body: raw }))).status, 400); });
+await t('settings are read at most once a minute', async () => { settingsReads = 0; await post(fromDb, raw); await post(fromDb, raw); assert.equal(settingsReads, 0); });
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

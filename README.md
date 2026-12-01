@@ -64,7 +64,14 @@ A buyer can check their own credits with `GET /v1/usage`. Errors: 401 unknown ke
 
 `POST /v1/paypal/webhook` takes PayPal's notifications and updates buyer keys (tables and functions in `sql/002_paypal.sql`). Every notification is first checked with PayPal's own verify-webhook-signature API; one PayPal doesn't confirm changes nothing. Each notification is applied once, even if PayPal sends it again.
 
-It stays off (answers 503) until these are set in the function's environment: `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID` (from the PayPal developer app and its webhook), and `PAYPAL_ENV=live` for real payments (anything else uses the sandbox). In the PayPal app, point a webhook at the live address above plus `/v1/paypal/webhook`, with the `BILLING.SUBSCRIPTION.*` and `PAYMENT.CAPTURE.COMPLETED`, `REFUNDED` and `REVERSED` events.
+It stays off (answers 503) until the PayPal app's Client ID, Secret and Webhook ID are set. The easy way is the Neon SQL Editor (table from `sql/003_paypal_setting.sql`; live PayPal by default, works within a minute):
+
+```sql
+insert into runner_paypal_setting (client_id, client_secret, webhook_id) values ('<Client ID>', '<Secret>', '<Webhook ID>')
+on conflict (id) do update set client_id = excluded.client_id, client_secret = excluded.client_secret, webhook_id = excluded.webhook_id, updated_at = now();
+```
+
+Or set `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID` and `PAYPAL_ENV=live` in the function's environment, which wins over the table. In the PayPal app, point a webhook at the live address above plus `/v1/paypal/webhook`, with the `BILLING.SUBSCRIPTION.*` and `PAYMENT.CAPTURE.COMPLETED`, `REFUNDED` and `REVERSED` events.
 
 What it does:
 
