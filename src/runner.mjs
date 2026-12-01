@@ -2,10 +2,6 @@
 // Finister Global Trust, founder Marque Treyvaughn Finister.
 import { Hono } from 'hono';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import Ajv2020 from 'ajv/dist/2020.js';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { z } from 'zod';
 
 export const LIMITS = {
   runMs: 2000,               // time allowed per run
@@ -77,12 +73,15 @@ function search(tools, q, set, limit) {
 
 function err(code, message, extra) { return Object.assign({ ok: false, errors: [{ code, message }] }, extra || {}); }
 
-export function createRunner(tools, env = {}, log = (o) => console.log(JSON.stringify(o))) {
+export function createRunner(tools, validatorFns, env = {}, log = (o) => console.log(JSON.stringify(o))) {
   const keys = keyChecker(env);
   const limit = rateLimiter();
-  const ajv = new Ajv2020({ strict: false, allErrors: true });
   const validators = new Map();
-  for (const [id, t] of tools) validators.set(id, { input: ajv.compile(t.meta.inputSchema), output: ajv.compile(t.meta.outputSchema) });
+  for (const id of tools.keys()) {
+    const input = validatorFns['in:' + id], output = validatorFns['out:' + id];
+    if (typeof input !== 'function' || typeof output !== 'function') throw new Error(id + ': no schema validator was built');
+    validators.set(id, { input, output });
+  }
 
   // Runs one tool. Never logs the input or the answer, only sizes, time and the error code.
   async function runTool(id, input, keyLabel, via) {
@@ -137,7 +136,25 @@ export function createRunner(tools, env = {}, log = (o) => console.log(JSON.stri
   app.notFound((c) => c.json(err('E_NOT_FOUND', 'No such route.'), 404));
 
   app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp'] }));
-  app.get('/v1/health', (c) => c.json({ ok: true, tools: tools.size, keySet: keys.configured }));
+  app.get('/v1/health', (c) => c.json({ ok: true, tools: tools.size, keySet: keys.configured, build: env.RUNNER_BUILD || null }));
+
+  // Self-test: runs every catalog example once per running copy and reports counts and any failing ids.
+  // Open without a key; it shows no inputs or answers.
+  let selftest = null;
+  app.get('/v1/selftest', async (c) => {
+    if (!selftest) selftest = (async () => {
+      const failing = []; let passed = 0;
+      for (const [id, t] of tools) {
+        try {
+          const r = await t.run(structuredClone(t.meta.example.input));
+          const v = validators.get(id);
+          if (JSON.stringify(JSON.parse(JSON.stringify(r))) === JSON.stringify(t.meta.example.output) && v.input(t.meta.example.input) && v.output(r)) passed++; else failing.push(id);
+        } catch { failing.push(id); }
+      }
+      return { ok: failing.length === 0, tools: tools.size, passed, failed: failing.length, failing, node: process.version };
+    })();
+    return c.json(await selftest);
+  });
 
   app.get('/v1/tools', (c) => {
     const g = guard(c); if (g.res) return g.res;
@@ -158,43 +175,60 @@ export function createRunner(tools, env = {}, log = (o) => console.log(JSON.stri
     return c.json(r.body, r.status);
   });
 
-  // MCP door: stateless, one server per request, POST only. The runner key is required here too.
-  function mcpServer(label) {
-    const server = new McpServer({ name: 'finister-tools', version: '0.1.0' });
-    const text = (o) => ({ content: [{ type: 'text', text: JSON.stringify(o) }], structuredContent: o });
-    server.registerTool('search_tools', {
-      title: 'Search Finister tools',
+  // MCP door: Streamable HTTP, stateless, JSON responses, POST only. The runner key is required here too.
+  const MCP_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+  const MCP_TOOLS = [
+    { name: 'search_tools', title: 'Search Finister tools',
       description: 'Find Finister calculators and developer tools by words in their name, description or specifications. Returns ids to pass to describe_tool and run_tool.',
-      inputSchema: { query: z.string().optional().describe('Words to look for, e.g. "iban check digit"'), set: z.number().int().optional().describe('Only tools from this set number'), limit: z.number().int().min(1).max(50).optional() },
-      annotations: { readOnlyHint: true },
-    }, async ({ query, set, limit: n }) => { const list = search(tools, query, set, n || 20); return text({ count: list.length, tools: list }); });
-    server.registerTool('describe_tool', {
-      title: 'Describe a Finister tool',
-      description: 'Get one tool\'s input schema, output schema, an example input and output, and its specifications.',
-      inputSchema: { id: z.string().describe('Tool id, e.g. fgt.set44.check-digit-desk') },
-      annotations: { readOnlyHint: true },
-    }, async ({ id }) => { const t = tools.get(id); return t ? text({ tool: detail(t) }) : { isError: true, content: [{ type: 'text', text: 'No tool with that id.' }] }; });
-    server.registerTool('run_tool', {
-      title: 'Run a Finister tool',
-      description: 'Run one tool with a JSON input that matches its input schema (see describe_tool). Returns the tool\'s answer.',
-      inputSchema: { id: z.string(), input: z.record(z.string(), z.any()).describe('The tool input as a JSON object') },
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    }, async ({ id, input }) => {
-      const size = Buffer.byteLength(JSON.stringify(input ?? {}));
-      if (size > (FILE_TOOLS.has(id) ? LIMITS.fileRequestBytes : LIMITS.requestBytes)) return { isError: true, content: [{ type: 'text', text: 'Input is too large.' }] };
-      const r = await runTool(id, input, label, 'mcp');
-      return Object.assign(text(r.body), r.body.ok ? {} : { isError: true });
-    });
-    return server;
+      inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Words to look for, e.g. "iban check digit"' }, set: { type: 'integer', description: 'Only tools from this set number' }, limit: { type: 'integer', minimum: 1, maximum: 50 } } },
+      annotations: { readOnlyHint: true, openWorldHint: false } },
+    { name: 'describe_tool', title: 'Describe a Finister tool',
+      description: "Get one tool's input schema, output schema, an example input and output, and its specifications.",
+      inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'Tool id, e.g. fgt.set44.check-digit-desk' } }, required: ['id'] },
+      annotations: { readOnlyHint: true, openWorldHint: false } },
+    { name: 'run_tool', title: 'Run a Finister tool',
+      description: "Run one tool with a JSON input that matches its input schema (see describe_tool). Returns the tool's answer.",
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, input: { type: 'object', description: 'The tool input as a JSON object' } }, required: ['id', 'input'] },
+      annotations: { readOnlyHint: true, openWorldHint: false } },
+  ];
+  const toolResult = (o, isError) => ({ content: [{ type: 'text', text: JSON.stringify(o) }], structuredContent: o, ...(isError ? { isError: true } : {}) });
+  async function mcpCall(msg, label) {
+    const { method, params = {} } = msg;
+    if (method === 'initialize') {
+      const v = MCP_VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : MCP_VERSIONS[1];
+      return { protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'finister-tools', title: 'Finister tools', version: '0.1.0' },
+        instructions: 'Use search_tools to find a tool, describe_tool to see its input, then run_tool. Tools are by Finister Global Trust.' };
+    }
+    if (method === 'ping') return {};
+    if (method === 'tools/list') return { tools: MCP_TOOLS };
+    if (method === 'tools/call') {
+      const a = params.arguments || {};
+      if (params.name === 'search_tools') { const list = search(tools, a.query, a.set, Math.min(50, Math.max(1, a.limit || 20))); return toolResult({ count: list.length, tools: list }); }
+      if (params.name === 'describe_tool') { const t = tools.get(a.id); return t ? toolResult({ tool: detail(t) }) : toolResult(err('E_NOT_FOUND', 'No tool with that id.'), true); }
+      if (params.name === 'run_tool') {
+        if (typeof a.id !== 'string') return toolResult(err('E_INPUT', 'Pass the tool id as "id".'), true);
+        if (Buffer.byteLength(JSON.stringify(a.input ?? {})) > (FILE_TOOLS.has(a.id) ? LIMITS.fileRequestBytes : LIMITS.requestBytes)) return toolResult(err('E_TOO_LARGE', 'Input is too large.'), true);
+        const r = await runTool(a.id, a.input, label, 'mcp');
+        return toolResult(r.body, !r.body.ok);
+      }
+      throw Object.assign(new Error('Unknown tool: ' + params.name), { rpc: -32602 });
+    }
+    throw Object.assign(new Error('Method not found: ' + method), { rpc: -32601 });
   }
   app.post('/mcp', async (c) => {
     const g = guard(c); if (g.res) return g.res;
-    const len = Number(c.req.header('content-length') || 0);
-    if (len > LIMITS.fileRequestBytes) return c.json(err('E_TOO_LARGE', 'Request is too large.'), 413);
-    const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-    const server = mcpServer(g.label);
-    await server.connect(transport);
-    return transport.handleRequest(c.req.raw);
+    const body = await readJson(c, LIMITS.fileRequestBytes);
+    if (body.error) return c.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: body.error[1].errors[0].message } }, body.error[0]);
+    const batch = Array.isArray(body.value), msgs = batch ? body.value : [body.value];
+    const replies = [];
+    for (const m of msgs) {
+      if (!m || m.jsonrpc !== '2.0' || typeof m.method !== 'string') { if (m && m.id !== undefined && m.method === undefined) continue; replies.push({ jsonrpc: '2.0', id: m && m.id !== undefined ? m.id : null, error: { code: -32600, message: 'Invalid request' } }); continue; }
+      if (m.id === undefined) continue; // notification
+      try { replies.push({ jsonrpc: '2.0', id: m.id, result: await mcpCall(m, g.label) }); }
+      catch (e) { replies.push({ jsonrpc: '2.0', id: m.id, error: { code: e.rpc || -32603, message: e.rpc ? e.message : 'Internal error' } }); }
+    }
+    if (!replies.length) return c.body(null, 202);
+    return c.json(batch ? replies : replies[0]);
   });
   app.on(['GET', 'DELETE'], '/mcp', (c) => c.json(err('E_METHOD', 'Use POST for /mcp.'), 405));
 

@@ -3,11 +3,12 @@ import assert from 'node:assert';
 import { randomBytes, createHash } from 'node:crypto';
 import registry from '../src/registry.cjs';
 import { createRunner } from '../src/runner.mjs';
+import validators from '../src/validators.generated.cjs';
 
 const base = process.env.RUNNER_URL; // when set, test the live deployment instead
 const key = process.env.TEST_KEY || randomBytes(24).toString('base64url');
 const logs = [];
-const app = base ? null : createRunner(registry.loadAll(), { RUNNER_KEY_SHA256: createHash('sha256').update(key).digest('hex') }, (o) => logs.push(o));
+const app = base ? null : createRunner(registry.loadAll(), validators, { RUNNER_KEY_SHA256: createHash('sha256').update(key).digest('hex') }, (o) => logs.push(o));
 const call = (path, init = {}) => base ? fetch(base.replace(/\/$/, '') + path, init) : app.fetch(new Request('http://local' + path, init));
 const auth = { authorization: 'Bearer ' + key };
 let pass = 0, fail = 0;
