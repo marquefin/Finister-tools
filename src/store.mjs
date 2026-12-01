@@ -7,11 +7,11 @@ import { createHash } from 'node:crypto';
 import pageHost from './page-host.cjs';
 import Ajv2020 from 'ajv/dist/2020.js';
 import xmldom from '@xmldom/xmldom';
+import { canon } from './canon.mjs';
 const { loadPage } = pageHost;
 const { DOMParser } = xmldom;
 
 export const TEST_MS = 5000;
-const canon = (x) => JSON.stringify(JSON.parse(JSON.stringify(x === undefined ? null : x)));
 
 function metaFromRow(r, pageTool) {
   return {

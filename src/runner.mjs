@@ -2,6 +2,7 @@
 // Finister Global Trust, founder Marque Treyvaughn Finister.
 import { Hono } from 'hono';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { canon } from './canon.mjs';
 
 export const LIMITS = {
   runMs: 2000,               // time allowed per run
@@ -178,7 +179,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       const desc = await call('mcp describe_tool', '/mcp', { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'describe_tool', arguments: { id: pick.meta.id } } });
       const ran = await call('mcp run_tool', '/mcp', { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'run_tool', arguments: { id: pick.meta.id, input: pick.meta.example.input } } });
       const http = await call('http run', '/v1/tools/' + encodeURIComponent(pick.meta.id) + '/run', pick.meta.example.input);
-      const same = (x) => !!x && JSON.stringify(x.result) === JSON.stringify(JSON.parse(JSON.stringify(pick.meta.example.output)));
+      const same = (x) => !!x && canon(x.result) === canon(pick.meta.example.output);
       const checks = {
         noKeyRefused: steps[0].status === 401 && !!noKey && noKey.ok === false,
         initialized: !!init && !!init.result && !!init.result.serverInfo,
