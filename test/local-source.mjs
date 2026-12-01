@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 
 export function localSource(extraRows = []) {
   const dir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'pages');
-  const files = fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort();
+  const files = fs.readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'index.json').sort();
   const rows = [], pins = [], texts = new Map();
   for (const f of files) {
     const text = fs.readFileSync(path.join(dir, f), 'utf8');

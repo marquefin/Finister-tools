@@ -40,6 +40,8 @@ await t('mcp initialize', async () => { const j = await rpc('initialize', { prot
 await t('mcp tools/list', async () => { const j = await rpc('tools/list', {}); assert.deepStrictEqual(j.result.tools.map(x => x.name).sort(), ['describe_tool', 'run_tool', 'search_tools']); });
 await t('mcp search_tools', async () => { const j = await rpc('tools/call', { name: 'search_tools', arguments: { query: 'morse' } }); assert.ok(j.result.structuredContent.tools.some(x => x.id === 'fgt.set47.morse')); });
 await t('mcp run_tool', async () => { const ex = tools.get('fgt.set44.check-digit-desk').meta.example; const j = await rpc('tools/call', { name: 'run_tool', arguments: { id: 'fgt.set44.check-digit-desk', input: ex.input } }); assert.deepStrictEqual(j.result.structuredContent.result, ex.output); });
+if (!base) await t('tick reruns and reports', async () => { const j = await (await call('/v1/tick', { method: 'POST' })).json(); assert.equal(j.selftest.failed, 0); assert.equal(j.selftest.passed, tools.size); });
+await t('robots.txt answers', async () => { assert.equal((await call('/robots.txt')).status, 200); });
 if (!base) await t('logs hold no inputs', async () => { const s = JSON.stringify(logs); assert.ok(!s.includes('GB82') && !s.includes(key)); assert.ok(logs.length > 0); });
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -46,8 +46,10 @@ To add one: `insert into runner_key (label, key) values ('<who>', 'fin_' || enco
 ## Add pages (the sync)
 
 1. Save each link-ready page's HTML anywhere (for example `/mnt/project-files/dev-suites/pages/`). Its rows should already be in `finister_tools`.
-2. `node scripts/sync.mjs --push <folder or files>`. It packs each page, runs every example in the page's manifest through the packed code, keeps only pages where all pass, commits and pushes `pages/`, and writes `dist/sync.sql`.
-3. Run `dist/sync.sql` on the runner branch. Within a minute the runner loads the new code, tests every row's example and records `runner_status`.
+2. `node scripts/sync.mjs --push <folder or files>`. It packs each page, runs every example in the page's manifest through the packed code, keeps only pages where all pass, and commits and pushes `pages/` with `pages/index.json`.
+3. That's all. A Neon trigger calls `/v1/tick` every hour: it pins every page `pages/index.json` on main lists (new or changed) to main's commit and the file's SHA-256, picks up new rows, tests every row's example, runs the keyed end-to-end check and records the result in `runner_checks`. To make a page live at once, run the `dist/sync.sql` the script also writes.
+
+Latest tick: `select at, ok, detail from runner_checks order by id desc limit 1;`
 
 ## Ship a runner change
 

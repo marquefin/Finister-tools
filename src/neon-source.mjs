@@ -38,6 +38,27 @@ export function neonSource(env, fetchImpl = fetch) {
     },
     writeStatus: (list) => sql(`update public.finister_tools f set runner_status = v.s, runner_error = v.e, runner_checked_at = now()
       from json_to_recordset($1::json) as v(id text, s text, e text) where f.tool_id = v.id`, [JSON.stringify(list)]),
+    // Pins every page listed in pages/index.json on the repository's main branch to main's current commit,
+    // where it is new or its file changed. Pushing a packed page is all a builder has to do.
+    async autoPin() {
+      const head = await fetchImpl(`https://api.github.com/repos/${repo}/commits/main`, { headers: { 'User-Agent': 'finister-runner', Accept: 'application/vnd.github+json' } });
+      if (!head.ok) throw new Error('github answered ' + head.status);
+      const commit = (await head.json()).sha;
+      if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('no commit');
+      const idx = await fetchImpl(`https://raw.githubusercontent.com/${repo}/${commit}/pages/index.json`);
+      if (!idx.ok) throw new Error('index answered ' + idx.status);
+      const list = (await idx.json()).filter(e => /^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]{6,64}$/.test(e.page_url) && /^pages\/[A-Za-z0-9_-]+\.json$/.test(e.path) && /^[0-9a-f]{64}$/.test(e.sha256))
+        .map(e => ({ page_url: e.page_url, path: e.path, sha256: e.sha256 }));
+      const rows = await sql(`insert into public.runner_pages (page_url, path, sha256, commit)
+        select v.page_url, v.path, v.sha256, $2 from json_to_recordset($1::json) as v(page_url text, path text, sha256 text)
+        on conflict (page_url) do update set path = excluded.path, sha256 = excluded.sha256, commit = excluded.commit, pinned_at = now()
+        where (runner_pages.sha256, runner_pages.path) is distinct from (excluded.sha256, excluded.path)
+        returning page_url`, [JSON.stringify(list), commit]);
+      return { commit, listed: list.length, pinned: rows.length };
+    },
+    // Keeps the latest scheduled checks (the last 500) so their results can be read from the database.
+    recordCheck: (kind, ok, detail) => sql(`with ins as (insert into public.runner_checks (kind, ok, detail) values ($1, $2, $3::jsonb) returning id)
+      delete from public.runner_checks where id < (select max(id) - 500 from public.runner_checks)`, [kind, ok, JSON.stringify(detail)]),
     // For the keyed end-to-end check only: the first key, used on this runner's own address and never returned.
     testKey: async () => { const k = await one(sql, `select coalesce(json_agg(key order by id), '[]')::text j from public.runner_key`); return k[0] || null; },
   };

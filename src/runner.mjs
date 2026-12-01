@@ -152,13 +152,12 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
   // Keyed end-to-end check: calls this runner's own public address the way an AI client would, with a key the
   // runner reads from its database. The key is never shown; the answer is only each step's status.
   let keyed = null, keyedAt = 0;
-  app.get('/v1/selftest/keyed', async (c) => {
-    if (!opts.testKey) return c.json(err('E_UNAVAILABLE', 'No key source for this check.'), 503);
-    if (keyed && Date.now() - keyedAt < 60000) return c.json(await keyed);
+  const publicOrigin = (c) => (env.RUNNER_PUBLIC_URL ? new URL(env.RUNNER_PUBLIC_URL).origin : new URL(c.req.url).origin);
+  function keyedCheck(origin) {
+    if (keyed && Date.now() - keyedAt < 60000) return keyed;
     keyedAt = Date.now();
     keyed = (async () => {
       const s = await current();
-      const origin = new URL(c.req.url).origin;
       const key = await opts.testKey();
       if (!key) return { ok: false, error: 'E_NO_KEY' };
       const pick = [...s.tools.values()].find(t => t.runnable && t.test && t.test.status === 'passed');
@@ -191,8 +190,30 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       };
       return { ok: Object.values(checks).every(Boolean), tool: pick.meta.id, checks, steps, at: new Date().toISOString() };
     })().catch(() => ({ ok: false, error: 'E_SELFTEST' }));
-    return c.json(await keyed);
+    return keyed;
+  }
+  app.get('/v1/selftest/keyed', async (c) => {
+    if (!opts.testKey) return c.json(err('E_UNAVAILABLE', 'No key source for this check.'), 503);
+    return c.json(await keyedCheck(publicOrigin(c)));
   });
+
+  // Scheduled tick (a Neon trigger calls it every few minutes): picks up new rows and page pins, reruns the
+  // examples when anything changed, runs the keyed end-to-end check, and records both in runner_checks.
+  app.all('/v1/tick', async (c) => {
+    let pins = null;
+    if (opts.autoPin) { try { pins = await opts.autoPin(); } catch (e) { pins = { error: String(e && e.message).slice(0, 200) }; } }
+    const s = store.check ? await store.check() : await current();
+    tools = s.tools;
+    const summary = { tools: s.tools.size, runnable: [...s.tools.values()].filter(t => t.runnable).length, passed: s.tests.passed, failed: s.tests.failed, untested: s.tests.untested, failing: s.tests.failing, pages: s.pages.length, pagesLoaded: s.pages.filter(p => p.loaded).length, testedAt: s.testedAt, build: env.RUNNER_BUILD || null };
+    const k = opts.testKey ? await keyedCheck(publicOrigin(c)) : null;
+    if (opts.recordCheck) {
+      try { await opts.recordCheck('tick', s.tests.failed === 0 && (!k || k.ok), { pins, selftest: summary, keyed: k }); }
+      catch (e) { log({ at: new Date().toISOString(), event: 'record-check', error: String(e && e.message).slice(0, 200) }); }
+    }
+    return c.json({ ok: true, pins, selftest: summary, keyed: k });
+  });
+
+  app.get('/robots.txt', (c) => c.text('User-agent: *\nAllow: /\n'));
 
   app.get('/v1/tools', async (c) => {
     const g = await guard(c); if (g.res) return g.res;

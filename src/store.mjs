@@ -148,5 +148,7 @@ export function createStore(source, log = () => {}) {
     get state() { return state; },
     validators, exec,
     refresh: () => refresh(),
+    // Checks for changes now (used by the scheduled tick).
+    async check() { await this.ready(); if (refreshing) await refreshing; lastCheck = Date.now(); await maybeRefresh(); return state; },
   };
 }

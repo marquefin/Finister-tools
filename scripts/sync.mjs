@@ -2,9 +2,9 @@
 //   node scripts/sync.mjs [--push] <page.html | folder> ...
 // For each page: packs its scripts and manifest into pages/<page id>.json, runs every example in the page's own
 // manifest through that code, and keeps the page only if all of them pass. With --push it commits and pushes
-// the packed pages, then writes dist/sync.sql: one upsert into runner_pages pinning each page to that commit
-// and the file's SHA-256. Run that SQL on the runner's branch; the runner picks it up within a minute, tests
-// every tool against the examples in finister_tools and records the result in runner_status.
+// the packed pages and pages/index.json. The runner's hourly tick pins every page that index lists to main's
+// commit and the file's SHA-256, tests every tool against the examples in finister_tools and records the
+// result in runner_status. To make it live at once instead, run the dist/sync.sql this also writes.
 // Finister Global Trust, founder Marque Treyvaughn Finister.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -52,11 +52,18 @@ for (const f of files) {
   kept.push({ page_url: packed.manifest.page, path: rel, sha256: createHash('sha256').update(text).digest('hex'), tools: packed.manifest.tools.length });
   console.log('ok', label, packed.manifest.tools.length, 'tools');
 }
+// pages/index.json lists every packed page; the runner's hourly tick pins whatever main lists.
+const pdir = path.join(root, 'pages');
+const index = fs.readdirSync(pdir).filter(f => f.endsWith('.json') && f !== 'index.json').sort().map(f => {
+  const text = fs.readFileSync(path.join(pdir, f), 'utf8'); const p = JSON.parse(text);
+  return { page_url: p.manifest.page, path: 'pages/' + f, sha256: createHash('sha256').update(text).digest('hex'), set: p.manifest.set, setName: p.manifest.setName, tools: p.manifest.tools.length };
+});
+fs.writeFileSync(path.join(pdir, 'index.json'), JSON.stringify(index, null, 1) + '\n');
 console.log(`${kept.length} of ${files.length} pages packed, ${kept.reduce((a, k) => a + k.tools, 0)} tools`);
 if (!push || !kept.length) process.exit(0);
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
-git('add', ...kept.map(k => k.path));
+git('add', ...kept.map(k => k.path), 'pages/index.json');
 if (git('diff', '--cached', '--name-only')) {
   git('commit', '-q', '-m', `Pages for the runner: ${kept.length} page(s), ${kept.reduce((a, k) => a + k.tools, 0)} tools\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`);
 }
