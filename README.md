@@ -23,6 +23,7 @@ All routes except `/`, `/v1/health`, `/v1/selftest` and `/v1/selftest/keyed` nee
 | - | - |
 | `GET /v1/health` | Up check: tools listed, runnable and passing |
 | `GET /v1/selftest` | Counts from the last example run, failing ids, page load state (no inputs shown) |
+| `GET /v1/usage` | The calling key's plan and credits left (owner keys show as unmetered) |
 | `GET /v1/selftest/keyed` | Calls this runner's own public address the way an AI client would, with a key it reads from the database, and reports each step's status (the key is never shown) |
 | `GET /v1/tools?q=&set=` | Search or list tools |
 | `GET /v1/tools/{id}` | One tool: schemas, example, specs, whether it runs here and its last test |
@@ -42,6 +43,21 @@ Keys live only in the `runner_key` table. The runner reads their SHA-256 hashes 
 To read a key: Neon console, SQL Editor on branch `br-sweet-glade-bdk1d7x0`: `select label, key from runner_key;`
 
 To add one: `insert into runner_key (label, key) values ('<who>', 'fin_' || encode(gen_random_bytes(32), 'hex'));` It works within a minute. To retire one, delete its row (and take its hash out of `RUNNER_KEY_SHA256` if it is there).
+
+### Buyer keys
+
+Every buyer gets their own key. Only its SHA-256 hash is stored (table `runner_buyer_key`, set up by `sql/001_buyer_keys.sql`), with a plan, a credit balance, an on/off status and usage counts. Each tool run costs a buyer 1 credit: the plan's monthly credits first, then the balance from credit packs. Listing, searching and describing tools are free. A run the runner itself fails (timeout, crash, oversized or malformed answer) is given back. Owner keys in `runner_key` stay unmetered.
+
+Plans (`runner_plan`): free 100 credits a month, starter 5,000, builder 50,000, pro 250,000, and `credits` (no monthly credits, packs only). Monthly credits renew on the day of the month the key was made.
+
+In the Neon SQL Editor on branch `br-sweet-glade-bdk1d7x0`:
+
+- Make a key: `select * from runner_issue_key('Buyer name or email', 'starter');` The `key` column is shown this once and never stored, so copy it to the buyer then. Keep the `label` to manage the key later.
+- Add credits (a $10 pack is 5,000): `select runner_add_credits('<label>', 5000, '$10 credit pack');`
+- Turn a key off: `select runner_revoke_key('<label>', 'reason');` Its next run is refused.
+- See every key and what's left: `select * from runner_buyer_keys;`
+
+A buyer can check their own credits with `GET /v1/usage`. Errors: 401 unknown key, 402 `E_NO_CREDITS`, 403 `E_KEY_REVOKED` or `E_KEY_EXPIRED`, 503 if keys can't be checked (the runner refuses rather than runs free).
 
 ## Add pages (the sync)
 

@@ -7,5 +7,5 @@ import { neonSource } from './neon-source.mjs';
 const log = (o) => console.log(JSON.stringify(o));
 const source = neonSource(process.env);
 const store = createStore(source, log);
-const app = createRunner(store, process.env, log, { testKey: source.testKey, recordCheck: source.recordCheck, autoPin: source.autoPin });
+const app = createRunner(store, process.env, log, { testKey: source.testKey, recordCheck: source.recordCheck, autoPin: source.autoPin, buyers: source.buyers });
 export default { fetch: (request) => app.fetch(request) };

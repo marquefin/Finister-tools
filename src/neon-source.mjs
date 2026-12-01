@@ -66,6 +66,12 @@ export function neonSource(env, fetchImpl = fetch) {
     // Keeps the latest scheduled checks (the last 500) so their results can be read from the database.
     recordCheck: (kind, ok, detail) => sql(`with ins as (insert into public.runner_checks (kind, ok, detail) values ($1, $2, $3::jsonb) returning id)
       delete from public.runner_checks where id < (select max(id) - 500 from public.runner_checks)`, [kind, ok, JSON.stringify(detail)]),
+    // Buyer keys (runner_buyer_key): looked up and charged by SHA-256 hash only. See sql/001_buyer_keys.sql.
+    buyers: {
+      status: async (hash) => JSON.parse((await sql(`select public.runner_key_status($1)::text j`, [hash]))[0].j),
+      charge: async (hash, credits) => JSON.parse((await sql(`select public.runner_charge($1, $2)::text j`, [hash, credits]))[0].j),
+      refund: async (hash, c) => (await sql(`select public.runner_refund($1, $2, $3, $4::timestamptz) j`, [hash, c.fromMonthly, c.fromBalance, c.periodStart]))[0].j,
+    },
     // For the keyed end-to-end check only: the first key, used on this runner's own address and never returned.
     testKey: async () => { const k = await one(sql, `select coalesce(json_agg(key order by id), '[]')::text j from public.runner_key`); return k[0] || null; },
   };

@@ -27,6 +27,12 @@ function keyChecker(env) {
   const all = (extra) => fixed.concat((extra || []).filter(h => /^[0-9a-f]{64}$/.test(h)).map(h => Buffer.from(h, 'hex')));
   return {
     configured: (extra) => all(extra).length > 0,
+    // Hex SHA-256 of the key in an "Authorization: Bearer <key>" header, or null. Used to look up buyer keys.
+    hashOf(header) {
+      const m = /^Bearer\s+(.+)$/i.exec(header || '');
+      const k = m && m[1].trim();
+      return k && k.length <= 200 ? sha256(k).toString('hex') : null;
+    },
     // Returns a short, non-secret label for the key (first 8 hex of its hash), or null.
     check(header, extra) {
       const m = /^Bearer\s+(.+)$/i.exec(header || '');
@@ -79,14 +85,33 @@ function search(tools, q, set, limit) {
 function err(code, message, extra) { return Object.assign({ ok: false, errors: [{ code, message }] }, extra || {}); }
 
 // store: see store.mjs. testKey(): reads a runner key for the keyed end-to-end check (optional).
+// buyers (optional): { status(hash), charge(hash, credits), refund(hash, charge) } for per-buyer keys. Owner keys
+// (RUNNER_KEY, RUNNER_KEY_SHA256, runner_key) stay unmetered; every buyer run is charged before it runs.
+export const RUN_CREDITS = 1; // credits one tool run costs a buyer
 export function createRunner(store, env = {}, log = (o) => console.log(JSON.stringify(o)), opts = {}) {
   const keys = keyChecker(env);
   const limit = rateLimiter();
+  const buyers = opts.buyers || null;
+  // Buyer key lookups are cached for 10 s (hits and misses) so listing and searching don't query the database on
+  // every call. Runs are always charged in the database, so a revoked key is refused on its next run at once.
+  const buyerCache = new Map();
+  async function buyerStatus(hash) {
+    const hit = buyerCache.get(hash);
+    if (hit && Date.now() - hit.at < 10000) return hit.v;
+    const v = await buyers.status(hash);
+    if (buyerCache.size > 5000) buyerCache.clear();
+    buyerCache.set(hash, { at: Date.now(), v });
+    return v;
+  }
+  const keyRefused = (code) => code === 'E_KEY_REVOKED' ? [403, err('E_KEY_REVOKED', 'This key has been turned off.')]
+    : code === 'E_KEY_EXPIRED' ? [403, err('E_KEY_EXPIRED', 'This key has expired.')]
+    : [401, err('E_UNAUTHORIZED', 'Send your runner key as "Authorization: Bearer <key>".')];
   let tools = new Map();
   const current = async () => { const s = await store.ready(); tools = s.tools; return s; };
 
   // Runs one tool. Never logs the input or the answer, only sizes, time and the error code.
-  async function runTool(id, input, keyLabel, via) {
+  async function runTool(id, input, who, via) {
+    const keyLabel = who.label;
     const started = Date.now();
     const t = tools.get(id);
     const finish = (status, body) => {
@@ -102,24 +127,52 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
     if (input === null || typeof input !== 'object' || Array.isArray(input)) return finish(400, err('E_INPUT', 'Input must be a JSON object.'));
     const v = store.validators(t);
     if (!v.input(input)) return finish(400, err('E_SCHEMA', 'Input does not match the tool\'s input schema.', { details: v.input.errors.slice(0, 10).map(e => ({ path: e.instancePath || '/', message: e.message })) }));
+    // A buyer key pays for the run before it starts; a run the runner itself fails is given back.
+    let charge = null;
+    if (who.buyer) {
+      try { charge = await buyers.charge(who.buyer, RUN_CREDITS); }
+      catch (e) { log({ at: new Date().toISOString(), event: 'charge', key: keyLabel, error: String(e && e.message).slice(0, 200) }); return finish(503, err('E_KEYS_UNAVAILABLE', 'Your key could not be checked just now. Try again shortly.')); }
+      if (!charge || !charge.ok) {
+        buyerCache.delete(who.buyer);
+        if (charge && charge.code === 'E_NO_CREDITS') return finish(402, err('E_NO_CREDITS', 'This key has no credits left.', { usage: { monthlyLeft: charge.monthlyLeft, balance: charge.balance, renews: charge.renews } }));
+        const [status, body] = keyRefused(charge && charge.code);
+        return finish(status, body);
+      }
+    }
+    const giveBack = async () => {
+      if (!charge) return;
+      try { await buyers.refund(who.buyer, charge); }
+      catch (e) { log({ at: new Date().toISOString(), event: 'refund', key: keyLabel, error: String(e && e.message).slice(0, 200) }); }
+    };
+    const usage = charge ? { usage: { monthlyLeft: charge.monthlyLeft, balance: charge.balance } } : {};
     const r = await store.exec(t, input, LIMITS.runMs);
-    if (r.error === 'E_TIMEOUT') return finish(504, err('E_TIMEOUT', 'The tool took longer than ' + LIMITS.runMs + ' ms.'));
-    if (r.error) return finish(500, err('E_RUNTIME', 'The tool failed unexpectedly.'));
+    if (r.error === 'E_TIMEOUT') { await giveBack(); return finish(504, err('E_TIMEOUT', 'The tool took longer than ' + LIMITS.runMs + ' ms.')); }
+    if (r.error) { await giveBack(); return finish(500, err('E_RUNTIME', 'The tool failed unexpectedly.')); }
     const result = r.result;
-    if (Buffer.byteLength(JSON.stringify(result)) > LIMITS.answerBytes) return finish(413, err('E_ANSWER_TOO_LARGE', 'The answer is over 1 MB.'));
-    if (result && result.ok === false) return finish(422, { ok: false, tool: id, version: t.meta.version, errors: result.errors, credit: t.meta.credit });
-    if (!v.output(result)) return finish(500, err('E_OUTPUT_SCHEMA', 'The tool\'s answer did not match its output schema.'));
+    if (Buffer.byteLength(JSON.stringify(result)) > LIMITS.answerBytes) { await giveBack(); return finish(413, err('E_ANSWER_TOO_LARGE', 'The answer is over 1 MB.')); }
+    if (result && result.ok === false) return finish(422, { ok: false, tool: id, version: t.meta.version, errors: result.errors, credit: t.meta.credit, ...usage });
+    if (!v.output(result)) { await giveBack(); return finish(500, err('E_OUTPUT_SCHEMA', 'The tool\'s answer did not match its output schema.')); }
     const ms = Date.now() - started;
-    return finish(200, { ok: true, tool: id, version: t.meta.version, result, ms, credit: t.meta.credit });
+    return finish(200, { ok: true, tool: id, version: t.meta.version, result, ms, credit: t.meta.credit, ...usage });
   }
 
   async function guard(c) {
     let s;
     try { s = await current(); } catch (e) { log({ at: new Date().toISOString(), event: 'load', error: String(e && e.message).slice(0, 200) }); return { res: c.json(err('E_STARTING', 'The runner could not load its tools. Try again shortly.'), 503) }; }
-    if (!keys.configured(s.keys)) return { res: c.json(err('E_NO_KEY_SET', 'No runner key is set on this deployment.'), 503) };
-    const label = keys.check(c.req.header('authorization'), s.keys);
-    if (!label) return { res: c.json(err('E_UNAUTHORIZED', 'Send your runner key as "Authorization: Bearer <key>".'), 401) };
-    return { label };
+    if (!keys.configured(s.keys) && !buyers) return { res: c.json(err('E_NO_KEY_SET', 'No runner key is set on this deployment.'), 503) };
+    const header = c.req.header('authorization');
+    const label = keys.check(header, s.keys);
+    if (label) return { label };
+    const hash = buyers ? keys.hashOf(header) : null;
+    if (hash) {
+      let st;
+      try { st = await buyerStatus(hash); }
+      catch (e) { log({ at: new Date().toISOString(), event: 'key-lookup', error: String(e && e.message).slice(0, 200) }); return { res: c.json(err('E_KEYS_UNAVAILABLE', 'Your key could not be checked just now. Try again shortly.'), 503) }; }
+      if (st && st.ok) return { label: hash.slice(0, 8), buyer: hash };
+      const [status, body] = keyRefused(st && st.code);
+      return { res: c.json(body, status) };
+    }
+    return { res: c.json(err('E_UNAUTHORIZED', 'Send your runner key as "Authorization: Bearer <key>".'), 401) };
   }
 
   async function readJson(c, maxBytes) {
@@ -134,7 +187,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
   app.onError((e, c) => { log({ at: new Date().toISOString(), via: 'http', status: 500, error: 'E_SERVER' }); return c.json(err('E_SERVER', 'Something went wrong in the runner.'), 500); });
   app.notFound((c) => c.json(err('E_NOT_FOUND', 'No such route.'), 404));
 
-  app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/selftest', 'GET /v1/selftest/keyed', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp'] }));
+  app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/selftest', 'GET /v1/selftest/keyed', 'GET /v1/usage', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp'] }));
   app.get('/v1/health', async (c) => {
     try { const s = await current(); return c.json({ ok: true, tools: s.tools.size, runnable: [...s.tools.values()].filter(t => t.runnable).length, passed: s.tests.passed, keySet: keys.configured(s.keys), build: env.RUNNER_BUILD || null }); }
     catch { return c.json({ ok: false, tools: 0, build: env.RUNNER_BUILD || null }, 503); }
@@ -216,6 +269,15 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
 
   app.get('/robots.txt', (c) => c.text('User-agent: *\nAllow: /\n'));
 
+  // The calling key's plan and credits. Owner keys are unmetered.
+  app.get('/v1/usage', async (c) => {
+    const g = await guard(c); if (g.res) return g.res;
+    if (!g.buyer) return c.json({ ok: true, key: { label: g.label, plan: 'owner', unmetered: true } });
+    buyerCache.delete(g.buyer);
+    try { const st = await buyerStatus(g.buyer); return c.json({ ok: true, key: st.key }); }
+    catch { return c.json(err('E_KEYS_UNAVAILABLE', 'Your key could not be checked just now. Try again shortly.'), 503); }
+  });
+
   app.get('/v1/tools', async (c) => {
     const g = await guard(c); if (g.res) return g.res;
     const list = search(tools, c.req.query('q'), c.req.query('set'));
@@ -231,7 +293,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
     const id = c.req.param('id');
     const body = await readJson(c, takesFiles(tools.get(id)) ? LIMITS.fileRequestBytes : LIMITS.requestBytes);
     if (body.error) return c.json(body.error[1], body.error[0]);
-    const r = await runTool(id, body.value, g.label, 'http');
+    const r = await runTool(id, body.value, g, 'http');
     return c.json(r.body, r.status);
   });
 
@@ -252,7 +314,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       annotations: { readOnlyHint: true, openWorldHint: false } },
   ];
   const toolResult = (o, isError) => ({ content: [{ type: 'text', text: JSON.stringify(o) }], structuredContent: o, ...(isError ? { isError: true } : {}) });
-  async function mcpCall(msg, label) {
+  async function mcpCall(msg, who) {
     const { method, params = {} } = msg;
     if (method === 'initialize') {
       const v = MCP_VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : MCP_VERSIONS[1];
@@ -268,7 +330,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       if (params.name === 'run_tool') {
         if (typeof a.id !== 'string') return toolResult(err('E_INPUT', 'Pass the tool id as "id".'), true);
         if (Buffer.byteLength(JSON.stringify(a.input ?? {})) > (takesFiles(tools.get(a.id)) ? LIMITS.fileRequestBytes : LIMITS.requestBytes)) return toolResult(err('E_TOO_LARGE', 'Input is too large.'), true);
-        const r = await runTool(a.id, a.input, label, 'mcp');
+        const r = await runTool(a.id, a.input, who, 'mcp');
         return toolResult(r.body, !r.body.ok);
       }
       throw Object.assign(new Error('Unknown tool: ' + params.name), { rpc: -32602 });
@@ -284,7 +346,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
     for (const m of msgs) {
       if (!m || m.jsonrpc !== '2.0' || typeof m.method !== 'string') { if (m && m.id !== undefined && m.method === undefined) continue; replies.push({ jsonrpc: '2.0', id: m && m.id !== undefined ? m.id : null, error: { code: -32600, message: 'Invalid request' } }); continue; }
       if (m.id === undefined) continue; // notification
-      try { replies.push({ jsonrpc: '2.0', id: m.id, result: await mcpCall(m, g.label) }); }
+      try { replies.push({ jsonrpc: '2.0', id: m.id, result: await mcpCall(m, g) }); }
       catch (e) { replies.push({ jsonrpc: '2.0', id: m.id, error: { code: e.rpc || -32603, message: e.rpc ? e.message : 'Internal error' } }); }
     }
     if (!replies.length) return c.body(null, 202);
