@@ -1,0 +1,69 @@
+// Brings link-ready pages into the runner.
+//   node scripts/sync.mjs [--push] <page.html | folder> ...
+// For each page: packs its scripts and manifest into pages/<page id>.json, runs every example in the page's own
+// manifest through that code, and keeps the page only if all of them pass. With --push it commits and pushes
+// the packed pages, then writes dist/sync.sql: one upsert into runner_pages pinning each page to that commit
+// and the file's SHA-256. Run that SQL on the runner's branch; the runner picks it up within a minute, tests
+// every tool against the examples in finister_tools and records the result in runner_status.
+// Finister Global Trust, founder Marque Treyvaughn Finister.
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { packPage, loadPage } = require('../src/page-host.cjs');
+const { DOMParser } = require('@xmldom/xmldom');
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const args = process.argv.slice(2);
+const push = args.includes('--push');
+const inputs = args.filter(a => a !== '--push');
+if (!inputs.length) { console.error('usage: node scripts/sync.mjs [--push] <page.html | folder> ...'); process.exit(2); }
+const files = inputs.flatMap(a => fs.statSync(a).isDirectory() ? fs.readdirSync(a).filter(f => f.endsWith('.html')).sort().map(f => path.join(a, f)) : [a]);
+const canon = (x) => JSON.stringify(JSON.parse(JSON.stringify(x === undefined ? null : x)));
+const pageId = (url) => { const m = /^https:\/\/claude\.ai\/artifact\/([A-Za-z0-9_-]{6,64})$/.exec(url || ''); return m && m[1]; };
+
+const kept = [];
+for (const f of files) {
+  const html = fs.readFileSync(f, 'utf8');
+  if (!html.includes('id="finister-tools-manifest"')) { console.log('skip (not link-ready):', path.basename(f)); continue; }
+  let packed;
+  try { packed = packPage(html, null); } catch (e) { console.log('skip:', path.basename(f), e.message); continue; }
+  const id = pageId(packed.manifest.page);
+  if (!id) { console.log('skip (manifest has no claude.ai/artifact page address):', path.basename(f)); continue; }
+  packed.slug = id;
+  const { tools, errors } = loadPage(packed.scripts, { name: id, globals: { DOMParser } });
+  const fails = [];
+  for (const t of packed.manifest.tools) {
+    try {
+      let r = tools[t.id] ? tools[t.id].run(structuredClone(t.example.input)) : undefined;
+      if (r && r.then) r = await r;
+      if (!tools[t.id]) fails.push(t.id + ': no code');
+      else if (canon(r) !== canon(t.example.output)) fails.push(t.id + ': answer differs from the example');
+    } catch (e) { fails.push(t.id + ': ' + e.message); }
+  }
+  const label = `${packed.manifest.set} ${packed.manifest.setName} (${id})`;
+  if (fails.length) { console.log('NOT ADDED', label, '\n  ' + fails.join('\n  '), errors.length ? '\n  script errors: ' + JSON.stringify(errors) : ''); continue; }
+  const rel = `pages/${id}.json`;
+  const text = JSON.stringify(packed);
+  fs.mkdirSync(path.join(root, 'pages'), { recursive: true });
+  fs.writeFileSync(path.join(root, rel), text);
+  kept.push({ page_url: packed.manifest.page, path: rel, sha256: createHash('sha256').update(text).digest('hex'), tools: packed.manifest.tools.length });
+  console.log('ok', label, packed.manifest.tools.length, 'tools');
+}
+console.log(`${kept.length} of ${files.length} pages packed, ${kept.reduce((a, k) => a + k.tools, 0)} tools`);
+if (!push || !kept.length) process.exit(0);
+
+const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
+git('add', ...kept.map(k => k.path));
+if (git('diff', '--cached', '--name-only')) {
+  git('commit', '-q', '-m', `Pages for the runner: ${kept.length} page(s), ${kept.reduce((a, k) => a + k.tools, 0)} tools\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`);
+}
+git('push', '-q', 'origin', 'HEAD:main');
+const commit = git('rev-parse', 'HEAD');
+const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+const sql = `insert into public.runner_pages (page_url, path, sha256, commit) values\n${kept.map(k => `(${q(k.page_url)}, ${q(k.path)}, ${q(k.sha256)}, ${q(commit)})`).join(',\n')}\non conflict (page_url) do update set path = excluded.path, sha256 = excluded.sha256, commit = excluded.commit, pinned_at = now()\nwhere (runner_pages.sha256, runner_pages.path) is distinct from (excluded.sha256, excluded.path);\n`;
+fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
+fs.writeFileSync(path.join(root, 'dist/sync.sql'), sql);
+console.log('pushed', commit, '\nrun dist/sync.sql on the runner branch');

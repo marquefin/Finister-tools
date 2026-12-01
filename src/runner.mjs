@@ -11,24 +11,27 @@ export const LIMITS = {
   perMinute: 60,             // runs per key per minute (per running copy)
   perDay: 5000,              // runs per key per day (per running copy)
 };
-const FILE_TOOLS = new Set(['fgt.set46.dicom-part10', 'fgt.set45.kerberos-keytab']);
+// Tools whose input carries file bytes (base64) get the larger request size.
+const takesFiles = (t) => !!t && JSON.stringify(t.meta.inputSchema || {}).includes('base64');
 
 const sha256 = (s) => createHash('sha256').update(String(s)).digest();
 
 // Keys: RUNNER_KEY holds one or more keys (comma separated); RUNNER_KEY_SHA256 holds hex SHA-256
 // hashes of keys. Either may be empty. With neither set, nothing but /v1/health answers.
+// The database adds key hashes too (runner_key), so a new key needs no redeploy.
 function keyChecker(env) {
-  const hashes = [];
-  for (const k of String(env.RUNNER_KEY || '').split(',').map(s => s.trim()).filter(Boolean)) hashes.push(sha256(k));
-  for (const h of String(env.RUNNER_KEY_SHA256 || '').split(',').map(s => s.trim().toLowerCase()).filter(s => /^[0-9a-f]{64}$/.test(s))) hashes.push(Buffer.from(h, 'hex'));
+  const fixed = [];
+  for (const k of String(env.RUNNER_KEY || '').split(',').map(s => s.trim()).filter(Boolean)) fixed.push(sha256(k));
+  for (const h of String(env.RUNNER_KEY_SHA256 || '').split(',').map(s => s.trim().toLowerCase()).filter(s => /^[0-9a-f]{64}$/.test(s))) fixed.push(Buffer.from(h, 'hex'));
+  const all = (extra) => fixed.concat((extra || []).filter(h => /^[0-9a-f]{64}$/.test(h)).map(h => Buffer.from(h, 'hex')));
   return {
-    configured: hashes.length > 0,
+    configured: (extra) => all(extra).length > 0,
     // Returns a short, non-secret label for the key (first 8 hex of its hash), or null.
-    check(header) {
+    check(header, extra) {
       const m = /^Bearer\s+(.+)$/i.exec(header || '');
       if (!m) return null;
       const got = sha256(m[1].trim());
-      for (const h of hashes) if (timingSafeEqual(got, h)) return got.toString('hex').slice(0, 8);
+      for (const h of all(extra)) if (timingSafeEqual(got, h)) return got.toString('hex').slice(0, 8);
       return null;
     },
   };
@@ -50,12 +53,13 @@ function rateLimiter() {
   };
 }
 
+const testOf = (t) => (t.test ? t.test.status : 'untested');
 function summary(t) {
-  return { id: t.meta.id, name: t.meta.name, version: t.meta.version, set: t.meta.set, setName: t.meta.setName, description: t.meta.description, async: !!t.meta.async };
+  return { id: t.meta.id, name: t.meta.name, version: t.meta.version, set: t.meta.set, setName: t.meta.setName, description: t.meta.description, async: !!t.meta.async, runnable: t.runnable, tested: testOf(t), ...(t.meta.runsAs ? { copyOf: t.meta.runsAs } : {}) };
 }
 function detail(t) {
   const m = t.meta;
-  return { id: m.id, name: m.name, version: m.version, set: m.set, setName: m.setName, description: m.description, specs: m.specs, async: !!m.async, inputSchema: m.inputSchema, outputSchema: m.outputSchema, example: m.example, page: t.page, credit: m.credit };
+  return { id: m.id, name: m.name, version: m.version, set: m.set, setName: m.setName, description: m.description, specs: m.specs, async: !!m.async, runnable: t.runnable, tested: testOf(t), ...(m.runsAs ? { copyOf: m.runsAs } : {}), inputSchema: m.inputSchema, outputSchema: m.outputSchema, example: m.example, page: m.page, credit: m.credit };
 }
 function search(tools, q, set, limit) {
   const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -73,15 +77,12 @@ function search(tools, q, set, limit) {
 
 function err(code, message, extra) { return Object.assign({ ok: false, errors: [{ code, message }] }, extra || {}); }
 
-export function createRunner(tools, validatorFns, env = {}, log = (o) => console.log(JSON.stringify(o))) {
+// store: see store.mjs. testKey(): reads a runner key for the keyed end-to-end check (optional).
+export function createRunner(store, env = {}, log = (o) => console.log(JSON.stringify(o)), opts = {}) {
   const keys = keyChecker(env);
   const limit = rateLimiter();
-  const validators = new Map();
-  for (const id of tools.keys()) {
-    const input = validatorFns['in:' + id], output = validatorFns['out:' + id];
-    if (typeof input !== 'function' || typeof output !== 'function') throw new Error(id + ': no schema validator was built');
-    validators.set(id, { input, output });
-  }
+  let tools = new Map();
+  const current = async () => { const s = await store.ready(); tools = s.tools; return s; };
 
   // Runs one tool. Never logs the input or the answer, only sizes, time and the error code.
   async function runTool(id, input, keyLabel, via) {
@@ -94,21 +95,16 @@ export function createRunner(tools, validatorFns, env = {}, log = (o) => console
       return { status, body, ms };
     };
     if (!t) return finish(404, err('E_NOT_FOUND', 'No tool with that id.'));
+    if (!t.runnable) return finish(409, err('E_NOT_RUNNABLE', 'This tool is listed but its code is not in the runner yet.'));
     const rate = limit(keyLabel);
     if (rate) return finish(429, err(rate, rate === 'E_RATE_MINUTE' ? `More than ${LIMITS.perMinute} runs this minute.` : `More than ${LIMITS.perDay} runs today.`));
     if (input === null || typeof input !== 'object' || Array.isArray(input)) return finish(400, err('E_INPUT', 'Input must be a JSON object.'));
-    const v = validators.get(id);
+    const v = store.validators(t);
     if (!v.input(input)) return finish(400, err('E_SCHEMA', 'Input does not match the tool\'s input schema.', { details: v.input.errors.slice(0, 10).map(e => ({ path: e.instancePath || '/', message: e.message })) }));
-    let result;
-    try {
-      let timer;
-      const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(Object.assign(new Error('The tool took longer than ' + LIMITS.runMs + ' ms.'), { code: 'E_TIMEOUT' })), LIMITS.runMs); });
-      try { result = await Promise.race([Promise.resolve().then(() => t.run(input)), timeout]); } finally { clearTimeout(timer); }
-    } catch (e) {
-      if (e && e.code === 'E_TIMEOUT') return finish(504, err('E_TIMEOUT', e.message));
-      return finish(500, err('E_RUNTIME', 'The tool failed unexpectedly.'));
-    }
-    result = JSON.parse(JSON.stringify(result));
+    const r = await store.exec(t, input, LIMITS.runMs);
+    if (r.error === 'E_TIMEOUT') return finish(504, err('E_TIMEOUT', 'The tool took longer than ' + LIMITS.runMs + ' ms.'));
+    if (r.error) return finish(500, err('E_RUNTIME', 'The tool failed unexpectedly.'));
+    const result = r.result;
     if (Buffer.byteLength(JSON.stringify(result)) > LIMITS.answerBytes) return finish(413, err('E_ANSWER_TOO_LARGE', 'The answer is over 1 MB.'));
     if (result && result.ok === false) return finish(422, { ok: false, tool: id, version: t.meta.version, errors: result.errors, credit: t.meta.credit });
     if (!v.output(result)) return finish(500, err('E_OUTPUT_SCHEMA', 'The tool\'s answer did not match its output schema.'));
@@ -116,9 +112,11 @@ export function createRunner(tools, validatorFns, env = {}, log = (o) => console
     return finish(200, { ok: true, tool: id, version: t.meta.version, result, ms, credit: t.meta.credit });
   }
 
-  function guard(c) {
-    if (!keys.configured) return { res: c.json(err('E_NO_KEY_SET', 'No runner key is set on this deployment.'), 503) };
-    const label = keys.check(c.req.header('authorization'));
+  async function guard(c) {
+    let s;
+    try { s = await current(); } catch (e) { log({ at: new Date().toISOString(), event: 'load', error: String(e && e.message).slice(0, 200) }); return { res: c.json(err('E_STARTING', 'The runner could not load its tools. Try again shortly.'), 503) }; }
+    if (!keys.configured(s.keys)) return { res: c.json(err('E_NO_KEY_SET', 'No runner key is set on this deployment.'), 503) };
+    const label = keys.check(c.req.header('authorization'), s.keys);
     if (!label) return { res: c.json(err('E_UNAUTHORIZED', 'Send your runner key as "Authorization: Bearer <key>".'), 401) };
     return { label };
   }
@@ -135,41 +133,81 @@ export function createRunner(tools, validatorFns, env = {}, log = (o) => console
   app.onError((e, c) => { log({ at: new Date().toISOString(), via: 'http', status: 500, error: 'E_SERVER' }); return c.json(err('E_SERVER', 'Something went wrong in the runner.'), 500); });
   app.notFound((c) => c.json(err('E_NOT_FOUND', 'No such route.'), 404));
 
-  app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp'] }));
-  app.get('/v1/health', (c) => c.json({ ok: true, tools: tools.size, keySet: keys.configured, build: env.RUNNER_BUILD || null }));
-
-  // Self-test: runs every catalog example once per running copy and reports counts and any failing ids.
-  // Open without a key; it shows no inputs or answers.
-  let selftest = null;
-  app.get('/v1/selftest', async (c) => {
-    if (!selftest) selftest = (async () => {
-      const failing = []; let passed = 0;
-      for (const [id, t] of tools) {
-        try {
-          const r = await t.run(structuredClone(t.meta.example.input));
-          const v = validators.get(id);
-          if (JSON.stringify(JSON.parse(JSON.stringify(r))) === JSON.stringify(t.meta.example.output) && v.input(t.meta.example.input) && v.output(r)) passed++; else failing.push(id);
-        } catch { failing.push(id); }
-      }
-      return { ok: failing.length === 0, tools: tools.size, passed, failed: failing.length, failing, node: process.version };
-    })();
-    return c.json(await selftest);
+  app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/selftest', 'GET /v1/selftest/keyed', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp'] }));
+  app.get('/v1/health', async (c) => {
+    try { const s = await current(); return c.json({ ok: true, tools: s.tools.size, runnable: [...s.tools.values()].filter(t => t.runnable).length, passed: s.tests.passed, keySet: keys.configured(s.keys), build: env.RUNNER_BUILD || null }); }
+    catch { return c.json({ ok: false, tools: 0, build: env.RUNNER_BUILD || null }, 503); }
   });
 
-  app.get('/v1/tools', (c) => {
-    const g = guard(c); if (g.res) return g.res;
+  // Self-test: every tool's example is run when the tools load and again whenever the table or the page pins
+  // change. Open without a key; it shows counts and failing ids, never inputs or answers.
+  app.get('/v1/selftest', async (c) => {
+    const s = await current();
+    const ids = [...s.tools.values()];
+    return c.json({ ok: s.tests.failed === 0, tools: s.tools.size, runnable: ids.filter(t => t.runnable).length, copies: ids.filter(t => t.meta.runsAs).length,
+      passed: s.tests.passed, failed: s.tests.failed, untested: s.tests.untested, failing: s.tests.failing,
+      notRunnable: ids.filter(t => !t.runnable).map(t => t.meta.id), pages: s.pages, testedAt: s.testedAt, node: process.version });
+  });
+
+  // Keyed end-to-end check: calls this runner's own public address the way an AI client would, with a key the
+  // runner reads from its database. The key is never shown; the answer is only each step's status.
+  let keyed = null, keyedAt = 0;
+  app.get('/v1/selftest/keyed', async (c) => {
+    if (!opts.testKey) return c.json(err('E_UNAVAILABLE', 'No key source for this check.'), 503);
+    if (keyed && Date.now() - keyedAt < 60000) return c.json(await keyed);
+    keyedAt = Date.now();
+    keyed = (async () => {
+      const s = await current();
+      const origin = new URL(c.req.url).origin;
+      const key = await opts.testKey();
+      if (!key) return { ok: false, error: 'E_NO_KEY' };
+      const pick = [...s.tools.values()].find(t => t.runnable && t.test && t.test.status === 'passed');
+      const steps = [];
+      const call = async (name, path, body, auth = true) => {
+        const t0 = Date.now();
+        try {
+          const r = await fetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, auth ? { Authorization: 'Bearer ' + key } : {}), body: body === undefined ? undefined : JSON.stringify(body) });
+          const j = await r.json().catch(() => null);
+          steps.push({ step: name, status: r.status, ms: Date.now() - t0 });
+          return j;
+        } catch (e) { steps.push({ step: name, status: 0, error: 'E_FETCH' }); return null; }
+      };
+      const noKey = await call('no key is refused', '/v1/tools', undefined, false);
+      const init = await call('mcp initialize', '/mcp', { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'finister-selftest', version: '1' } } });
+      const list = await call('mcp tools/list', '/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+      const found = await call('mcp search_tools', '/mcp', { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'search_tools', arguments: { query: pick.meta.name.split(/\s+/)[0], limit: 50 } } });
+      const desc = await call('mcp describe_tool', '/mcp', { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'describe_tool', arguments: { id: pick.meta.id } } });
+      const ran = await call('mcp run_tool', '/mcp', { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'run_tool', arguments: { id: pick.meta.id, input: pick.meta.example.input } } });
+      const http = await call('http run', '/v1/tools/' + encodeURIComponent(pick.meta.id) + '/run', pick.meta.example.input);
+      const same = (x) => !!x && JSON.stringify(x.result) === JSON.stringify(JSON.parse(JSON.stringify(pick.meta.example.output)));
+      const checks = {
+        noKeyRefused: steps[0].status === 401 && !!noKey && noKey.ok === false,
+        initialized: !!init && !!init.result && !!init.result.serverInfo,
+        listsThreeTools: !!list && !!list.result && list.result.tools.map(t => t.name).join(',') === 'search_tools,describe_tool,run_tool',
+        searchFindsTool: !!found && !!found.result && found.result.structuredContent.tools.some(t => t.id === pick.meta.id),
+        describeHasSchema: !!desc && !!desc.result && !!desc.result.structuredContent.tool.inputSchema,
+        mcpRunMatchesExample: !!ran && !!ran.result && same(ran.result.structuredContent),
+        httpRunMatchesExample: same(http),
+      };
+      return { ok: Object.values(checks).every(Boolean), tool: pick.meta.id, checks, steps, at: new Date().toISOString() };
+    })().catch(() => ({ ok: false, error: 'E_SELFTEST' }));
+    return c.json(await keyed);
+  });
+
+  app.get('/v1/tools', async (c) => {
+    const g = await guard(c); if (g.res) return g.res;
     const list = search(tools, c.req.query('q'), c.req.query('set'));
     return c.json({ ok: true, count: list.length, tools: list });
   });
-  app.get('/v1/tools/:id', (c) => {
-    const g = guard(c); if (g.res) return g.res;
+  app.get('/v1/tools/:id', async (c) => {
+    const g = await guard(c); if (g.res) return g.res;
     const t = tools.get(c.req.param('id'));
     return t ? c.json({ ok: true, tool: detail(t) }) : c.json(err('E_NOT_FOUND', 'No tool with that id.'), 404);
   });
   app.post('/v1/tools/:id/run', async (c) => {
-    const g = guard(c); if (g.res) return g.res;
+    const g = await guard(c); if (g.res) return g.res;
     const id = c.req.param('id');
-    const body = await readJson(c, FILE_TOOLS.has(id) ? LIMITS.fileRequestBytes : LIMITS.requestBytes);
+    const body = await readJson(c, takesFiles(tools.get(id)) ? LIMITS.fileRequestBytes : LIMITS.requestBytes);
     if (body.error) return c.json(body.error[1], body.error[0]);
     const r = await runTool(id, body.value, g.label, 'http');
     return c.json(r.body, r.status);
@@ -196,7 +234,7 @@ export function createRunner(tools, validatorFns, env = {}, log = (o) => console
     const { method, params = {} } = msg;
     if (method === 'initialize') {
       const v = MCP_VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : MCP_VERSIONS[1];
-      return { protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'finister-tools', title: 'Finister tools', version: '0.1.0' },
+      return { protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'finister-tools', title: 'Finister tools', version: '0.2.0' },
         instructions: 'Use search_tools to find a tool, describe_tool to see its input, then run_tool. Tools are by Finister Global Trust.' };
     }
     if (method === 'ping') return {};
@@ -207,7 +245,7 @@ export function createRunner(tools, validatorFns, env = {}, log = (o) => console
       if (params.name === 'describe_tool') { const t = tools.get(a.id); return t ? toolResult({ tool: detail(t) }) : toolResult(err('E_NOT_FOUND', 'No tool with that id.'), true); }
       if (params.name === 'run_tool') {
         if (typeof a.id !== 'string') return toolResult(err('E_INPUT', 'Pass the tool id as "id".'), true);
-        if (Buffer.byteLength(JSON.stringify(a.input ?? {})) > (FILE_TOOLS.has(a.id) ? LIMITS.fileRequestBytes : LIMITS.requestBytes)) return toolResult(err('E_TOO_LARGE', 'Input is too large.'), true);
+        if (Buffer.byteLength(JSON.stringify(a.input ?? {})) > (takesFiles(tools.get(a.id)) ? LIMITS.fileRequestBytes : LIMITS.requestBytes)) return toolResult(err('E_TOO_LARGE', 'Input is too large.'), true);
         const r = await runTool(a.id, a.input, label, 'mcp');
         return toolResult(r.body, !r.body.ok);
       }
@@ -216,7 +254,7 @@ export function createRunner(tools, validatorFns, env = {}, log = (o) => console
     throw Object.assign(new Error('Method not found: ' + method), { rpc: -32601 });
   }
   app.post('/mcp', async (c) => {
-    const g = guard(c); if (g.res) return g.res;
+    const g = await guard(c); if (g.res) return g.res;
     const body = await readJson(c, LIMITS.fileRequestBytes);
     if (body.error) return c.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: body.error[1].errors[0].message } }, body.error[0]);
     const batch = Array.isArray(body.value), msgs = batch ? body.value : [body.value];

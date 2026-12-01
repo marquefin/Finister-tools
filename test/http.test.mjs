@@ -1,20 +1,22 @@
 // Calls the runner the way a client would (in process): auth, list, describe, every example, MCP.
 import assert from 'node:assert';
 import { randomBytes, createHash } from 'node:crypto';
-import registry from '../src/registry.cjs';
-import { createRunner } from '../src/runner.mjs';
-import validators from '../src/validators.generated.cjs';
+import { createRunner, LIMITS } from '../src/runner.mjs';
+LIMITS.perMinute = 10000; // the suite runs every tool in under a minute
+import { createStore } from '../src/store.mjs';
+import { localSource } from './local-source.mjs';
 
 const base = process.env.RUNNER_URL; // when set, test the live deployment instead
 const key = process.env.TEST_KEY || randomBytes(24).toString('base64url');
 const logs = [];
-const app = base ? null : createRunner(registry.loadAll(), validators, { RUNNER_KEY_SHA256: createHash('sha256').update(key).digest('hex') }, (o) => logs.push(o));
+const store = createStore(localSource());
+const app = base ? null : createRunner(store, { RUNNER_KEY_SHA256: createHash('sha256').update(key).digest('hex') }, (o) => logs.push(o));
 const call = (path, init = {}) => base ? fetch(base.replace(/\/$/, '') + path, init) : app.fetch(new Request('http://local' + path, init));
 const auth = { authorization: 'Bearer ' + key };
 let pass = 0, fail = 0;
 async function t(name, fn) { try { await fn(); pass++; } catch (e) { fail++; console.log('FAIL', name, String(e.message).slice(0, 300)); } }
 
-const tools = registry.loadAll();
+const tools = (await store.ready()).tools;
 await t('health', async () => { const r = await call('/v1/health'); assert.equal(r.status, 200); const j = await r.json(); assert.equal(j.tools, tools.size); });
 await t('list needs key', async () => { assert.equal((await call('/v1/tools')).status, 401); });
 await t('wrong key refused', async () => { assert.equal((await call('/v1/tools', { headers: { authorization: 'Bearer nope' } })).status, 401); });

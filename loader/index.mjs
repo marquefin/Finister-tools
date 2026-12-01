@@ -1,8 +1,8 @@
 // Neon Functions entry for the Finister tool runner.
-// The runner itself is too large to upload from where it is built, so it is stored, brotli-compressed
-// and base64 encoded, in this branch's Postgres table runner_bundle. On a cold start this loader reads
-// the parts for the build pinned in RUNNER_BUNDLE_SHA256, checks the SHA-256 of the result, and only
-// then imports it. A changed or partial bundle fails the check and is never run.
+// On a cold start this loader fetches the runner (release/runner.mjs) from the repository at the commit in
+// RUNNER_BUNDLE_COMMIT, or, for older builds, reads it from this branch's runner_bundle table. Either way it
+// checks the SHA-256 against RUNNER_BUNDLE_SHA256 and only then imports it. A changed or partial bundle
+// fails the check and is never run.
 // Finister Global Trust, founder Marque Treyvaughn Finister.
 import { createHash } from 'node:crypto';
 import { brotliDecompressSync } from 'node:zlib';
@@ -23,10 +23,19 @@ async function sql(query, params) {
 async function load() {
   const want = String(process.env.RUNNER_BUNDLE_SHA256 || '').trim().toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(want)) throw new Error('RUNNER_BUNDLE_SHA256 is not set');
-  const rows = await sql('select part, data from runner_bundle where sha256 = $1 order by part', [want]);
-  if (!rows.length) throw new Error('no bundle stored for that hash');
-  rows.forEach((r, i) => { if (Number(r.part) !== i) throw new Error('bundle part ' + i + ' is missing'); });
-  const code = brotliDecompressSync(Buffer.from(rows.map(r => r.data).join(''), 'base64'));
+  let code;
+  const commit = String(process.env.RUNNER_BUNDLE_COMMIT || '').trim().toLowerCase();
+  if (/^[0-9a-f]{40}$/.test(commit)) {
+    const repo = process.env.RUNNER_REPO || 'marquefin/Finister-tools';
+    const r = await fetch(`https://raw.githubusercontent.com/${repo}/${commit}/release/runner.mjs`);
+    if (!r.ok) throw new Error('repository answered ' + r.status);
+    code = Buffer.from(await r.arrayBuffer());
+  } else {
+    const rows = await sql('select part, data from runner_bundle where sha256 = $1 order by part', [want]);
+    if (!rows.length) throw new Error('no bundle stored for that hash');
+    rows.forEach((r, i) => { if (Number(r.part) !== i) throw new Error('bundle part ' + i + ' is missing'); });
+    code = brotliDecompressSync(Buffer.from(rows.map(r => r.data).join(''), 'base64'));
+  }
   if (createHash('sha256').update(code).digest('hex') !== want) throw new Error('bundle hash does not match');
   const file = join(tmpdir(), `finister-runner-${want}.mjs`);
   writeFileSync(file, code);

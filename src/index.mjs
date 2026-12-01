@@ -1,7 +1,11 @@
 // Neon Functions entry: default export with fetch(request).
-import registry from './registry.cjs';
+// Finister Global Trust, founder Marque Treyvaughn Finister.
 import { createRunner } from './runner.mjs';
-import validators from './validators.generated.cjs';
+import { createStore } from './store.mjs';
+import { neonSource } from './neon-source.mjs';
 
-const app = createRunner(registry.loadAll(), validators, process.env);
+const log = (o) => console.log(JSON.stringify(o));
+const source = neonSource(process.env);
+const store = createStore(source, log);
+const app = createRunner(store, process.env, log, { testKey: source.testKey });
 export default { fetch: (request) => app.fetch(request) };

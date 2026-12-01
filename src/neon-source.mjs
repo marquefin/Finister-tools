@@ -1,0 +1,44 @@
+// Reads the tool list, the page pins and key hashes from this branch's Postgres (Neon's HTTP SQL), fetches
+// pinned page code from the repository, and writes each tool's runner test result back to finister_tools.
+// The runner reads key hashes only; the keys themselves never leave the database.
+// Finister Global Trust, founder Marque Treyvaughn Finister.
+
+export function neonSql(url) {
+  if (!url) throw new Error('DATABASE_URL is not set');
+  const host = new URL(url).hostname.replace(/^[^.]+\./, 'api.');
+  return async (query, params = []) => {
+    const r = await fetch(`https://${host}/sql`, { method: 'POST', headers: { 'Neon-Connection-String': url, 'Content-Type': 'application/json' }, body: JSON.stringify({ query, params }) });
+    if (!r.ok) throw new Error('database answered ' + r.status);
+    return (await r.json()).rows;
+  };
+}
+
+// Every query returns one JSON text value, so types come back exactly as Postgres made them.
+async function one(sql, query, params) { const rows = await sql(query, params); return JSON.parse(rows[0].j); }
+
+export function neonSource(env, fetchImpl = fetch) {
+  const sql = neonSql(env.DATABASE_URL);
+  const repo = env.RUNNER_REPO || 'marquefin/Finister-tools';
+  return {
+    rows: () => one(sql, `select coalesce(json_agg(t order by t.tool_id), '[]')::text j from (select tool_id, name, version, set_number, set_name, description, specs, input_schema, output_schema, example, credit, page_url, artifact_slug, copy_of, test_status, runner_status, runner_error from public.finister_tools) t`),
+    pages: () => one(sql, `select coalesce(json_agg(p order by p.page_url), '[]')::text j from (select page_url, sha256, commit, path from public.runner_pages) p`),
+    keyHashes: () => one(sql, `select coalesce(json_agg(encode(digest(key, 'sha256'), 'hex')), '[]')::text j from public.runner_key`),
+    async signature() {
+      const s = await one(sql, `select json_build_object(
+          'rows', (select md5(coalesce(string_agg(tool_id || '|' || coalesce(copy_of, '') || '|' || updated_at::text, ',' order by tool_id), '')) from public.finister_tools),
+          'pages', (select md5(coalesce(string_agg(page_url || '|' || sha256 || '|' || commit, ',' order by page_url), '')) from public.runner_pages),
+          'keys', (select coalesce(json_agg(encode(digest(key, 'sha256'), 'hex')), '[]') from public.runner_key))::text j`);
+      return { data: s.rows + ':' + s.pages, keys: s.keys };
+    },
+    async code(p) {
+      if (!/^[0-9a-f]{40}$/.test(p.commit) || !/^pages\/[A-Za-z0-9_-]+\.json$/.test(p.path)) throw new Error('bad pin');
+      const r = await fetchImpl(`https://raw.githubusercontent.com/${repo}/${p.commit}/${p.path}`);
+      if (!r.ok) throw new Error('repository answered ' + r.status);
+      return await r.text();
+    },
+    writeStatus: (list) => sql(`update public.finister_tools f set runner_status = v.s, runner_error = v.e, runner_checked_at = now()
+      from json_to_recordset($1::json) as v(id text, s text, e text) where f.tool_id = v.id`, [JSON.stringify(list)]),
+    // For the keyed end-to-end check only: the first key, used on this runner's own address and never returned.
+    testKey: async () => { const k = await one(sql, `select coalesce(json_agg(key order by id), '[]')::text j from public.runner_key`); return k[0] || null; },
+  };
+}
