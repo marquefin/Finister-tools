@@ -235,6 +235,9 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       const http = await call('http run', '/v1/tools/' + encodeURIComponent(pick.meta.id) + '/run', pick.meta.example.input);
       // A made-up buyer key: refused with 401 shows the buyer key lookup reaches the database (a 503 would not).
       const stranger = buyers ? await call('unknown buyer key is refused', '/v1/tools', undefined, true, 'fin_' + randomBytes(32).toString('hex')) : null;
+      // An unsigned PayPal notification: 503 while PayPal isn't set up, 400 once it is. Either way nothing changes.
+      const paypalOn = !!(opts.paypal && opts.paypal.verifier);
+      const unsigned = opts.paypal ? await call('unsigned PayPal notification is refused', '/v1/paypal/webhook', { id: 'WH-SELFTEST', event_type: 'SELFTEST' }, false) : null;
       const same = (x) => !!x && canon(x.result) === canon(pick.meta.example.output);
       const checks = {
         noKeyRefused: steps[0].status === 401 && !!noKey && noKey.ok === false,
@@ -244,9 +247,10 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
         describeHasSchema: !!desc && !!desc.result && !!desc.result.structuredContent.tool.inputSchema,
         mcpRunMatchesExample: !!ran && !!ran.result && same(ran.result.structuredContent),
         httpRunMatchesExample: same(http),
-        ...(buyers ? { unknownBuyerKeyRefused: steps[steps.length - 1].status === 401 && !!stranger && stranger.ok === false } : {}),
+        ...(buyers ? { unknownBuyerKeyRefused: steps.find(x => x.step === 'unknown buyer key is refused').status === 401 && !!stranger && stranger.ok === false } : {}),
+        ...(opts.paypal ? { paypalUnsignedRefused: steps[steps.length - 1].status === (paypalOn ? 400 : 503) && !!unsigned && unsigned.ok === false } : {}),
       };
-      return { ok: Object.values(checks).every(Boolean), tool: pick.meta.id, checks, steps, at: new Date().toISOString() };
+      return { ok: Object.values(checks).every(Boolean), tool: pick.meta.id, checks, steps, ...(opts.paypal ? { paypal: paypalOn ? 'on' : 'off' } : {}), at: new Date().toISOString() };
     })().catch(() => ({ ok: false, error: 'E_SELFTEST' }));
     return keyed;
   }
