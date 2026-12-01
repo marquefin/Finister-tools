@@ -1,7 +1,7 @@
 // Finister tool runner: list, describe and run Finister tools over HTTP, plus an MCP door at /mcp.
 // Finister Global Trust, founder Marque Treyvaughn Finister.
 import { Hono } from 'hono';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { canon } from './canon.mjs';
 
 export const LIMITS = {
@@ -216,10 +216,10 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       if (!key) return { ok: false, error: 'E_NO_KEY' };
       const pick = [...s.tools.values()].find(t => t.runnable && t.test && t.test.status === 'passed');
       const steps = [];
-      const call = async (name, path, body, auth = true) => {
+      const call = async (name, path, body, auth = true, useKey = key) => {
         const t0 = Date.now();
         try {
-          const r = await fetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, auth ? { Authorization: 'Bearer ' + key } : {}), body: body === undefined ? undefined : JSON.stringify(body) });
+          const r = await fetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, auth ? { Authorization: 'Bearer ' + useKey } : {}), body: body === undefined ? undefined : JSON.stringify(body) });
           const j = await r.json().catch(() => null);
           steps.push({ step: name, status: r.status, ms: Date.now() - t0 });
           return j;
@@ -232,6 +232,8 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       const desc = await call('mcp describe_tool', '/mcp', { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'describe_tool', arguments: { id: pick.meta.id } } });
       const ran = await call('mcp run_tool', '/mcp', { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'run_tool', arguments: { id: pick.meta.id, input: pick.meta.example.input } } });
       const http = await call('http run', '/v1/tools/' + encodeURIComponent(pick.meta.id) + '/run', pick.meta.example.input);
+      // A made-up buyer key: refused with 401 shows the buyer key lookup reaches the database (a 503 would not).
+      const stranger = buyers ? await call('unknown buyer key is refused', '/v1/tools', undefined, true, 'fin_' + randomBytes(32).toString('hex')) : null;
       const same = (x) => !!x && canon(x.result) === canon(pick.meta.example.output);
       const checks = {
         noKeyRefused: steps[0].status === 401 && !!noKey && noKey.ok === false,
@@ -241,6 +243,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
         describeHasSchema: !!desc && !!desc.result && !!desc.result.structuredContent.tool.inputSchema,
         mcpRunMatchesExample: !!ran && !!ran.result && same(ran.result.structuredContent),
         httpRunMatchesExample: same(http),
+        ...(buyers ? { unknownBuyerKeyRefused: steps[steps.length - 1].status === 401 && !!stranger && stranger.ok === false } : {}),
       };
       return { ok: Object.values(checks).every(Boolean), tool: pick.meta.id, checks, steps, at: new Date().toISOString() };
     })().catch(() => ({ ok: false, error: 'E_SELFTEST' }));
