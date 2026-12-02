@@ -30,18 +30,36 @@ for (const f of files) {
   if (!html.includes('id="finister-tools-manifest"')) { console.log('skip (not link-ready):', path.basename(f)); continue; }
   let packed;
   try { packed = packPage(html, null); } catch (e) { console.log('skip:', path.basename(f), e.message); continue; }
+  // A manifest that does not give its own page address takes it from the file name (<artifact id>.html).
+  const fromName = /^([A-Za-z0-9_-]{6,64})\.html?$/.exec(path.basename(f));
+  if (!packed.manifest.page && fromName) { packed.manifest.page = 'https://claude.ai/artifact/' + fromName[1]; packed.page = packed.manifest.page; console.log('page address from the file name:', packed.page); }
   const id = pageId(packed.manifest.page);
   if (!id) { console.log('skip (manifest has no claude.ai/artifact page address):', path.basename(f)); continue; }
   packed.slug = id;
-  const { tools, errors } = loadPage(packed.scripts, { name: id, globals: { DOMParser } });
-  const fails = [];
-  for (const t of packed.manifest.tools) {
-    try {
-      let r = tools[t.id] ? tools[t.id].run(structuredClone(t.example.input)) : undefined;
-      if (r && r.then) r = await r;
-      if (!tools[t.id]) fails.push(t.id + ': no code');
-      else if (canon(r) !== canon(t.example.output)) fails.push(t.id + ': answer differs from the example');
-    } catch (e) { fails.push(t.id + ': ' + e.message); }
+  // The examples run first against the stand-in document. A page whose tools read what the page shows only
+  // passes against its own markup; it is then packed with that markup.
+  const check = async (markup) => {
+    const { tools, errors } = loadPage(packed.scripts, { name: id, globals: { DOMParser }, markup });
+    const fails = [];
+    for (const t of packed.manifest.tools) {
+      const ex = t.example || (Array.isArray(t.examples) ? t.examples[0] : null);
+      try {
+        if (!ex || !('input' in ex)) { fails.push(t.id + ': no example'); continue; }
+        if (!tools[t.id]) { fails.push(t.id + ': no code'); continue; }
+        for (let k = 0; k < 2; k++) {   // twice, as the runner team runs it
+          let r = tools[t.id].run(structuredClone(ex.input));
+          if (r && r.then) r = await r;
+          if (canon(r) !== canon(ex.output)) { fails.push(t.id + ': answer differs from the example' + (k ? ' on the second run' : '')); break; }
+        }
+      } catch (e) { fails.push(t.id + ': ' + e.message); }
+    }
+    return { fails, errors };
+  };
+  let { fails, errors } = await check(undefined);
+  if (fails.length) {
+    const withMarkup = packPage(html, id, { markup: true });
+    const second = await check(withMarkup.markup);
+    if (!second.fails.length) { withMarkup.manifest = packed.manifest; withMarkup.page = packed.page; packed = withMarkup; fails = []; errors = second.errors; console.log('packed with its markup:', id); }
   }
   const label = `${packed.manifest.set} ${packed.manifest.setName} (${id})`;
   if (fails.length) { console.log('NOT ADDED', label, '\n  ' + fails.join('\n  '), errors.length ? '\n  script errors: ' + JSON.stringify(errors) : ''); continue; }

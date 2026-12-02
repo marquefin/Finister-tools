@@ -13,11 +13,19 @@ const { DOMParser } = xmldom;
 
 export const TEST_MS = 5000;
 
+// The database keeps examples as jsonb, which reorders object keys. A tool may walk its input's keys in order
+// (Set 24's SPF budget lists one command per include that way), so when the pinned page's own example is the
+// same value as the database's, the page's copy is used: same value, the page's key order.
+function exampleFor(r, pageTool) {
+  const own = pageTool && (pageTool.example || (Array.isArray(pageTool.examples) ? pageTool.examples[0] : null));
+  return own && r.example && canon(own) === canon(r.example) ? own : r.example;
+}
+
 function metaFromRow(r, pageTool) {
   return {
     id: r.tool_id, name: r.name, version: r.version, set: r.set_number, setName: r.set_name, description: r.description,
     specs: r.specs || [], async: !!(pageTool && pageTool.async), inputSchema: r.input_schema, outputSchema: r.output_schema,
-    example: r.example, credit: r.credit, page: r.page_url, copyOf: r.copy_of || null, pageTested: r.test_status,
+    example: exampleFor(r, pageTool), credit: r.credit, page: r.page_url, copyOf: r.copy_of || null, pageTested: r.test_status,
   };
 }
 
@@ -43,7 +51,7 @@ export function createStore(source, log = () => {}) {
       const got = createHash('sha256').update(text).digest('hex');
       if (got !== p.sha256) throw new Error('code hash does not match its pin');
       const packed = JSON.parse(text);
-      const { tools, errors } = loadPage(packed.scripts, { name: p.path, globals: { DOMParser } });
+      const { tools, errors } = loadPage(packed.scripts, { name: p.path, globals: { DOMParser }, markup: packed.markup });
       entry = { tools, errors, manifestTools: new Map((packed.manifest.tools || []).map(t => [t.id, t])), error: null };
     } catch (e) {
       entry = { tools: {}, errors: [], manifestTools: new Map(), error: String(e && e.message).slice(0, 300) };

@@ -26,7 +26,7 @@ export function localSource(extraRows = []) {
     const sha = createHash('sha256').update(text).digest('hex');
     texts.set(sha, text);
     pins.push({ page_url: p.manifest.page, path: 'pages/' + f, sha256: sha, commit: '0'.repeat(40) });
-    for (const t of p.manifest.tools) rows.push({ tool_id: t.id, name: t.name, version: t.version, set_number: t.set, set_name: t.setName, description: t.description, specs: t.specs, input_schema: t.inputSchema, output_schema: t.outputSchema, example: jsonbOrder(t.example), credit: t.credit, page_url: p.manifest.page, copy_of: null, test_status: 'passed', runner_status: null, runner_error: null });
+    for (const t of p.manifest.tools) rows.push({ tool_id: t.id, name: t.name, version: t.version, set_number: t.set, set_name: t.setName, description: t.description, specs: t.specs, input_schema: t.inputSchema, output_schema: t.outputSchema, example: jsonbOrder(t.example || (Array.isArray(t.examples) ? t.examples[0] : undefined)), credit: t.credit, page_url: p.manifest.page, copy_of: null, test_status: 'passed', runner_status: null, runner_error: null });
   }
   const writes = [];
   return {
