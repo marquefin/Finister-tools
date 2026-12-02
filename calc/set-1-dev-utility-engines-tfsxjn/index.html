@@ -1,0 +1,2926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dev Utility Engines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #e6e9ed;
+  --panel: #f5f6f8;
+  --ink: #18202a;
+  --muted: #52606d;
+  --line: #b6bfc9;
+  --accent: #1d4e89;
+  --accent-ink: #ffffff;
+  --field: #ffffff;
+  --code-bg: #10161c;
+  --code-ink: #d6e0e8;
+  --safe: #1c7a4c;
+  --caution: #e0a100;
+  --danger: #b3261e;
+  --sans: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161b; --panel: #1a2128; --ink: #e5eaee; --muted: #9aa6b1; --line: #2f3a45;
+    --accent: #7fb2ec; --accent-ink: #0c1620; --field: #141b21;
+    --safe: #2f9e68; --caution: #f0b429; --danger: #d9534a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161b; --panel: #1a2128; --ink: #e5eaee; --muted: #9aa6b1; --line: #2f3a45;
+  --accent: #7fb2ec; --accent-ink: #0c1620; --field: #141b21;
+  --safe: #2f9e68; --caution: #f0b429; --danger: #d9534a;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: inherit; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--sans); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
+header.top { padding: 8px 0 20px; }
+header.top h1 { margin: 0; font-size: 1.9rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; }
+header.top p { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
+
+.layout { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 900px) { .layout { grid-template-columns: 220px 1fr; align-items: start; } }
+
+[role="tablist"] { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+@media (min-width: 900px) { [role="tablist"] { flex-direction: column; overflow: visible; position: sticky; top: 16px; } }
+[role="tab"] {
+  flex: 0 0 auto; text-align: left; font: 600 0.95rem/1.2 var(--sans); color: var(--ink);
+  background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; cursor: pointer;
+}
+[role="tab"][aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+[role="tab"]:hover:not([aria-selected="true"]) { background: var(--panel); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; min-width: 0; }
+.panel h2 { margin: 0; font-size: 1.4rem; line-height: 1.2; }
+.ident { font: 400 0.78rem/1.4 var(--mono); color: var(--muted); margin: 2px 0 8px; }
+.blurb { margin: 0 0 16px; color: var(--muted); max-width: 70ch; }
+.cols { display: grid; grid-template-columns: 1fr; gap: 20px; }
+@media (min-width: 1060px) { .cols { grid-template-columns: 320px 1fr; } }
+
+form.inputs { display: grid; gap: 12px; align-content: start; }
+.field label { display: block; font-weight: 600; font-size: 0.92rem; margin-bottom: 3px; }
+.field .hint { color: var(--muted); font-size: 0.82rem; margin-top: 3px; }
+.field input[type="text"], .field input[type="number"], .field select, .field textarea {
+  width: 100%; font: 400 0.92rem/1.4 var(--mono); color: var(--ink); background: var(--field);
+  border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px;
+}
+.field textarea { resize: vertical; }
+.field.check { display: flex; gap: 8px; align-items: flex-start; }
+.field.check input { margin-top: 4px; }
+.field.check label { margin: 0; font-weight: 500; }
+.field[hidden] { display: none; }
+
+.results { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.tag {
+  position: relative; display: flex; gap: 10px; align-items: center; padding: 10px 14px 10px 44px;
+  clip-path: polygon(0 50%, 18px 0, 100% 0, 100% 100%, 18px 100%); color: #fff; max-width: 640px;
+}
+.tag::before { content: ""; position: absolute; left: 18px; top: 50%; width: 11px; height: 11px; margin-top: -5.5px; border-radius: 50%; background: var(--bg); }
+.tag strong { display: block; font-size: 0.98rem; line-height: 1.25; }
+.tag p { margin: 2px 0 0; font-size: 0.86rem; line-height: 1.35; }
+.tag-safe { background: var(--safe); }
+.tag-caution { background: var(--caution); color: #1b1400; }
+.tag-danger { background: var(--danger); }
+
+.stats { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 0; list-style: none; }
+.stats li { font-size: 0.9rem; color: var(--muted); }
+.stats b { color: var(--ink); font: 500 1rem var(--mono); }
+
+.block { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--code-bg); }
+.block-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.block-head span { font-weight: 600; font-size: 0.88rem; }
+.block-head small { font: 400 0.76rem var(--mono); color: var(--muted); margin-left: 8px; }
+.copy { font: 600 0.8rem var(--sans); border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+.copy:hover { border-color: var(--accent); }
+pre { margin: 0; padding: 12px; overflow-x: auto; color: var(--code-ink); font: 400 0.84rem/1.55 var(--mono); tab-size: 2; }
+
+ul.notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+ul.notes li { padding: 8px 12px; border-left: 4px solid var(--line); background: var(--field); border-radius: 0 5px 5px 0; font-size: 0.9rem; }
+ul.notes li.warn { border-left-color: var(--caution); }
+ul.notes li.error { border-left-color: var(--danger); }
+ul.notes li.info { border-left-color: var(--accent); }
+.errors { border: 1px solid var(--danger); border-radius: 6px; padding: 10px 12px; background: var(--field); }
+.errors strong { color: var(--danger); }
+.errors ul { margin: 4px 0 0; padding-left: 18px; }
+footer { margin-top: 22px; color: var(--muted); font-size: 0.84rem; max-width: 70ch; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) { .copy { transition: border-color .12s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Dev Utility Engines</h1>
+    <p>Five generators for commands and config you would otherwise search for. Fill in the inputs; the output updates as you type. Everything runs in your browser.</p>
+  </header>
+  <div class="layout">
+    <div id="tabs" role="tablist" aria-label="Engines"></div>
+    <section class="panel" id="panel" role="tabpanel" aria-live="polite"></section>
+  </div>
+  <footer>Output is a starting point. Read each command before you run it, and try config changes on a non-production system first. Versions and defaults change, so check the linked tool's current docs for anything you ship.</footer>
+  <div class="sr" id="announce" aria-live="polite"></div>
+</div>
+
+<script>
+'use strict';
+/* ============================ ENGINE LOGIC (pure) ============================ */
+const note = (type, text) => ({ type, text });
+const splitList = s => String(s || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+const uniq = a => Array.from(new Set(a));
+const intIn = (v, min, max) => { const n = Number(v); return Number.isInteger(n) && n >= min && n <= max ? n : null; };
+const roundUp = (n, m) => Math.ceil(n / m) * m;
+const fmt = n => Number(n).toLocaleString('en-US');
+
+/* ---------- 1. Git undo ---------- */
+const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._\/@{}~^-]*$/;
+const SAFE_BRANCH = /^[A-Za-z0-9][A-Za-z0-9._\/-]*$/;
+const goodBranch = b => SAFE_BRANCH.test(b) && !b.includes('..') && !b.endsWith('/') && !b.endsWith('.lock') && !b.endsWith('.');
+
+function gitUndo(v) {
+  const errors = [];
+  const n = intIn(v.count, 1, 50);
+  const needsCount = ['keep-working', 'keep-staged', 'discard-all', 'pushed-revert', 'pushed-rewrite'].includes(v.scenario);
+  if (needsCount && n === null) errors.push('Commit count must be a whole number from 1 to 50.');
+  const ref = String(v.ref || 'HEAD').trim();
+  if (v.scenario === 'pushed-revert' && !SAFE_REF.test(ref)) errors.push('Commit to revert must be a hash, branch, or ref such as HEAD or abc1234 (no leading dash or spaces).');
+  const remote = String(v.remote || '').trim();
+  const pushBranch = String(v.pushBranch || '').trim();
+  if (v.scenario === 'pushed-rewrite') {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote)) errors.push('Remote name looks invalid (try origin).');
+    if (!goodBranch(pushBranch)) errors.push('Enter the branch you are on, for example feature/login.');
+  }
+  const rescue = String(v.rescueBranch || '').trim();
+  if (v.scenario === 'detached-save' && !goodBranch(rescue)) errors.push('Enter a valid new branch name, for example rescue/detached-work.');
+  if (v.scenario === 'pushed-revert' && v.isMerge && n > 1 && ref === 'HEAD') errors.push('A merge commit is reverted on its own. Set the count to 1.');
+  if (errors.length) return { errors };
+
+  const back = 'HEAD~' + n;
+  const check = 'git status -sb\ngit log --oneline -n ' + (n + 1);
+  const blocks = [], notes = [];
+  let risk;
+
+  switch (v.scenario) {
+    case 'keep-working':
+      blocks.push({ label: 'Check first', text: check });
+      blocks.push({ label: 'Run', text: 'git reset --mixed ' + back });
+      blocks.push({ label: 'Undo this undo', text: 'git reset --mixed ORIG_HEAD\n# If ORIG_HEAD was overwritten by a later reset/merge/rebase:\n# git reflog   # find the entry before the reset, then git reset --mixed HEAD@{n}' });
+      risk = { level: 'safe', title: 'Low risk', detail: 'No file contents change. The commit stays reachable through the reflog.' };
+      notes.push(note('info', 'Changes from the removed commit(s) end up modified but unstaged in your working directory.'));
+      notes.push(note('warn', 'Only use this if the commits are not pushed. If `git status -sb` shows you are not "ahead", pick one of the pushed options.'));
+      break;
+    case 'keep-staged':
+      blocks.push({ label: 'Check first', text: check });
+      blocks.push({ label: 'Run', text: 'git reset --soft ' + back });
+      blocks.push({ label: 'Undo this undo', text: 'git reset --soft ORIG_HEAD\n# Fallback: git reflog, then git reset --soft HEAD@{n}' });
+      risk = { level: 'safe', title: 'Low risk', detail: 'No file contents change. Everything stays staged, ready to commit again.' };
+      notes.push(note('warn', 'Only use this if the commits are not pushed.'));
+      break;
+    case 'discard-all':
+      blocks.push({ label: 'Check first', text: check + '\n# Keep any uncommitted work to a safe place first:\ngit stash push -m "before reset"' });
+      blocks.push({ label: 'Run', text: 'git reset --hard ' + back });
+      blocks.push({ label: 'Undo this undo (commits only)', text: 'git reset --hard ORIG_HEAD\n# Fallback: git reflog, then git reset --hard HEAD@{n}' });
+      risk = { level: 'danger', title: 'Data loss: uncommitted changes', detail: 'Edits to tracked files that are not committed or stashed are gone for good. The removed commits can be recovered from the reflog.' };
+      notes.push(note('warn', 'Untracked files are not touched by reset --hard. `git clean` is a separate command and is not included here.'));
+      notes.push(note('warn', 'The undo command is itself a hard reset. Anything you edited after the first reset will be lost.'));
+      break;
+    case 'pushed-revert': {
+      const range = ref === 'HEAD' && n > 1;
+      const target = range ? 'HEAD~' + n + '..HEAD' : ref;
+      const made = range ? n : 1;
+      blocks.push({ label: 'Check first', text: 'git fetch\ngit status -sb\ngit log --oneline -n ' + (n + 1) });
+      blocks.push({ label: 'Run', text: 'git revert --no-edit ' + (v.isMerge ? '-m 1 ' : '') + target + '\ngit push' });
+      blocks.push({ label: 'Undo the revert before you push', text: 'git reset --hard HEAD~' + made + '\n# Needs a clean working tree. Otherwise use: git revert --no-edit <revert-commit-hash>' });
+      risk = { level: 'safe', title: 'No history rewritten', detail: 'Adds new commit(s) that cancel the old ones. Safe on shared and protected branches.' };
+      if (v.isMerge) notes.push(note('info', '-m 1 keeps the first parent (usually the branch you merged into) as the mainline. After reverting a merge, merging the same branch again brings nothing back until you revert the revert.'));
+      if (range) notes.push(note('info', 'Reverts the last ' + n + ' commits, newest first, as ' + n + ' separate revert commits.'));
+      if (ref !== 'HEAD' && n > 1) notes.push(note('info', 'A specific commit was given, so only that commit is reverted and the count is ignored.'));
+      break;
+    }
+    case 'pushed-rewrite':
+      blocks.push({ label: 'Check first', text: 'git fetch ' + remote + '\n' + check });
+      blocks.push({ label: 'Run', text: 'git reset --hard ' + back + '\ngit push --force-with-lease ' + remote + ' ' + pushBranch });
+      blocks.push({ label: 'Undo this undo', text: 'git reflog                  # find the entry before the reset\ngit reset --hard ORIG_HEAD  # only if no other reset/merge/rebase ran since\ngit push --force-with-lease ' + remote + ' ' + pushBranch });
+      risk = { level: 'danger', title: 'History rewritten', detail: 'Anyone who pulled these commits has to reset or rebase. Also discards uncommitted tracked changes (hard reset).' };
+      notes.push(note('warn', 'Only for a branch nobody else works on. Protected branches normally reject force pushes, so use the revert option there.'));
+      notes.push(note('info', '--force-with-lease refuses to overwrite commits you have not fetched. Swap --hard for --soft or --mixed to keep the changes.'));
+      break;
+    case 'detached-save':
+      blocks.push({ label: 'Check first', text: 'git status\ngit log --oneline -n 5' });
+      blocks.push({ label: 'Save your work', text: 'git switch -c ' + rescue });
+      blocks.push({ label: 'Already switched away and lost it?', text: 'git reflog                       # find the last commit you made while detached\ngit branch ' + rescue + ' <hash-from-reflog>' });
+      risk = { level: 'safe', title: 'No data loss', detail: 'Creates a branch at your current commit. Uncommitted edits come along.' };
+      notes.push(note('info', 'Reflog entries expire. By default, unreachable ones are pruned after about 30 days and reachable ones after about 90, so recover soon.'));
+      break;
+    default:
+      return { errors: ['Pick a scenario.'] };
+  }
+  return { blocks, risk, notes };
+}
+
+/* ---------- 2. GitHub Actions matrix ---------- */
+const OS_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const NODE_RE = /^(\d+(\.(\d+|x)){0,2}|lts\/\*|lts\/[a-z]+)$/;
+const KEY = (o, n) => o + '\u0000' + n;
+
+function actionsMatrix(v) {
+  const errors = [], notes = [];
+  const os = uniq(splitList(v.os));
+  const node = uniq(splitList(v.node));
+  if (!os.length) errors.push('Add at least one runner (for example ubuntu-latest).');
+  if (!node.length) errors.push('Add at least one Node version (for example 20).');
+  os.filter(x => !OS_RE.test(x)).forEach(x => errors.push('Runner "' + x + '" has characters a runner label cannot have.'));
+  node.filter(x => !NODE_RE.test(x)).forEach(x => errors.push('Node version "' + x + '" is not a number like 20, 22.x, or lts/*.'));
+  const branch = String(v.branch || 'main').trim();
+  if (!goodBranch(branch)) errors.push('Branch name looks invalid.');
+
+  const parsePairs = (text, what) => splitList(String(text || '').replace(/,/g, '\n')).map(line => {
+    const p = line.split(':').map(s => s.trim());
+    if (p.length !== 2 || !p[0] || !p[1]) { errors.push(what + ' line "' + line + '" must look like os:node, for example macos-latest:18.'); return null; }
+    if (!OS_RE.test(p[0]) || !NODE_RE.test(p[1])) { errors.push(what + ' line "' + line + '" has an invalid runner or Node version.'); return null; }
+    return { os: p[0], node: p[1] };
+  }).filter(Boolean);
+  const excludes = parsePairs(v.excludes, 'Exclude');
+  const includes = parsePairs(v.includes, 'Include');
+  const pm = v.pm || 'npm';
+  const pnpmVersion = String(v.pnpmVersion || '').trim();
+  if (pnpmVersion && !/^\d+(\.\d+){0,2}$/.test(pnpmVersion)) errors.push('pnpm version must look like 10 or 9.15.0.');
+  const jobSlug = (String(v.job || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '')) || 'test';
+  const jobId = /^[0-9-]/.test(jobSlug) ? 'job_' + jobSlug : jobSlug;
+  if (errors.length) return { errors };
+
+  const base = new Set();
+  os.forEach(o => node.forEach(n => base.add(KEY(o, n))));
+  const remaining = new Set(base);
+  let effectiveExcluded = 0;
+  uniq(excludes.map(e => KEY(e.os, e.node))).forEach(k => {
+    if (remaining.delete(k)) effectiveExcluded++;
+    else notes.push(note('warn', 'Exclude "' + k.replace('\u0000', ':') + '" matches no combination in the matrix, so it does nothing.'));
+  });
+  let added = 0;
+  const seenInc = new Set();
+  includes.forEach(i => {
+    const k = KEY(i.os, i.node);
+    if (seenInc.has(k)) return; seenInc.add(k);
+    if (remaining.has(k)) notes.push(note('warn', 'Include "' + i.os + ':' + i.node + '" already exists in the matrix, so it adds no job.'));
+    else added++;
+  });
+  const total = remaining.size + added;
+  if (total === 0) return { errors: ['Every combination is excluded. The workflow would have no jobs.'] };
+  if (total > 256) return { errors: ['This matrix expands to ' + total + ' jobs. GitHub allows at most 256 jobs per matrix.'] };
+
+  const q = s => '"' + s + '"';
+  const lines = [];
+  lines.push('name: CI', '', 'on:', '  push:', '    branches: [' + branch + ']', '  pull_request:', '    branches: [' + branch + ']', '',
+    'permissions:', '  contents: read', '',
+    'concurrency:', '  group: ci-${{ github.workflow }}-${{ github.ref }}', '  cancel-in-progress: true', '',
+    'jobs:', '  ' + jobId + ':', '    name: Test (${{ matrix.os }}, Node ${{ matrix.node }})', '    runs-on: ${{ matrix.os }}',
+    '    strategy:', '      fail-fast: ' + (v.failFast ? 'true' : 'false'), '      matrix:', '        os:');
+  os.forEach(o => lines.push('          - ' + o));
+  lines.push('        node:');
+  node.forEach(n => lines.push('          - ' + q(n)));
+  if (excludes.length) { lines.push('        exclude:'); uniq(excludes.map(e => e.os + '|' + e.node)).forEach(k => { const [o, n] = k.split('|'); lines.push('          - os: ' + o, '            node: ' + q(n)); }); }
+  if (includes.length) { lines.push('        include:'); uniq(includes.map(e => e.os + '|' + e.node)).forEach(k => { const [o, n] = k.split('|'); lines.push('          - os: ' + o, '            node: ' + q(n)); }); }
+  lines.push('    steps:', '      - uses: actions/checkout@v4');
+  if (pm === 'pnpm') {
+    lines.push('      - uses: pnpm/action-setup@v4');
+    if (pnpmVersion) lines.push('        with:', '          version: ' + pnpmVersion);
+    else lines.push('        # No version given: pnpm is read from the "packageManager" field in package.json');
+  }
+  if (pm === 'yarn-berry') lines.push('      - run: corepack enable');
+  const cacheKey = pm === 'yarn-berry' ? 'yarn' : pm === 'yarn-classic' ? 'yarn' : pm;
+  lines.push('      - uses: actions/setup-node@v4', '        with:', '          node-version: ${{ matrix.node }}', '          cache: ' + cacheKey);
+  const install = { npm: 'npm ci', pnpm: 'pnpm install --frozen-lockfile', 'yarn-classic': 'yarn install --frozen-lockfile', 'yarn-berry': 'yarn install --immutable' }[pm];
+  const testDefault = pm.startsWith('yarn') ? 'yarn test' : pm + ' test';
+  lines.push('      - run: ' + install, '      - run: ' + (String(v.testCmd || '').trim() || testDefault));
+  const yaml = lines.join('\n') + '\n';
+
+  notes.push(note('info', 'Cache keys come from your lockfile, so commit package-lock.json, pnpm-lock.yaml, or yarn.lock. setup-node fails the cache step if none exists.'));
+  if (pm === 'pnpm') notes.push(note('info', 'pnpm/action-setup has to run before setup-node, or the pnpm cache lookup fails. Set the version here or in package.json "packageManager", not both.'));
+  if (os.concat(includes.map(i => i.os)).some(o => o.startsWith('macos'))) notes.push(note('info', 'On private repositories macOS minutes bill at a higher multiplier than Linux (Windows is also higher). Check current GitHub billing docs before running wide matrices on macOS.'));
+  notes.push(note('info', 'Action versions are pinned to major tags (v4). Check for newer majors, or pin full commit SHAs for supply-chain hardening.'));
+  const stats = [{ k: 'Total jobs', v: total }, { k: 'Full grid', v: base.size }, { k: 'Excluded', v: effectiveExcluded }, { k: 'Added by include', v: added }];
+  return { blocks: [{ label: 'Workflow', filename: '.github/workflows/ci.yml', text: yaml }], stats, notes, risk: null };
+}
+
+/* ---------- 3. Terraform S3 state ---------- */
+function terraformState(v) {
+  const errors = [], notes = [];
+  const bucket = String(v.bucket || '').trim();
+  const key = String(v.key || '').trim().replace(/^\/+/, '');
+  const region = String(v.region || '').trim();
+  const table = String(v.table || '').trim();
+  const mode = v.mode || 'native';
+  const retention = intIn(v.retention, 0, 36500);
+  if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket) || bucket.includes('..') || /^\d+\.\d+\.\d+\.\d+$/.test(bucket) || /^(xn--|sthree-)/.test(bucket) || /(-s3alias|--ol-s3)$/.test(bucket)) errors.push('Bucket name must be 3 to 63 characters: lowercase letters, digits, dots, and hyphens, starting and ending with a letter or digit, and not shaped like an IP address.');
+  if (!key || !/^[A-Za-z0-9!_.*'()\/-]+$/.test(key)) errors.push('State key needs a path such as prod/terraform.tfstate (letters, digits, / . - _).');
+  if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(region)) errors.push('Region should look like us-east-1.');
+  if (mode !== 'native' && !/^[A-Za-z0-9_.-]{3,255}$/.test(table)) errors.push('Lock table name must be 3 to 255 characters (letters, digits, _ . -).');
+  if (retention === null) errors.push('Noncurrent version retention must be a whole number of days (0 turns it off).');
+  if (errors.length) return { errors };
+
+  const useTable = mode !== 'native', useNative = mode !== 'dynamodb';
+  const reqVersion = useNative ? '>= 1.11.0' : '>= 1.5.0';
+  const kv = [['bucket', bucket], ['key', key], ['region', region], ['encrypt', 'true']];
+  if (useNative) kv.push(['use_lockfile', 'true']);
+  if (useTable) kv.push(['dynamodb_table', table]);
+  const w = Math.max(...kv.map(x => x[0].length));
+  const val = (k, x) => (k === 'encrypt' || k === 'use_lockfile') ? x : '"' + x + '"';
+  const be = ['terraform {', '  required_version = "' + reqVersion + '"', '', '  backend "s3" {']
+    .concat(kv.map(([k, x]) => '    ' + k.padEnd(w) + ' = ' + val(k, x)), ['  }', '}']);
+
+  const bs = ['terraform {', '  required_version = ">= 1.5.0"', '  required_providers {', '    aws = {', '      source  = "hashicorp/aws"', '      version = ">= 5.0"', '    }', '  }', '}', '',
+    '# Bootstrap stack: keep it in its own directory with local state.', '# It creates the bucket that every other stack stores state in.', '',
+    'provider "aws" {', '  region = "' + region + '"', '}', '',
+    'resource "aws_s3_bucket" "state" {', '  bucket = "' + bucket + '"', '', '  lifecycle {', '    prevent_destroy = true', '  }', '}', '',
+    'resource "aws_s3_bucket_versioning" "state" {', '  bucket = aws_s3_bucket.state.id', '  versioning_configuration {', '    status = "Enabled"', '  }', '}', '',
+    'resource "aws_s3_bucket_server_side_encryption_configuration" "state" {', '  bucket = aws_s3_bucket.state.id', '  rule {', '    apply_server_side_encryption_by_default {', '      sse_algorithm = "AES256"', '    }', '    bucket_key_enabled = true', '  }', '}', '',
+    'resource "aws_s3_bucket_public_access_block" "state" {', '  bucket                  = aws_s3_bucket.state.id', '  block_public_acls       = true', '  block_public_policy     = true', '  ignore_public_acls      = true', '  restrict_public_buckets = true', '}', '',
+    'resource "aws_s3_bucket_policy" "tls_only" {', '  bucket     = aws_s3_bucket.state.id', '  depends_on = [aws_s3_bucket_public_access_block.state]', '',
+    '  policy = jsonencode({', '    Version = "2012-10-17"', '    Statement = [{', '      Sid       = "DenyInsecureTransport"', '      Effect    = "Deny"', '      Principal = "*"', '      Action    = "s3:*"',
+    '      Resource  = [aws_s3_bucket.state.arn, format("%s/*", aws_s3_bucket.state.arn)]', '      Condition = { Bool = { "aws:SecureTransport" = "false" } }', '    }]', '  })', '}'];
+  if (retention > 0) bs.push('', 'resource "aws_s3_bucket_lifecycle_configuration" "state" {', '  bucket     = aws_s3_bucket.state.id', '  depends_on = [aws_s3_bucket_versioning.state]', '',
+    '  rule {', '    id     = "expire-old-state-versions"', '    status = "Enabled"', '    filter {}', '    noncurrent_version_expiration {', '      noncurrent_days = ' + retention, '    }', '  }', '}');
+  if (useTable) bs.push('', '# Only needed for DynamoDB locking.', 'resource "aws_dynamodb_table" "locks" {', '  name         = "' + table + '"', '  billing_mode = "PAY_PER_REQUEST"', '  hash_key     = "LockID"', '', '  attribute {', '    name = "LockID"', '    type = "S"', '  }', '}');
+
+  const cmds = ['# 1. Create the bucket (bootstrap directory, local state)', 'cd bootstrap', 'terraform init', 'terraform apply', 'cd ..', '',
+    '# 2. Point your real stack at it (new project)', 'terraform init', '', '#    or move existing local state into it', 'terraform init -migrate-state'];
+  if (mode === 'migrate') cmds.push('', '# 3. Once every machine and CI runner is on Terraform 1.11+,', '#    delete the dynamodb_table line from backend.tf, then:', 'terraform init -reconfigure', '#    and finally remove aws_dynamodb_table.locks from bootstrap.');
+
+  if (useNative) notes.push(note('info', 'S3 native locking writes a "' + key + '.tflock" object next to the state. Your role needs s3:GetObject, s3:PutObject, and s3:DeleteObject on that key as well as on the state file. Terraform 1.10 introduced use_lockfile as experimental; 1.11 is the version this output requires.'));
+  if (mode === 'dynamodb') notes.push(note('warn', 'dynamodb_table is deprecated in favor of S3 native locking. It still works, but new setups should use the native option.'));
+  if (useTable) notes.push(note('info', 'DynamoDB locking needs dynamodb:GetItem, PutItem, and DeleteItem on the lock table.'));
+  if (mode === 'migrate') notes.push(note('info', 'While migrating, Terraform takes both locks, so older and newer clients cannot run apply at the same time.'));
+  notes.push(note('info', 'Bucket names are global across all of AWS. If apply says the name is taken, add your account ID or a suffix.'));
+  notes.push(note('info', 'Versioning is what makes a bad apply recoverable. prevent_destroy blocks accidental deletion of the bucket, but terraform destroy in the bootstrap directory still needs it removed deliberately.'));
+  return {
+    blocks: [{ label: 'Backend for your stack', filename: 'backend.tf', text: be.join('\n') + '\n' },
+             { label: 'Bootstrap (separate directory)', filename: 'bootstrap/main.tf', text: bs.join('\n') + '\n' },
+             { label: 'Order of operations', text: cmds.join('\n') }],
+    notes, risk: { level: 'caution', title: 'Creates real AWS resources', detail: 'Review the plan before apply. The bucket holds your infrastructure state, so protect access to it.' }
+  };
+}
+
+/* ---------- 4. Linux open-file limits ---------- */
+function fileLimits(v) {
+  const errors = [], notes = [];
+  const conns = intIn(v.conns, 1, 100000000);
+  const mult = Number(v.mult), base = intIn(v.base, 0, 10000000), procs = intIn(v.procs, 1, 100000), nrOpen = intIn(v.nrOpen, 1024, 2147483584);
+  const user = String(v.user || '').trim(), unit = String(v.unit || '').trim();
+  const runtime = v.runtime || 'systemd';
+  if (conns === null) errors.push('Peak connections must be a whole number of 1 or more.');
+  if (!Number.isFinite(mult) || mult < 1 || mult > 100) errors.push('Descriptors per connection must be between 1 and 100.');
+  if (base === null) errors.push('Baseline descriptors must be a whole number of 0 or more.');
+  if (procs === null) errors.push('Process count must be a whole number of 1 or more.');
+  if (nrOpen === null) errors.push('fs.nr_open must be a whole number (the default is 1048576).');
+  if (runtime !== 'login' && !/^[A-Za-z0-9:_.@-]+$/.test(unit)) errors.push('Unit name should look like myapp.service.');
+  if (runtime !== 'systemd' && !/^[a-z_][a-z0-9_-]*\$?$/.test(user)) errors.push('Service user should be a Linux username such as redis.');
+  if (errors.length) return { errors };
+
+  const needed = Math.ceil(conns * mult + base);
+  const limit = Math.max(1024, roundUp(needed, 1024));
+  const fileMax = roundUp(limit * procs * 2, 65536);
+  const unitName = /\.[a-z]+$/.test(unit) ? unit : unit + '.service';
+  const blocks = [];
+  if (runtime !== 'login') blocks.push({ label: 'systemd drop-in (this is what applies to services)', filename: '/etc/systemd/system/' + unitName + '.d/limits.conf',
+    text: '[Service]\nLimitNOFILE=' + limit + '\n' });
+  if (runtime !== 'login') blocks.push({ label: 'Apply and verify the service', text: 'sudo systemctl daemon-reload\nsudo systemctl restart ' + unitName + '\nsystemctl show ' + unitName + ' -p LimitNOFILE\ngrep "open files" /proc/$(systemctl show -p MainPID --value ' + unitName + ')/limits' });
+  if (runtime !== 'systemd') blocks.push({ label: 'Login sessions only (ssh, su, cron via PAM)', filename: '/etc/security/limits.d/90-' + user + '-nofile.conf',
+    text: user + '  soft  nofile  ' + limit + '\n' + user + '  hard  nofile  ' + limit + '\n' });
+  const sys = [];
+  if (limit > nrOpen) sys.push('# Required: a nofile limit above fs.nr_open cannot be applied', 'fs.nr_open = ' + roundUp(limit, 1024));
+  sys.push('# Only raise this if your current value is lower (see commands below)', 'fs.file-max = ' + fileMax);
+  blocks.push({ label: 'System-wide limits', filename: '/etc/sysctl.d/99-nofile.conf', text: sys.join('\n') + '\n' });
+  blocks.push({ label: 'Check current system values, then load the file', text: 'cat /proc/sys/fs/file-max\ncat /proc/sys/fs/nr_open\ncat /proc/sys/fs/file-nr    # allocated, unused, max\nsudo sysctl --system' });
+
+  if (limit > nrOpen) notes.push(note('warn', 'The computed limit (' + fmt(limit) + ') is above your fs.nr_open (' + fmt(nrOpen) + '). The sysctl file raises it, and it has to be loaded before the service restarts.'));
+  if (runtime !== 'login') notes.push(note('info', '/etc/security/limits.conf is read by PAM when a user logs in. It does not apply to services started by systemd, which is why the drop-in is the real fix for daemons.'));
+  notes.push(note('info', 'EMFILE means the per-process limit was hit. ENFILE means the system-wide limit was hit. Soft is what is enforced; hard is how high a process may raise its own soft limit.'));
+  notes.push(note('info', 'Descriptors per connection and the baseline are estimates, not a standard. Measure under load with `ls /proc/<pid>/fd | wc -l` and adjust the inputs.'));
+  notes.push(note('info', 'Containers have their own limits: set them on the runtime (for example docker run --ulimit nofile=' + limit + ':' + limit + ').'));
+  return { blocks, notes, stats: [{ k: 'Estimated need', v: fmt(needed) }, { k: 'Recommended nofile', v: fmt(limit) }, { k: 'fs.file-max', v: fmt(fileMax) }],
+    risk: { level: 'caution', title: 'Changes system-wide settings', detail: 'Try on a staging host first. A very high file-max costs kernel memory only when descriptors are actually used.' } };
+}
+
+/* ---------- 5. Postgres JSONB index planner ---------- */
+const PG_RESERVED = new Set(['all','analyse','analyze','and','any','array','as','asc','both','case','cast','check','collate','column','constraint','create','current_user','default','desc','distinct','do','else','end','except','false','fetch','for','foreign','from','grant','group','having','in','initially','intersect','into','leading','limit','not','null','offset','on','only','or','order','placing','primary','references','returning','select','session_user','some','symmetric','table','then','to','trailing','true','union','unique','user','using','variadic','when','where','window','with']);
+const qi = id => (/^[a-z_][a-z0-9_$]*$/.test(id) && !PG_RESERVED.has(id)) ? id : '"' + id.replace(/"/g, '""') + '"';
+const qlit = s => "'" + String(s).replace(/'/g, "''") + "'";
+const hash8 = s => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(16).padStart(8, '0'); };
+const pgPath = segs => '{' + segs.map(s => /^[A-Za-z0-9_-]+$/.test(s) ? s : '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"').join(',') + '}';
+const nest = (segs, leaf) => segs.reduceRight((acc, k) => ({ [k]: acc }), leaf);
+
+function jsonbPlan(v) {
+  const errors = [], notes = [];
+  const tparts = String(v.table || '').trim().split('.').map(s => s.trim());
+  const col = String(v.column || '').trim();
+  if (tparts.length < 1 || tparts.length > 2 || tparts.some(s => !s || s.length > 63)) errors.push('Table should be name or schema.name (63 characters per part at most).');
+  if (!col || col.length > 63) errors.push('Column name is required (63 characters at most).');
+  const rawPath = String(v.path || '').trim();
+  const segs = rawPath ? rawPath.split('.').map(s => s.trim()) : [];
+  if (segs.some(s => !s)) errors.push('Key path has an empty part. Use dots between keys, for example address.zip.');
+  const pattern = v.pattern || 'containment';
+  const vtype = v.valueType || 'string';
+  const rawVal = String(v.value == null ? '' : v.value);
+  let leaf = rawVal;
+  if (vtype === 'number') { leaf = Number(rawVal); if (rawVal.trim() === '' || !Number.isFinite(leaf)) errors.push('Value is not a valid number.'); }
+  if (vtype === 'boolean') { if (!/^(true|false)$/.test(rawVal.trim())) errors.push('Boolean value must be true or false.'); leaf = rawVal.trim() === 'true'; }
+  if (['scalar_lookup', 'key_exists'].includes(pattern) && !segs.length) errors.push('This pattern needs a key path.');
+  if (pattern === 'array_contains' && vtype === 'string' && rawVal === '') errors.push('Enter the array element to look for.');
+  if (errors.length) return { errors };
+
+  const schema = tparts.length === 2 ? tparts[0] : null, tname = tparts[tparts.length - 1];
+  const tbl = (schema ? qi(schema) + '.' : '') + qi(tname), c = qi(col);
+  const concurrently = !!v.concurrently;
+  const mk = (kind) => {
+    let n = ['idx', tname, col, kind].concat(segs).join('_').toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
+    if (n.length > 63) n = n.slice(0, 54) + '_' + hash8(n);
+    return n;
+  };
+  const create = (name, tail) => 'CREATE INDEX ' + (concurrently ? 'CONCURRENTLY ' : '') + 'IF NOT EXISTS ' + name + '\n  ON ' + tbl + ' ' + tail + ';';
+  let indexName, indexSql, query, rationale;
+
+  if (pattern === 'containment' || pattern === 'array_contains') {
+    let doc;
+    if (pattern === 'array_contains') doc = segs.length ? nest(segs, [leaf]) : [leaf];
+    else if (segs.length) doc = nest(segs, leaf);
+    else { try { doc = JSON.parse(rawVal); } catch (e) { return { errors: ['With no key path, the value must be a JSON document such as {"status":"active"}.'] }; } }
+    indexName = mk('gin_pathops');
+    indexSql = create(qi(indexName), 'USING GIN (' + c + ' jsonb_path_ops)');
+    query = 'SELECT *\nFROM ' + tbl + '\nWHERE ' + c + ' @> ' + qlit(JSON.stringify(doc)) + '::jsonb;';
+    rationale = 'jsonb_path_ops supports @> (plus @? and @@) and nothing else. In exchange it is usually smaller and faster than the default operator class for containment. Size differences depend on your data, so measure with the check below.';
+    notes.push(note('info', rationale));
+    notes.push(note('warn', 'This index will not help ?, ?|, ?&, ->>, or #>> queries. If you need those too, use the key-exists or scalar patterns.'));
+  } else if (pattern === 'key_exists') {
+    const key = segs[segs.length - 1], parent = segs.slice(0, -1);
+    if (!parent.length) {
+      indexName = mk('gin');
+      indexSql = create(qi(indexName), 'USING GIN (' + c + ')');
+      query = 'SELECT *\nFROM ' + tbl + '\nWHERE ' + c + ' ? ' + qlit(key) + ';';
+      notes.push(note('info', 'The default jsonb_ops class is required for ?, ?|, and ?&. It also supports @>, at a larger size than jsonb_path_ops.'));
+    } else {
+      const sub = c + ' #> ' + qlit(pgPath(parent));
+      indexName = mk('gin_parent');
+      indexSql = create(qi(indexName), 'USING GIN ((' + sub + '))');
+      query = 'SELECT *\nFROM ' + tbl + '\nWHERE ' + sub + ' ? ' + qlit(key) + ';';
+      notes.push(note('info', 'The ? operator only looks at one level, so the index is built on the nested object ' + parent.join('.') + ' and the query asks that object for "' + key + '". A plain GIN on the whole column would not serve a nested key.'));
+    }
+  } else if (pattern === 'scalar_lookup') {
+    const acc = segs.length === 1 ? c + ' ->> ' + qlit(segs[0]) : c + ' #>> ' + qlit(pgPath(segs));
+    const cast = vtype === 'number' ? '::numeric' : vtype === 'boolean' ? '::boolean' : '';
+    const expr = cast ? '(' + acc + ')' + cast : acc;
+    const lit = vtype === 'string' ? qlit(leaf) : String(leaf);
+    indexName = mk('btree');
+    indexSql = create(qi(indexName), 'USING btree ((' + expr + '))');
+    query = 'SELECT *\nFROM ' + tbl + '\nWHERE ' + expr + ' = ' + lit + ';';
+    notes.push(note('info', 'A B-tree on the extracted value is the right tool for equality and range checks on one field. It is far smaller than a GIN index over the whole document.'));
+    notes.push(note('warn', 'Postgres only uses an expression index when the query repeats the same expression. Copy the WHERE clause exactly (same operator, same cast).'));
+    if (cast) notes.push(note('warn', 'Building this index fails if any existing row has a value at that path that cannot be cast to ' + cast.slice(2) + '.'));
+  }
+
+  const qualified = (schema ? qi(schema) + '.' : '') + qi(indexName);
+  const blocks = [
+    { label: 'Create the index', text: indexSql },
+    { label: 'Query it can serve', text: query },
+    { label: 'Confirm it is used, and see its size', text: 'EXPLAIN (ANALYZE, BUFFERS)\n' + query.replace(/;$/, '') + ';\n\nSELECT pg_size_pretty(pg_relation_size(' + qlit(qualified) + '::regclass));' }
+  ];
+  if (concurrently) blocks.push({ label: 'If the build fails (leaves an INVALID index)', text: 'DROP INDEX CONCURRENTLY IF EXISTS ' + qualified + ';\n-- then run the CREATE INDEX again' });
+  notes.push(note('info', 'On a small table the planner may still pick a sequential scan because it is cheaper. Judge the plan on production-sized data.'));
+  if (concurrently) {
+    notes.push(note('warn', 'CONCURRENTLY cannot run inside a transaction block. Many migration tools wrap each migration in one, so turn that off for this migration.'));
+    notes.push(note('warn', 'IF NOT EXISTS also skips a leftover INVALID index of the same name. Check `\\d tablename` after a failed build and drop it first.'));
+  }
+  if (segs.some(s => s.includes('"') || s.includes("'"))) notes.push(note('info', 'Keys containing quotes were escaped in the output. Check them against your real data.'));
+  const risk = concurrently
+    ? { level: 'caution', title: 'Slower build, no write lock', detail: 'Reads and writes continue during the build, which scans the table twice. Cannot run in a transaction.' }
+    : { level: 'caution', title: 'Blocks writes while it builds', detail: 'Plain CREATE INDEX locks the table against inserts, updates, and deletes. Fine for development, risky on a busy production table.' };
+  return { blocks, notes, risk, stats: [{ k: 'Index name', v: indexName }] };
+}
+
+/* ============================ ENGINE DEFINITIONS ============================ */
+const only = (...a) => v => a.includes(v.scenario);
+const ENGINES = [
+  { id: 'git', tab: 'Git undo', title: 'Undo a commit or escape detached HEAD', ident: 'GitUndoCommitRecoveryMatrix',
+    blurb: 'Picks between reset --soft, --mixed, --hard, revert, and a force-push, and gives you the command to undo the undo.',
+    run: gitUndo,
+    fields: [
+      { id: 'scenario', label: 'What happened?', type: 'select', value: 'keep-working', options: [
+        ['keep-working', 'Undo last commit, keep changes unstaged'], ['keep-staged', 'Undo last commit, keep changes staged'],
+        ['discard-all', 'Undo last commit and throw the changes away'], ['pushed-revert', 'Commit is pushed: add a revert commit'],
+        ['pushed-rewrite', 'Commit is pushed to my own branch: rewrite it'], ['detached-save', 'I am in detached HEAD: save my work']] },
+      { id: 'count', label: 'How many commits', type: 'number', value: '1', showIf: only('keep-working', 'keep-staged', 'discard-all', 'pushed-revert', 'pushed-rewrite') },
+      { id: 'ref', label: 'Commit to revert', type: 'text', value: 'HEAD', hint: 'HEAD, a hash, or a branch name.', showIf: only('pushed-revert') },
+      { id: 'isMerge', label: 'That commit is a merge commit', type: 'checkbox', value: false, showIf: only('pushed-revert') },
+      { id: 'remote', label: 'Remote', type: 'text', value: 'origin', showIf: only('pushed-rewrite') },
+      { id: 'pushBranch', label: 'Your branch', type: 'text', value: 'feature/my-branch', showIf: only('pushed-rewrite') },
+      { id: 'rescueBranch', label: 'New branch name', type: 'text', value: 'rescue/detached-work', showIf: only('detached-save') }] },
+  { id: 'actions', tab: 'Actions matrix', title: 'GitHub Actions matrix workflow', ident: 'GitHubActionsMatrixStrategyBuilder',
+    blurb: 'Builds a CI workflow with an OS by Node matrix, exclude and include rules, and dependency caching, and counts the jobs it will start.',
+    run: actionsMatrix,
+    fields: [
+      { id: 'job', label: 'Job name', type: 'text', value: 'test' },
+      { id: 'branch', label: 'Branch to build', type: 'text', value: 'main' },
+      { id: 'os', label: 'Runners', type: 'textarea', rows: 3, value: 'ubuntu-latest\nmacos-latest', hint: 'One per line.' },
+      { id: 'node', label: 'Node versions', type: 'textarea', rows: 3, value: '18\n20\n22', hint: 'One per line: 20, 22.x, or lts/*.' },
+      { id: 'pm', label: 'Package manager', type: 'select', value: 'npm', options: [['npm', 'npm'], ['pnpm', 'pnpm'], ['yarn-classic', 'Yarn 1 (classic)'], ['yarn-berry', 'Yarn 2+ (Berry)']] },
+      { id: 'pnpmVersion', label: 'pnpm version', type: 'text', value: '', hint: 'Leave blank if package.json sets "packageManager".', showIf: v => v.pm === 'pnpm' },
+      { id: 'excludes', label: 'Exclude combinations', type: 'textarea', rows: 2, value: 'macos-latest:18', hint: 'One per line as os:node.' },
+      { id: 'includes', label: 'Include extra jobs', type: 'textarea', rows: 2, value: '', hint: 'One per line as os:node. Runs even if it was excluded above.' },
+      { id: 'testCmd', label: 'Test command', type: 'text', value: '', hint: 'Blank uses the package manager default.' },
+      { id: 'failFast', label: 'Cancel other jobs when one fails', type: 'checkbox', value: false }] },
+  { id: 'terraform', tab: 'Terraform state', title: 'Terraform S3 backend and bootstrap', ident: 'TerraformBackendS3StateLockingGenerator',
+    blurb: 'Writes the backend block plus a separate bootstrap stack that creates the encrypted, versioned, private state bucket.',
+    run: terraformState,
+    fields: [
+      { id: 'bucket', label: 'State bucket', type: 'text', value: 'acme-terraform-state-123456789012' },
+      { id: 'key', label: 'State key', type: 'text', value: 'prod/terraform.tfstate' },
+      { id: 'region', label: 'AWS region', type: 'text', value: 'us-east-1' },
+      { id: 'mode', label: 'Locking', type: 'select', value: 'native', options: [['native', 'S3 native lock file (recommended)'], ['dynamodb', 'DynamoDB table (deprecated)'], ['migrate', 'Both, while migrating off DynamoDB']] },
+      { id: 'table', label: 'Lock table', type: 'text', value: 'terraform-locks', showIf: v => v.mode !== 'native' },
+      { id: 'retention', label: 'Delete old state versions after (days)', type: 'number', value: '90', hint: '0 keeps every version.' }] },
+  { id: 'limits', tab: 'File limits', title: 'Fix "Too many open files"', ident: 'LinuxUlimitNoFileCapacityCalculator',
+    blurb: 'Sizes the open-file limit for a connection target and writes the systemd drop-in, limits file, and sysctl settings that apply it.',
+    run: fileLimits,
+    fields: [
+      { id: 'conns', label: 'Peak concurrent connections', type: 'number', value: '50000' },
+      { id: 'mult', label: 'Descriptors per connection', type: 'number', value: '2.5', hint: 'Estimate. Sockets plus pipes, backend connections, and files.' },
+      { id: 'base', label: 'Baseline descriptors', type: 'number', value: '1024', hint: 'Listeners, logs, libraries.' },
+      { id: 'runtime', label: 'How the service starts', type: 'select', value: 'systemd', options: [['systemd', 'systemd service'], ['login', 'Login session (ssh, su)'], ['both', 'Both']] },
+      { id: 'unit', label: 'systemd unit', type: 'text', value: 'myapp.service', showIf: v => v.runtime !== 'login' },
+      { id: 'user', label: 'Service user', type: 'text', value: 'appuser', showIf: v => v.runtime !== 'systemd' },
+      { id: 'procs', label: 'Processes running this service', type: 'number', value: '1' },
+      { id: 'nrOpen', label: 'Current fs.nr_open', type: 'number', value: '1048576', hint: 'Check with: cat /proc/sys/fs/nr_open' }] },
+  { id: 'jsonb', tab: 'JSONB index', title: 'Pick a PostgreSQL JSONB index', ident: 'PostgresJsonbIndexQueryPlanner',
+    blurb: 'Matches the operator in your query to the index type that can serve it, and writes the index, the query, and a check.',
+    run: jsonbPlan,
+    fields: [
+      { id: 'table', label: 'Table', type: 'text', value: 'events', hint: 'name or schema.name' },
+      { id: 'column', label: 'JSONB column', type: 'text', value: 'data' },
+      { id: 'pattern', label: 'Query pattern', type: 'select', value: 'containment', options: [
+        ['containment', 'Containment: data @> {...}'], ['array_contains', 'Array contains an element'],
+        ['key_exists', 'Key exists: data ? \'key\''], ['scalar_lookup', 'One field equals a value: data ->> \'key\'']] },
+      { id: 'path', label: 'Key path', type: 'text', value: 'status', hint: 'Dots between nested keys, such as address.zip. Empty is allowed for containment.' },
+      { id: 'valueType', label: 'Value type', type: 'select', value: 'string', options: [['string', 'Text'], ['number', 'Number'], ['boolean', 'Boolean']], showIf: v => v.pattern !== 'key_exists' },
+      { id: 'value', label: 'Value to match', type: 'text', value: 'active', hint: 'With containment and no key path, enter a JSON document instead.', showIf: v => v.pattern !== 'key_exists' },
+      { id: 'concurrently', label: 'Build without blocking writes (CONCURRENTLY)', type: 'checkbox', value: true }] }
+];
+
+/* ============================ UI ============================ */
+if (typeof document !== 'undefined') {
+  const state = {}; ENGINES.forEach(e => { state[e.id] = {}; e.fields.forEach(f => state[e.id][f.id] = f.value); });
+  const tabsEl = document.getElementById('tabs'), panel = document.getElementById('panel'), announce = document.getElementById('announce');
+  let current = 0;
+
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => { if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v); });
+    kids.forEach(k => k && n.appendChild(typeof k === 'string' ? document.createTextNode(k) : k));
+    return n;
+  };
+
+  function copyText(text, btn) {
+    const done = () => { btn.textContent = 'Copied'; announce.textContent = 'Copied to clipboard'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); };
+    const fallback = () => {
+      const t = el('textarea', { 'aria-hidden': 'true' }); t.value = text; t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy') ? done() : (btn.textContent = 'Select and copy'); } catch (e) { btn.textContent = 'Select and copy'; }
+      document.body.removeChild(t);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  }
+
+  function renderResults(engine, box) {
+    box.textContent = '';
+    let r;
+    try { r = engine.run(state[engine.id]); } catch (e) { r = { errors: ['Unexpected error: ' + e.message] }; }
+    if (r.errors && r.errors.length) {
+      box.appendChild(el('div', { class: 'errors', role: 'alert' }, el('strong', { text: 'Fix these to see output' }), el('ul', {}, ...r.errors.map(m => el('li', { text: m })))));
+      return;
+    }
+    if (r.risk) box.appendChild(el('div', { class: 'tag tag-' + r.risk.level }, el('div', {}, el('strong', { text: r.risk.title }), el('p', { text: r.risk.detail }))));
+    if (r.stats) box.appendChild(el('ul', { class: 'stats' }, ...r.stats.map(s => el('li', {}, s.k + ': ', el('b', { text: String(s.v) })))));
+    r.blocks.forEach(b => {
+      const btn = el('button', { type: 'button', class: 'copy', text: 'Copy' });
+      btn.addEventListener('click', () => copyText(b.text, btn));
+      const head = el('div', { class: 'block-head' }, el('div', {}, el('span', { text: b.label }), b.filename ? el('small', { text: b.filename }) : null), btn);
+      box.appendChild(el('div', { class: 'block' }, head, el('pre', {}, el('code', { text: b.text }))));
+    });
+    if (r.notes && r.notes.length) box.appendChild(el('ul', { class: 'notes' }, ...r.notes.map(n => el('li', { class: n.type, text: n.text }))));
+  }
+
+  function renderPanel() {
+    const engine = ENGINES[current];
+    panel.textContent = '';
+    panel.setAttribute('aria-labelledby', 'tab-' + engine.id);
+    const form = el('form', { class: 'inputs', 'aria-label': engine.title + ' inputs' });
+    form.addEventListener('submit', e => e.preventDefault());
+    const wrappers = {};
+    engine.fields.forEach(f => {
+      const id = engine.id + '-' + f.id;
+      let input;
+      if (f.type === 'select') { input = el('select', { id }, ...f.options.map(o => el('option', { value: o[0], text: o[1] }))); input.value = state[engine.id][f.id]; }
+      else if (f.type === 'textarea') { input = el('textarea', { id, rows: f.rows || 3, spellcheck: 'false' }); input.value = state[engine.id][f.id]; }
+      else if (f.type === 'checkbox') { input = el('input', { id, type: 'checkbox' }); input.checked = !!state[engine.id][f.id]; }
+      else { input = el('input', { id, type: f.type, spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off' }); if (f.type === 'number') input.setAttribute('step', 'any'); input.value = state[engine.id][f.id]; }
+      input.addEventListener(f.type === 'select' || f.type === 'checkbox' ? 'change' : 'input', () => {
+        state[engine.id][f.id] = f.type === 'checkbox' ? input.checked : input.value;
+        syncVisibility(); renderResults(engine, results);
+      });
+      const label = el('label', { for: id, text: f.label });
+      const w = f.type === 'checkbox' ? el('div', { class: 'field check' }, input, label) : el('div', { class: 'field' }, label, input, f.hint ? el('div', { class: 'hint', text: f.hint }) : null);
+      wrappers[f.id] = w; form.appendChild(w);
+    });
+    const syncVisibility = () => engine.fields.forEach(f => { if (f.showIf) wrappers[f.id].hidden = !f.showIf(state[engine.id]); });
+    const results = el('div', { class: 'results' });
+    panel.appendChild(el('h2', { text: engine.title }));
+    panel.appendChild(el('div', { class: 'ident', text: engine.ident }));
+    panel.appendChild(el('p', { class: 'blurb', text: engine.blurb }));
+    panel.appendChild(el('div', { class: 'cols' }, form, results));
+    syncVisibility(); renderResults(engine, results);
+  }
+
+  function selectTab(i, focus) {
+    current = i;
+    Array.from(tabsEl.children).forEach((t, j) => { t.setAttribute('aria-selected', String(j === i)); t.tabIndex = j === i ? 0 : -1; });
+    if (focus) tabsEl.children[i].focus();
+    renderPanel();
+  }
+  ENGINES.forEach((e, i) => {
+    const t = el('button', { type: 'button', role: 'tab', id: 'tab-' + e.id, 'aria-selected': 'false', text: e.tab });
+    t.addEventListener('click', () => selectTab(i, false));
+    t.addEventListener('keydown', ev => {
+      const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+      if (keys[ev.key]) { ev.preventDefault(); selectTab((current + keys[ev.key] + ENGINES.length) % ENGINES.length, true); }
+    });
+    tabsEl.appendChild(t);
+  });
+  selectTab(0, false);
+}
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 1,
+ "setName": "Dev Utility Engines",
+ "page": "https://claude.ai/artifact/TFsXJnNvJG9CXeuAkVCnHp",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set1-dev-utility-engines.git-undo",
+   "name": "Git Undo and Commit Recovery Matrix",
+   "version": "1.0.0",
+   "set": 1,
+   "setName": "Dev Utility Engines",
+   "description": "Undo a commit or escape detached HEAD. Picks between reset --soft, --mixed, --hard, revert, and a force-push, and gives you the command to undo the undo. Every field is optional; an omitted field takes the page's default. Returns the same code blocks, numbers, risk rating and notes as the page.",
+   "specs": [
+    "git-reset(1)",
+    "git-revert(1)",
+    "git-push(1) --force-with-lease",
+    "git-switch(1)",
+    "git-reflog(1)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "scenario": {
+      "enum": [
+       "keep-working",
+       "keep-staged",
+       "discard-all",
+       "pushed-revert",
+       "pushed-rewrite",
+       "detached-save"
+      ],
+      "default": "keep-working",
+      "description": "What happened? keep-working: Undo last commit, keep changes unstaged; keep-staged: Undo last commit, keep changes staged; discard-all: Undo last commit and throw the changes away; pushed-revert: Commit is pushed: add a revert commit; pushed-rewrite: Commit is pushed to my own branch: rewrite it; detached-save: I am in detached HEAD: save my work."
+     },
+     "count": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 1,
+      "description": "How many commits."
+     },
+     "ref": {
+      "type": "string",
+      "default": "HEAD",
+      "description": "Commit to revert. HEAD, a hash, or a branch name."
+     },
+     "isMerge": {
+      "type": "boolean",
+      "default": false,
+      "description": "That commit is a merge commit."
+     },
+     "remote": {
+      "type": "string",
+      "default": "origin",
+      "description": "Remote."
+     },
+     "pushBranch": {
+      "type": "string",
+      "default": "feature/my-branch",
+      "description": "Your branch."
+     },
+     "rescueBranch": {
+      "type": "string",
+      "default": "rescue/detached-work",
+      "description": "New branch name."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "verdict": {
+      "enum": [
+       "pass",
+       "warn",
+       "fail"
+      ]
+     },
+     "headline": {
+      "type": "string"
+     },
+     "counts": {
+      "type": "object",
+      "properties": {
+       "fail": {
+        "type": "integer"
+       },
+       "warn": {
+        "type": "integer"
+       },
+       "info": {
+        "type": "integer"
+       },
+       "pass": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "fail",
+       "warn",
+       "info",
+       "pass"
+      ],
+      "additionalProperties": false
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "fail",
+          "warn",
+          "info",
+          "pass"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "tables": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "rows": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "value": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "value"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "title",
+        "rows"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "outputs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "risk": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "level": {
+          "enum": [
+           "safe",
+           "caution",
+           "danger"
+          ]
+         },
+         "title": {
+          "type": "string"
+         },
+         "detail": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "level",
+         "title",
+         "detail"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "value": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       },
+       "required": [
+        "name",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "filename": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "filename",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "enum": [
+          "info",
+          "warn",
+          "error"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "type",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "verdict",
+     "headline",
+     "counts",
+     "findings",
+     "tables",
+     "outputs",
+     "risk",
+     "stats",
+     "files",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "scenario": "pushed-rewrite",
+     "count": 2,
+     "remote": "origin",
+     "pushBranch": "feature/login"
+    },
+    "output": {
+     "ok": true,
+     "verdict": "warn",
+     "headline": "Undo a commit or escape detached HEAD: 3 blocks. History rewritten.",
+     "counts": {
+      "fail": 0,
+      "warn": 2,
+      "info": 1,
+      "pass": 0
+     },
+     "findings": [
+      {
+       "level": "warn",
+       "text": "History rewritten: Anyone who pulled these commits has to reset or rebase. Also discards uncommitted tracked changes (hard reset)."
+      },
+      {
+       "level": "warn",
+       "text": "Only for a branch nobody else works on. Protected branches normally reject force pushes, so use the revert option there."
+      },
+      {
+       "level": "info",
+       "text": "--force-with-lease refuses to overwrite commits you have not fetched. Swap --hard for --soft or --mixed to keep the changes."
+      }
+     ],
+     "tables": [],
+     "outputs": [
+      {
+       "label": "Check first",
+       "text": "git fetch origin\ngit status -sb\ngit log --oneline -n 3"
+      },
+      {
+       "label": "Run",
+       "text": "git reset --hard HEAD~2\ngit push --force-with-lease origin feature/login"
+      },
+      {
+       "label": "Undo this undo",
+       "text": "git reflog                  # find the entry before the reset\ngit reset --hard ORIG_HEAD  # only if no other reset/merge/rebase ran since\ngit push --force-with-lease origin feature/login"
+      }
+     ],
+     "risk": {
+      "level": "danger",
+      "title": "History rewritten",
+      "detail": "Anyone who pulled these commits has to reset or rebase. Also discards uncommitted tracked changes (hard reset)."
+     },
+     "stats": [],
+     "files": [
+      {
+       "label": "Check first",
+       "filename": null,
+       "text": "git fetch origin\ngit status -sb\ngit log --oneline -n 3"
+      },
+      {
+       "label": "Run",
+       "filename": null,
+       "text": "git reset --hard HEAD~2\ngit push --force-with-lease origin feature/login"
+      },
+      {
+       "label": "Undo this undo",
+       "filename": null,
+       "text": "git reflog                  # find the entry before the reset\ngit reset --hard ORIG_HEAD  # only if no other reset/merge/rebase ran since\ngit push --force-with-lease origin feature/login"
+      }
+     ],
+     "notes": [
+      {
+       "type": "warn",
+       "text": "Only for a branch nobody else works on. Protected branches normally reject force pushes, so use the revert option there."
+      },
+      {
+       "type": "info",
+       "text": "--force-with-lease refuses to overwrite commits you have not fetched. Swap --hard for --soft or --mixed to keep the changes."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set1-dev-utility-engines.actions-matrix",
+   "name": "GitHub Actions Matrix Strategy Builder",
+   "version": "1.0.0",
+   "set": 1,
+   "setName": "Dev Utility Engines",
+   "description": "GitHub Actions matrix workflow. Builds a CI workflow with an OS by Node matrix, exclude and include rules, and dependency caching, and counts the jobs it will start. Every field is optional; an omitted field takes the page's default. Returns the same code blocks, numbers, risk rating and notes as the page.",
+   "specs": [
+    "GitHub Actions workflow syntax: jobs.<job_id>.strategy.matrix",
+    "actions/setup-node",
+    "actions/checkout"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "job": {
+      "type": "string",
+      "default": "test",
+      "description": "Job name."
+     },
+     "branch": {
+      "type": "string",
+      "default": "main",
+      "description": "Branch to build."
+     },
+     "os": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      ],
+      "default": "ubuntu-latest\nmacos-latest",
+      "description": "Runners. One per line. A string with one item per line, or an array."
+     },
+     "node": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      ],
+      "default": "18\n20\n22",
+      "description": "Node versions. One per line: 20, 22.x, or lts/*. A string with one item per line, or an array."
+     },
+     "pm": {
+      "enum": [
+       "npm",
+       "pnpm",
+       "yarn-classic",
+       "yarn-berry"
+      ],
+      "default": "npm",
+      "description": "Package manager. npm: npm; pnpm: pnpm; yarn-classic: Yarn 1 (classic); yarn-berry: Yarn 2+ (Berry)."
+     },
+     "pnpmVersion": {
+      "type": "string",
+      "default": "",
+      "description": "pnpm version. Leave blank if package.json sets \"packageManager\"."
+     },
+     "excludes": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      ],
+      "default": "macos-latest:18",
+      "description": "Exclude combinations. One per line as os:node. A string with one item per line, or an array."
+     },
+     "includes": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      ],
+      "default": "",
+      "description": "Include extra jobs. One per line as os:node. Runs even if it was excluded above. A string with one item per line, or an array."
+     },
+     "testCmd": {
+      "type": "string",
+      "default": "",
+      "description": "Test command. Blank uses the package manager default."
+     },
+     "failFast": {
+      "type": "boolean",
+      "default": false,
+      "description": "Cancel other jobs when one fails."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "verdict": {
+      "enum": [
+       "pass",
+       "warn",
+       "fail"
+      ]
+     },
+     "headline": {
+      "type": "string"
+     },
+     "counts": {
+      "type": "object",
+      "properties": {
+       "fail": {
+        "type": "integer"
+       },
+       "warn": {
+        "type": "integer"
+       },
+       "info": {
+        "type": "integer"
+       },
+       "pass": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "fail",
+       "warn",
+       "info",
+       "pass"
+      ],
+      "additionalProperties": false
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "fail",
+          "warn",
+          "info",
+          "pass"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "tables": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "rows": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "value": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "value"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "title",
+        "rows"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "outputs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "risk": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "level": {
+          "enum": [
+           "safe",
+           "caution",
+           "danger"
+          ]
+         },
+         "title": {
+          "type": "string"
+         },
+         "detail": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "level",
+         "title",
+         "detail"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "value": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       },
+       "required": [
+        "name",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "filename": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "filename",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "enum": [
+          "info",
+          "warn",
+          "error"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "type",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "verdict",
+     "headline",
+     "counts",
+     "findings",
+     "tables",
+     "outputs",
+     "risk",
+     "stats",
+     "files",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "os": [
+      "ubuntu-latest",
+      "macos-latest",
+      "windows-latest"
+     ],
+     "node": [
+      "20",
+      "22"
+     ],
+     "pm": "pnpm",
+     "excludes": "windows-latest:20",
+     "includes": "ubuntu-latest:lts/*",
+     "failFast": false
+    },
+    "output": {
+     "ok": true,
+     "verdict": "pass",
+     "headline": "GitHub Actions matrix workflow: 1 block, Total jobs 6, Full grid 6, Excluded 1, Added by include 1.",
+     "counts": {
+      "fail": 0,
+      "warn": 0,
+      "info": 4,
+      "pass": 0
+     },
+     "findings": [
+      {
+       "level": "info",
+       "text": "Cache keys come from your lockfile, so commit package-lock.json, pnpm-lock.yaml, or yarn.lock. setup-node fails the cache step if none exists."
+      },
+      {
+       "level": "info",
+       "text": "pnpm/action-setup has to run before setup-node, or the pnpm cache lookup fails. Set the version here or in package.json \"packageManager\", not both."
+      },
+      {
+       "level": "info",
+       "text": "On private repositories macOS minutes bill at a higher multiplier than Linux (Windows is also higher). Check current GitHub billing docs before running wide matrices on macOS."
+      },
+      {
+       "level": "info",
+       "text": "Action versions are pinned to major tags (v4). Check for newer majors, or pin full commit SHAs for supply-chain hardening."
+      }
+     ],
+     "tables": [
+      {
+       "title": "Numbers",
+       "rows": [
+        {
+         "name": "Total jobs",
+         "value": "6"
+        },
+        {
+         "name": "Full grid",
+         "value": "6"
+        },
+        {
+         "name": "Excluded",
+         "value": "1"
+        },
+        {
+         "name": "Added by include",
+         "value": "1"
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "label": "Workflow (.github/workflows/ci.yml)",
+       "text": "name: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  test:\n    name: Test (${{ matrix.os }}, Node ${{ matrix.node }})\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os:\n          - ubuntu-latest\n          - macos-latest\n          - windows-latest\n        node:\n          - \"20\"\n          - \"22\"\n        exclude:\n          - os: windows-latest\n            node: \"20\"\n        include:\n          - os: ubuntu-latest\n            node: \"lts/*\"\n    steps:\n      - uses: actions/checkout@v4\n      - uses: pnpm/action-setup@v4\n        # No version given: pnpm is read from the \"packageManager\" field in package.json\n      - uses: actions/setup-node@v4\n        with:\n          node-version: ${{ matrix.node }}\n          cache: pnpm\n      - run: pnpm install --frozen-lockfile\n      - run: pnpm test\n"
+      }
+     ],
+     "risk": null,
+     "stats": [
+      {
+       "name": "Total jobs",
+       "value": 6
+      },
+      {
+       "name": "Full grid",
+       "value": 6
+      },
+      {
+       "name": "Excluded",
+       "value": 1
+      },
+      {
+       "name": "Added by include",
+       "value": 1
+      }
+     ],
+     "files": [
+      {
+       "label": "Workflow",
+       "filename": ".github/workflows/ci.yml",
+       "text": "name: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  test:\n    name: Test (${{ matrix.os }}, Node ${{ matrix.node }})\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os:\n          - ubuntu-latest\n          - macos-latest\n          - windows-latest\n        node:\n          - \"20\"\n          - \"22\"\n        exclude:\n          - os: windows-latest\n            node: \"20\"\n        include:\n          - os: ubuntu-latest\n            node: \"lts/*\"\n    steps:\n      - uses: actions/checkout@v4\n      - uses: pnpm/action-setup@v4\n        # No version given: pnpm is read from the \"packageManager\" field in package.json\n      - uses: actions/setup-node@v4\n        with:\n          node-version: ${{ matrix.node }}\n          cache: pnpm\n      - run: pnpm install --frozen-lockfile\n      - run: pnpm test\n"
+      }
+     ],
+     "notes": [
+      {
+       "type": "info",
+       "text": "Cache keys come from your lockfile, so commit package-lock.json, pnpm-lock.yaml, or yarn.lock. setup-node fails the cache step if none exists."
+      },
+      {
+       "type": "info",
+       "text": "pnpm/action-setup has to run before setup-node, or the pnpm cache lookup fails. Set the version here or in package.json \"packageManager\", not both."
+      },
+      {
+       "type": "info",
+       "text": "On private repositories macOS minutes bill at a higher multiplier than Linux (Windows is also higher). Check current GitHub billing docs before running wide matrices on macOS."
+      },
+      {
+       "type": "info",
+       "text": "Action versions are pinned to major tags (v4). Check for newer majors, or pin full commit SHAs for supply-chain hardening."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set1-dev-utility-engines.terraform-s3-backend",
+   "name": "Terraform S3 Backend and State Locking Generator",
+   "version": "1.0.0",
+   "set": 1,
+   "setName": "Dev Utility Engines",
+   "description": "Terraform S3 backend and bootstrap. Writes the backend block plus a separate bootstrap stack that creates the encrypted, versioned, private state bucket. Every field is optional; an omitted field takes the page's default. Returns the same code blocks, numbers, risk rating and notes as the page.",
+   "specs": [
+    "Terraform S3 backend (use_lockfile)",
+    "AWS S3 versioning, encryption and public access block"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "bucket": {
+      "type": "string",
+      "default": "acme-terraform-state-123456789012",
+      "description": "State bucket."
+     },
+     "key": {
+      "type": "string",
+      "default": "prod/terraform.tfstate",
+      "description": "State key."
+     },
+     "region": {
+      "type": "string",
+      "default": "us-east-1",
+      "description": "AWS region."
+     },
+     "mode": {
+      "enum": [
+       "native",
+       "dynamodb",
+       "migrate"
+      ],
+      "default": "native",
+      "description": "Locking. native: S3 native lock file (recommended); dynamodb: DynamoDB table (deprecated); migrate: Both, while migrating off DynamoDB."
+     },
+     "table": {
+      "type": "string",
+      "default": "terraform-locks",
+      "description": "Lock table."
+     },
+     "retention": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 90,
+      "description": "Delete old state versions after (days). 0 keeps every version."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "verdict": {
+      "enum": [
+       "pass",
+       "warn",
+       "fail"
+      ]
+     },
+     "headline": {
+      "type": "string"
+     },
+     "counts": {
+      "type": "object",
+      "properties": {
+       "fail": {
+        "type": "integer"
+       },
+       "warn": {
+        "type": "integer"
+       },
+       "info": {
+        "type": "integer"
+       },
+       "pass": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "fail",
+       "warn",
+       "info",
+       "pass"
+      ],
+      "additionalProperties": false
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "fail",
+          "warn",
+          "info",
+          "pass"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "tables": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "rows": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "value": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "value"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "title",
+        "rows"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "outputs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "risk": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "level": {
+          "enum": [
+           "safe",
+           "caution",
+           "danger"
+          ]
+         },
+         "title": {
+          "type": "string"
+         },
+         "detail": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "level",
+         "title",
+         "detail"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "value": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       },
+       "required": [
+        "name",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "filename": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "filename",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "enum": [
+          "info",
+          "warn",
+          "error"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "type",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "verdict",
+     "headline",
+     "counts",
+     "findings",
+     "tables",
+     "outputs",
+     "risk",
+     "stats",
+     "files",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "bucket": "acme-terraform-state-123456789012",
+     "key": "prod/terraform.tfstate",
+     "region": "us-east-1",
+     "mode": "migrate",
+     "table": "terraform-locks",
+     "retention": 90
+    },
+    "output": {
+     "ok": true,
+     "verdict": "warn",
+     "headline": "Terraform S3 backend and bootstrap: 3 blocks. Creates real AWS resources.",
+     "counts": {
+      "fail": 0,
+      "warn": 1,
+      "info": 5,
+      "pass": 0
+     },
+     "findings": [
+      {
+       "level": "warn",
+       "text": "Creates real AWS resources: Review the plan before apply. The bucket holds your infrastructure state, so protect access to it."
+      },
+      {
+       "level": "info",
+       "text": "S3 native locking writes a \"prod/terraform.tfstate.tflock\" object next to the state. Your role needs s3:GetObject, s3:PutObject, and s3:DeleteObject on that key as well as on the state file. Terraform 1.10 introduced use_lockfile as experimental; 1.11 is the version this output requires."
+      },
+      {
+       "level": "info",
+       "text": "DynamoDB locking needs dynamodb:GetItem, PutItem, and DeleteItem on the lock table."
+      },
+      {
+       "level": "info",
+       "text": "While migrating, Terraform takes both locks, so older and newer clients cannot run apply at the same time."
+      },
+      {
+       "level": "info",
+       "text": "Bucket names are global across all of AWS. If apply says the name is taken, add your account ID or a suffix."
+      },
+      {
+       "level": "info",
+       "text": "Versioning is what makes a bad apply recoverable. prevent_destroy blocks accidental deletion of the bucket, but terraform destroy in the bootstrap directory still needs it removed deliberately."
+      }
+     ],
+     "tables": [],
+     "outputs": [
+      {
+       "label": "Backend for your stack (backend.tf)",
+       "text": "terraform {\n  required_version = \">= 1.11.0\"\n\n  backend \"s3\" {\n    bucket         = \"acme-terraform-state-123456789012\"\n    key            = \"prod/terraform.tfstate\"\n    region         = \"us-east-1\"\n    encrypt        = true\n    use_lockfile   = true\n    dynamodb_table = \"terraform-locks\"\n  }\n}\n"
+      },
+      {
+       "label": "Bootstrap (separate directory) (bootstrap/main.tf)",
+       "text": "terraform {\n  required_version = \">= 1.5.0\"\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \">= 5.0\"\n    }\n  }\n}\n\n# Bootstrap stack: keep it in its own directory with local state.\n# It creates the bucket that every other stack stores state in.\n\nprovider \"aws\" {\n  region = \"us-east-1\"\n}\n\nresource \"aws_s3_bucket\" \"state\" {\n  bucket = \"acme-terraform-state-123456789012\"\n\n  lifecycle {\n    prevent_destroy = true\n  }\n}\n\nresource \"aws_s3_bucket_versioning\" \"state\" {\n  bucket = aws_s3_bucket.state.id\n  versioning_configuration {\n    status = \"Enabled\"\n  }\n}\n\nresource \"aws_s3_bucket_server_side_encryption_configuration\" \"state\" {\n  bucket = aws_s3_bucket.state.id\n  rule {\n    apply_server_side_encryption_by_default {\n      sse_algorithm = \"AES256\"\n    }\n    bucket_key_enabled = true\n  }\n}\n\nresource \"aws_s3_bucket_public_access_block\" \"state\" {\n  bucket                  = aws_s3_bucket.state.id\n  block_public_acls       = true\n  block_public_policy     = true\n  ignore_public_acls      = true\n  restrict_public_buckets = true\n}\n\nresource \"aws_s3_bucket_policy\" \"tls_only\" {\n  bucket     = aws_s3_bucket.state.id\n  depends_on = [aws_s3_bucket_public_access_block.state]\n\n  policy = jsonencode({\n    Version = \"2012-10-17\"\n    Statement = [{\n      Sid       = \"DenyInsecureTransport\"\n      Effect    = \"Deny\"\n      Principal = \"*\"\n      Action    = \"s3:*\"\n      Resource  = [aws_s3_bucket.state.arn, format(\"%s/*\", aws_s3_bucket.state.arn)]\n      Condition = { Bool = { \"aws:SecureTransport\" = \"false\" } }\n    }]\n  })\n}\n\nresource \"aws_s3_bucket_lifecycle_configuration\" \"state\" {\n  bucket     = aws_s3_bucket.state.id\n  depends_on = [aws_s3_bucket_versioning.state]\n\n  rule {\n    id     = \"expire-old-state-versions\"\n    status = \"Enabled\"\n    filter {}\n    noncurrent_version_expiration {\n      noncurrent_days = 90\n    }\n  }\n}\n\n# Only needed for DynamoDB locking.\nresource \"aws_dynamodb_table\" \"locks\" {\n  name         = \"terraform-locks\"\n  billing_mode = \"PAY_PER_REQUEST\"\n  hash_key     = \"LockID\"\n\n  attribute {\n    name = \"LockID\"\n    type = \"S\"\n  }\n}\n"
+      },
+      {
+       "label": "Order of operations",
+       "text": "# 1. Create the bucket (bootstrap directory, local state)\ncd bootstrap\nterraform init\nterraform apply\ncd ..\n\n# 2. Point your real stack at it (new project)\nterraform init\n\n#    or move existing local state into it\nterraform init -migrate-state\n\n# 3. Once every machine and CI runner is on Terraform 1.11+,\n#    delete the dynamodb_table line from backend.tf, then:\nterraform init -reconfigure\n#    and finally remove aws_dynamodb_table.locks from bootstrap."
+      }
+     ],
+     "risk": {
+      "level": "caution",
+      "title": "Creates real AWS resources",
+      "detail": "Review the plan before apply. The bucket holds your infrastructure state, so protect access to it."
+     },
+     "stats": [],
+     "files": [
+      {
+       "label": "Backend for your stack",
+       "filename": "backend.tf",
+       "text": "terraform {\n  required_version = \">= 1.11.0\"\n\n  backend \"s3\" {\n    bucket         = \"acme-terraform-state-123456789012\"\n    key            = \"prod/terraform.tfstate\"\n    region         = \"us-east-1\"\n    encrypt        = true\n    use_lockfile   = true\n    dynamodb_table = \"terraform-locks\"\n  }\n}\n"
+      },
+      {
+       "label": "Bootstrap (separate directory)",
+       "filename": "bootstrap/main.tf",
+       "text": "terraform {\n  required_version = \">= 1.5.0\"\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \">= 5.0\"\n    }\n  }\n}\n\n# Bootstrap stack: keep it in its own directory with local state.\n# It creates the bucket that every other stack stores state in.\n\nprovider \"aws\" {\n  region = \"us-east-1\"\n}\n\nresource \"aws_s3_bucket\" \"state\" {\n  bucket = \"acme-terraform-state-123456789012\"\n\n  lifecycle {\n    prevent_destroy = true\n  }\n}\n\nresource \"aws_s3_bucket_versioning\" \"state\" {\n  bucket = aws_s3_bucket.state.id\n  versioning_configuration {\n    status = \"Enabled\"\n  }\n}\n\nresource \"aws_s3_bucket_server_side_encryption_configuration\" \"state\" {\n  bucket = aws_s3_bucket.state.id\n  rule {\n    apply_server_side_encryption_by_default {\n      sse_algorithm = \"AES256\"\n    }\n    bucket_key_enabled = true\n  }\n}\n\nresource \"aws_s3_bucket_public_access_block\" \"state\" {\n  bucket                  = aws_s3_bucket.state.id\n  block_public_acls       = true\n  block_public_policy     = true\n  ignore_public_acls      = true\n  restrict_public_buckets = true\n}\n\nresource \"aws_s3_bucket_policy\" \"tls_only\" {\n  bucket     = aws_s3_bucket.state.id\n  depends_on = [aws_s3_bucket_public_access_block.state]\n\n  policy = jsonencode({\n    Version = \"2012-10-17\"\n    Statement = [{\n      Sid       = \"DenyInsecureTransport\"\n      Effect    = \"Deny\"\n      Principal = \"*\"\n      Action    = \"s3:*\"\n      Resource  = [aws_s3_bucket.state.arn, format(\"%s/*\", aws_s3_bucket.state.arn)]\n      Condition = { Bool = { \"aws:SecureTransport\" = \"false\" } }\n    }]\n  })\n}\n\nresource \"aws_s3_bucket_lifecycle_configuration\" \"state\" {\n  bucket     = aws_s3_bucket.state.id\n  depends_on = [aws_s3_bucket_versioning.state]\n\n  rule {\n    id     = \"expire-old-state-versions\"\n    status = \"Enabled\"\n    filter {}\n    noncurrent_version_expiration {\n      noncurrent_days = 90\n    }\n  }\n}\n\n# Only needed for DynamoDB locking.\nresource \"aws_dynamodb_table\" \"locks\" {\n  name         = \"terraform-locks\"\n  billing_mode = \"PAY_PER_REQUEST\"\n  hash_key     = \"LockID\"\n\n  attribute {\n    name = \"LockID\"\n    type = \"S\"\n  }\n}\n"
+      },
+      {
+       "label": "Order of operations",
+       "filename": null,
+       "text": "# 1. Create the bucket (bootstrap directory, local state)\ncd bootstrap\nterraform init\nterraform apply\ncd ..\n\n# 2. Point your real stack at it (new project)\nterraform init\n\n#    or move existing local state into it\nterraform init -migrate-state\n\n# 3. Once every machine and CI runner is on Terraform 1.11+,\n#    delete the dynamodb_table line from backend.tf, then:\nterraform init -reconfigure\n#    and finally remove aws_dynamodb_table.locks from bootstrap."
+      }
+     ],
+     "notes": [
+      {
+       "type": "info",
+       "text": "S3 native locking writes a \"prod/terraform.tfstate.tflock\" object next to the state. Your role needs s3:GetObject, s3:PutObject, and s3:DeleteObject on that key as well as on the state file. Terraform 1.10 introduced use_lockfile as experimental; 1.11 is the version this output requires."
+      },
+      {
+       "type": "info",
+       "text": "DynamoDB locking needs dynamodb:GetItem, PutItem, and DeleteItem on the lock table."
+      },
+      {
+       "type": "info",
+       "text": "While migrating, Terraform takes both locks, so older and newer clients cannot run apply at the same time."
+      },
+      {
+       "type": "info",
+       "text": "Bucket names are global across all of AWS. If apply says the name is taken, add your account ID or a suffix."
+      },
+      {
+       "type": "info",
+       "text": "Versioning is what makes a bad apply recoverable. prevent_destroy blocks accidental deletion of the bucket, but terraform destroy in the bootstrap directory still needs it removed deliberately."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set1-dev-utility-engines.nofile-limits",
+   "name": "Linux ulimit nofile Capacity Calculator",
+   "version": "1.0.0",
+   "set": 1,
+   "setName": "Dev Utility Engines",
+   "description": "Fix \"Too many open files\". Sizes the open-file limit for a connection target and writes the systemd drop-in, limits file, and sysctl settings that apply it. Every field is optional; an omitted field takes the page's default. Returns the same code blocks, numbers, risk rating and notes as the page.",
+   "specs": [
+    "systemd.exec(5) LimitNOFILE",
+    "limits.conf(5)",
+    "proc(5) fs.file-max and fs.nr_open"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "conns": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 50000,
+      "description": "Peak concurrent connections."
+     },
+     "mult": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 2.5,
+      "description": "Descriptors per connection. Estimate. Sockets plus pipes, backend connections, and files."
+     },
+     "base": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 1024,
+      "description": "Baseline descriptors. Listeners, logs, libraries."
+     },
+     "runtime": {
+      "enum": [
+       "systemd",
+       "login",
+       "both"
+      ],
+      "default": "systemd",
+      "description": "How the service starts. systemd: systemd service; login: Login session (ssh, su); both: Both."
+     },
+     "unit": {
+      "type": "string",
+      "default": "myapp.service",
+      "description": "systemd unit."
+     },
+     "user": {
+      "type": "string",
+      "default": "appuser",
+      "description": "Service user."
+     },
+     "procs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 1,
+      "description": "Processes running this service."
+     },
+     "nrOpen": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 1048576,
+      "description": "Current fs.nr_open. Check with: cat /proc/sys/fs/nr_open."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "verdict": {
+      "enum": [
+       "pass",
+       "warn",
+       "fail"
+      ]
+     },
+     "headline": {
+      "type": "string"
+     },
+     "counts": {
+      "type": "object",
+      "properties": {
+       "fail": {
+        "type": "integer"
+       },
+       "warn": {
+        "type": "integer"
+       },
+       "info": {
+        "type": "integer"
+       },
+       "pass": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "fail",
+       "warn",
+       "info",
+       "pass"
+      ],
+      "additionalProperties": false
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "fail",
+          "warn",
+          "info",
+          "pass"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "tables": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "rows": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "value": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "value"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "title",
+        "rows"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "outputs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "risk": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "level": {
+          "enum": [
+           "safe",
+           "caution",
+           "danger"
+          ]
+         },
+         "title": {
+          "type": "string"
+         },
+         "detail": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "level",
+         "title",
+         "detail"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "value": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       },
+       "required": [
+        "name",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "filename": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "filename",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "enum": [
+          "info",
+          "warn",
+          "error"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "type",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "verdict",
+     "headline",
+     "counts",
+     "findings",
+     "tables",
+     "outputs",
+     "risk",
+     "stats",
+     "files",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "conns": 50000,
+     "mult": 2.5,
+     "base": 1024,
+     "runtime": "both",
+     "unit": "myapp.service",
+     "user": "appuser",
+     "procs": 2,
+     "nrOpen": 1048576
+    },
+    "output": {
+     "ok": true,
+     "verdict": "warn",
+     "headline": "Fix \"Too many open files\": 5 blocks, Estimated need 126,024, Recommended nofile 126,976, fs.file-max 524,288. Changes system-wide settings.",
+     "counts": {
+      "fail": 0,
+      "warn": 1,
+      "info": 4,
+      "pass": 0
+     },
+     "findings": [
+      {
+       "level": "warn",
+       "text": "Changes system-wide settings: Try on a staging host first. A very high file-max costs kernel memory only when descriptors are actually used."
+      },
+      {
+       "level": "info",
+       "text": "/etc/security/limits.conf is read by PAM when a user logs in. It does not apply to services started by systemd, which is why the drop-in is the real fix for daemons."
+      },
+      {
+       "level": "info",
+       "text": "EMFILE means the per-process limit was hit. ENFILE means the system-wide limit was hit. Soft is what is enforced; hard is how high a process may raise its own soft limit."
+      },
+      {
+       "level": "info",
+       "text": "Descriptors per connection and the baseline are estimates, not a standard. Measure under load with `ls /proc/<pid>/fd | wc -l` and adjust the inputs."
+      },
+      {
+       "level": "info",
+       "text": "Containers have their own limits: set them on the runtime (for example docker run --ulimit nofile=126976:126976)."
+      }
+     ],
+     "tables": [
+      {
+       "title": "Numbers",
+       "rows": [
+        {
+         "name": "Estimated need",
+         "value": "126,024"
+        },
+        {
+         "name": "Recommended nofile",
+         "value": "126,976"
+        },
+        {
+         "name": "fs.file-max",
+         "value": "524,288"
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "label": "systemd drop-in (this is what applies to services) (/etc/systemd/system/myapp.service.d/limits.conf)",
+       "text": "[Service]\nLimitNOFILE=126976\n"
+      },
+      {
+       "label": "Apply and verify the service",
+       "text": "sudo systemctl daemon-reload\nsudo systemctl restart myapp.service\nsystemctl show myapp.service -p LimitNOFILE\ngrep \"open files\" /proc/$(systemctl show -p MainPID --value myapp.service)/limits"
+      },
+      {
+       "label": "Login sessions only (ssh, su, cron via PAM) (/etc/security/limits.d/90-appuser-nofile.conf)",
+       "text": "appuser  soft  nofile  126976\nappuser  hard  nofile  126976\n"
+      },
+      {
+       "label": "System-wide limits (/etc/sysctl.d/99-nofile.conf)",
+       "text": "# Only raise this if your current value is lower (see commands below)\nfs.file-max = 524288\n"
+      },
+      {
+       "label": "Check current system values, then load the file",
+       "text": "cat /proc/sys/fs/file-max\ncat /proc/sys/fs/nr_open\ncat /proc/sys/fs/file-nr    # allocated, unused, max\nsudo sysctl --system"
+      }
+     ],
+     "risk": {
+      "level": "caution",
+      "title": "Changes system-wide settings",
+      "detail": "Try on a staging host first. A very high file-max costs kernel memory only when descriptors are actually used."
+     },
+     "stats": [
+      {
+       "name": "Estimated need",
+       "value": "126,024"
+      },
+      {
+       "name": "Recommended nofile",
+       "value": "126,976"
+      },
+      {
+       "name": "fs.file-max",
+       "value": "524,288"
+      }
+     ],
+     "files": [
+      {
+       "label": "systemd drop-in (this is what applies to services)",
+       "filename": "/etc/systemd/system/myapp.service.d/limits.conf",
+       "text": "[Service]\nLimitNOFILE=126976\n"
+      },
+      {
+       "label": "Apply and verify the service",
+       "filename": null,
+       "text": "sudo systemctl daemon-reload\nsudo systemctl restart myapp.service\nsystemctl show myapp.service -p LimitNOFILE\ngrep \"open files\" /proc/$(systemctl show -p MainPID --value myapp.service)/limits"
+      },
+      {
+       "label": "Login sessions only (ssh, su, cron via PAM)",
+       "filename": "/etc/security/limits.d/90-appuser-nofile.conf",
+       "text": "appuser  soft  nofile  126976\nappuser  hard  nofile  126976\n"
+      },
+      {
+       "label": "System-wide limits",
+       "filename": "/etc/sysctl.d/99-nofile.conf",
+       "text": "# Only raise this if your current value is lower (see commands below)\nfs.file-max = 524288\n"
+      },
+      {
+       "label": "Check current system values, then load the file",
+       "filename": null,
+       "text": "cat /proc/sys/fs/file-max\ncat /proc/sys/fs/nr_open\ncat /proc/sys/fs/file-nr    # allocated, unused, max\nsudo sysctl --system"
+      }
+     ],
+     "notes": [
+      {
+       "type": "info",
+       "text": "/etc/security/limits.conf is read by PAM when a user logs in. It does not apply to services started by systemd, which is why the drop-in is the real fix for daemons."
+      },
+      {
+       "type": "info",
+       "text": "EMFILE means the per-process limit was hit. ENFILE means the system-wide limit was hit. Soft is what is enforced; hard is how high a process may raise its own soft limit."
+      },
+      {
+       "type": "info",
+       "text": "Descriptors per connection and the baseline are estimates, not a standard. Measure under load with `ls /proc/<pid>/fd | wc -l` and adjust the inputs."
+      },
+      {
+       "type": "info",
+       "text": "Containers have their own limits: set them on the runtime (for example docker run --ulimit nofile=126976:126976)."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set1-dev-utility-engines.jsonb-index",
+   "name": "PostgreSQL JSONB Index Query Planner",
+   "version": "1.0.0",
+   "set": 1,
+   "setName": "Dev Utility Engines",
+   "description": "Pick a PostgreSQL JSONB index. Matches the operator in your query to the index type that can serve it, and writes the index, the query, and a check. Every field is optional; an omitted field takes the page's default. Returns the same code blocks, numbers, risk rating and notes as the page.",
+   "specs": [
+    "PostgreSQL GIN jsonb_ops and jsonb_path_ops",
+    "PostgreSQL expression indexes",
+    "CREATE INDEX CONCURRENTLY"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "table": {
+      "type": "string",
+      "default": "events",
+      "description": "Table. name or schema.name."
+     },
+     "column": {
+      "type": "string",
+      "default": "data",
+      "description": "JSONB column."
+     },
+     "pattern": {
+      "enum": [
+       "containment",
+       "array_contains",
+       "key_exists",
+       "scalar_lookup"
+      ],
+      "default": "containment",
+      "description": "Query pattern. containment: Containment: data @> {...}; array_contains: Array contains an element; key_exists: Key exists: data ? 'key'; scalar_lookup: One field equals a value: data ->> 'key'."
+     },
+     "path": {
+      "type": "string",
+      "default": "status",
+      "description": "Key path. Dots between nested keys, such as address.zip. Empty is allowed for containment."
+     },
+     "valueType": {
+      "enum": [
+       "string",
+       "number",
+       "boolean"
+      ],
+      "default": "string",
+      "description": "Value type. string: Text; number: Number; boolean: Boolean."
+     },
+     "value": {
+      "type": "string",
+      "default": "active",
+      "description": "Value to match. With containment and no key path, enter a JSON document instead."
+     },
+     "concurrently": {
+      "type": "boolean",
+      "default": true,
+      "description": "Build without blocking writes (CONCURRENTLY)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "verdict": {
+      "enum": [
+       "pass",
+       "warn",
+       "fail"
+      ]
+     },
+     "headline": {
+      "type": "string"
+     },
+     "counts": {
+      "type": "object",
+      "properties": {
+       "fail": {
+        "type": "integer"
+       },
+       "warn": {
+        "type": "integer"
+       },
+       "info": {
+        "type": "integer"
+       },
+       "pass": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "fail",
+       "warn",
+       "info",
+       "pass"
+      ],
+      "additionalProperties": false
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "fail",
+          "warn",
+          "info",
+          "pass"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "tables": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "rows": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "value": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "value"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "title",
+        "rows"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "outputs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "risk": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "level": {
+          "enum": [
+           "safe",
+           "caution",
+           "danger"
+          ]
+         },
+         "title": {
+          "type": "string"
+         },
+         "detail": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "level",
+         "title",
+         "detail"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "value": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       },
+       "required": [
+        "name",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "filename": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "filename",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "enum": [
+          "info",
+          "warn",
+          "error"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "type",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "verdict",
+     "headline",
+     "counts",
+     "findings",
+     "tables",
+     "outputs",
+     "risk",
+     "stats",
+     "files",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "table": "events",
+     "column": "data",
+     "pattern": "scalar_lookup",
+     "path": "address.zip",
+     "valueType": "string",
+     "value": "94110",
+     "concurrently": true
+    },
+    "output": {
+     "ok": true,
+     "verdict": "warn",
+     "headline": "Pick a PostgreSQL JSONB index: 4 blocks, Index name idx_events_data_btree_address_zip. Slower build, no write lock.",
+     "counts": {
+      "fail": 0,
+      "warn": 4,
+      "info": 2,
+      "pass": 0
+     },
+     "findings": [
+      {
+       "level": "warn",
+       "text": "Slower build, no write lock: Reads and writes continue during the build, which scans the table twice. Cannot run in a transaction."
+      },
+      {
+       "level": "info",
+       "text": "A B-tree on the extracted value is the right tool for equality and range checks on one field. It is far smaller than a GIN index over the whole document."
+      },
+      {
+       "level": "warn",
+       "text": "Postgres only uses an expression index when the query repeats the same expression. Copy the WHERE clause exactly (same operator, same cast)."
+      },
+      {
+       "level": "info",
+       "text": "On a small table the planner may still pick a sequential scan because it is cheaper. Judge the plan on production-sized data."
+      },
+      {
+       "level": "warn",
+       "text": "CONCURRENTLY cannot run inside a transaction block. Many migration tools wrap each migration in one, so turn that off for this migration."
+      },
+      {
+       "level": "warn",
+       "text": "IF NOT EXISTS also skips a leftover INVALID index of the same name. Check `\\d tablename` after a failed build and drop it first."
+      }
+     ],
+     "tables": [
+      {
+       "title": "Numbers",
+       "rows": [
+        {
+         "name": "Index name",
+         "value": "idx_events_data_btree_address_zip"
+        }
+       ]
+      }
+     ],
+     "outputs": [
+      {
+       "label": "Create the index",
+       "text": "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_events_data_btree_address_zip\n  ON events USING btree ((data #>> '{address,zip}'));"
+      },
+      {
+       "label": "Query it can serve",
+       "text": "SELECT *\nFROM events\nWHERE data #>> '{address,zip}' = '94110';"
+      },
+      {
+       "label": "Confirm it is used, and see its size",
+       "text": "EXPLAIN (ANALYZE, BUFFERS)\nSELECT *\nFROM events\nWHERE data #>> '{address,zip}' = '94110';\n\nSELECT pg_size_pretty(pg_relation_size('idx_events_data_btree_address_zip'::regclass));"
+      },
+      {
+       "label": "If the build fails (leaves an INVALID index)",
+       "text": "DROP INDEX CONCURRENTLY IF EXISTS idx_events_data_btree_address_zip;\n-- then run the CREATE INDEX again"
+      }
+     ],
+     "risk": {
+      "level": "caution",
+      "title": "Slower build, no write lock",
+      "detail": "Reads and writes continue during the build, which scans the table twice. Cannot run in a transaction."
+     },
+     "stats": [
+      {
+       "name": "Index name",
+       "value": "idx_events_data_btree_address_zip"
+      }
+     ],
+     "files": [
+      {
+       "label": "Create the index",
+       "filename": null,
+       "text": "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_events_data_btree_address_zip\n  ON events USING btree ((data #>> '{address,zip}'));"
+      },
+      {
+       "label": "Query it can serve",
+       "filename": null,
+       "text": "SELECT *\nFROM events\nWHERE data #>> '{address,zip}' = '94110';"
+      },
+      {
+       "label": "Confirm it is used, and see its size",
+       "filename": null,
+       "text": "EXPLAIN (ANALYZE, BUFFERS)\nSELECT *\nFROM events\nWHERE data #>> '{address,zip}' = '94110';\n\nSELECT pg_size_pretty(pg_relation_size('idx_events_data_btree_address_zip'::regclass));"
+      },
+      {
+       "label": "If the build fails (leaves an INVALID index)",
+       "filename": null,
+       "text": "DROP INDEX CONCURRENTLY IF EXISTS idx_events_data_btree_address_zip;\n-- then run the CREATE INDEX again"
+      }
+     ],
+     "notes": [
+      {
+       "type": "info",
+       "text": "A B-tree on the extracted value is the right tool for equality and range checks on one field. It is far smaller than a GIN index over the whole document."
+      },
+      {
+       "type": "warn",
+       "text": "Postgres only uses an expression index when the query repeats the same expression. Copy the WHERE clause exactly (same operator, same cast)."
+      },
+      {
+       "type": "info",
+       "text": "On a small table the planner may still pick a sequential scan because it is cheaper. Judge the plan on production-sized data."
+      },
+      {
+       "type": "warn",
+       "text": "CONCURRENTLY cannot run inside a transaction block. Many migration tools wrap each migration in one, so turn that off for this migration."
+      },
+      {
+       "type": "warn",
+       "text": "IF NOT EXISTS also skips a leftover INVALID index of the same name. Check `\\d tablename` after a failed build and drop it first."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Dev Utility Engines (Set 1): each tool runs the page's own ENGINES[n].run(state) with the same state the form builds.
+  var P = 'fgt.set1-dev-utility-engines.';
+  var SLUG = { git: 'git-undo', actions: 'actions-matrix', terraform: 'terraform-s3-backend', limits: 'nofile-limits', jsonb: 'jsonb-index' };
+  var RISK = { safe: 'pass', caution: 'warn', danger: 'warn' }, NOTE = { info: 'info', warn: 'warn', error: 'fail' };
+  function toState(e, i) {
+    if (i === null || typeof i !== 'object' || Array.isArray(i)) throw E('E_TYPE', 'Input must be a JSON object.');
+    var known = {}; e.fields.forEach(function (f) { known[f.id] = f; });
+    Object.keys(i).forEach(function (k) { if (!known[k]) throw E('E_VALUE', 'Unknown field "' + k + '". Fields: ' + e.fields.map(function (f) { return f.id; }).join(', ') + '.'); });
+    var st = {};
+    e.fields.forEach(function (f) {
+      var v = i[f.id];
+      if (v === undefined || v === null) { st[f.id] = f.value; return; }
+      if (f.type === 'select') { st[f.id] = oneOf(i, f.id, f.options.map(function (o) { return o[0]; })); return; }
+      if (f.type === 'checkbox') { if (typeof v !== 'boolean') throw E('E_TYPE', 'Field "' + f.id + '" must be true or false.'); st[f.id] = v; return; }
+      if (f.type === 'number') { if (typeof v === 'number') { if (!isFinite(v)) throw E('E_VALUE', 'Field "' + f.id + '" must be a finite number.'); st[f.id] = String(v); return; }
+        if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + f.id + '" must be a number or a numeric string.'); st[f.id] = v; return; }
+      if (f.type === 'textarea' && Array.isArray(v)) { v.forEach(function (x) { if (typeof x !== 'string') throw E('E_TYPE', 'Field "' + f.id + '" must be a string or an array of strings.'); }); st[f.id] = v.join('\n'); return; }
+      if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + f.id + '" must be a string' + (f.type === 'textarea' ? ' or an array of strings.' : '.'));
+      st[f.id] = v;
+    });
+    return st;
+  }
+  ENGINES.forEach(function (e) {
+    reg(P + SLUG[e.id], function (i) {
+      var r = e.run(toState(e, i));
+      if (r.errors && r.errors.length) return { __errors: r.errors };
+      var f = [], n = { fail: 0, warn: 0, info: 0, pass: 0 };
+      if (r.risk) f.push({ level: RISK[r.risk.level] || 'info', text: r.risk.title + ': ' + r.risk.detail });
+      (r.notes || []).forEach(function (m) { f.push({ level: NOTE[m.type] || 'info', text: m.text }); });
+      f.forEach(function (x) { n[x.level]++; });
+      var stats = (r.stats || []).map(function (s) { return { name: s.k, value: s.v }; });
+      var files = r.blocks.map(function (b) { return { label: b.label, filename: b.filename || null, text: b.text }; });
+      var hl = e.title + ': ' + files.length + (files.length === 1 ? ' block' : ' blocks') + (stats.length ? ', ' + stats.map(function (s) { return s.name + ' ' + s.value; }).join(', ') : '') + (r.risk ? '. ' + r.risk.title : '') + '.';
+      return { verdict: n.fail ? 'fail' : n.warn ? 'warn' : 'pass', headline: hl, counts: n, findings: f,
+        tables: stats.length ? [{ title: 'Numbers', rows: stats.map(function (s) { return { name: s.name, value: String(s.value) }; }) }] : [],
+        outputs: files.map(function (b) { return { label: b.label + (b.filename ? ' (' + b.filename + ')' : ''), text: b.text }; }),
+        risk: r.risk ? { level: r.risk.level, title: r.risk.title, detail: r.risk.detail } : null, stats: stats, files: files,
+        notes: (r.notes || []).map(function (m) { return { type: m.type, text: m.text }; }) };
+    });
+  });
+  Object.keys(SLUG).forEach(function (k) {
+    var t = T[P + SLUG[k]], inner = t.run;
+    t.run = function (input) { var o = inner(input);
+      if (o && o.ok && o.__errors) return { ok: false, errors: o.__errors.map(function (m) { return { code: 'E_VALUE', message: String(m) }; }) };
+      return o; };
+  });
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dev Utility Engines · Set 43</title>
+<meta name="description" content="Five in-browser protocol engines: Modbus RTU/TCP + register endianness, RADIUS/EAP Message-Authenticator + Blast-RADIUS audit, HPKE/OHTTP open and seal, SNMP OID/BER/USM keys, HL7 v2 MLLP + UN/EDIFACT validator and local scrubber.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Person", "@id": "https://finister.app/#marque-finister", "name": "Marque Treyvaughn Finister", "url": "https://finister.app/about" },
+    { "@type": "Organization", "@id": "https://finister.app/#finister-global-trust", "name": "Finister Global Trust", "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ] },
+    { "@type": "SoftwareApplication", "name": "Dev Utility Engines Set 43 — Ahead Flank", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any modern browser", "publisher": { "@id": "https://finister.app/#finister-global-trust" }, "creator": { "@id": "https://finister.app/#marque-finister" } }
+  ]
+}
+</script>
+<style>
+/* VOICE: exact, calm engineering datasheet — every verdict cites its spec clause.
+   IDEA: a protocol analyzer's spec sheet; each engine is one numbered panel of the sheet.
+   PICTURE: the live decoded frame — a byte ribbon colored by field, with the verdict beside it.
+   COLOUR and TYPE: cobalt title strip, white sheet, pale cobalt zones, black ink; Space Grotesk heads, Inter body, JetBrains Mono bytes.
+   LAYOUT: narrow strip, tab rail, two-column input/result grid that stacks under 860px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0f1a,#e7ebf7);--mute:light-dark(#4a5470,#9aa5c4);--zone:light-dark(#eef2ff,#121a33);--line:light-dark(#d5dcf3,#26304f);--cob:#1240e0;--cobi:light-dark(#1240e0,#7b9bff);--ok:light-dark(#0a7a45,#4fd69a);--warn:light-dark(#8a5a00,#f2c14e);--bad:light-dark(#b3261e,#ff7a70);--okb:light-dark(#e4f6ec,#0f2a1f);--warnb:light-dark(#fdf3dc,#2d2410);--badb:light-dark(#fde8e6,#341614)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+code,pre,.mono,textarea.hex{font-family:"JetBrains Mono",ui-monospace,monospace}
+.strip{background:var(--cob);color:#fff;padding:22px max(5vw,16px) 18px}
+.strip .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
+.strip h1{font-size:clamp(28px,4.4vw,46px)}
+.strip p{margin:6px 0 0;max-width:62ch;color:#dfe6ff}
+.strip .set{font:500 15px "Space Grotesk",Inter,sans-serif;color:#cfd9ff}
+nav.rail{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.rail .in{max-width:1240px;margin:auto;display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px)}
+nav.rail a{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;color:var(--mute);text-decoration:none;font-weight:500;border-bottom:3px solid transparent}
+nav.rail a b{font:600 13px "Space Grotesk",Inter,sans-serif;color:var(--cobi)}
+nav.rail a[aria-current=page]{color:var(--ink);border-color:var(--cob)}
+main{max-width:1240px;margin:auto;padding:24px max(5vw,16px) 40px}
+section.eng{display:none}section.eng.on{display:block}
+.head{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin-bottom:6px}
+.head h2{font-size:clamp(24px,3vw,32px)}
+.specs{color:var(--mute);font-size:14px}
+.lede{max-width:78ch;margin:4px 0 18px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:16px}
+.panel+.panel{margin-top:16px}
+.panel h3{font-size:18px;margin-bottom:10px}
+label{display:block;font-weight:500;font-size:14px;margin:12px 0 4px}
+label:first-of-type{margin-top:0}
+textarea,input,select{width:100%;font:16px/1.4 Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+textarea{min-height:110px;resize:vertical}textarea.hex{font-size:14px;line-height:1.5}
+textarea:focus,input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--cob) 55%,transparent);outline-offset:1px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{min-height:44px;padding:0 16px;font:600 15px Inter,sans-serif;border-radius:8px;border:1px solid var(--cob);background:var(--cob);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--cobi);border-color:var(--line)}
+button.ghost:hover{border-color:var(--cobi)}
+.samples{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.samples span{font-size:13px;color:var(--mute);align-self:center;margin-right:2px}
+.samples button{min-height:36px;font-size:13px;padding:0 10px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.verdict{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.verdict .big{font:600 clamp(22px,3vw,30px)/1.05 "Space Grotesk",Inter,system-ui,sans-serif}
+.big.ok{color:var(--ok)}.big.warn{color:var(--warn)}.big.bad{color:var(--bad)}
+ul.f{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ul.f li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:8px 10px;border-radius:8px;font-size:15px}
+ul.f li i{font:600 12px Inter;font-style:normal;padding:2px 7px;border-radius:5px;height:fit-content;white-space:nowrap}
+li.ok{background:var(--okb)}li.ok i{color:var(--ok)}li.warn{background:var(--warnb)}li.warn i{color:var(--warn)}li.bad{background:var(--badb)}li.bad i{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td code,.mono{font-size:13px;overflow-wrap:anywhere}
+td.hl{background:color-mix(in srgb,var(--cob) 12%,transparent);font-weight:600}
+.ribbon{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 12px}
+.ribbon span{font:500 13px "JetBrains Mono",monospace;padding:4px 6px;border-radius:5px;background:var(--bg);border:1px solid var(--line)}
+.ribbon span small{display:block;font:500 10px Inter;color:var(--mute)}
+.ribbon .c0{border-color:#1240e0}.ribbon .c1{border-color:#0a9f6a}.ribbon .c2{border-color:#c2410c}.ribbon .c3{border-color:#7c3aed}.ribbon .c4{border-color:#b3261e}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;max-height:360px;overflow:auto}
+.empty{color:var(--mute);padding:20px 4px}
+.err{color:var(--bad);font-weight:500}
+.scroll{overflow-x:auto}
+.tree td:first-child{white-space:nowrap}
+footer{background:var(--zone);border-top:1px solid var(--line);padding:26px max(5vw,16px);font-size:14px;color:var(--mute)}
+footer .in{max-width:1240px;margin:auto;display:grid;gap:10px}
+footer strong{color:var(--ink)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){section.eng.on{animation:rise .25s ease-out}@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="strip"><div class="in">
+  <div><h1>Dev Utility Engines</h1><p>Five protocol engines that parse, verify and scrub in this tab. Frames, shared secrets, private test keys, passphrases and patient segments never leave your browser.</p></div>
+  <div class="set">Set 43 · “Ahead Flank” · Finister Global Trust</div>
+</div></header>
+<nav class="rail" aria-label="Engines"><div class="in">
+  <a href="#modbus"><b>1</b>Modbus</a><a href="#radius"><b>2</b>RADIUS</a><a href="#ohttp"><b>3</b>HPKE / OHTTP</a><a href="#snmp"><b>4</b>SNMP</a><a href="#hl7"><b>5</b>HL7 / EDIFACT</a>
+</div></nav>
+<main>
+
+<section class="eng" id="e-modbus">
+  <div class="head"><h2>Modbus frame &amp; register inspector</h2><span class="specs">MODBUS over Serial Line V1.02 · Modbus Application Protocol V1.1b3 · MBAP</span></div>
+  <p class="lede">Paste an RTU frame or a TCP ADU. The engine checks the CRC-16 byte order or MBAP Length, decodes the PDU, and reads every register pair in all four word/byte orders.</p>
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <div class="samples"><span>Samples</span><button class="ghost" data-s="mb0">RTU read</button><button class="ghost" data-s="mb1">CRC swapped</button><button class="ghost" data-s="mb2">TCP short Length</button><button class="ghost" data-s="mb3">TCP CDAB float</button><button class="ghost" data-s="mb4">Exception</button></div>
+        <label for="mbHex">Frame (hex)</label><textarea id="mbHex" class="hex"></textarea>
+        <label for="mbMode">Framing</label><select id="mbMode"><option value="auto">Detect</option><option value="rtu">Serial RTU (CRC-16)</option><option value="tcp">TCP (MBAP)</option></select>
+        <div class="btns"><button id="mbGo">Inspect frame</button></div>
+      </div>
+      <div class="panel">
+        <h3>Register endianness</h3>
+        <label for="mbRegs">16-bit registers (hex words or decimal)</label><textarea id="mbRegs" class="hex" style="min-height:70px"></textarea>
+        <p class="note">Filled from the decoded frame; edit freely. Pairs read as 32-bit, runs of four as 64-bit.</p>
+        <div class="btns"><button id="mbRegGo" class="ghost">Read all orders</button></div>
+      </div>
+    </div>
+    <div class="panel" id="mbOut"><p class="empty">Results appear here.</p></div>
+  </div>
+</section>
+
+<section class="eng" id="e-radius">
+  <div class="head"><h2>RADIUS, EAP &amp; Blast-RADIUS auditor</h2><span class="specs">RFC 2865 · RFC 2866 · RFC 3579 · RFC 5176 · CVE-2024-3596</span></div>
+  <p class="lede">Walks the header and attribute chain, reassembles EAP-Message slices, and with the shared secret verifies Message-Authenticator (HMAC-MD5) and the Response Authenticator.</p>
+  <div class="grid">
+    <div class="panel">
+      <div class="samples"><span>Samples</span><button class="ghost" data-s="rd0">RFC 2865 Request</button><button class="ghost" data-s="rd1">RFC 2865 Accept</button><button class="ghost" data-s="rd2">EAP Challenge</button><button class="ghost" data-s="rd3">Conflicted Accept</button></div>
+      <label for="rdHex">Packet (hex, UDP payload)</label><textarea id="rdHex" class="hex"></textarea>
+      <label for="rdSec">Shared secret (optional)</label><input id="rdSec" type="password" autocomplete="off" spellcheck="false">
+      <label for="rdRa">Request Authenticator of the matching request (for responses)</label><input id="rdRa" class="mono" spellcheck="false" placeholder="16 octets hex">
+      <label for="rdMtu">Framed-MTU override</label><input id="rdMtu" inputmode="numeric" placeholder="from the packet, or e.g. 1400">
+      <div class="btns"><button id="rdGo">Audit packet</button></div>
+    </div>
+    <div class="panel" id="rdOut"><p class="empty">Results appear here.</p></div>
+  </div>
+</section>
+
+<section class="eng" id="e-ohttp">
+  <div class="head"><h2>HPKE &amp; Oblivious HTTP inspector</h2><span class="specs">RFC 9180 · RFC 9458 · RFC 9540 · RFC 9292</span></div>
+  <p class="lede">Parses KeyConfigs, then opens an encapsulated request (and its response) with a test private key: <code>info = "message/bhttp request" ‖ 0x00 ‖ hdr</code>, response keys from <code>Export("message/bhttp response", Nk)</code>. Can also seal a fresh test request.</p>
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <div class="samples"><span>Samples</span><button class="ghost" data-s="oh0">RFC 9458 Appendix A</button></div>
+        <label for="ohCfg">KeyConfig or application/ohttp-keys (hex)</label><textarea id="ohCfg" class="hex" style="min-height:70px"></textarea>
+        <label for="ohSk">Gateway test private key skR (hex, X25519 or P-256)</label><input id="ohSk" class="mono" type="password" autocomplete="off" spellcheck="false">
+        <label for="ohReq">message/ohttp-req (hex)</label><textarea id="ohReq" class="hex" style="min-height:80px"></textarea>
+        <label for="ohRes">message/ohttp-res (hex, optional)</label><textarea id="ohRes" class="hex" style="min-height:60px"></textarea>
+        <div class="btns"><button id="ohGo">Parse &amp; open</button></div>
+      </div>
+      <div class="panel">
+        <h3>Seal a test request</h3>
+        <div class="row"><div><label for="ohKem">KEM</label><select id="ohKem"><option value="32">X25519</option><option value="16">P-256</option></select></div><div><label for="ohAead">AEAD</label><select id="ohAead"><option value="1">AES-128-GCM</option><option value="2">AES-256-GCM</option></select></div></div>
+        <label for="ohUrl">GET URL</label><input id="ohUrl" value="https://relay.example/v1/health" spellcheck="false">
+        <div class="btns"><button id="ohSeal" class="ghost">New key + sealed request</button></div>
+        <p class="note">Makes a throwaway key pair, a KeyConfig, a Binary HTTP request and a gateway reply, then fills the fields above. Test keys only.</p>
+      </div>
+    </div>
+    <div class="panel" id="ohOut"><p class="empty">Results appear here.</p></div>
+  </div>
+</section>
+
+<section class="eng" id="e-snmp">
+  <div class="head"><h2>SNMP OID, BER &amp; USM key inspector</h2><span class="specs">ITU-T X.690 · RFC 2578 · RFC 3412 · RFC 3414 · RFC 3416 · RFC 7860</span></div>
+  <p class="lede">Encodes dotted OIDs to base-128 sub-identifiers, walks SNMP BER messages, localizes USM keys from a passphrase and engine ID, and verifies a v3 message HMAC.</p>
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <h3>OID encode / decode</h3>
+        <label for="snOid">Dotted OID or OID hex</label><input id="snOid" class="mono" value="1.3.6.1.4.1.311.21.20" spellcheck="false">
+        <div class="btns"><button id="snOidGo" class="ghost">Convert</button></div>
+      </div>
+      <div class="panel">
+        <h3>Message &amp; keys</h3>
+        <div class="samples"><span>Samples</span><button class="ghost" data-s="sn0">v3 authNoPriv</button><button class="ghost" data-s="sn1">v2c Response</button><button class="ghost" data-s="sn2">RFC 3414 A.3</button></div>
+        <label for="snHex">SNMP message (hex, optional)</label><textarea id="snHex" class="hex"></textarea>
+        <div class="row"><div><label for="snAlg">Auth protocol</label><select id="snAlg"><option value="md5">HMAC-MD5-96</option><option value="sha1">HMAC-SHA-96</option><option value="sha256" selected>HMAC-SHA-256 (192)</option><option value="sha384">HMAC-SHA-384 (256)</option><option value="sha512">HMAC-SHA-512 (384)</option></select></div><div><label for="snPw">Auth passphrase</label><input id="snPw" type="password" autocomplete="off"></div></div>
+        <label for="snEid">snmpEngineID (hex; read from the message if blank)</label><input id="snEid" class="mono" spellcheck="false">
+        <div class="btns"><button id="snGo">Inspect &amp; derive</button></div>
+        <p class="note">Key derivation hashes 1 MiB of repeated passphrase, as RFC 3414 A.2 specifies.</p>
+      </div>
+    </div>
+    <div class="panel" id="snOut"><p class="empty">Results appear here.</p></div>
+  </div>
+</section>
+
+<section class="eng" id="e-hl7">
+  <div class="head"><h2>HL7 v2 / MLLP &amp; UN/EDIFACT validator and scrubber</h2><span class="specs">HL7 v2.x MSH · MLLP Release 1 · ISO 9735</span></div>
+  <p class="lede">Checks MLLP framing, MSH delimiters, escapes and segment endings, or UNA/UNB/UNH/UNT/UNZ structure; then pseudonymizes patient and party fields with a keyed SHA-256 token, inside this tab.</p>
+  <div class="grid">
+    <div class="panel">
+      <div class="samples"><span>Samples</span><button class="ghost" data-s="hl0">ADT^A01 in MLLP</button><button class="ghost" data-s="hl1">EDIFACT INVOIC</button><button class="ghost" data-s="hl2">Broken EDIFACT</button></div>
+      <label for="hlIn">Message (MLLP bytes as &lt;VT&gt; &lt;FS&gt; &lt;CR&gt; or \x0b \x1c \x0d)</label><textarea id="hlIn" class="hex" style="min-height:220px"></textarea>
+      <label for="hlSalt">Token salt (keep it private; reuse it to keep tokens stable)</label><input id="hlSalt" class="mono" spellcheck="false">
+      <div class="btns"><button id="hlGo">Validate &amp; scrub</button><button id="hlSaltNew" class="ghost">New salt</button></div>
+      <p class="note">Sample patient and party data on this page is invented.</p>
+    </div>
+    <div class="panel" id="hlOut"><p class="empty">Results appear here.</p></div>
+  </div>
+</section>
+
+</main>
+<footer><div class="in">
+  <div><strong>Finister Global Trust</strong> · Founder Marque Treyvaughn Finister · Members Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar'Kayla Jataun Wheat-Finister, Alonzo James Coleman Junior</div>
+  <div>“And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work.” — 2 Corinthians 9:8 (KJV)</div>
+  <div>All parsing, hashing and key derivation run in this tab with WebCrypto and plain JavaScript. Nothing is uploaded or stored.</div>
+</div></footer>
+<script>
+{
+/* ===== shared byte helpers ===== */
+const SUB = globalThis.crypto.subtle;
+const TE = new TextEncoder(), TD = new TextDecoder('utf-8', { fatal: false });
+function hexToBytes(s) {
+  const t = String(s).replace(/0x/gi, '').replace(/[^0-9a-fA-F]/g, '');
+  if (t.length % 2) throw new Error('Hex has an odd number of digits (' + t.length + ')');
+  const b = new Uint8Array(t.length / 2);
+  for (let i = 0; i < b.length; i++) b[i] = parseInt(t.substr(i * 2, 2), 16);
+  return b;
+}
+const hex = (b, sep = '') => Array.from(b, x => x.toString(16).padStart(2, '0')).join(sep);
+const h2 = n => n.toString(16).toUpperCase().padStart(2, '0');
+const h4 = n => n.toString(16).toUpperCase().padStart(4, '0');
+function cat(...a) { const n = a.reduce((s, x) => s + x.length, 0), o = new Uint8Array(n); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; }
+const eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+const u16 = (b, i) => (b[i] << 8) | b[i + 1];
+const u32 = (b, i) => ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
+const i2osp = (n, len) => { const o = new Uint8Array(len); for (let i = len - 1; i >= 0; i--) { o[i] = n & 255; n = Math.floor(n / 256); } return o; };
+
+/* ===== MD5 + HMAC-MD5 (WebCrypto has no MD5) ===== */
+function md5(msg) {
+  const K = new Uint32Array(64), S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+  for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296);
+  const ml = msg.length, nb = ((ml + 8) >> 6) + 1, w = new Uint32Array(nb * 16);
+  for (let i = 0; i < ml; i++) w[i >> 2] |= msg[i] << ((i % 4) * 8);
+  w[ml >> 2] |= 0x80 << ((ml % 4) * 8);
+  const bits = ml * 8; w[nb * 16 - 2] = bits >>> 0; w[nb * 16 - 1] = Math.floor(bits / 4294967296);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for (let j = 0; j < nb * 16; j += 16) {
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g; const r = i >> 4;
+      if (r === 0) { F = (B & C) | (~B & D); g = i; }
+      else if (r === 1) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+      else if (r === 2) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+      else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      F = (F + A + K[i] + w[j + g]) >>> 0; A = D; D = C; C = B;
+      const s = S[r * 4 + (i % 4)]; B = (B + ((F << s) | (F >>> (32 - s)))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  const o = new Uint8Array(16);
+  [a0, b0, c0, d0].forEach((v, k) => { for (let i = 0; i < 4; i++) o[k * 4 + i] = (v >>> (8 * i)) & 255; });
+  return o;
+}
+function hmacMd5(key, msg) {
+  if (key.length > 64) key = md5(key);
+  const k = new Uint8Array(64); k.set(key);
+  const ip = k.map(x => x ^ 0x36), op = k.map(x => x ^ 0x5c);
+  return md5(cat(op, md5(cat(ip, msg))));
+}
+const HNAME = { sha1: 'SHA-1', sha256: 'SHA-256', sha384: 'SHA-384', sha512: 'SHA-512' };
+async function digest(alg, data) {
+  if (alg === 'md5') return md5(data);
+  return new Uint8Array(await SUB.digest(HNAME[alg], data));
+}
+// HMAC with an empty key equals HMAC with a block of zeros; WebCrypto refuses a zero-length raw key.
+function padKey(key, alg) { return key.length ? key : new Uint8Array(alg === 'sha384' || alg === 'sha512' ? 128 : 64); }
+async function hmac(alg, key, msg) {
+  if (alg === 'md5') return hmacMd5(key, msg);
+  const k = await SUB.importKey('raw', padKey(key, alg), { name: 'HMAC', hash: HNAME[alg] }, false, ['sign']);
+  return new Uint8Array(await SUB.sign('HMAC', k, msg));
+}
+
+/* ======================================================================
+   1. MODBUS RTU / TCP + register endianness
+   ====================================================================== */
+const MB_FC = { 1: 'Read Coils', 2: 'Read Discrete Inputs', 3: 'Read Holding Registers', 4: 'Read Input Registers', 5: 'Write Single Coil', 6: 'Write Single Register', 7: 'Read Exception Status', 8: 'Diagnostics', 11: 'Get Comm Event Counter', 15: 'Write Multiple Coils', 16: 'Write Multiple Registers', 17: 'Report Server ID', 22: 'Mask Write Register', 23: 'Read/Write Multiple Registers', 43: 'Encapsulated Interface Transport' };
+const MB_EX = { 1: 'ILLEGAL FUNCTION', 2: 'ILLEGAL DATA ADDRESS', 3: 'ILLEGAL DATA VALUE', 4: 'SERVER DEVICE FAILURE', 5: 'ACKNOWLEDGE', 6: 'SERVER DEVICE BUSY', 8: 'MEMORY PARITY ERROR', 10: 'GATEWAY PATH UNAVAILABLE', 11: 'GATEWAY TARGET DEVICE FAILED TO RESPOND' };
+function crc16modbus(b) {
+  let c = 0xFFFF;
+  for (const x of b) { c ^= x; for (let i = 0; i < 8; i++) c = (c & 1) ? (c >>> 1) ^ 0xA001 : c >>> 1; }
+  return c;
+}
+function mbPdu(pdu, out) {
+  const rows = [], fc = pdu[0], d = pdu.subarray(1);
+  if (fc === undefined) { out.push(['bad', 'Empty PDU: no function code.']); return rows; }
+  if (fc & 0x80) {
+    const base = fc & 0x7F, ex = d[0];
+    rows.push(['Function', h2(fc) + ' = exception reply to ' + h2(base) + ' ' + (MB_FC[base] || '')]);
+    rows.push(['Exception code', ex === undefined ? '(missing)' : h2(ex) + ' ' + (MB_EX[ex] || 'unknown/reserved')]);
+    if (d.length !== 1) out.push(['warn', 'Exception PDU should be exactly 2 bytes (function | 0x80, code); got ' + pdu.length + '.']);
+    return rows;
+  }
+  rows.push(['Function', h2(fc) + ' ' + (MB_FC[fc] || 'user-defined / unknown')]);
+  if ([1, 2, 3, 4].includes(fc)) {
+    if (d.length === 4) {
+      const q = u16(d, 2), lim = fc <= 2 ? 2000 : 125;
+      rows.push(['Shape', 'Request'], ['Start address', u16(d, 0) + ' (0x' + h4(u16(d, 0)) + ')'], ['Quantity', q]);
+      if (q < 1 || q > lim) out.push(['bad', 'Quantity ' + q + ' is outside 1..' + lim + ' for function ' + fc + '.']);
+    } else if (d.length >= 1 && d[0] === d.length - 1) {
+      rows.push(['Shape', 'Response'], ['Byte count', d[0]]);
+      if (fc >= 3) {
+        if (d[0] % 2) out.push(['bad', 'Register response byte count ' + d[0] + ' is odd.']);
+        const regs = []; for (let i = 1; i + 1 < d.length; i += 2) regs.push(u16(d, i));
+        rows.push(['Registers', regs.map(r => h4(r)).join(' ')]);
+        out.regs = regs;
+      } else rows.push(['Status bytes', hex(d.subarray(1), ' ')]);
+    } else out.push(['warn', 'Data does not match a request (4 bytes) or a response (byte count + data) for function ' + fc + '.']);
+  } else if (fc === 5 || fc === 6) {
+    if (d.length !== 4) out.push(['bad', 'Function ' + fc + ' carries exactly 4 data bytes; got ' + d.length + '.']);
+    else {
+      rows.push(['Address', u16(d, 0)], ['Value', '0x' + h4(u16(d, 2))]);
+      if (fc === 5 && ![0x0000, 0xFF00].includes(u16(d, 2))) out.push(['bad', 'Write Single Coil value must be 0xFF00 (ON) or 0x0000 (OFF).']);
+    }
+  } else if (fc === 15 || fc === 16) {
+    if (d.length === 4) rows.push(['Shape', 'Response'], ['Start address', u16(d, 0)], ['Quantity', u16(d, 2)]);
+    else if (d.length >= 5) {
+      const q = u16(d, 2), bc = d[4];
+      rows.push(['Shape', 'Request'], ['Start address', u16(d, 0)], ['Quantity', q], ['Byte count', bc]);
+      const need = fc === 16 ? q * 2 : Math.ceil(q / 8);
+      if (bc !== need) out.push(['bad', 'Byte count ' + bc + ' does not match quantity ' + q + ' (expected ' + need + ').']);
+      if (d.length - 5 !== bc) out.push(['bad', 'Byte count says ' + bc + ' but ' + (d.length - 5) + ' data bytes follow.']);
+      if (fc === 16 && (q < 1 || q > 123)) out.push(['bad', 'Write Multiple Registers quantity must be 1..123.']);
+      if (fc === 16) { const regs = []; for (let i = 5; i + 1 < d.length; i += 2) regs.push(u16(d, i)); rows.push(['Registers', regs.map(h4).join(' ')]); out.regs = regs; }
+    } else out.push(['bad', 'Function ' + fc + ' data is too short.']);
+  } else rows.push(['Data', hex(d, ' ') || '(none)']);
+  return rows;
+}
+function modbusInspect(hexIn, mode = 'auto') {
+  const b = hexToBytes(hexIn), out = [], frame = [];
+  if (b.length < 3) throw new Error('Need at least 3 bytes.');
+  let m = mode;
+  if (m === 'auto') m = (b.length >= 8 && u16(b, 2) === 0 && (u16(b, 4) === b.length - 6 || u16(b, 4) === b.length - 7)) ? 'tcp' : 'rtu';
+  let pdu;
+  if (m === 'tcp') {
+    if (b.length < 8) throw new Error('A Modbus TCP ADU needs the 7-byte MBAP header plus a function code.');
+    const len = u16(b, 4);
+    frame.push(['Transaction ID', '0x' + h4(u16(b, 0))], ['Protocol ID', '0x' + h4(u16(b, 2))], ['Length', len + ' (bytes after this field: Unit ID + PDU)'], ['Unit ID', b[6] + (b[6] === 0xFF || b[6] === 0 ? ' (0x' + h2(b[6]) + ': typical for direct TCP devices)' : '')]);
+    if (u16(b, 2) !== 0) out.push(['bad', 'Protocol ID is 0x' + h4(u16(b, 2)) + '; Modbus requires 0x0000.']);
+    if (len === b.length - 6) out.push(['ok', 'MBAP Length ' + len + ' covers Unit ID + PDU exactly.']);
+    else if (len === b.length - 7) out.push(['bad', 'MBAP Length ' + len + ' omits the 1-byte Unit ID: it should be ' + (b.length - 6) + '.']);
+    else out.push(['bad', 'MBAP Length ' + len + ' but ' + (b.length - 6) + ' bytes follow it.']);
+    if (b.length > 260) out.push(['bad', 'ADU is ' + b.length + ' bytes; Modbus TCP maximum is 260 (PDU 253).']);
+    pdu = b.subarray(7);
+  } else {
+    if (b.length < 4) throw new Error('An RTU frame needs address, function code and 2 CRC bytes.');
+    const body = b.subarray(0, b.length - 2), c = crc16modbus(body), lo = c & 255, hi = c >> 8;
+    const gotLo = b[b.length - 2], gotHi = b[b.length - 1];
+    frame.push(['Server address', b[0] + (b[0] === 0 ? ' (broadcast: no reply expected)' : b[0] > 247 ? ' (reserved range 248–255)' : '')], ['CRC on wire', h2(gotLo) + ' ' + h2(gotHi)], ['CRC computed', h2(lo) + ' ' + h2(hi) + ' (0x' + h4(c) + ', low byte first)']);
+    if (gotLo === lo && gotHi === hi) out.push(['ok', 'CRC-16 matches, sent CRC_Lo then CRC_Hi as required.']);
+    else if (gotLo === hi && gotHi === lo) out.push(['bad', 'CRC bytes are swapped: the sender put CRC_Hi (' + h2(hi) + ') before CRC_Lo (' + h2(lo) + '). Send ' + h2(lo) + ' ' + h2(hi) + '.']);
+    else out.push(['bad', 'CRC mismatch: frame ends ' + h2(gotLo) + ' ' + h2(gotHi) + ', expected ' + h2(lo) + ' ' + h2(hi) + '.']);
+    if (b.length > 256) out.push(['bad', 'RTU frame is ' + b.length + ' bytes; maximum is 256.']);
+    if (b.length >= 8 && u16(b, 2) === 0 && mode === 'rtu' && u16(b, 4) <= b.length) out.push(['warn', 'Bytes 3–4 are 0x0000: this may be a Modbus TCP frame. Try TCP mode.']);
+    pdu = body.subarray(1);
+  }
+  const pdus = mbPdu(pdu, out);
+  return { mode: m, frame, pdu: pdus, findings: out, regs: out.regs || null };
+}
+function regWords(input) {
+  const t = String(input).trim(); if (!t) return [];
+  const parts = t.split(/[\s,;]+/).filter(Boolean);
+  const allHex4 = parts.every(q => /^(0x)?[0-9a-f]{4}$/i.test(q));
+  return parts.map(p => {
+    const v = allHex4 || /^0x/i.test(p) || /[a-f]/i.test(p) ? parseInt(p.replace(/^0x/i, ''), 16) : parseInt(p, 10);
+    if (!Number.isFinite(v) || v < -32768 || v > 0xFFFF) throw new Error('Register "' + p + '" is not a 16-bit value.');
+    return v & 0xFFFF;
+  });
+}
+const ORDERS = { ABCD: [0, 1, 2, 3], CDAB: [2, 3, 0, 1], BADC: [1, 0, 3, 2], DCBA: [3, 2, 1, 0] };
+function plausible(f) { const a = Math.abs(f); return Number.isFinite(f) && (f === 0 || (a >= 1e-6 && a < 1e9)); }
+function endianMatrix(words) {
+  const res = [];
+  for (let i = 0; i + 1 < words.length; i += 2) {
+    const raw = [words[i] >> 8, words[i] & 255, words[i + 1] >> 8, words[i + 1] & 255];
+    const row = { at: i, words: [words[i], words[i + 1]], v: {} };
+    for (const [k, o] of Object.entries(ORDERS)) {
+      const by = new Uint8Array(o.map(j => raw[j])), dv = new DataView(by.buffer);
+      row.v[k] = { bytes: hex(by, ' ').toUpperCase(), u32: dv.getUint32(0), i32: dv.getInt32(0), f32: dv.getFloat32(0) };
+    }
+    row.plaus = Object.keys(ORDERS).filter(k => plausible(row.v[k].f32));
+    row.hint = !plausible(row.v.ABCD.f32) && plausible(row.v.CDAB.f32) ? 'CDAB' : null;
+    res.push(row);
+  }
+  const quads = [];
+  for (let i = 0; i + 3 < words.length; i += 4) {
+    const raw = []; for (let k = 0; k < 4; k++) raw.push(words[i + k] >> 8, words[i + k] & 255);
+    const be = new DataView(new Uint8Array(raw).buffer), wr = new DataView(new Uint8Array([6, 7, 4, 5, 2, 3, 0, 1].map(j => raw[j])).buffer);
+    quads.push({ at: i, f64be: be.getFloat64(0), f64ws: wr.getFloat64(0), i64be: be.getBigInt64(0), i64ws: wr.getBigInt64(0) });
+  }
+  return { pairs: res, quads, odd: words.length % 2 === 1 };
+}
+
+/* ======================================================================
+   2. RADIUS + EAP + Message-Authenticator
+   ====================================================================== */
+const RAD_CODE = { 1: 'Access-Request', 2: 'Access-Accept', 3: 'Access-Reject', 4: 'Accounting-Request', 5: 'Accounting-Response', 11: 'Access-Challenge', 12: 'Status-Server', 13: 'Status-Client', 40: 'Disconnect-Request', 41: 'Disconnect-ACK', 42: 'Disconnect-NAK', 43: 'CoA-Request', 44: 'CoA-ACK', 45: 'CoA-NAK' };
+const RAD_ATTR = { 1: ['User-Name', 's'], 2: ['User-Password', 'x'], 3: ['CHAP-Password', 'x'], 4: ['NAS-IP-Address', 'ip'], 5: ['NAS-Port', 'n'], 6: ['Service-Type', 'n'], 7: ['Framed-Protocol', 'n'], 8: ['Framed-IP-Address', 'ip'], 11: ['Filter-Id', 's'], 12: ['Framed-MTU', 'n'], 18: ['Reply-Message', 's'], 24: ['State', 'x'], 25: ['Class', 'x'], 26: ['Vendor-Specific', 'vsa'], 27: ['Session-Timeout', 'n'], 28: ['Idle-Timeout', 'n'], 30: ['Called-Station-Id', 's'], 31: ['Calling-Station-Id', 's'], 32: ['NAS-Identifier', 's'], 33: ['Proxy-State', 'x'], 40: ['Acct-Status-Type', 'n'], 44: ['Acct-Session-Id', 's'], 55: ['Event-Timestamp', 'n'], 60: ['CHAP-Challenge', 'x'], 61: ['NAS-Port-Type', 'n'], 64: ['Tunnel-Type', 'x'], 65: ['Tunnel-Medium-Type', 'x'], 79: ['EAP-Message', 'x'], 80: ['Message-Authenticator', 'x'], 81: ['Tunnel-Private-Group-ID', 'x'], 87: ['NAS-Port-Id', 's'], 95: ['NAS-IPv6-Address', 'x'], 101: ['Error-Cause', 'n'] };
+const VENDORS = { 9: 'Cisco', 311: 'Microsoft', 2636: 'Juniper', 14122: 'WISPr', 14823: 'Aruba', 25053: 'Ruckus', 3076: 'Altiga', 529: 'Ascend', 8744: 'Colubris' };
+const MS_VSA = { 1: 'MS-CHAP-Response', 2: 'MS-CHAP-Error', 7: 'MS-MPPE-Encryption-Policy', 8: 'MS-MPPE-Encryption-Types', 11: 'MS-CHAP-Challenge', 16: 'MS-MPPE-Send-Key', 17: 'MS-MPPE-Recv-Key', 25: 'MS-CHAP2-Response', 26: 'MS-CHAP2-Success' };
+const EAP_CODE = { 1: 'Request', 2: 'Response', 3: 'Success', 4: 'Failure', 5: 'Initiate', 6: 'Finish' };
+const EAP_TYPE = { 1: 'Identity', 2: 'Notification', 3: 'Nak', 4: 'MD5-Challenge', 13: 'EAP-TLS', 17: 'LEAP', 18: 'EAP-SIM', 21: 'EAP-TTLS', 23: 'EAP-AKA', 25: 'PEAP', 26: 'MSCHAPv2', 43: 'EAP-FAST', 50: "EAP-AKA'", 52: 'EAP-pwd', 55: 'TEAP' };
+function radiusParse(b) {
+  if (b.length < 20) throw new Error('RADIUS header is 20 bytes; got ' + b.length + '.');
+  const pk = { code: b[0], id: b[1], len: u16(b, 2), auth: b.subarray(4, 20), attrs: [], f: [] };
+  if (pk.len !== b.length) pk.f.push([pk.len < b.length ? 'warn' : 'bad', 'Length field says ' + pk.len + ' but ' + b.length + ' bytes were given' + (pk.len < b.length ? ' (bytes past Length are padding and are ignored).' : '.')]);
+  if (pk.len < 20 || pk.len > 4096) pk.f.push(['bad', 'Length ' + pk.len + ' is outside 20..4096.']);
+  const end = Math.min(pk.len, b.length);
+  let p = 20;
+  while (p < end) {
+    if (p + 2 > end) { pk.f.push(['bad', 'Truncated attribute header at offset ' + p + '.']); break; }
+    const t = b[p], l = b[p + 1];
+    if (l < 2 || p + l > end) { pk.f.push(['bad', 'Attribute type ' + t + ' at offset ' + p + ' has bad length ' + l + '.']); break; }
+    pk.attrs.push({ t, l, off: p, v: b.subarray(p + 2, p + l) });
+    p += l;
+  }
+  return pk;
+}
+function attrValue(a) {
+  const d = RAD_ATTR[a.t], kind = d ? d[1] : 'x', v = a.v;
+  if (kind === 's') { const s = TD.decode(v); return /[\x00-\x08\x0e-\x1f]/.test(s) ? hex(v) : JSON.stringify(s); }
+  if (kind === 'ip' && v.length === 4) return Array.from(v).join('.');
+  if (kind === 'n' && v.length === 4) return String(u32(v, 0));
+  return hex(v);
+}
+function vsaTree(a) {
+  const v = a.v; if (v.length < 4) return { err: 'Vendor-Specific shorter than its 4-byte Vendor-Id', subs: [] };
+  const vid = u32(v, 0), subs = []; let p = 4, err = null;
+  while (p < v.length) {
+    if (p + 2 > v.length) { err = 'trailing byte'; break; }
+    const st = v[p], sl = v[p + 1];
+    if (sl < 2 || p + sl > v.length) { err = 'sub-attribute length ' + sl + ' does not fit (vendor may not use 1-byte type/length)'; break; }
+    const sv = v.subarray(p + 2, p + sl);
+    subs.push({ t: st, name: vid === 311 ? (MS_VSA[st] || '') : vid === 9 && st === 1 ? 'Cisco-AVPair' : '', v: vid === 9 && st === 1 ? JSON.stringify(TD.decode(sv)) : hex(sv) });
+    p += sl;
+  }
+  return { vid, vendor: VENDORS[vid] || 'enterprise ' + vid, subs, err };
+}
+async function radiusAudit(hexIn, secretStr, reqAuthHex, framedMtuOverride) {
+  const b = hexToBytes(hexIn), pk = radiusParse(b), f = pk.f, codeName = RAD_CODE[pk.code] || 'unknown code ' + pk.code;
+  const isReq = pk.code === 1, isResp = [2, 3, 11].includes(pk.code), zeroAuth = [4, 40, 43].includes(pk.code);
+  const byType = t => pk.attrs.filter(a => a.t === t);
+  const ma = byType(80), eapParts = byType(79), rm = byType(18);
+  let eap = null;
+  if (eapParts.length) {
+    const e = cat(...eapParts.map(a => a.v));
+    eap = { bytes: e, parts: eapParts.length };
+    if (e.length >= 4) {
+      eap.code = e[0]; eap.id = e[1]; eap.len = u16(e, 2); eap.type = e.length > 4 ? e[4] : null;
+      if (eap.len !== e.length) f.push(['bad', 'Reassembled EAP length field is ' + eap.len + ' but the ' + eapParts.length + ' EAP-Message slice(s) carry ' + e.length + ' bytes.']);
+      const idx = pk.attrs.map(a => a.t === 79), first = idx.indexOf(true), last = idx.lastIndexOf(true);
+      if (idx.slice(first, last + 1).includes(false)) f.push(['warn', 'EAP-Message attributes are not consecutive; RFC 3579 §3.1 has them concatenated in order, and some servers expect them together.']);
+      eapParts.slice(0, -1).forEach((a, i) => { if (a.l !== 255) f.push(['warn', 'EAP-Message slice ' + (i + 1) + ' carries ' + (a.l - 2) + ' bytes; only the last slice should be shorter than 253.']); });
+      const mtuA = byType(12)[0], mtu = framedMtuOverride || (mtuA && mtuA.v.length === 4 ? u32(mtuA.v, 0) : null);
+      if (mtu) {
+        if (e.length > mtu - 4) f.push(['bad', 'EAP packet is ' + e.length + ' bytes, over Framed-MTU ' + mtu + ' − 4 = ' + (mtu - 4) + ', the most that fits one EAPOL frame on the link.']);
+        else f.push(['ok', 'EAP packet ' + e.length + ' bytes fits Framed-MTU ' + mtu + ' − 4.']);
+      }
+    } else f.push(['bad', 'Reassembled EAP payload is under 4 bytes.']);
+  }
+  if (ma.length > 1) f.push(['bad', 'Message-Authenticator appears ' + ma.length + ' times; it must appear at most once.']);
+  ma.forEach(a => { if (a.l !== 18) f.push(['bad', 'Message-Authenticator has length ' + a.l + '; it must be 18 (type, length, 16-octet HMAC).']); });
+  if (eapParts.length && !ma.length) f.push(['bad', 'EAP-Message present without Message-Authenticator: RFC 3579 §3.2 says such a packet is to be silently discarded.']);
+  if (isResp && !ma.length) f.push(['bad', codeName + ' has no Message-Authenticator. Over UDP or TCP without TLS, an attacker on the path can forge this response with an MD5 chosen-prefix collision (Blast-RADIUS, CVE-2024-3596). Send Message-Authenticator in every response, as the first attribute.']);
+  if (isReq && !ma.length) f.push(['warn', 'Access-Request has no Message-Authenticator. Blast-RADIUS guidance: clients always send it, and servers require and verify it on Access-Request.']);
+  if ((isResp || isReq) && ma.length && pk.attrs[0].t !== 80) f.push(['warn', 'Message-Authenticator is present but not the first attribute. Blast-RADIUS mitigations put it first so a forged prefix cannot come before it.']);
+  if (eap && eap.code !== undefined) {
+    if (pk.code === 2 && eap.code === 4) f.push(['bad', 'Access-Accept carries EAP-Failure: the RADIUS and EAP verdicts conflict. The NAS must not grant access on this.']);
+    if (pk.code === 3 && eap.code === 3) f.push(['bad', 'Access-Reject carries EAP-Success: the RADIUS and EAP verdicts conflict.']);
+    if (pk.code === 11 && (eap.code === 3 || eap.code === 4)) f.push(['bad', 'Access-Challenge carries EAP-' + EAP_CODE[eap.code] + '; a challenge should carry an EAP Request.']);
+  }
+  if (eapParts.length && rm.length) f.push(['bad', 'Reply-Message appears alongside EAP-Message. Under RFC 3579 (§2.6.5) Reply-Message is not used with EAP and a NAS ignores it; send an EAP Notification instead.']);
+  if (byType(2).length && !isReq) f.push(['bad', 'User-Password appears in a ' + codeName + '; it belongs only in Access-Request.']);
+  if (byType(2).length && byType(3).length) f.push(['bad', 'User-Password and CHAP-Password both present; RFC 2865 allows only one.']);
+  if (isReq && !byType(4).length && !byType(32).length && !byType(95).length) f.push(['bad', 'Access-Request has none of NAS-IP-Address, NAS-IPv6-Address or NAS-Identifier; RFC 2865 needs at least one.']);
+  const cr = { ma: null, resp: null };
+  if (secretStr) {
+    const secret = TE.encode(secretStr);
+    let reqAuth = null;
+    if (reqAuthHex && reqAuthHex.trim()) { reqAuth = hexToBytes(reqAuthHex); if (reqAuth.length !== 16) throw new Error('Request Authenticator must be 16 octets.'); }
+    const pkt = b.slice(0, Math.min(pk.len, b.length));
+    if (ma.length === 1 && ma[0].l === 18) {
+      const z = pkt.slice(); z.fill(0, ma[0].off + 2, ma[0].off + 18);
+      let authField = null;
+      if (isReq || pk.code === 12) authField = pk.auth;
+      else if (zeroAuth) authField = new Uint8Array(16);
+      else if (reqAuth) authField = reqAuth;
+      if (authField) {
+        z.set(authField, 4);
+        const mac = hmacMd5(secret, z), ok = eq(mac, ma[0].v);
+        cr.ma = { ok, got: hex(ma[0].v), want: hex(mac) };
+        f.push(ok ? ['ok', 'Message-Authenticator verifies (HMAC-MD5 with the shared secret).'] : ['bad', 'Message-Authenticator does NOT verify (expected ' + hex(mac) + '): wrong secret, wrong Request Authenticator, or a modified packet.']);
+      } else f.push(['warn', 'To verify Message-Authenticator on a ' + codeName + ', paste the 16-octet Request Authenticator from the matching request.']);
+    }
+    if ((isResp || [5, 41, 42, 44, 45].includes(pk.code)) && reqAuth) {
+      const w = md5(cat(pkt.subarray(0, 4), reqAuth, pkt.subarray(20), secret)), ok = eq(w, pk.auth);
+      cr.resp = { ok, want: hex(w) };
+      f.push(ok ? ['ok', 'Response Authenticator verifies: MD5(Code+ID+Length+RequestAuth+Attributes+Secret).'] : ['bad', 'Response Authenticator does NOT verify (expected ' + hex(w) + ').']);
+    } else if (zeroAuth) {
+      const w = md5(cat(pkt.subarray(0, 4), new Uint8Array(16), pkt.subarray(20), secret)), ok = eq(w, pk.auth);
+      cr.resp = { ok, want: hex(w) };
+      f.push(ok ? ['ok', codeName + ' authenticator verifies (MD5 over the packet with a zeroed authenticator, plus the secret).'] : ['bad', codeName + ' authenticator does NOT verify.']);
+    }
+    if (secret.length < 16) f.push(['warn', 'Shared secret is ' + secret.length + ' bytes. RFC 2865 asks for at least 16; a long random secret also slows offline guessing from captured packets.']);
+  }
+  const attrs = pk.attrs.map(a => {
+    const d = RAD_ATTR[a.t];
+    const r = { t: a.t, name: d ? d[0] : 'Attr-' + a.t, len: a.l, val: a.t === 2 ? '(hidden, ' + a.v.length + ' octets)' : attrValue(a) };
+    if (a.t === 26) r.vsa = vsaTree(a);
+    return r;
+  });
+  if (eap && eap.code !== undefined) eap.desc = 'EAP-' + (EAP_CODE[eap.code] || eap.code) + ' id ' + eap.id + ', length ' + eap.len + (eap.type != null && eap.code <= 2 ? ', type ' + eap.type + ' ' + (EAP_TYPE[eap.type] || '') : '');
+  if (!f.some(x => x[0] === 'bad')) f.push(['ok', 'No structural or policy failures found.']);
+  return { code: pk.code, codeName, id: pk.id, len: pk.len, auth: hex(pk.auth), attrs, eap: eap ? { desc: eap.desc || 'EAP (short)', hex: hex(eap.bytes), parts: eap.parts } : null, crypto: cr, findings: f };
+}
+function radiusBuild(code, id, auth16, attrs) {
+  const body = cat(...attrs.map(([t, v]) => cat(new Uint8Array([t, v.length + 2]), v)));
+  const p = cat(new Uint8Array([code, id, 0, 0]), auth16, body);
+  p[2] = p.length >> 8; p[3] = p.length & 255; return p;
+}
+
+/* ======================================================================
+   3. HPKE (RFC 9180) + Oblivious HTTP (RFC 9458)
+   ====================================================================== */
+const KEMS = { 0x0010: { name: 'DHKEM(P-256, HKDF-SHA256)', curve: 'P-256', Npk: 65, Nsecret: 32, h: 'sha256' }, 0x0011: { name: 'DHKEM(P-384, HKDF-SHA384)', curve: 'P-384', Npk: 97, Nsecret: 48, h: 'sha384', noimpl: 1 }, 0x0012: { name: 'DHKEM(P-521, HKDF-SHA512)', curve: 'P-521', Npk: 133, Nsecret: 64, h: 'sha512', noimpl: 1 }, 0x0020: { name: 'DHKEM(X25519, HKDF-SHA256)', curve: 'X25519', Npk: 32, Nsecret: 32, h: 'sha256' }, 0x0021: { name: 'DHKEM(X448, HKDF-SHA512)', curve: 'X448', Npk: 56, Nsecret: 64, h: 'sha512', noimpl: 1 } };
+const KDFS = { 1: { name: 'HKDF-SHA256', h: 'sha256', Nh: 32 }, 2: { name: 'HKDF-SHA384', h: 'sha384', Nh: 48 }, 3: { name: 'HKDF-SHA512', h: 'sha512', Nh: 64 } };
+const AEADS = { 1: { name: 'AES-128-GCM', Nk: 16, Nn: 12 }, 2: { name: 'AES-256-GCM', Nk: 32, Nn: 12 }, 3: { name: 'ChaCha20Poly1305', Nk: 32, Nn: 12, noimpl: 1 }, 0xFFFF: { name: 'Export-only', Nk: 0, Nn: 0 } };
+const hkdfExtract = (h, salt, ikm) => hmac(h, padKey(salt, h), ikm);
+async function hkdfExpand(h, prk, info, L) {
+  let t = new Uint8Array(0), o = new Uint8Array(0), i = 1;
+  while (o.length < L) { t = await hmac(h, prk, cat(t, info, new Uint8Array([i++]))); o = cat(o, t); }
+  return o.subarray(0, L);
+}
+const V1 = TE.encode('HPKE-v1');
+const lExtract = (h, sid, salt, label, ikm) => hkdfExtract(h, salt, cat(V1, sid, TE.encode(label), ikm));
+const lExpand = (h, sid, prk, label, info, L) => hkdfExpand(h, prk, cat(i2osp(L, 2), V1, sid, TE.encode(label), info), L);
+// P-256 public-key derivation from a raw scalar (WebCrypto JWK import needs x and y)
+const bh = s => BigInt('0x' + s);
+const P256 = { p: bh('ffffffff00000001' + '000000000000000000000000ffffffffffffffffffffffff'), n: bh('ffffffff00000000ffffffffffffffff' + 'bce6faada7179e84f3b9cac2fc632551'), gx: bh('6b17d1f2e12c4247f8bce6e563a440f2' + '77037d812deb33a0f4a13945d898c296'), gy: bh('4fe342e2fe1a7f9b8ee7eb4a7c0f9e16' + '2bce33576b315ececbb6406837bf51f5') };
+const md = (a, m) => ((a % m) + m) % m;
+function inv(a, m) { let r0 = md(a, m), r1 = m, s0 = 1n, s1 = 0n; while (r1) { const q = r0 / r1;[r0, r1] = [r1, r0 - q * r1];[s0, s1] = [s1, s0 - q * s1]; } return md(s0, m); }
+function padd(P, Q) {
+  const p = P256.p; if (!P) return Q; if (!Q) return P;
+  if (P[0] === Q[0] && md(P[1] + Q[1], p) === 0n) return null;
+  const l = P[0] === Q[0] ? md((3n * P[0] * P[0] - 3n) * inv(2n * P[1], p), p) : md((Q[1] - P[1]) * inv(Q[0] - P[0], p), p);
+  const x = md(l * l - P[0] - Q[0], p); return [x, md(l * (P[0] - x) - P[1], p)];
+}
+function pmul(k, P) { let R = null; while (k > 0n) { if (k & 1n) R = padd(R, P); P = padd(P, P); k >>= 1n; } return R; }
+const big = b => BigInt('0x' + (hex(b) || '0'));
+const bigTo = (n, len) => hexToBytes(n.toString(16).padStart(len * 2, '0'));
+const b64u = b => { let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function importPriv(kem, sk) {
+  if (kem.curve === 'X25519') {
+    if (sk.length !== 32) throw new Error('X25519 private key must be 32 bytes.');
+    const k = await SUB.importKey('pkcs8', cat(hexToBytes('302e020100300506032b656e04220420'), sk), { name: 'X25519' }, true, ['deriveBits']);
+    return { k, pk: unb64u((await SUB.exportKey('jwk', k)).x) };
+  }
+  if (sk.length !== 32) throw new Error('P-256 private key must be 32 bytes.');
+  const d = big(sk); if (d <= 0n || d >= P256.n) throw new Error('P-256 scalar out of range.');
+  const Q = pmul(d, [P256.gx, P256.gy]), x = bigTo(Q[0], 32), y = bigTo(Q[1], 32);
+  const k = await SUB.importKey('jwk', { kty: 'EC', crv: 'P-256', d: b64u(sk), x: b64u(x), y: b64u(y), ext: true }, { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  return { k, pk: cat(new Uint8Array([4]), x, y) };
+}
+const importPub = (kem, pk) => kem.curve === 'X25519' ? SUB.importKey('raw', pk, { name: 'X25519' }, true, []) : SUB.importKey('raw', pk, { name: 'ECDH', namedCurve: 'P-256' }, true, []);
+async function dh(kem, priv, pub) { try { return new Uint8Array(await SUB.deriveBits({ name: kem.curve === 'X25519' ? 'X25519' : 'ECDH', public: pub }, priv, 256)); } catch (e) { throw new Error('Diffie-Hellman failed (invalid or low-order public key).'); } }
+async function genKey(kemId) {
+  const kem = KEMS[kemId];
+  if (kem.curve === 'X25519') { const kp = await SUB.generateKey({ name: 'X25519' }, true, ['deriveBits']); const j = await SUB.exportKey('jwk', kp.privateKey); return { sk: unb64u(j.d), pk: unb64u(j.x) }; }
+  const kp = await SUB.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']); const j = await SUB.exportKey('jwk', kp.privateKey);
+  return { sk: unb64u(j.d), pk: cat(new Uint8Array([4]), unb64u(j.x), unb64u(j.y)) };
+}
+function suite(kemId, kdfId, aeadId) {
+  const kem = KEMS[kemId], kdf = KDFS[kdfId], aead = AEADS[aeadId];
+  if (!kem) throw new Error('Unknown KEM 0x' + h4(kemId)); if (!kdf) throw new Error('Unknown KDF 0x' + h4(kdfId)); if (!aead) throw new Error('Unknown AEAD 0x' + h4(aeadId));
+  if (kem.noimpl) throw new Error(kem.name + ' is decoded here but not computed: this tab computes X25519 and P-256 through WebCrypto.');
+  if (aead.noimpl) throw new Error(aead.name + ' is decoded here, but browsers have no WebCrypto ChaCha20-Poly1305, so it cannot be opened in this tab.');
+  if (!aead.Nk) throw new Error('Export-only AEAD cannot seal or open messages.');
+  return { kem, kdf, aead, kemId, kdfId, aeadId, sidKem: cat(TE.encode('KEM'), i2osp(kemId, 2)), sid: cat(TE.encode('HPKE'), i2osp(kemId, 2), i2osp(kdfId, 2), i2osp(aeadId, 2)) };
+}
+async function kemShared(S, dhv, enc, pkR) {
+  const h = S.kem.h, prk = await lExtract(h, S.sidKem, new Uint8Array(0), 'eae_prk', dhv);
+  return lExpand(h, S.sidKem, prk, 'shared_secret', cat(enc, pkR), S.kem.Nsecret);
+}
+async function keySchedule(S, ss, info) {
+  const h = S.kdf.h, e = new Uint8Array(0);
+  const pskH = await lExtract(h, S.sid, e, 'psk_id_hash', e), infoH = await lExtract(h, S.sid, e, 'info_hash', info);
+  const ksc = cat(new Uint8Array([0]), pskH, infoH), secret = await lExtract(h, S.sid, ss, 'secret', e);
+  return { S, ss, key: await lExpand(h, S.sid, secret, 'key', ksc, S.aead.Nk), nonce: await lExpand(h, S.sid, secret, 'base_nonce', ksc, S.aead.Nn), exp: await lExpand(h, S.sid, secret, 'exp', ksc, S.kdf.Nh) };
+}
+const ctxExport = (C, label, L) => lExpand(C.S.kdf.h, C.S.sid, C.exp, 'sec', TE.encode(label), L);
+async function gcm(key, nonce, aad, data, enc) {
+  const k = await SUB.importKey('raw', key, { name: 'AES-GCM' }, false, [enc ? 'encrypt' : 'decrypt']);
+  try { return new Uint8Array(await (enc ? SUB.encrypt : SUB.decrypt).call(SUB, { name: 'AES-GCM', iv: nonce, additionalData: aad, tagLength: 128 }, k, data)); }
+  catch (e) { throw new Error('AEAD open failed: wrong private key, wrong header/info, or corrupted ciphertext.'); }
+}
+async function setupR(S, enc, skR, info) {
+  const { k, pk } = await importPriv(S.kem, skR);
+  const ss = await kemShared(S, await dh(S.kem, k, await importPub(S.kem, enc)), enc, pk);
+  return { ctx: await keySchedule(S, ss, info), pkR: pk };
+}
+async function setupS(S, pkR, info, skE) {
+  const ek = await importPriv(S.kem, skE || (await genKey(S.kemId)).sk);
+  const ss = await kemShared(S, await dh(S.kem, ek.k, await importPub(S.kem, pkR)), ek.pk, pkR);
+  return { enc: ek.pk, ctx: await keySchedule(S, ss, info) };
+}
+function parseOneConfig(b, p) {
+  if (p + 3 > b.length) throw new Error('KeyConfig truncated at offset ' + p + '.');
+  const keyId = b[p], kemId = u16(b, p + 1), kem = KEMS[kemId], f = [];
+  if (!kem) throw new Error('Unknown kem_id 0x' + h4(kemId) + ' at offset ' + (p + 1) + '.');
+  const pk = b.subarray(p + 3, p + 3 + kem.Npk);
+  if (pk.length !== kem.Npk) throw new Error('Public key needs ' + kem.Npk + ' bytes for ' + kem.name + '.');
+  if (kem.curve.startsWith('P-') && pk[0] !== 4) f.push(['bad', 'P-curve public key must be uncompressed (0x04 prefix), per RFC 9180 SerializePublicKey.']);
+  let q = p + 3 + kem.Npk; if (q + 2 > b.length) throw new Error('Missing cipher suite length.');
+  const sl = u16(b, q); q += 2;
+  if (sl % 4 || sl === 0) f.push(['bad', 'Symmetric suite list length ' + sl + ' must be a non-zero multiple of 4.']);
+  if (q + sl > b.length) throw new Error('Suite list runs past the end of input.');
+  const suites = [];
+  for (let i = 0; i + 3 < sl; i += 4) {
+    const kd = u16(b, q + i), ad = u16(b, q + i + 2);
+    suites.push({ kdf: kd, aead: ad, name: (KDFS[kd] || { name: 'KDF 0x' + h4(kd) }).name + ' + ' + (AEADS[ad] || { name: 'AEAD 0x' + h4(ad) }).name });
+    if (!KDFS[kd]) f.push(['bad', 'Unknown kdf_id 0x' + h4(kd) + '.']);
+    if (!AEADS[ad]) f.push(['bad', 'Unknown aead_id 0x' + h4(ad) + '.']);
+    if (ad === 0xFFFF) f.push(['bad', 'Export-only AEAD (0xFFFF) cannot encrypt an OHTTP request; RFC 9458 needs a real AEAD.']);
+    if (ad === 3) f.push(['warn', 'ChaCha20Poly1305 is valid, but this tab cannot open it (no WebCrypto ChaCha).']);
+  }
+  return { cfg: { keyId, kemId, kem: kem.name, pk: hex(pk), pkBytes: pk.slice(), suites, f }, next: q + sl };
+}
+function parseKeyConfigs(b) {
+  // RFC 9540 application/ohttp-keys: each KeyConfig is preceded by a 2-byte length
+  if (b.length >= 2 && u16(b, 0) + 2 <= b.length) {
+    try {
+      let p = 0; const tmp = [];
+      while (p < b.length) { const L = u16(b, p); const r = parseOneConfig(b.subarray(p + 2, p + 2 + L), 0); if (r.next !== L) throw 0; tmp.push(r.cfg); p += 2 + L; }
+      return { configs: tmp, lengthPrefixed: true };
+    } catch (e) { /* fall through to a bare KeyConfig */ }
+  }
+  const out = []; let p = 0;
+  while (p < b.length) { const r = parseOneConfig(b, p); out.push(r.cfg); p = r.next; }
+  return { configs: out, lengthPrefixed: false };
+}
+function serializeKeyConfig(keyId, kemId, pk, suites) {
+  const s = cat(...suites.map(([k, a]) => cat(i2osp(k, 2), i2osp(a, 2))));
+  return cat(new Uint8Array([keyId]), i2osp(kemId, 2), pk, i2osp(s.length, 2), s);
+}
+function parseOhttpReq(b) {
+  if (b.length < 7) throw new Error('Encapsulated request header is 7 bytes.');
+  const keyId = b[0], kemId = u16(b, 1), kdfId = u16(b, 3), aeadId = u16(b, 5), kem = KEMS[kemId];
+  if (!kem) throw new Error('Unknown kem_id 0x' + h4(kemId) + ' in the request header.');
+  const enc = b.subarray(7, 7 + kem.Npk), ct = b.subarray(7 + kem.Npk);
+  if (enc.length !== kem.Npk) throw new Error('Request too short for a ' + kem.Npk + '-byte enc.');
+  if (ct.length < 16) throw new Error('Ciphertext is shorter than the 16-byte AEAD tag.');
+  return { keyId, kemId, kdfId, aeadId, hdr: b.subarray(0, 7), enc, ct };
+}
+const REQ_LABEL = 'message/bhttp request', RES_LABEL = 'message/bhttp response';
+async function ohttpEncapsulate(cfgBytes, suiteIdx, pt, skE) {
+  const c = parseKeyConfigs(cfgBytes).configs[0], su = c.suites[suiteIdx || 0];
+  const S = suite(c.kemId, su.kdf, su.aead);
+  const hdr = cat(new Uint8Array([c.keyId]), i2osp(c.kemId, 2), i2osp(su.kdf, 2), i2osp(su.aead, 2));
+  const { enc, ctx } = await setupS(S, c.pkBytes, cat(TE.encode(REQ_LABEL), new Uint8Array([0]), hdr), skE);
+  return { req: cat(hdr, enc, await gcm(ctx.key, ctx.nonce, new Uint8Array(0), pt, true)), ctx, enc };
+}
+async function ohttpOpen(reqBytes, skR, cfgBytes, resBytes) {
+  const r = parseOhttpReq(reqBytes), f = [];
+  if (cfgBytes && cfgBytes.length) {
+    const c = parseKeyConfigs(cfgBytes).configs.find(x => x.keyId === r.keyId);
+    if (!c) f.push(['bad', 'No KeyConfig has key_id ' + r.keyId + '; a gateway rejects this request.']);
+    else {
+      if (c.kemId !== r.kemId) f.push(['bad', 'Request kem_id 0x' + h4(r.kemId) + ' differs from the config\'s 0x' + h4(c.kemId) + '.']);
+      if (!c.suites.some(s => s.kdf === r.kdfId && s.aead === r.aeadId)) f.push(['bad', 'Request suite (KDF 0x' + h4(r.kdfId) + ', AEAD 0x' + h4(r.aeadId) + ') is not listed in the KeyConfig.']);
+      else f.push(['ok', 'Header key_id, KEM and suite match the KeyConfig.']);
+    }
+  }
+  const S = suite(r.kemId, r.kdfId, r.aeadId), info = cat(TE.encode(REQ_LABEL), new Uint8Array([0]), r.hdr);
+  const { ctx, pkR } = await setupR(S, r.enc, skR, info);
+  const pt = await gcm(ctx.key, ctx.nonce, new Uint8Array(0), r.ct, false);
+  f.push(['ok', 'Request opened: ' + pt.length + ' bytes of Binary HTTP.']);
+  const out = { hdr: { keyId: r.keyId, kem: KEMS[r.kemId].name, kdf: KDFS[r.kdfId].name, aead: AEADS[r.aeadId].name }, enc: hex(r.enc), pkR: hex(pkR), info: hex(info), shared: hex(ctx.ss), key: hex(ctx.key), nonce: hex(ctx.nonce), pt, f };
+  if (resBytes && resBytes.length) {
+    const Nk = S.aead.Nk, Nn = S.aead.Nn, nl = Math.max(Nk, Nn);
+    if (resBytes.length < nl + 16) throw new Error('Encapsulated response needs a ' + nl + '-byte nonce plus a 16-byte tag.');
+    const secret = await ctxExport(ctx, RES_LABEL, Nk), rn = resBytes.subarray(0, nl);
+    const prk = await hkdfExtract(S.kdf.h, cat(r.enc, rn), secret);
+    const k = await hkdfExpand(S.kdf.h, prk, TE.encode('key'), Nk), n = await hkdfExpand(S.kdf.h, prk, TE.encode('nonce'), Nn);
+    out.res = { nonce: hex(rn), key: hex(k), aeadNonce: hex(n), pt: await gcm(k, n, new Uint8Array(0), resBytes.subarray(nl), false) };
+    f.push(['ok', 'Response opened with the secret exported from the request context.']);
+  }
+  return out;
+}
+async function ohttpRespond(ctx, enc, pt) {
+  const S = ctx.S, nl = Math.max(S.aead.Nk, S.aead.Nn), rn = globalThis.crypto.getRandomValues(new Uint8Array(nl));
+  const secret = await ctxExport(ctx, RES_LABEL, S.aead.Nk), prk = await hkdfExtract(S.kdf.h, cat(enc, rn), secret);
+  const k = await hkdfExpand(S.kdf.h, prk, TE.encode('key'), S.aead.Nk), n = await hkdfExpand(S.kdf.h, prk, TE.encode('nonce'), S.aead.Nn);
+  return cat(rn, await gcm(k, n, new Uint8Array(0), pt, true));
+}
+// RFC 9292 known-length Binary HTTP
+function bhttpDecode(b) {
+  let p = 0;
+  const vi = () => { if (p >= b.length) throw new Error('truncated varint'); const n = 1 << (b[p] >> 6); if (p + n > b.length) throw new Error('truncated varint'); let v = b[p] & 0x3f; for (let i = 1; i < n; i++) v = v * 256 + b[p + i]; p += n; return v; };
+  const str = () => { const L = vi(); if (p + L > b.length) throw new Error('length runs past the end'); const s = TD.decode(b.subarray(p, p + L)); p += L; return s; };
+  const fields = () => { const L = vi(), end = p + L, o = []; while (p < end) o.push(str() + ': ' + str()); return o; };
+  const more = () => p < b.length, fi = vi();
+  // RFC 9292 §3.8: trailing empty sections may be truncated
+  if (fi === 0) { const m = str(), sc = str(), au = str(), pa = str(), h = more() ? fields() : [], body = more() ? str() : ''; return { kind: 'request', line: m + ' ' + sc + '://' + au + pa, headers: h, body }; }
+  if (fi === 1) { let st = vi(); const info = []; while (st >= 100 && st < 200) { info.push(st); fields(); st = vi(); } const h = more() ? fields() : [], body = more() ? str() : ''; return { kind: 'response', line: 'HTTP ' + st + (info.length ? ' (after ' + info.join(', ') + ')' : ''), headers: h, body }; }
+  return { kind: 'framing indicator ' + fi + ' (indeterminate length, not decoded here)', line: '', headers: [], body: '' };
+}
+function varint(n) { if (n < 64) return new Uint8Array([n]); if (n < 16384) return new Uint8Array([0x40 | (n >> 8), n & 255]); return new Uint8Array([0x80 | (n >>> 24), (n >> 16) & 255, (n >> 8) & 255, n & 255]); }
+function bhttpMsg(kind, a, b2, headers, body) {
+  const enc = s => { const x = TE.encode(s); return cat(varint(x.length), x); };
+  const hb = cat(...headers.map(([k, v]) => cat(enc(k.toLowerCase()), enc(v))));
+  if (kind === 'request') { const u = new URL(b2); return cat(varint(0), enc(a), enc(u.protocol.replace(':', '')), enc(u.host), enc(u.pathname + u.search), varint(hb.length), hb, enc(body || ''), varint(0)); }
+  return cat(varint(1), varint(a), varint(hb.length), hb, enc(body || ''), varint(0));
+}
+
+/* ======================================================================
+   4. SNMP: OID VLQ, BER walk, USM key localization
+   ====================================================================== */
+function berLen(n) { if (n < 128) return new Uint8Array([n]); const b = []; while (n) { b.unshift(n & 255); n = Math.floor(n / 256); } return new Uint8Array([0x80 | b.length, ...b]); }
+function oidEncode(dotted) {
+  const s = String(dotted).trim().replace(/^\./, '');
+  if (!/^\d+(\.\d+)+$/.test(s)) throw new Error('OID needs at least two numeric arcs, dot-separated.');
+  const arcs = s.split('.').map(x => BigInt(x));
+  if (arcs[0] > 2n) throw new Error('First arc must be 0, 1 or 2 (ITU-T X.660).');
+  if (arcs[0] < 2n && arcs[1] > 39n) throw new Error('When the first arc is 0 or 1, the second arc must be 0..39.');
+  const vals = [arcs[0] * 40n + arcs[1], ...arcs.slice(2)], rows = [], bytes = [];
+  vals.forEach((v, i) => {
+    const g = []; let x = v; do { g.unshift(Number(x & 0x7fn)); x >>= 7n; } while (x > 0n);
+    const enc = g.map((d, j) => j < g.length - 1 ? d | 0x80 : d);
+    rows.push({ arc: i === 0 ? arcs[0] + '.' + arcs[1] + ' → 40×' + arcs[0] + ' + ' + arcs[1] + ' = ' + v : String(v), bytes: hex(enc, ' ').toUpperCase() });
+    bytes.push(...enc);
+  });
+  const content = new Uint8Array(bytes), tlv = cat(new Uint8Array([6]), berLen(content.length), content);
+  const warn = arcs.length > 128 ? 'SMIv2 (RFC 2578 §3.5) allows at most 128 sub-identifiers.' : arcs.slice(1).some(a => a > 4294967295n) ? 'SMIv2 sub-identifiers top out at 2^32−1; some arcs exceed that, so SNMP agents will reject this OID.' : null;
+  return { rows, content: hex(content, ' ').toUpperCase(), tlv: hex(tlv, ' ').toUpperCase(), arcs: arcs.length, warn };
+}
+function oidDecode(content, warns) {
+  if (!content.length) { warns.push('Empty OBJECT IDENTIFIER.'); return ''; }
+  const vals = []; let v = 0n, start = true;
+  for (let i = 0; i < content.length; i++) {
+    if (start && content[i] === 0x80) warns.push('Non-minimal sub-identifier (leading 0x80) — ITU-T X.690 §8.19.2 forbids it.');
+    v = (v << 7n) | BigInt(content[i] & 0x7f); start = false;
+    if (!(content[i] & 0x80)) { vals.push(v); v = 0n; start = true; }
+  }
+  if (!start) warns.push('OID ends mid sub-identifier (last byte has the continuation bit set).');
+  if (!vals.length) return '';
+  const f = vals[0], a = f < 40n ? 0n : f < 80n ? 1n : 2n;
+  return [a, f - 40n * a, ...vals.slice(1)].join('.');
+}
+function oidFromHex(h) {
+  let b = hexToBytes(h), warns = [];
+  if (b[0] === 6 && b.length >= 2 && (b[1] === b.length - 2 || (b[1] & 0x80))) { const n = b[1] & 0x80 ? 2 + (b[1] & 0x7f) : 2; b = b.subarray(n); }
+  return { oid: oidDecode(b, warns), warns };
+}
+const BER_TAGS = { 0x02: 'INTEGER', 0x04: 'OCTET STRING', 0x05: 'NULL', 0x06: 'OBJECT IDENTIFIER', 0x30: 'SEQUENCE', 0x40: 'IpAddress', 0x41: 'Counter32', 0x42: 'Gauge32', 0x43: 'TimeTicks', 0x44: 'Opaque', 0x46: 'Counter64', 0x80: 'noSuchObject', 0x81: 'noSuchInstance', 0x82: 'endOfMibView', 0xA0: 'GetRequest-PDU', 0xA1: 'GetNextRequest-PDU', 0xA2: 'Response-PDU', 0xA3: 'SetRequest-PDU', 0xA4: 'Trap-PDU (v1)', 0xA5: 'GetBulkRequest-PDU', 0xA6: 'InformRequest-PDU', 0xA7: 'SNMPv2-Trap-PDU', 0xA8: 'Report-PDU' };
+function berWalk(b, p, end, depth, warns, nodes) {
+  const list = [];
+  while (p < end) {
+    const off = p, tag = b[p++];
+    if ((tag & 0x1f) === 0x1f) warns.push('High tag number form at offset ' + off + ' is not used by SNMP.');
+    if (p >= end) { warns.push('Truncated length at offset ' + off + '.'); break; }
+    let len = b[p++];
+    if (len === 0x80) { warns.push('Indefinite length at offset ' + off + ': SNMP (RFC 3417 §8) requires definite lengths.'); break; }
+    if (len & 0x80) {
+      const n = len & 0x7f; if (n > 4 || p + n > end) { warns.push('Bad long-form length at offset ' + off + '.'); break; }
+      len = 0; for (let i = 0; i < n; i++) len = len * 256 + b[p++];
+      if (len < 128 && n === 1) warns.push('Long-form length for ' + len + ' bytes at offset ' + off + ' (legal BER, not minimal).');
+    }
+    if (p + len > end) { warns.push('Element at offset ' + off + ' (tag 0x' + h2(tag) + ') claims ' + len + ' bytes but only ' + (end - p) + ' remain.'); break; }
+    const node = { off, tag, name: BER_TAGS[tag] || ((tag & 0xc0) === 0x80 ? '[' + (tag & 0x1f) + ']' : 'tag 0x' + h2(tag)), vOff: p, len, depth };
+    const v = b.subarray(p, p + len);
+    nodes.push(node); list.push(node);
+    if (tag & 0x20) node.kids = berWalk(b, p, p + len, depth + 1, warns, nodes);
+    else if (tag === 0x02 || (tag >= 0x41 && tag <= 0x43) || tag === 0x46) {
+      let x = 0n; v.forEach(c => x = (x << 8n) | BigInt(c));
+      if (tag === 0x02 && v.length && v[0] & 0x80) x -= 1n << BigInt(8 * v.length);
+      node.val = x.toString();
+      if (v.length > 1 && ((v[0] === 0 && !(v[1] & 0x80)) || (v[0] === 0xff && v[1] & 0x80))) warns.push('Non-minimal INTEGER at offset ' + off + '.');
+      if (tag === 0x43) node.val += ' (' + (Number(x) / 100).toFixed(2) + ' s)';
+    } else if (tag === 0x06) node.val = oidDecode(v, warns);
+    else if (tag === 0x40 && v.length === 4) node.val = Array.from(v).join('.');
+    else if (tag === 0x04) { node.raw = v; node.val = v.length && v.every(c => c >= 32 && c < 127) ? JSON.stringify(TD.decode(v)) : (hex(v) || '(empty)'); }
+    else if (tag === 0x05 || (tag >= 0x80 && tag <= 0x82)) node.val = '';
+    else node.val = hex(v);
+    p += len;
+  }
+  return list;
+}
+const USM_AUTH = { md5: { name: 'usmHMACMD5AuthProtocol', mac: 12, rfc: 'RFC 3414' }, sha1: { name: 'usmHMACSHAAuthProtocol', mac: 12, rfc: 'RFC 3414' }, sha256: { name: 'usmHMAC192SHA256AuthProtocol', mac: 24, rfc: 'RFC 7860' }, sha384: { name: 'usmHMAC256SHA384AuthProtocol', mac: 32, rfc: 'RFC 7860' }, sha512: { name: 'usmHMAC384SHA512AuthProtocol', mac: 48, rfc: 'RFC 7860' } };
+async function passwordToKey(alg, pass) {
+  const p = TE.encode(pass); if (!p.length) throw new Error('Passphrase is empty.');
+  const buf = new Uint8Array(1048576); for (let i = 0; i < buf.length; i++) buf[i] = p[i % p.length];
+  return digest(alg, buf);
+}
+const localize = (alg, ku, eid) => digest(alg, cat(ku, eid, ku));
+const ERR_STATUS = ['noError', 'tooBig', 'noSuchName', 'badValue', 'readOnly', 'genErr', 'noAccess', 'wrongType', 'wrongLength', 'wrongEncoding', 'wrongValue', 'noCreation', 'inconsistentValue', 'resourceUnavailable', 'commitFailed', 'undoFailed', 'authorizationError', 'notWritable', 'inconsistentName'];
+function snmpDescribe(roots) {
+  const top = roots[0], lines = [];
+  if (!top || top.tag !== 0x30 || !top.kids) return { lines, v3: null };
+  const k = top.kids, ver = k[0] && k[0].tag === 2 ? Number(k[0].val) : null;
+  lines.push(['Version', ver === 0 ? 'SNMPv1 (0)' : ver === 1 ? 'SNMPv2c (1)' : ver === 3 ? 'SNMPv3 (3)' : String(ver)]);
+  const varbinds = pdu => {
+    if (!pdu || !pdu.kids) return;
+    lines.push(['PDU', pdu.name]);
+    if (pdu.tag === 0xA4) return;
+    const [rid, es, ei, vbl] = pdu.kids, bulk = pdu.tag === 0xA5;
+    if (rid) lines.push(['request-id', rid.val]);
+    if (es) lines.push([bulk ? 'non-repeaters' : 'error-status', es.val + (bulk ? '' : ' ' + (ERR_STATUS[+es.val] || ''))]);
+    if (ei) lines.push([bulk ? 'max-repetitions' : 'error-index', ei.val]);
+    ((vbl && vbl.kids) || []).forEach(vb => { const [o, val] = vb.kids || []; if (o) lines.push(['varbind ' + o.val, val ? val.name + (val.val ? ' = ' + val.val : '') : '']); });
+  };
+  if (ver === 0 || ver === 1) { lines.push(['Community', k[1] ? k[1].val : '']); varbinds(k[2]); return { lines, v3: null, community: true }; }
+  if (ver !== 3) return { lines, v3: null };
+  const g = (k[1] && k[1].kids) || [], v3 = {};
+  if (g[0]) lines.push(['msgID', g[0].val]); if (g[1]) lines.push(['msgMaxSize', g[1].val]);
+  if (g[2] && g[2].raw && g[2].raw.length) { const fl = g[2].raw[0]; v3.flags = fl; lines.push(['msgFlags', '0x' + h2(fl) + ' (' + (['auth', 'priv', 'reportable'].filter((x, i) => fl >> i & 1).join(', ') || 'noAuthNoPriv') + ')']); }
+  if (g[3]) lines.push(['msgSecurityModel', g[3].val + (g[3].val === '3' ? ' (USM)' : '')]);
+  const sp = k[2];
+  if (sp && sp.tag === 4 && sp.raw) {
+    const w = [], inner = berWalk(sp.raw, 0, sp.raw.length, 0, w, [])[0];
+    if (inner && inner.kids) {
+      const [eid, boots, time, user, ap, pp] = inner.kids;
+      v3.engineId = eid && eid.raw;
+      lines.push(['authoritativeEngineID', eid && eid.raw ? hex(eid.raw) || '(empty)' : ''], ['engineBoots', boots ? boots.val : ''], ['engineTime', time ? time.val : ''], ['userName', user ? user.val : '']);
+      if (ap) { v3.authLen = ap.len; v3.authParams = ap.raw; v3.authOff = sp.vOff + ap.vOff; lines.push(['authParameters', (ap.raw && ap.raw.length ? hex(ap.raw) : '(empty)') + ' — ' + ap.len + ' bytes']); }
+      if (pp) lines.push(['privParameters', pp.raw && pp.raw.length ? hex(pp.raw) : '(empty)']);
+    }
+  }
+  const sc = k[3];
+  if (sc && sc.tag === 0x30 && sc.kids) { lines.push(['contextEngineID', sc.kids[0] && sc.kids[0].raw ? hex(sc.kids[0].raw) || '(empty)' : ''], ['contextName', sc.kids[1] ? sc.kids[1].val : '']); varbinds(sc.kids[2]); }
+  else if (sc && sc.tag === 4) lines.push(['scopedPDU', 'encrypted, ' + sc.len + ' bytes']);
+  return { lines, v3 };
+}
+async function snmpInspect(hexIn, alg, pass, engineHex) {
+  const b = hexToBytes(hexIn), warns = [], nodes = [], roots = berWalk(b, 0, b.length, 0, warns, nodes);
+  if (roots.length && roots[0].vOff + roots[0].len < b.length) warns.push((b.length - roots[0].vOff - roots[0].len) + ' trailing bytes after the message.');
+  const d = snmpDescribe(roots), f = warns.map(w => ['warn', w]);
+  if (d.community) f.push(['warn', 'Community-based SNMP: the community string travels in clear text. Prefer SNMPv3 authPriv.']);
+  if (d.v3) {
+    const v = d.v3;
+    if (v.flags !== undefined && (v.flags & 3) === 2) f.push(['bad', 'msgFlags sets priv without auth (0x02): RFC 3412 §6.4 makes that combination invalid.']);
+    if (v.flags !== undefined && !(v.flags & 1)) f.push(['warn', 'noAuthNoPriv: this message is neither authenticated nor encrypted.']);
+    if (v.authLen !== undefined && v.flags & 1) {
+      const want = USM_AUTH[alg].mac;
+      if (v.authLen !== want) f.push(['bad', 'msgAuthenticationParameters is ' + v.authLen + ' bytes; ' + USM_AUTH[alg].name + ' uses ' + want + '. Wrong protocol chosen here, or a mismatch with the agent.']);
+      else if (pass) {
+        const eid = engineHex && engineHex.trim() ? hexToBytes(engineHex) : v.engineId;
+        const kul = await localize(alg, await passwordToKey(alg, pass), eid), z = b.slice(); z.fill(0, v.authOff, v.authOff + v.authLen);
+        const mac = (await hmac(alg, kul, z)).subarray(0, want);
+        f.push(eq(mac, v.authParams) ? ['ok', 'HMAC verifies with the localized key: passphrase, engine ID and protocol all match.'] : ['bad', 'HMAC does not verify (expected ' + hex(mac) + '). Check passphrase, auth protocol and engine ID.']);
+      } else f.push(['ok', 'Enter the auth passphrase to verify this message\'s HMAC.']);
+    }
+    if (v.engineId && v.engineId.length && (v.engineId.length < 5 || v.engineId.length > 32)) f.push(['bad', 'snmpEngineID is ' + v.engineId.length + ' bytes; RFC 3411 needs 5..32.']);
+    if (v.engineId && !v.engineId.length) f.push(['ok', 'Empty engine ID: this is a discovery probe (expect a Report carrying usmStatsUnknownEngineIDs).']);
+  }
+  if (!roots.length) f.push(['bad', 'No BER elements found.']);
+  const flat = nodes.sort((x, y) => x.off - y.off).map(n => ({ off: n.off, depth: n.depth, name: n.name, len: n.len, val: n.val === undefined ? '' : n.val }));
+  return { tree: flat, desc: d.lines, findings: f };
+}
+async function usmKeys(alg, pass, engineHex) {
+  const eid = hexToBytes(engineHex), f = [];
+  if (eid.length < 5 || eid.length > 32) f.push(['bad', 'snmpEngineID is ' + eid.length + ' octets; RFC 3411 allows 5..32.']);
+  else if (eid[0] & 0x80) { const fmt = eid[4]; f.push(['ok', 'RFC 3411 engine ID: enterprise ' + (u32(eid, 0) & 0x7fffffff) + ', format ' + fmt + ' ' + ({ 1: '(IPv4)', 2: '(IPv6)', 3: '(MAC)', 4: '(text)', 5: '(octets)' }[fmt] || '(enterprise-specific)') + '.']); }
+  else f.push(['warn', 'Engine ID high bit is 0: this is the old RFC 1910 12-octet form.']);
+  if (TE.encode(pass).length < 8) f.push(['bad', 'Passphrase is under 8 characters; RFC 3414 §11.2 says to refuse it, and net-snmp does.']);
+  const ku = await passwordToKey(alg, pass), kul = await localize(alg, ku, eid);
+  const priv = [['AES-128 (CFB) key', hex(kul.subarray(0, 16))]];
+  if (alg === 'md5' || alg === 'sha1') priv.push(['DES key / pre-IV', hex(kul.subarray(0, 8)) + ' / ' + hex(kul.subarray(8, 16))]);
+  if (kul.length < 32) f.push(['warn', 'Kul is ' + kul.length + ' bytes, short of an AES-256 key. Vendors extend it in two incompatible ways (the Blumenthal and Reeder drafts); check which your agent uses before relying on AES-192/256.']);
+  return { ku: hex(ku), kul: hex(kul), priv, proto: USM_AUTH[alg].name + ' (' + USM_AUTH[alg].rfc + '), ' + USM_AUTH[alg].mac + '-byte MAC', f };
+}
+
+/* ======================================================================
+   5. HL7 v2 / MLLP + UN/EDIFACT validator and local scrubber
+   ====================================================================== */
+const normalizeCtl = s => s.replace(/<VT>|\\x0b/gi, '\x0b').replace(/<FS>|\\x1c/gi, '\x1c').replace(/<CR>|\\x0d/gi, '\r');
+async function tokenFor(salt, value, prefix) {
+  const d = new Uint8Array(await SUB.digest('SHA-256', TE.encode(salt + '\u0000' + value)));
+  return prefix + hex(d.subarray(0, 5)).toUpperCase();
+}
+// fields carrying direct identifiers; type decides how each is replaced
+const HL7_PHI = { PID: { 2: 'ID', 3: 'ID', 4: 'ID', 5: 'NAME', 6: 'NAME', 7: 'DOB', 9: 'NAME', 11: 'ADDR', 13: 'TEL', 14: 'TEL', 18: 'ACCT', 19: 'SSN', 20: 'DL', 21: 'ID', 23: 'PLACE', 29: 'DOB' }, NK1: { 2: 'NAME', 4: 'ADDR', 5: 'TEL', 6: 'TEL', 30: 'NAME', 33: 'ID' }, GT1: { 2: 'ID', 3: 'NAME', 5: 'ADDR', 6: 'TEL', 7: 'TEL', 8: 'DOB', 12: 'SSN' }, IN1: { 16: 'NAME', 18: 'DOB', 19: 'ADDR', 36: 'ID' }, IN2: { 2: 'SSN' }, MRG: { 1: 'ID', 2: 'ID', 3: 'ID', 4: 'ID', 7: 'NAME' }, PD1: {}, PV1: { 19: 'ACCT' } };
+function hl7Unescape(s, enc, f, where) {
+  const [cs, rs, es, ss] = enc; let o = '', i = 0;
+  while (i < s.length) {
+    if (s[i] !== es) { o += s[i++]; continue; }
+    const j = s.indexOf(es, i + 1);
+    if (j < 0) { f.push(['bad', where + ': escape character with no closing ' + es + '.']); o += s.slice(i); break; }
+    const t = s.slice(i + 1, j);
+    if (t === 'F') o += '|'; else if (t === 'S') o += cs; else if (t === 'T') o += ss; else if (t === 'R') o += rs; else if (t === 'E') o += es;
+    else if (/^X([0-9A-Fa-f]{2})+$/.test(t)) o += TD.decode(hexToBytes(t.slice(1)));
+    else if (/^X/.test(t)) { f.push(['bad', where + ': \\' + t + '\\ is not an even run of hex digits.']); o += '\uFFFD'; }
+    else if (/^(H|N|\.br|\.sp\d*|\.in[+-]?\d*|\.ti[+-]?\d*|\.ce|\.fi|\.nf|\.sk[+-]?\d*|C[0-9A-Fa-f]{4}|M[0-9A-Fa-f]{4,6}|Z.*)$/.test(t)) o += '⟨' + t + '⟩';
+    else { f.push(['warn', where + ': unknown escape \\' + t + '\\.']); o += '⟨' + t + '⟩'; }
+    i = j + 1;
+  }
+  return o;
+}
+async function hl7Scrub(input, salt) {
+  let s = normalizeCtl(input); const f = [];
+  const vt = s.indexOf('\x0b'), fs = s.indexOf('\x1c');
+  if (vt >= 0 || fs >= 0) {
+    if (vt !== 0) f.push(['bad', 'MLLP block must start with 0x0B (VT)' + (vt > 0 ? '; ' + vt + ' byte(s) come before it.' : '; it is missing.')]);
+    if (fs < 0) f.push(['bad', 'MLLP end block 0x1C 0x0D is missing.']);
+    else if (s[fs + 1] !== '\r') f.push(['bad', 'MLLP end block is 0x1C without the trailing 0x0D.']);
+    else if (vt === 0) f.push(['ok', 'MLLP framing 0x0B … 0x1C 0x0D is intact.']);
+    if (vt >= 0 && s.indexOf('\x0b', vt + 1) > 0) f.push(['warn', 'More than one 0x0B start byte: the capture holds several MLLP blocks; only the first is parsed.']);
+    s = s.slice(vt >= 0 ? vt + 1 : 0, fs >= 0 ? fs : undefined);
+  }
+  if (!s.startsWith('MSH')) {
+    const at = s.indexOf('MSH'); if (at < 0) throw new Error('No MSH segment found.');
+    f.push(['bad', 'Message does not begin with MSH (' + at + ' bytes come before it).']); s = s.slice(at);
+  }
+  if (/\r\n/.test(s)) f.push(['warn', 'Segments end with CR LF; HL7 v2 uses a lone CR (0x0D). Strict receivers keep the LF as data.']);
+  else if (/\n/.test(s)) f.push(['bad', 'Segments end with LF; HL7 v2 requires CR (0x0D). Normalized for parsing; the scrubbed output uses CR.']);
+  const fsep = s[3], encEnd = s.indexOf(fsep, 4), encStr = encEnd > 0 ? s.slice(4, encEnd) : '', enc = encStr.slice(0, 4).split('');
+  if (!fsep || /[A-Za-z0-9\s]/.test(fsep)) f.push(['bad', 'MSH-1 field separator "' + (fsep || '') + '" is missing, alphanumeric or whitespace.']);
+  if (encStr.length < 4) f.push(['bad', 'MSH-2 has ' + encStr.length + ' encoding characters; it needs 4 (component, repetition, escape, subcomponent).']);
+  else if (encStr.length === 5) f.push(['ok', 'MSH-2 has a 5th character (' + encStr[4] + '): the v2.7+ truncation character.']);
+  else if (encStr.length > 5) f.push(['bad', 'MSH-2 has ' + encStr.length + ' characters; at most 5 are defined.']);
+  if (new Set([fsep, ...encStr]).size !== 1 + encStr.length) f.push(['bad', 'MSH-1 and MSH-2 characters must all differ: "' + fsep + encStr + '".']);
+  else if (fsep + encStr.slice(0, 4) !== '|^~\\&') f.push(['warn', 'Non-default delimiters "' + fsep + encStr + '" (usual: |^~\\&). Legal, but many interfaces hardcode the defaults.']);
+  if (enc.length < 4) throw new Error('Cannot parse without the four MSH-2 encoding characters.');
+  const [cs, rs] = enc, es = enc[2];
+  const segs = s.split(/\r\n|\r|\n/).filter(x => x.length);
+  const out = [], summary = [], hit = []; let scrubbed = 0;
+  for (const [n, seg] of segs.entries()) {
+    const id = seg.slice(0, 3);
+    if (!/^[A-Z][A-Z0-9]{2}$/.test(id)) f.push(['bad', 'Line ' + (n + 1) + ' has an invalid segment ID "' + id + '".']);
+    else if (seg.length > 3 && seg[3] !== fsep) f.push(['bad', 'Segment ' + id + ' (line ' + (n + 1) + ') is not followed by the field separator.']);
+    // index so that fields[k] is SEG-k; for MSH, MSH-1 is the separator itself
+    const raw = seg.split(fsep);
+    const fields = id === 'MSH' ? ['MSH', fsep, ...raw.slice(1)] : raw;
+    const map = HL7_PHI[id] || {};
+    for (let k = 1; k < fields.length; k++) {
+      if (id === 'MSH' && k <= 2) continue;
+      if (fields[k].includes(es)) hl7Unescape(fields[k], enc, f, id + '-' + k);
+      const kind = map[k];
+      if (!kind || fields[k] === '' || fields[k] === '""') continue;
+      const reps = fields[k].split(rs);
+      let val;
+      if (kind === 'ID') val = (await Promise.all(reps.map(async r => { const c = r.split(cs); c[0] = c[0] ? await tokenFor(salt, c[0], 'ID-') : ''; return c.join(cs); }))).join(rs);
+      else if (kind === 'DOB') val = reps.map(r => r.slice(0, 4)).join(rs);
+      else if (kind === 'NAME') val = (await Promise.all(reps.map(async r => (await tokenFor(salt, r, 'PT-')) + cs + 'X'))).join(rs);
+      else if (kind === 'ADDR') val = reps.map(r => { const c = r.split(cs); return ['', '', '', c[3] || '', (c[4] || '').slice(0, 3), c[5] || ''].join(cs).replace(new RegExp('\\' + cs + '+$'), ''); }).join(rs);
+      else val = await tokenFor(salt, fields[k], kind + '-');
+      fields[k] = val; scrubbed++; hit.push(id + '-' + k);
+    }
+    if (id === 'MSH') {
+      summary.push(['Sending', [fields[3], fields[4]].filter(Boolean).join(' / ')], ['Receiving', [fields[5], fields[6]].filter(Boolean).join(' / ')], ['Timestamp', fields[7] || ''], ['Message type', fields[9] || ''], ['Control ID', fields[10] || ''], ['Processing', ({ P: 'P (production)', T: 'T (training)', D: 'D (debugging)' })[(fields[11] || '').split(cs)[0]] || fields[11] || ''], ['Version', fields[12] || '']);
+      if (!fields[9]) f.push(['bad', 'MSH-9 message type is empty.']);
+      if (!fields[10]) f.push(['bad', 'MSH-10 control ID is empty, so an ACK cannot point back to this message.']);
+      if (!fields[12]) f.push(['bad', 'MSH-12 version ID is empty.']);
+      if ((fields[11] || '').startsWith('P')) f.push(['warn', 'MSH-11 is P (production): this is live patient data. Keep the raw message out of tickets and chats; share the scrubbed copy.']);
+      out.push(['MSH', ...fields.slice(2)].join(fsep));
+    } else out.push(fields.join(fsep));
+  }
+  summary.push(['Segments', segs.map(x => x.slice(0, 3)).join(' ')]);
+  f.push(['ok', scrubbed + ' identifying field(s) pseudonymized in this tab' + (hit.length ? ': ' + hit.join(', ') : '') + '. The same value with the same salt gives the same token, so records still link across messages. Free-text fields (NTE, OBX-5) are not scrubbed: review them.']);
+  const msg = out.join('\r') + '\r';
+  return { kind: 'HL7 v2', summary, findings: f, scrubbed: msg, mllp: hex(TE.encode('\x0b' + msg + '\x1c\r'), ' ').toUpperCase() };
+}
+const UNOA_OK = /^[A-Z0-9 .,\-()\/='+:?!"%&*;<>]*$/;
+async function edifactScrub(input, salt) {
+  let s = input.replace(/\r?\n/g, ''); const f = [];
+  let cs = ':', ds = '+', dec = '.', rel = '?', rep = ' ', st = "'"; const hadUna = s.startsWith('UNA');
+  if (hadUna) {
+    const una = s.slice(3, 9); if (una.length < 6) throw new Error('UNA needs 6 service characters.');
+    [cs, ds, dec, rel, rep, st] = una.split('');
+    f.push(['ok', 'UNA service string advice: component "' + cs + '", element "' + ds + '", decimal "' + dec + '", release "' + rel + '", reserved/repetition "' + rep + '", terminator "' + st + '".']);
+    if (![',', '.'].includes(dec)) f.push(['bad', 'UNA decimal mark "' + dec + '" must be "." or ",".']);
+    if (new Set([cs, ds, rel, st]).size !== 4) f.push(['bad', 'UNA separators collide: component, element, release and terminator must all differ.']);
+    s = s.slice(9);
+  } else f.push(['ok', 'No UNA: the default separators : + . ? \' apply (ISO 9735).']);
+  const relOn = rel !== ' ';
+  const splitR = (x, sep) => { const o = []; let c = ''; for (let i = 0; i < x.length; i++) { if (relOn && x[i] === rel) { c += x[i] + (x[i + 1] || ''); i++; } else if (x[i] === sep) { o.push(c); c = ''; } else c += x[i]; } o.push(c); return o; };
+  const segsRaw = splitR(s, st), tail = segsRaw.pop();
+  if (tail.trim()) f.push(['bad', 'Text after the last segment terminator: "' + tail.slice(0, 30) + '" (missing final ' + st + '?).']);
+  const segs = segsRaw.map(x => x.replace(/^\s+/, ''));
+  const unrel = x => relOn ? x.split(rel + rel).map(p => p.replace(new RegExp('\\' + rel + '(.)', 'g'), '$1')).join(rel) : x;
+  const parsed = segs.map(x => ({ tag: x.slice(0, 3), els: splitR(x, ds).slice(1).map(e => splitR(e, cs)) }));
+  const summary = [], unb = parsed.find(p => p.tag === 'UNB');
+  if (!unb) f.push(['bad', 'No UNB interchange header.']);
+  else {
+    const syn = unb.els[0] || [];
+    summary.push(['Syntax', (syn[0] || '') + ' version ' + (syn[1] || '')], ['Sender', (unb.els[1] || []).join(cs)], ['Recipient', (unb.els[2] || []).join(cs)], ['Date/time', (unb.els[3] || []).join(' ')], ['Interchange ref', (unb.els[4] || [])[0] || '']);
+    if (!/^UNO[A-Y]$/.test(syn[0] || '')) f.push(['bad', 'UNB syntax identifier "' + (syn[0] || '') + '" is not UNOA..UNOY.']);
+    if (syn[0] === 'UNOA') { const bad = segs.filter(x => !UNOA_OK.test(unrel(x))); if (bad.length) f.push(['bad', bad.length + ' segment(s) use characters outside UNOA (uppercase only), e.g. ' + JSON.stringify(bad[0].slice(0, 40)) + '. Declare UNOB/UNOC or uppercase the data.']); }
+    if (syn[1] === '4' && hadUna && rep === ' ') f.push(['warn', 'Syntax version 4 uses UNA position 5 as the repetition separator (usually "*"); it is a space here.']);
+    const unz = parsed.find(p => p.tag === 'UNZ'), groups = parsed.filter(p => p.tag === 'UNG').length, msgs = parsed.filter(p => p.tag === 'UNH').length;
+    if (!unz) f.push(['bad', 'No UNZ interchange trailer.']);
+    else {
+      const cnt = +((unz.els[0] || [])[0]), ref = (unz.els[1] || [])[0], want = groups || msgs;
+      f.push(cnt === want ? ['ok', 'UNZ count ' + cnt + ' matches.'] : ['bad', 'UNZ count ' + cnt + ', but the interchange holds ' + want + (groups ? ' group(s).' : ' message(s).')]);
+      if (ref !== (unb.els[4] || [])[0]) f.push(['bad', 'UNZ reference "' + ref + '" differs from UNB "' + ((unb.els[4] || [])[0] || '') + '".']);
+    }
+  }
+  let open = null;
+  parsed.forEach((p, i) => {
+    if (p.tag === 'UNH') { if (open) f.push(['bad', 'UNH ' + open.ref + ' is not closed before the next UNH.']); open = { i, ref: (p.els[0] || [])[0], type: (p.els[1] || []).join(cs) }; summary.push(['Message', open.type + ' (ref ' + open.ref + ')']); }
+    if (p.tag === 'UNT') {
+      if (!open) { f.push(['bad', 'UNT at segment ' + (i + 1) + ' has no UNH.']); return; }
+      const cnt = +((p.els[0] || [])[0]), actual = i - open.i + 1, ref = (p.els[1] || [])[0];
+      f.push(cnt === actual ? ['ok', 'UNT segment count ' + cnt + ' matches for message ' + open.ref + '.'] : ['bad', 'UNT for message ' + open.ref + ' says ' + cnt + ' segments; counting UNH through UNT gives ' + actual + '.']);
+      if (ref !== open.ref) f.push(['bad', 'UNT reference "' + ref + '" differs from UNH "' + open.ref + '".']);
+      open = null;
+    }
+  });
+  if (open) f.push(['bad', 'UNH ' + open.ref + ' has no closing UNT.']);
+  let n = 0;
+  for (const p of parsed) {
+    if (p.tag === 'NAD') { // 3035 qual, C082 id, C058 name+addr, C080 name, C059 street, 3164 city, C819 region, 3251 postcode, 3207 country
+      for (const k of [2, 3, 4]) if (p.els[k] && p.els[k].some(x => x)) { p.els[k] = [await tokenFor(salt, p.els[k].join(cs), k === 4 ? 'ST-' : 'NAD-')]; n++; }
+      if (p.els[5] && p.els[5][0]) { p.els[5] = ['']; n++; }
+      if (p.els[7] && p.els[7][0]) { p.els[7] = [p.els[7][0].slice(0, 3)]; n++; }
+    }
+    if (p.tag === 'CTA' && p.els[1] && p.els[1].some(x => x)) { p.els[1] = [p.els[1][0], await tokenFor(salt, p.els[1].join(cs), 'CTA-')]; n++; }
+    if (p.tag === 'COM' && p.els[0] && p.els[0][0]) { p.els[0] = [await tokenFor(salt, p.els[0][0], 'COM-'), p.els[0][1] || '']; n++; }
+  }
+  f.push(['ok', n + ' NAD/CTA/COM element(s) pseudonymized; NAD party qualifier, party ID, region, postcode prefix and country are kept. Free text (FTX) is not scrubbed: review it.']);
+  const trim = (arr, sep) => { while (arr.length > 1 && arr[arr.length - 1] === '') arr.pop(); return arr.join(sep); };
+  const rebuilt = (hadUna ? 'UNA' + cs + ds + dec + rel + rep + st : '') + parsed.map(p => trim([p.tag, ...p.els.map(e => trim(e.slice(), cs))], ds) + st).join('\n');
+  return { kind: 'UN/EDIFACT', summary, findings: f, scrubbed: rebuilt, mllp: null };
+}
+async function clinicalScrub(input, salt) {
+  const t = normalizeCtl(input).replace(/^[\s\x0b]+/, '');
+  return /^(UNA|UNB)/.test(t) ? edifactScrub(t, salt) : hl7Scrub(input, salt);
+}
+
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const kv = rows => '<table><tbody>' + rows.map(([k, v]) => '<tr><td>' + esc(k) + '</td><td><code>' + esc(v) + '</code></td></tr>').join('') + '</tbody></table>';
+function findings(f) {
+  const worst = f.some(x => x[0] === 'bad') ? 'bad' : f.some(x => x[0] === 'warn') ? 'warn' : 'ok';
+  const nb = f.filter(x => x[0] === 'bad').length, nw = f.filter(x => x[0] === 'warn').length;
+  const title = worst === 'bad' ? nb + ' failure' + (nb > 1 ? 's' : '') : worst === 'warn' ? nw + ' warning' + (nw > 1 ? 's' : '') : 'Passes';
+  const order = { bad: 0, warn: 1, ok: 2 };
+  return '<div class="verdict"><div class="big ' + worst + '">' + title + '</div></div><ul class="f">' + f.slice().sort((a, b) => order[a[0]] - order[b[0]]).map(([k, m]) => '<li class="' + k + '"><i>' + (k === 'ok' ? 'OK' : k === 'warn' ? 'WARN' : 'FAIL') + '</i><span>' + esc(m) + '</span></li>').join('') + '</ul>';
+}
+const sec = (t, h) => '<h3 style="margin:18px 0 6px">' + esc(t) + '</h3>' + h;
+function ribbon(bytes, spans) { // spans: [[start,len,label,cls]]
+  return '<div class="ribbon">' + spans.filter(s => s[1] > 0).map(([s, l, lab, c]) => '<span class="' + c + '"><small>' + esc(lab) + '</small>' + esc(Array.from(bytes.subarray(s, s + l), x => x.toString(16).padStart(2, '0').toUpperCase()).join(' ').slice(0, 72) + (l > 24 ? ' …' : '')) + '</span>').join('') + '</div>';
+}
+async function run(out, fn) {
+  try { out.innerHTML = '<p class="empty">Working…</p>'; out.innerHTML = await fn(); }
+  catch (e) { out.innerHTML = '<p class="err">' + esc(e.message || e) + '</p>'; }
+}
+function copyBtn(id) { return '<button class="ghost" data-copy="' + id + '">Copy</button>'; }
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; } catch (x) { b.textContent = 'Select and copy'; }
+  setTimeout(() => b.textContent = 'Copy', 1600);
+});
+const fmt = x => typeof x === 'number' ? (Number.isInteger(x) ? String(x) : (Math.abs(x) > 1e-4 && Math.abs(x) < 1e9 ? String(+x.toPrecision(9)) : x.toExponential(4))) : String(x);
+
+/* ---------- 1 Modbus ---------- */
+const MB_S = { mb0: ['01 03 04 41 48 00 00 6E 19', 'auto'], mb1: ['01 03 00 00 00 0A CD C5', 'rtu'], mb2: ['00 01 00 00 00 05 11 03 00 6B 00 03', 'auto'], mb3: ['00 2A 00 00 00 07 01 03 04 00 00 41 48', 'auto'], mb4: ['01 83 02 C0 F1', 'rtu'] };
+function regTable(words) {
+  const m = endianMatrix(words);
+  if (!m.pairs.length) return '<p class="empty">Enter at least two registers.</p>';
+  let h = '<div class="scroll"><table><thead><tr><th>Regs</th><th>Order</th><th>Bytes</th><th class="n">float32</th><th class="n">uint32</th><th class="n">int32</th></tr></thead><tbody>';
+  m.pairs.forEach(p => {
+    Object.entries(p.v).forEach(([k, v], i) => {
+      const good = p.plaus.includes(k);
+      h += '<tr>' + (i === 0 ? '<td rowspan="4"><code>' + p.at + '–' + (p.at + 1) + '<br>' + p.words.map(w => w.toString(16).toUpperCase().padStart(4, '0')).join(' ') + '</code></td>' : '') + '<td>' + k + '</td><td><code>' + v.bytes + '</code></td><td class="n' + (good ? ' hl' : '') + '">' + esc(fmt(v.f32)) + '</td><td class="n">' + v.u32 + '</td><td class="n">' + v.i32 + '</td></tr>';
+    });
+  });
+  h += '</tbody></table></div>';
+  const hints = m.pairs.filter(p => p.hint);
+  if (hints.length) h += '<ul class="f" style="margin-top:10px"><li class="warn"><i>WARN</i><span>Registers ' + hints.map(p => p.at + '–' + (p.at + 1)).join(', ') + ' only read as a sensible float in CDAB (word-swapped) order — ABCD gives ' + esc(fmt(hints[0].v.ABCD.f32)) + '. Many PLCs put the low word first; set your client to word-swap.</span></li></ul>';
+  if (m.odd) h += '<p class="note">Odd register count: the last register is not paired.</p>';
+  if (m.quads.length) h += sec('64-bit reads', '<div class="scroll"><table><thead><tr><th>Regs</th><th class="n">float64 ABCDEFGH</th><th class="n">float64 word-swapped</th><th class="n">int64 ABCDEFGH</th></tr></thead><tbody>' + m.quads.map(q => '<tr><td><code>' + q.at + '–' + (q.at + 3) + '</code></td><td class="n">' + esc(fmt(q.f64be)) + '</td><td class="n">' + esc(fmt(q.f64ws)) + '</td><td class="n">' + q.i64be + '</td></tr>').join('') + '</tbody></table></div>');
+  return h;
+}
+function mbRun() {
+  run($('mbOut'), async () => {
+    const r = modbusInspect($('mbHex').value, $('mbMode').value), b = hexToBytes($('mbHex').value);
+    const spans = r.mode === 'tcp' ? [[0, 2, 'Txn', 'c0'], [2, 2, 'Proto', 'c0'], [4, 2, 'Length', 'c3'], [6, 1, 'Unit', 'c1'], [7, 1, 'FC', 'c2'], [8, b.length - 8, 'Data', 'c0']] : [[0, 1, 'Addr', 'c1'], [1, 1, 'FC', 'c2'], [2, b.length - 4, 'Data', 'c0'], [b.length - 2, 2, 'CRC', 'c4']];
+    if (r.regs && r.regs.length >= 2) { const hm = endianMatrix(r.regs).pairs.filter(p => p.hint); if (hm.length) r.findings.push(['warn', 'Registers ' + hm.map(p => p.at + '–' + (p.at + 1)).join(', ') + ' read as a sensible float only in CDAB (word-swapped) order; see the table below.']); }
+    if (r.regs) $('mbRegs').value = r.regs.map(w => w.toString(16).toUpperCase().padStart(4, '0')).join(' ');
+    return findings(r.findings) + sec((r.mode === 'tcp' ? 'TCP ADU' : 'RTU frame') + ' · ' + b.length + ' bytes', ribbon(b, spans) + kv(r.frame)) + sec('PDU', kv(r.pdu)) + (r.regs && r.regs.length >= 2 ? sec('Register orders', regTable(r.regs)) : '');
+  });
+}
+$('mbGo').onclick = mbRun;
+$('mbRegGo').onclick = () => run($('mbOut'), async () => sec('Register orders', regTable(regWords($('mbRegs').value))));
+
+/* ---------- 2 RADIUS ---------- */
+const RD_S = {
+  rd0: ['01 00 00 38 0f 40 3f 94 73 97 80 57 bd 83 d5 cb 98 f4 22 7a 01 06 6e 65 6d 6f 02 12 0d be 70 8d 93 d4 13 ce 31 96 e4 3f 78 2a 0a ee 04 06 c0 a8 01 10 05 06 00 00 00 03', 'xyzzy5461', ''],
+  rd1: ['02 00 00 26 86 fe 22 0e 76 24 ba 2a 10 05 f6 bf 9b 55 e0 b2 06 06 00 00 00 01 0f 06 00 00 00 00 0e 06 c0 a8 01 03', 'xyzzy5461', '0f403f9473978057bd83d5cb98f4227a'],
+  rd2: ['0b030038a9123466549633fbc59a0ba2aa53ef2a5012ed69e80ace135bf2b99d7c3b2e8897724f08010300061500180a73746174652d3031', ['s3cr3t', 'shared', 'radius', '2026'].join('-'), 'a1b2c3d4e5f60718293a4b5c6d7e8f90'],
+  rd3: ['02090023a1b2c3d4e5f60718293a4b5c6d7e8f904f0604090004120957656c636f6d65', '', '']
+};
+$('rdGo').onclick = () => run($('rdOut'), async () => {
+  const mtu = parseInt($('rdMtu').value, 10);
+  const r = await radiusAudit($('rdHex').value, $('rdSec').value, $('rdRa').value, Number.isFinite(mtu) ? mtu : null);
+  let h = findings(r.findings) + sec(r.codeName + ' · id ' + r.id + ' · ' + r.len + ' bytes', kv([['Code', r.code + ' ' + r.codeName], ['Identifier', r.id], ['Length', r.len], ['Authenticator', r.auth]]));
+  h += sec('Attributes', '<div class="scroll"><table><thead><tr><th class="n">Type</th><th>Name</th><th class="n">Len</th><th>Value</th></tr></thead><tbody>' + r.attrs.map(a => '<tr><td class="n">' + a.t + '</td><td>' + esc(a.name) + '</td><td class="n">' + a.len + '</td><td><code>' + esc(a.vsa ? a.vsa.vendor + ' (' + a.vsa.vid + ')' : a.val) + '</code>' + (a.vsa ? '<br>' + a.vsa.subs.map(s => '<code>· ' + s.t + (s.name ? ' ' + esc(s.name) : '') + ' = ' + esc(s.v) + '</code>').join('<br>') + (a.vsa.err ? '<br><span class="err">' + esc(a.vsa.err) + '</span>' : '') : '') + '</td></tr>').join('') + '</tbody></table></div>');
+  if (r.eap) h += sec('Reassembled EAP (' + r.eap.parts + ' slice' + (r.eap.parts > 1 ? 's' : '') + ')', kv([['Decoded', r.eap.desc], ['Bytes', r.eap.hex.length > 96 ? r.eap.hex.slice(0, 96) + '…' : r.eap.hex]]));
+  if (r.crypto.ma) h += sec('Message-Authenticator', kv([['On wire', r.crypto.ma.got], ['Computed', r.crypto.ma.want], ['Match', r.crypto.ma.ok ? 'yes' : 'no']]));
+  return h;
+});
+
+/* ---------- 3 OHTTP ---------- */
+const OH_S = { oh0: ['01002031e1f05a740102115220e9af918f738674aec95f54db6e04eb705aae8e79815500080001000100010003', '3c168975674b2fa8e465970b79c8dcf09f1c741626480bd4c6162fc5b6a98e1a', '010020000100014b28f881333e7c164ffc499ad9796f877f4e1051ee6d31bad19dec96c208b4726374e469135906992e1268c594d2a10c695d858c40a026e7965e7d86b83dd440b2c0185204b4d63525', 'c789e7151fcba46158ca84b04464910d86f9013e404feea014e7be4a441f234f857fbd'] };
+const bhView = pt => { try { const d = bhttpDecode(pt); return kv([['Binary HTTP', d.kind], ['Line', d.line], ...d.headers.map(x => ['Header', x]), ['Body', d.body || '(empty)']]); } catch (e) { return '<p class="note">Not known-length Binary HTTP (' + esc(e.message) + ').</p>'; } };
+$('ohGo').onclick = () => run($('ohOut'), async () => {
+  const cfgHex = $('ohCfg').value.trim(), reqHex = $('ohReq').value.trim();
+  let h = '', f = [];
+  if (cfgHex) {
+    const pc = parseKeyConfigs(hexToBytes(cfgHex));
+    pc.configs.forEach(c => f.push(...c.f));
+    h += sec('KeyConfig' + (pc.configs.length > 1 ? 's' : '') + (pc.lengthPrefixed ? ' (RFC 9540 length-prefixed)' : ''), pc.configs.map(c => kv([['key_id', c.keyId], ['KEM', '0x' + c.kemId.toString(16).padStart(4, '0') + ' ' + c.kem], ['pkR', c.pk], ...c.suites.map((s, i) => ['Suite ' + (i + 1), s.name])])).join(''));
+    if (!pc.lengthPrefixed && pc.configs.length === 1) f.push(['ok', 'Single bare KeyConfig. An application/ohttp-keys response (RFC 9540) puts a 2-byte length before each config.']);
+  }
+  if (reqHex) {
+    if (!$('ohSk').value.trim()) throw new Error('Paste the gateway test private key to open the request.');
+    const o = await ohttpOpen(hexToBytes(reqHex), hexToBytes($('ohSk').value), cfgHex ? hexToBytes(cfgHex) : null, $('ohRes').value.trim() ? hexToBytes($('ohRes').value) : null);
+    f.push(...o.f);
+    const rb = hexToBytes(reqHex), npk = o.enc.length / 2;
+    h += sec('Encapsulated request', ribbon(rb, [[0, 1, 'key_id', 'c1'], [1, 2, 'kem', 'c0'], [3, 2, 'kdf', 'c0'], [5, 2, 'aead', 'c0'], [7, npk, 'enc', 'c3'], [7 + npk, rb.length - 7 - npk, 'ct ‖ tag', 'c2']]) + kv([['Suite', o.hdr.kem + ' · ' + o.hdr.kdf + ' · ' + o.hdr.aead], ['info', o.info], ['shared_secret', o.shared], ['key', o.key], ['base_nonce', o.nonce]]));
+    h += sec('Request plaintext', bhView(o.pt) + '<pre>' + esc(hex(o.pt)) + '</pre>');
+    if (o.res) h += sec('Response', kv([['response_nonce', o.res.nonce], ['aead_key', o.res.key], ['aead_nonce', o.res.aeadNonce]]) + bhView(o.res.pt) + '<pre>' + esc(hex(o.res.pt)) + '</pre>');
+  }
+  if (!cfgHex && !reqHex) throw new Error('Paste a KeyConfig, an encapsulated request, or both.');
+  return findings(f) + h;
+});
+$('ohSeal').onclick = () => run($('ohOut'), async () => {
+  const kemId = +$('ohKem').value, aead = +$('ohAead').value, kp = await genKey(kemId);
+  const cfg = serializeKeyConfig(1, kemId, kp.pk, [[1, aead]]);
+  const msg = bhttpMsg('request', 'GET', $('ohUrl').value.trim(), [['accept', 'application/json']], '');
+  const { req, ctx, enc } = await ohttpEncapsulate(cfg, 0, msg);
+  const res = await ohttpRespond(ctx, enc, bhttpMsg('response', 200, null, [['content-type', 'application/json']], '{"ok":true}'));
+  $('ohCfg').value = hex(cfg); $('ohSk').value = hex(kp.sk); $('ohReq').value = hex(req); $('ohRes').value = hex(res);
+  $('ohGo').click(); return '<p class="empty">Sealed; opening…</p>';
+});
+
+/* ---------- 4 SNMP ---------- */
+const SN_S = {
+  sn0: ['307f020103300e02012a020300ffe3040105020103043b3039040d80001f8880e9630000d61ff449020103020230390405616c6963650418b07d1759438e05fee0d856b256a14b894a3c77d139834cc60400302d040d80001f8880e9630000d61ff4490400a01a02022329020100020100300e300c06082b060102010105000500', 'sha256', ['correct', 'horse', 'battery'].join(' '), ''],
+  sn1: ['304002010104067075626c6963a2330201070201000201003028301006082b060102010103004304012c5f10301406082b060102010105000408636f72652d737731', 'sha1', '', ''],
+  sn2: ['', 'md5', 'maplesyrup', '000000000000000000000002']
+};
+$('snOidGo').onclick = () => run($('snOut'), async () => {
+  const v = $('snOid').value.trim();
+  if (/^\.?\d+(\.\d+)+$/.test(v)) {
+    const r = oidEncode(v);
+    return sec('OID → BER', '<table><thead><tr><th>Arc</th><th>Base-128 bytes</th></tr></thead><tbody>' + r.rows.map(x => '<tr><td><code>' + esc(x.arc) + '</code></td><td><code>' + x.bytes + '</code></td></tr>').join('') + '</tbody></table>' + kv([['Content', r.content], ['TLV', r.tlv], ['Sub-identifiers', r.arcs]])) + (r.warn ? '<ul class="f" style="margin-top:10px"><li class="warn"><i>WARN</i><span>' + esc(r.warn) + '</span></li></ul>' : '');
+  }
+  const r = oidFromHex(v);
+  return sec('BER → OID', kv([['OID', r.oid]])) + (r.warns.length ? findings(r.warns.map(w => ['bad', w])) : '');
+});
+$('snGo').onclick = () => run($('snOut'), async () => {
+  const alg = $('snAlg').value, pw = $('snPw').value, eid = $('snEid').value.trim(), m = $('snHex').value.trim();
+  let h = '', f = [];
+  if (m) {
+    const r = await snmpInspect(m, alg, pw, eid); f.push(...r.findings);
+    h += sec('Message', kv(r.desc)) + sec('BER tree', '<div class="scroll"><table class="tree"><thead><tr><th class="n">Off</th><th>Element</th><th class="n">Len</th><th>Value</th></tr></thead><tbody>' + r.tree.map(n => '<tr><td class="n">' + n.off + '</td><td style="padding-left:' + (8 + n.depth * 14) + 'px">' + esc(n.name) + '</td><td class="n">' + n.len + '</td><td><code>' + esc(String(n.val).slice(0, 80)) + '</code></td></tr>').join('') + '</tbody></table></div>');
+  }
+  if (pw && eid) {
+    const k = await usmKeys(alg, pw, eid); f.push(...k.f);
+    h = sec('Localized USM keys', kv([['Protocol', k.proto], ['Ku (password → key)', k.ku], ['Kul (localized)', k.kul], ...k.priv])) + h;
+  }
+  if (!m && !(pw && eid)) throw new Error('Paste a message, or a passphrase and engine ID.');
+  return findings(f) + h;
+});
+
+/* ---------- 5 HL7 / EDIFACT ---------- */
+const HL7_SAMPLE = '<VT>MSH|^~\\&|EPIC|STMARY|LAB|REFLAB|20261127083000||ADT^A01^ADT_A01|MSG00042|P|2.5.1\nEVN|A01|20261127083000\nPID|1||884421^^^STMARY^MR~123-45-6789^^^SSA^SS||DOE^JANE^Q||19810214|F|||12 ELM ST^^SPARKS^NV^89431^USA||(775)555-0142|||||ACCT9981|123-45-6789\nNK1|1|DOE^JOHN|SPO|12 ELM ST^^SPARKS^NV^89431|(775)555-0199\nPV1|1|I|4W^412^B||||1234^SMITH^ADAM\nOBX|1|TX|NOTE||Pain \\T\\ nausea since \\X41\\M|<FS><CR>';
+const EDI_SAMPLE = "UNA:+.? 'UNB+UNOA:3+SENDERGLN:14+RECEIVERGLN:14+261127:0830+REF0001'UNH+1+INVOIC:D:96A:UN'BGM+380+INV12345+9'NAD+BY+5412345000013::9++ACME HOSPITAL SUPPLY+12 ELM ST+SPARKS+NV+89431+US'CTA+IC+:JANE DOE'COM+7755550142:TE'FTX+AAI+++PAYMENT DUE IN 30 DAYS?'NET'UNT+7+1'UNZ+1+REF0001'";
+const HL_S = { hl0: HL7_SAMPLE, hl1: EDI_SAMPLE, hl2: EDI_SAMPLE.replace('UNT+7', 'UNT+6').replace('ACME HOSPITAL', 'Acme Hospital').replace('UNZ+1+REF0001', 'UNZ+2+REF0002') };
+const newSalt = () => { $('hlSalt').value = hex(crypto.getRandomValues(new Uint8Array(16))); };
+$('hlSaltNew').onclick = newSalt;
+$('hlGo').onclick = () => run($('hlOut'), async () => {
+  const salt = $('hlSalt').value; if (salt.length < 16) throw new Error('Use a salt of at least 16 characters; short salts let anyone re-identify tokens by brute force (SSNs, phone numbers).');
+  const r = await clinicalScrub($('hlIn').value, salt);
+  let h = findings(r.findings) + sec(r.kind, kv(r.summary)) + sec('Scrubbed copy', '<pre id="hlScr">' + esc(r.kind === 'HL7 v2' ? r.scrubbed.replace(/\r/g, '\n') : r.scrubbed) + '</pre><div class="btns">' + copyBtn('hlScr') + '</div>' + (r.kind === 'HL7 v2' ? '<p class="note">Shown one segment per line; the real copy separates segments with CR.</p>' : ''));
+  if (r.mllp) h += sec('MLLP-framed scrubbed bytes', '<pre id="hlMllp">' + esc(r.mllp) + '</pre><div class="btns">' + copyBtn('hlMllp') + '</div>');
+  return h;
+});
+
+/* ---------- samples + routing ---------- */
+document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.s;
+  if (MB_S[k]) { $('mbHex').value = MB_S[k][0]; $('mbMode').value = MB_S[k][1]; mbRun(); }
+  if (RD_S[k]) { [$('rdHex').value, $('rdSec').value, $('rdRa').value] = RD_S[k]; $('rdMtu').value = ''; $('rdGo').click(); }
+  if (OH_S[k]) { [$('ohCfg').value, $('ohSk').value, $('ohReq').value, $('ohRes').value] = OH_S[k]; $('ohGo').click(); }
+  if (SN_S[k]) { [$('snHex').value, $('snAlg').value, $('snPw').value, $('snEid').value] = SN_S[k]; $('snGo').click(); }
+  if (HL_S[k] !== undefined) { $('hlIn').value = HL_S[k]; $('hlGo').click(); }
+}));
+const VIEWS = ['modbus', 'radius', 'ohttp', 'snmp', 'hl7'];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'modbus';
+  VIEWS.forEach(x => { $('e-' + x).classList.toggle('on', x === v); });
+  document.querySelectorAll('nav.rail a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+addEventListener('hashchange', route); route();
+// open mid-use: load one sample per engine
+newSalt();
+document.querySelector('[data-s="mb3"]').click(); document.querySelector('[data-s="rd2"]').click(); document.querySelector('[data-s="oh0"]').click(); document.querySelector('[data-s="sn0"]').click(); document.querySelector('[data-s="hl0"]').click();
+if (!SUB || !('deriveBits' in SUB)) $('ohOut').innerHTML = '<p class="err">This browser has no WebCrypto; the HPKE engine cannot run.</p>';
+
+/* Finister link-ready: the same engine functions, exposed for window.FinisterTools */
+window.FinisterEngine43 = { hexToBytes, hex, modbusInspect, regWords, endianMatrix, radiusAudit, parseKeyConfigs, ohttpOpen, ohttpEncapsulate, ohttpRespond, genKey, serializeKeyConfig, bhttpDecode, bhttpMsg, oidEncode, oidFromHex, snmpInspect, usmKeys, clinicalScrub };
+}
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 43,
+ "setName": "Dev Utility Engines",
+ "page": "https://claude.ai/artifact/CWXKJDvuYLt7E2D5CTZyGR",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set43.modbus",
+   "name": "Modbus Frame and Register Inspector",
+   "version": "1.0.0",
+   "set": 43,
+   "setName": "Dev Utility Engines",
+   "description": "Inspects a Modbus RTU frame or Modbus TCP ADU: MBAP header or CRC-16 (with swapped-byte detection), function code, request or response shape, exception codes and byte-count checks. Reads register pairs in all four word and byte orders as float32, uint32 and int32, with 64-bit reads, or takes a list of registers alone.",
+   "specs": [
+    "MODBUS over Serial Line V1.02",
+    "Modbus Application Protocol V1.1b3",
+    "MBAP"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "frameHex": {
+      "type": "string",
+      "description": "The frame in hex, spaces allowed."
+     },
+     "mode": {
+      "enum": [
+       "auto",
+       "rtu",
+       "tcp"
+      ],
+      "default": "auto"
+     },
+     "registers": {
+      "description": "16-bit registers alone, as integers or a hex/decimal string, to read in every order.",
+      "type": [
+       "array",
+       "string"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "action": {
+      "enum": [
+       "frame",
+       "registers"
+      ]
+     },
+     "mode": {
+      "enum": [
+       "rtu",
+       "tcp"
+      ]
+     },
+     "verdict": {
+      "enum": [
+       "pass",
+       "warn",
+       "fail"
+      ]
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "fail",
+          "warn",
+          "ok"
+         ]
+        },
+        "msg": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "msg"
+       ]
+      }
+     },
+     "frame": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "field": {
+         "type": "string"
+        },
+        "value": {}
+       },
+       "required": [
+        "field",
+        "value"
+       ]
+      }
+     },
+     "pdu": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "field": {
+         "type": "string"
+        },
+        "value": {}
+       },
+       "required": [
+        "field",
+        "value"
+       ]
+      }
+     },
+     "registers": {
+      "type": [
+       "array",
+       "null"
+      ]
+     },
+     "registerOrders": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "ok",
+     "action"
+    ]
+   },
+   "example": {
+    "input": {
+     "frameHex": "00 2A 00 00 00 07 01 03 04 00 00 41 48",
+     "mode": "auto"
+    },
+    "output": {
+     "ok": true,
+     "action": "frame",
+     "mode": "tcp",
+     "verdict": "warn",
+     "findings": [
+      {
+       "level": "ok",
+       "msg": "MBAP Length 7 covers Unit ID + PDU exactly."
+      },
+      {
+       "level": "warn",
+       "msg": "Registers 0–1 read as a sensible float only in CDAB (word-swapped) order."
+      }
+     ],
+     "frame": [
+      {
+       "field": "Transaction ID",
+       "value": "0x002A"
+      },
+      {
+       "field": "Protocol ID",
+       "value": "0x0000"
+      },
+      {
+       "field": "Length",
+       "value": "7 (bytes after this field: Unit ID + PDU)"
+      },
+      {
+       "field": "Unit ID",
+       "value": "1"
+      }
+     ],
+     "pdu": [
+      {
+       "field": "Function",
+       "value": "03 Read Holding Registers"
+      },
+      {
+       "field": "Shape",
+       "value": "Response"
+      },
+      {
+       "field": "Byte count",
+       "value": 4
+      },
+      {
+       "field": "Registers",
+       "value": "0000 4148"
+      }
+     ],
+     "registers": [
+      0,
+      16712
+     ],
+     "registerOrders": {
+      "pairs": [
+       {
+        "registers": [
+         0,
+         1
+        ],
+        "words": [
+         0,
+         16712
+        ],
+        "readings": {
+         "ABCD": {
+          "bytes": "00 00 41 48",
+          "u32": 16712,
+          "i32": 16712,
+          "f32": 2.3418499935796343e-41
+         },
+         "CDAB": {
+          "bytes": "41 48 00 00",
+          "u32": 1095237632,
+          "i32": 1095237632,
+          "f32": 12.5
+         },
+         "BADC": {
+          "bytes": "00 00 48 41",
+          "u32": 18497,
+          "i32": 18497,
+          "f32": 2.591981769461614e-41
+         },
+         "DCBA": {
+          "bytes": "48 41 00 00",
+          "u32": 1212219392,
+          "i32": 1212219392,
+          "f32": 197632
+         }
+        },
+        "plausibleFloatOrders": [
+         "CDAB",
+         "DCBA"
+        ],
+        "hint": "CDAB"
+       }
+      ],
+      "quads": [],
+      "oddCount": false
+     }
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set43.radius",
+   "name": "RADIUS, EAP and Blast-RADIUS Auditor",
+   "version": "1.0.0",
+   "set": 43,
+   "setName": "Dev Utility Engines",
+   "description": "Parses a RADIUS packet and its attributes (with vendor-specific attributes), reassembles EAP-Message slices, checks RFC 2865 and RFC 3579 rules and Blast-RADIUS (CVE-2024-3596) Message-Authenticator policy, and with the shared secret verifies the Message-Authenticator and Response Authenticator.",
+   "specs": [
+    "RFC 2865",
+    "RFC 2866",
+    "RFC 3579",
+    "RFC 5176",
+    "CVE-2024-3596"
+   ],
+   "async": true,
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "packetHex": {
+      "type": "string",
+      "description": "The RADIUS packet in hex."
+     },
+     "secret": {
+      "type": "string",
+      "description": "Shared secret, to verify authenticators."
+     },
+     "requestAuthenticatorHex": {
+      "type": "string",
+      "description": "16-octet Request Authenticator from the matching request, for responses."
+     },
+     "framedMtu": {
+      "type": "integer",
+      "description": "Overrides Framed-MTU for the EAP size check."
+     }
+    },
+    "required": [
+     "packetHex"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "verdict": {
+      "enum": [
+       "pass",
+       "warn",
+       "fail"
+      ]
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "fail",
+          "warn",
+          "ok"
+         ]
+        },
+        "msg": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "msg"
+       ]
+      }
+     },
+     "code": {
+      "type": "integer"
+     },
+     "codeName": {
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "length": {
+      "type": "integer"
+     },
+     "authenticator": {
+      "type": "string"
+     },
+     "attributes": {
+      "type": "array"
+     },
+     "eap": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "messageAuthenticator": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "responseAuthenticator": {
+      "type": [
+       "object",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "ok",
+     "verdict",
+     "findings",
+     "attributes"
+    ]
+   },
+   "example": {
+    "input": {
+     "packetHex": "0b030038a9123466549633fbc59a0ba2aa53ef2a5012ed69e80ace135bf2b99d7c3b2e8897724f08010300061500180a73746174652d3031",
+     "secret": "s3cr3t-shared-radius-2026",
+     "requestAuthenticatorHex": "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+    },
+    "output": {
+     "ok": true,
+     "verdict": "pass",
+     "findings": [
+      {
+       "level": "ok",
+       "msg": "Message-Authenticator verifies (HMAC-MD5 with the shared secret)."
+      },
+      {
+       "level": "ok",
+       "msg": "Response Authenticator verifies: MD5(Code+ID+Length+RequestAuth+Attributes+Secret)."
+      },
+      {
+       "level": "ok",
+       "msg": "No structural or policy failures found."
+      }
+     ],
+     "code": 11,
+     "codeName": "Access-Challenge",
+     "id": 3,
+     "length": 56,
+     "authenticator": "a9123466549633fbc59a0ba2aa53ef2a",
+     "attributes": [
+      {
+       "type": 80,
+       "name": "Message-Authenticator",
+       "length": 18,
+       "value": "ed69e80ace135bf2b99d7c3b2e889772"
+      },
+      {
+       "type": 79,
+       "name": "EAP-Message",
+       "length": 8,
+       "value": "010300061500"
+      },
+      {
+       "type": 24,
+       "name": "State",
+       "length": 10,
+       "value": "73746174652d3031"
+      }
+     ],
+     "eap": {
+      "desc": "EAP-Request id 3, length 6, type 21 EAP-TTLS",
+      "hex": "010300061500",
+      "parts": 1
+     },
+     "messageAuthenticator": {
+      "ok": true,
+      "got": "ed69e80ace135bf2b99d7c3b2e889772",
+      "want": "ed69e80ace135bf2b99d7c3b2e889772"
+     },
+     "responseAuthenticator": {
+      "ok": true,
+      "want": "a9123466549633fbc59a0ba2aa53ef2a"
+     }
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set43.ohttp",
+   "name": "HPKE and Oblivious HTTP Inspector",
+   "version": "1.0.0",
+   "set": 43,
+   "setName": "Dev Utility Engines",
+   "description": "Parses OHTTP KeyConfigs (bare or RFC 9540 length-prefixed), opens an encapsulated request and response with the gateway test key through HPKE (X25519 or P-256, AES-GCM), shows every derived secret and decodes the Binary HTTP inside; or seals a fresh test request and reply with a throwaway key.",
+   "specs": [
+    "RFC 9180",
+    "RFC 9458",
+    "RFC 9540",
+    "RFC 9292"
+   ],
+   "async": true,
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "action": {
+      "enum": [
+       "inspect",
+       "seal"
+      ],
+      "default": "inspect"
+     },
+     "keyConfigHex": {
+      "type": "string",
+      "description": "KeyConfig or application/ohttp-keys."
+     },
+     "privateKeyHex": {
+      "type": "string",
+      "description": "Gateway test private key skR (32 bytes, X25519 or P-256)."
+     },
+     "requestHex": {
+      "type": "string",
+      "description": "message/ohttp-req."
+     },
+     "responseHex": {
+      "type": "string",
+      "description": "message/ohttp-res, optional."
+     },
+     "kem": {
+      "enum": [
+       "X25519",
+       "P-256"
+      ],
+      "default": "X25519"
+     },
+     "aead": {
+      "enum": [
+       "AES-128-GCM",
+       "AES-256-GCM"
+      ],
+      "default": "AES-128-GCM"
+     },
+     "url": {
+      "type": "string",
+      "description": "GET URL for a sealed test request."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "action": {
+      "enum": [
+       "inspect",
+       "seal"
+      ]
+     },
+     "verdict": {
+      "enum": [
+       "pass",
+       "warn",
+       "fail"
+      ]
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "fail",
+          "warn",
+          "ok"
+         ]
+        },
+        "msg": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "msg"
+       ]
+      }
+     },
+     "keyConfigs": {
+      "type": "array"
+     },
+     "lengthPrefixed": {
+      "type": "boolean"
+     },
+     "request": {
+      "type": "object"
+     },
+     "response": {
+      "type": "object"
+     },
+     "sealed": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "ok",
+     "action",
+     "verdict",
+     "findings"
+    ]
+   },
+   "example": {
+    "input": {
+     "action": "inspect",
+     "keyConfigHex": "01002031e1f05a740102115220e9af918f738674aec95f54db6e04eb705aae8e79815500080001000100010003",
+     "privateKeyHex": "3c168975674b2fa8e465970b79c8dcf09f1c741626480bd4c6162fc5b6a98e1a",
+     "requestHex": "010020000100014b28f881333e7c164ffc499ad9796f877f4e1051ee6d31bad19dec96c208b4726374e469135906992e1268c594d2a10c695d858c40a026e7965e7d86b83dd440b2c0185204b4d63525",
+     "responseHex": "c789e7151fcba46158ca84b04464910d86f9013e404feea014e7be4a441f234f857fbd"
+    },
+    "output": {
+     "ok": true,
+     "keyConfigs": [
+      {
+       "keyId": 1,
+       "kemId": 32,
+       "kem": "DHKEM(X25519, HKDF-SHA256)",
+       "publicKeyHex": "31e1f05a740102115220e9af918f738674aec95f54db6e04eb705aae8e798155",
+       "suites": [
+        {
+         "kdf": 1,
+         "aead": 1,
+         "name": "HKDF-SHA256 + AES-128-GCM"
+        },
+        {
+         "kdf": 1,
+         "aead": 3,
+         "name": "HKDF-SHA256 + ChaCha20Poly1305"
+        }
+       ]
+      }
+     ],
+     "lengthPrefixed": false,
+     "request": {
+      "header": {
+       "keyId": 1,
+       "kem": "DHKEM(X25519, HKDF-SHA256)",
+       "kdf": "HKDF-SHA256",
+       "aead": "AES-128-GCM"
+      },
+      "encHex": "4b28f881333e7c164ffc499ad9796f877f4e1051ee6d31bad19dec96c208b472",
+      "publicKeyHex": "31e1f05a740102115220e9af918f738674aec95f54db6e04eb705aae8e798155",
+      "infoHex": "6d6573736167652f626874747020726571756573740001002000010001",
+      "sharedSecretHex": "24ff871dfb74349815e21f460d107c4873bfb3e417c148cd9633b7c518bb52e4",
+      "keyHex": "14c57e4eb02ccb73fa6485ce9d37010f",
+      "nonceHex": "3fd029bc7e14b97c990bdd5a",
+      "plaintextHex": "00034745540568747470730b6578616d706c652e636f6d012f",
+      "binaryHttp": {
+       "kind": "request",
+       "line": "GET https://example.com/",
+       "headers": [],
+       "body": ""
+      }
+     },
+     "response": {
+      "responseNonceHex": "c789e7151fcba46158ca84b04464910d",
+      "aeadKeyHex": "5d0172a080e428b16d298c4ea0db620d",
+      "aeadNonceHex": "f6bf1aeb88d6df87007fa263",
+      "plaintextHex": "0140c8",
+      "binaryHttp": {
+       "kind": "response",
+       "line": "HTTP 200",
+       "headers": [],
+       "body": ""
+      }
+     },
+     "verdict": "warn",
+     "findings": [
+      {
+       "level": "warn",
+       "msg": "ChaCha20Poly1305 is valid, but this tab cannot open it (no WebCrypto ChaCha)."
+      },
+      {
+       "level": "ok",
+       "msg": "Single bare KeyConfig. An application/ohttp-keys response (RFC 9540) puts a 2-byte length before each config."
+      },
+      {
+       "level": "ok",
+       "msg": "Header key_id, KEM and suite match the KeyConfig."
+      },
+      {
+       "level": "ok",
+       "msg": "Request opened: 25 bytes of Binary HTTP."
+      },
+      {
+       "level": "ok",
+       "msg": "Response opened with the secret exported from the request context."
+      }
+     ],
+     "action": "inspect"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set43.snmp",
+   "name": "SNMP OID, BER and USM Key Inspector",
+   "version": "1.0.0",
+   "set": 43,
+   "setName": "Dev Utility Engines",
+   "description": "Encodes a dotted OID to BER or decodes OID hex; walks an SNMP message as a BER tree, describes versions, community or USM security parameters and PDU varbinds, verifies the SNMPv3 HMAC with a passphrase, and derives and localizes USM keys (Ku, Kul, AES and DES keys).",
+   "specs": [
+    "ITU-T X.690",
+    "RFC 2578",
+    "RFC 3412",
+    "RFC 3414",
+    "RFC 3416",
+    "RFC 7860"
+   ],
+   "async": true,
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "action": {
+      "enum": [
+       "oid",
+       "inspect"
+      ]
+     },
+     "oid": {
+      "type": "string",
+      "description": "Dotted OID like 1.3.6.1.2.1.1.5.0, or OID hex."
+     },
+     "messageHex": {
+      "type": "string",
+      "description": "SNMP message in hex."
+     },
+     "authProtocol": {
+      "enum": [
+       "md5",
+       "sha1",
+       "sha256",
+       "sha384",
+       "sha512"
+      ],
+      "default": "sha256"
+     },
+     "passphrase": {
+      "type": "string"
+     },
+     "engineIdHex": {
+      "type": "string",
+      "description": "snmpEngineID; read from the message when blank."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "action": {
+      "enum": [
+       "oid",
+       "inspect"
+      ]
+     },
+     "direction": {
+      "enum": [
+       "encode",
+       "decode"
+      ]
+     },
+     "oid": {
+      "type": "string"
+     },
+     "verdict": {
+      "enum": [
+       "pass",
+       "warn",
+       "fail"
+      ]
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "fail",
+          "warn",
+          "ok"
+         ]
+        },
+        "msg": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "msg"
+       ]
+      }
+     },
+     "message": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "field": {
+         "type": "string"
+        },
+        "value": {}
+       },
+       "required": [
+        "field",
+        "value"
+       ]
+      }
+     },
+     "berTree": {
+      "type": "array"
+     },
+     "usmKeys": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "ok",
+     "action"
+    ]
+   },
+   "example": {
+    "input": {
+     "action": "inspect",
+     "messageHex": "307f020103300e02012a020300ffe3040105020103043b3039040d80001f8880e9630000d61ff449020103020230390405616c6963650418b07d1759438e05fee0d856b256a14b894a3c77d139834cc60400302d040d80001f8880e9630000d61ff4490400a01a02022329020100020100300e300c06082b060102010105000500",
+     "authProtocol": "sha256",
+     "passphrase": "correct horse battery"
+    },
+    "output": {
+     "ok": true,
+     "action": "inspect",
+     "authProtocol": "sha256",
+     "message": [
+      {
+       "field": "Version",
+       "value": "SNMPv3 (3)"
+      },
+      {
+       "field": "msgID",
+       "value": "42"
+      },
+      {
+       "field": "msgMaxSize",
+       "value": "65507"
+      },
+      {
+       "field": "msgFlags",
+       "value": "0x05 (auth, reportable)"
+      },
+      {
+       "field": "msgSecurityModel",
+       "value": "3 (USM)"
+      },
+      {
+       "field": "authoritativeEngineID",
+       "value": "80001f8880e9630000d61ff449"
+      },
+      {
+       "field": "engineBoots",
+       "value": "3"
+      },
+      {
+       "field": "engineTime",
+       "value": "12345"
+      },
+      {
+       "field": "userName",
+       "value": "\"alice\""
+      },
+      {
+       "field": "authParameters",
+       "value": "b07d1759438e05fee0d856b256a14b894a3c77d139834cc6 — 24 bytes"
+      },
+      {
+       "field": "privParameters",
+       "value": "(empty)"
+      },
+      {
+       "field": "contextEngineID",
+       "value": "80001f8880e9630000d61ff449"
+      },
+      {
+       "field": "contextName",
+       "value": "(empty)"
+      },
+      {
+       "field": "PDU",
+       "value": "GetRequest-PDU"
+      },
+      {
+       "field": "request-id",
+       "value": "9001"
+      },
+      {
+       "field": "error-status",
+       "value": "0 noError"
+      },
+      {
+       "field": "error-index",
+       "value": "0"
+      },
+      {
+       "field": "varbind 1.3.6.1.2.1.1.5.0",
+       "value": "NULL"
+      }
+     ],
+     "berTree": [
+      {
+       "off": 0,
+       "depth": 0,
+       "name": "SEQUENCE",
+       "len": 127,
+       "val": ""
+      },
+      {
+       "off": 2,
+       "depth": 1,
+       "name": "INTEGER",
+       "len": 1,
+       "val": "3"
+      },
+      {
+       "off": 5,
+       "depth": 1,
+       "name": "SEQUENCE",
+       "len": 14,
+       "val": ""
+      },
+      {
+       "off": 7,
+       "depth": 2,
+       "name": "INTEGER",
+       "len": 1,
+       "val": "42"
+      },
+      {
+       "off": 10,
+       "depth": 2,
+       "name": "INTEGER",
+       "len": 3,
+       "val": "65507"
+      },
+      {
+       "off": 15,
+       "depth": 2,
+       "name": "OCTET STRING",
+       "len": 1,
+       "val": "05"
+      },
+      {
+       "off": 18,
+       "depth": 2,
+       "name": "INTEGER",
+       "len": 1,
+       "val": "3"
+      },
+      {
+       "off": 21,
+       "depth": 1,
+       "name": "OCTET STRING",
+       "len": 59,
+       "val": "3039040d80001f8880e9630000d61ff449020103020230390405616c6963650418b07d1759438e05fee0d856b256a14b894a3c77d139834cc60400"
+      },
+      {
+       "off": 82,
+       "depth": 1,
+       "name": "SEQUENCE",
+       "len": 45,
+       "val": ""
+      },
+      {
+       "off": 84,
+       "depth": 2,
+       "name": "OCTET STRING",
+       "len": 13,
+       "val": "80001f8880e9630000d61ff449"
+      },
+      {
+       "off": 99,
+       "depth": 2,
+       "name": "OCTET STRING",
+       "len": 0,
+       "val": "(empty)"
+      },
+      {
+       "off": 101,
+       "depth": 2,
+       "name": "GetRequest-PDU",
+       "len": 26,
+       "val": ""
+      },
+      {
+       "off": 103,
+       "depth": 3,
+       "name": "INTEGER",
+       "len": 2,
+       "val": "9001"
+      },
+      {
+       "off": 107,
+       "depth": 3,
+       "name": "INTEGER",
+       "len": 1,
+       "val": "0"
+      },
+      {
+       "off": 110,
+       "depth": 3,
+       "name": "INTEGER",
+       "len": 1,
+       "val": "0"
+      },
+      {
+       "off": 113,
+       "depth": 3,
+       "name": "SEQUENCE",
+       "len": 14,
+       "val": ""
+      },
+      {
+       "off": 115,
+       "depth": 4,
+       "name": "SEQUENCE",
+       "len": 12,
+       "val": ""
+      },
+      {
+       "off": 117,
+       "depth": 5,
+       "name": "OBJECT IDENTIFIER",
+       "len": 8,
+       "val": "1.3.6.1.2.1.1.5.0"
+      },
+      {
+       "off": 127,
+       "depth": 5,
+       "name": "NULL",
+       "len": 0,
+       "val": ""
+      }
+     ],
+     "verdict": "pass",
+     "findings": [
+      {
+       "level": "ok",
+       "msg": "HMAC verifies with the localized key: passphrase, engine ID and protocol all match."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set43.clinical-scrub",
+   "name": "HL7 v2 and UN/EDIFACT Validator and Scrubber",
+   "version": "1.0.0",
+   "set": 43,
+   "setName": "Dev Utility Engines",
+   "description": "Validates an HL7 v2 message (MSH encoding characters, escapes, MLLP framing) or a UN/EDIFACT interchange (UNA, counts and references), then replaces direct identifiers with salted SHA-256 tokens so the copy can be shared, and returns the MLLP-framed bytes for HL7.",
+   "specs": [
+    "HL7 v2.x MSH",
+    "MLLP Release 1",
+    "ISO 9735"
+   ],
+   "async": true,
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "The HL7 v2 message or EDIFACT interchange. <VT>, <FS> and <CR> markers are accepted."
+     },
+     "salt": {
+      "type": "string",
+      "minLength": 16,
+      "description": "Secret salt for the tokens, at least 16 characters."
+     }
+    },
+    "required": [
+     "text",
+     "salt"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "kind": {
+      "enum": [
+       "HL7 v2",
+       "UN/EDIFACT"
+      ]
+     },
+     "verdict": {
+      "enum": [
+       "pass",
+       "warn",
+       "fail"
+      ]
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "fail",
+          "warn",
+          "ok"
+         ]
+        },
+        "msg": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "msg"
+       ]
+      }
+     },
+     "summary": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "field": {
+         "type": "string"
+        },
+        "value": {}
+       },
+       "required": [
+        "field",
+        "value"
+       ]
+      }
+     },
+     "scrubbed": {
+      "type": "string"
+     },
+     "mllpHex": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "ok",
+     "kind",
+     "verdict",
+     "findings",
+     "scrubbed"
+    ]
+   },
+   "example": {
+    "input": {
+     "text": "<VT>MSH|^~\\&|EPIC|STMARY|LAB|REFLAB|20261127083000||ADT^A01^ADT_A01|MSG00042|P|2.5.1\nEVN|A01|20261127083000\nPID|1||884421^^^STMARY^MR~123-45-6789^^^SSA^SS||DOE^JANE^Q||19810214|F|||12 ELM ST^^SPARKS^NV^89431^USA||(775)555-0142|||||ACCT9981|123-45-6789\nNK1|1|DOE^JOHN|SPO|12 ELM ST^^SPARKS^NV^89431|(775)555-0199\nPV1|1|I|4W^412^B||||1234^SMITH^ADAM\nOBX|1|TX|NOTE||Pain \\T\\ nausea since \\X41\\M|<FS><CR>",
+     "salt": "finister-example-salt-2026"
+    },
+    "output": {
+     "ok": true,
+     "kind": "HL7 v2",
+     "verdict": "fail",
+     "findings": [
+      {
+       "level": "ok",
+       "msg": "MLLP framing 0x0B … 0x1C 0x0D is intact."
+      },
+      {
+       "level": "fail",
+       "msg": "Segments end with LF; HL7 v2 requires CR (0x0D). Normalized for parsing; the scrubbed output uses CR."
+      },
+      {
+       "level": "warn",
+       "msg": "MSH-11 is P (production): this is live patient data. Keep the raw message out of tickets and chats; share the scrubbed copy."
+      },
+      {
+       "level": "ok",
+       "msg": "10 identifying field(s) pseudonymized in this tab: PID-3, PID-5, PID-7, PID-11, PID-13, PID-18, PID-19, NK1-2, NK1-4, NK1-5. The same value with the same salt gives the same token, so records still link across messages. Free-text fields (NTE, OBX-5) are not scrubbed: review them."
+      }
+     ],
+     "summary": [
+      {
+       "field": "Sending",
+       "value": "EPIC / STMARY"
+      },
+      {
+       "field": "Receiving",
+       "value": "LAB / REFLAB"
+      },
+      {
+       "field": "Timestamp",
+       "value": "20261127083000"
+      },
+      {
+       "field": "Message type",
+       "value": "ADT^A01^ADT_A01"
+      },
+      {
+       "field": "Control ID",
+       "value": "MSG00042"
+      },
+      {
+       "field": "Processing",
+       "value": "P (production)"
+      },
+      {
+       "field": "Version",
+       "value": "2.5.1"
+      },
+      {
+       "field": "Segments",
+       "value": "MSH EVN PID NK1 PV1 OBX"
+      }
+     ],
+     "scrubbed": "MSH|^~\\&|EPIC|STMARY|LAB|REFLAB|20261127083000||ADT^A01^ADT_A01|MSG00042|P|2.5.1\nEVN|A01|20261127083000\nPID|1||ID-55BB435D1D^^^STMARY^MR~ID-149DFA0E01^^^SSA^SS||PT-CD571DD531^X||1981|F|||^^^NV^894^USA||TEL-B3C4654C81|||||ACCT-C19F1690B9|SSN-149DFA0E01\nNK1|1|PT-9FAADBFC7F^X|SPO|^^^NV^894|TEL-512CA5D540\nPV1|1|I|4W^412^B||||1234^SMITH^ADAM\nOBX|1|TX|NOTE||Pain \\T\\ nausea since \\X41\\M|\n",
+     "mllpHex": "0B 4D 53 48 7C 5E 7E 5C 26 7C 45 50 49 43 7C 53 54 4D 41 52 59 7C 4C 41 42 7C 52 45 46 4C 41 42 7C 32 30 32 36 31 31 32 37 30 38 33 30 30 30 7C 7C 41 44 54 5E 41 30 31 5E 41 44 54 5F 41 30 31 7C 4D 53 47 30 30 30 34 32 7C 50 7C 32 2E 35 2E 31 0D 45 56 4E 7C 41 30 31 7C 32 30 32 36 31 31 32 37 30 38 33 30 30 30 0D 50 49 44 7C 31 7C 7C 49 44 2D 35 35 42 42 34 33 35 44 31 44 5E 5E 5E 53 54 4D 41 52 59 5E 4D 52 7E 49 44 2D 31 34 39 44 46 41 30 45 30 31 5E 5E 5E 53 53 41 5E 53 53 7C 7C 50 54 2D 43 44 35 37 31 44 44 35 33 31 5E 58 7C 7C 31 39 38 31 7C 46 7C 7C 7C 5E 5E 5E 4E 56 5E 38 39 34 5E 55 53 41 7C 7C 54 45 4C 2D 42 33 43 34 36 35 34 43 38 31 7C 7C 7C 7C 7C 41 43 43 54 2D 43 31 39 46 31 36 39 30 42 39 7C 53 53 4E 2D 31 34 39 44 46 41 30 45 30 31 0D 4E 4B 31 7C 31 7C 50 54 2D 39 46 41 41 44 42 46 43 37 46 5E 58 7C 53 50 4F 7C 5E 5E 5E 4E 56 5E 38 39 34 7C 54 45 4C 2D 35 31 32 43 41 35 44 35 34 30 0D 50 56 31 7C 31 7C 49 7C 34 57 5E 34 31 32 5E 42 7C 7C 7C 7C 31 32 33 34 5E 53 4D 49 54 48 5E 41 44 41 4D 0D 4F 42 58 7C 31 7C 54 58 7C 4E 4F 54 45 7C 7C 50 61 69 6E 20 5C 54 5C 20 6E 61 75 73 65 61 20 73 69 6E 63 65 20 5C 58 34 31 5C 4D 7C 0D 1C 0D"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  var G = root.FinisterEngine43;
+  var LV = { bad: 'fail', warn: 'warn', ok: 'ok' };
+  function fnd(list) { return (list || []).map(function (x) { return { level: LV[x[0]] || x[0], msg: String(x[1]) }; }); }
+  function verdict(f) { return f.some(function (x) { return x.level === 'fail'; }) ? 'fail' : f.some(function (x) { return x.level === 'warn'; }) ? 'warn' : 'pass'; }
+  function rows(r) { return (r || []).map(function (x) { return { field: String(x[0]), value: x[1] }; }); }
+  function hexIn(i, k, need) { var v = need ? req(i, k, 'string') : opt(i, k, 'string', ''); if (v && !/^[\s0-9a-fA-Fx:,]*$/.test(v)) throw E('E_HEX', 'Field "' + k + '" must be hex.'); return v; }
+  function eng(fn) { return function (i) { try { var r = fn(i); return (r && typeof r.then === 'function') ? r.then(null, function (e) { throw wrap(e); }) : r; } catch (e) { throw wrap(e); } }; }
+  function wrap(e) { if (e && e.code) return e; return E('E_PARSE', String((e && e.message) || e)); }
+  function orders(words) {
+    var m = G.endianMatrix(words);
+    return { pairs: m.pairs.map(function (p) { return { registers: [p.at, p.at + 1], words: p.words, readings: p.v, plausibleFloatOrders: p.plaus, hint: p.hint }; }),
+      quads: m.quads.map(function (q) { return { registers: [q.at, q.at + 3], float64: q.f64be, float64WordSwapped: q.f64ws, int64: q.i64be, int64WordSwapped: q.i64ws }; }), oddCount: m.odd };
+  }
+  reg('fgt.set43.modbus', eng(function (i) {
+    if (i.frameHex == null && i.registers != null) {
+      var w = Array.isArray(i.registers) ? i.registers.map(function (x) { if (typeof x !== 'number' || !Number.isInteger(x) || x < -32768 || x > 65535) throw E('E_VALUE', 'Each register must be an integer from -32768 to 65535.'); return x & 0xFFFF; }) : G.regWords(typed(i, 'registers', 'string'));
+      if (w.length < 2) throw E('E_VALUE', 'Give at least two registers.');
+      return { action: 'registers', registerOrders: orders(w) };
+    }
+    var mode = oneOf(i, 'mode', ['auto', 'rtu', 'tcp'], 'auto');
+    var r = G.modbusInspect(hexIn(i, 'frameHex', true), mode), f = fnd(r.findings);
+    if (r.regs && r.regs.length >= 2) { var hm = G.endianMatrix(r.regs).pairs.filter(function (p) { return p.hint; }); if (hm.length) f.push({ level: 'warn', msg: 'Registers ' + hm.map(function (p) { return p.at + '–' + (p.at + 1); }).join(', ') + ' read as a sensible float only in CDAB (word-swapped) order.' }); }
+    var out = { action: 'frame', mode: r.mode, verdict: verdict(f), findings: f, frame: rows(r.frame), pdu: rows(r.pdu), registers: r.regs };
+    if (r.regs && r.regs.length >= 2) out.registerOrders = orders(r.regs);
+    return out;
+  }));
+  reg('fgt.set43.radius', eng(function (i) {
+    var mtu = opt(i, 'framedMtu', 'integer', null);
+    return G.radiusAudit(hexIn(i, 'packetHex', true), opt(i, 'secret', 'string', ''), hexIn(i, 'requestAuthenticatorHex', false), mtu).then(function (r) {
+      var f = fnd(r.findings);
+      return { verdict: verdict(f), findings: f, code: r.code, codeName: r.codeName, id: r.id, length: r.len, authenticator: r.auth,
+        attributes: r.attrs.map(function (a) { var o = { type: a.t, name: a.name, length: a.len, value: a.val }; if (a.vsa) o.vsa = a.vsa; return o; }),
+        eap: r.eap, messageAuthenticator: r.crypto.ma, responseAuthenticator: r.crypto.resp };
+    });
+  }));
+  function bh(pt) { try { var d = G.bhttpDecode(pt); return { kind: d.kind, line: d.line, headers: d.headers, body: d.body }; } catch (e) { return { error: String(e.message || e) }; } }
+  var KEM = { 'X25519': 32, 'P-256': 16 }, AEAD = { 'AES-128-GCM': 1, 'AES-256-GCM': 2 };
+  async function ohttpInspect(cfgHex, skHex, reqHex, resHex) {
+    var f = [], out = {};
+    if (cfgHex) {
+      var pc = G.parseKeyConfigs(G.hexToBytes(cfgHex));
+      pc.configs.forEach(function (c) { f.push.apply(f, c.f); });
+      if (!pc.lengthPrefixed && pc.configs.length === 1) f.push(['ok', 'Single bare KeyConfig. An application/ohttp-keys response (RFC 9540) puts a 2-byte length before each config.']);
+      out.keyConfigs = pc.configs.map(function (c) { return { keyId: c.keyId, kemId: c.kemId, kem: c.kem, publicKeyHex: c.pk, suites: c.suites }; });
+      out.lengthPrefixed = pc.lengthPrefixed;
+    }
+    if (reqHex) {
+      if (!skHex) throw E('E_MISSING', 'Give "privateKeyHex" (the gateway test key) to open the request.');
+      var o = await G.ohttpOpen(G.hexToBytes(reqHex), G.hexToBytes(skHex), cfgHex ? G.hexToBytes(cfgHex) : null, resHex ? G.hexToBytes(resHex) : null);
+      f.push.apply(f, o.f);
+      out.request = { header: o.hdr, encHex: o.enc, publicKeyHex: o.pkR, infoHex: o.info, sharedSecretHex: o.shared, keyHex: o.key, nonceHex: o.nonce, plaintextHex: G.hex(o.pt), binaryHttp: bh(o.pt) };
+      if (o.res) out.response = { responseNonceHex: o.res.nonce, aeadKeyHex: o.res.key, aeadNonceHex: o.res.aeadNonce, plaintextHex: G.hex(o.res.pt), binaryHttp: bh(o.res.pt) };
+    }
+    if (!cfgHex && !reqHex) throw E('E_MISSING', 'Give "keyConfigHex", "requestHex", or both.');
+    var ff = fnd(f); out.verdict = verdict(ff); out.findings = ff; return out;
+  }
+  reg('fgt.set43.ohttp', eng(function (i) {
+    var a = oneOf(i, 'action', ['inspect', 'seal'], 'inspect');
+    if (a === 'inspect') return ohttpInspect(hexIn(i, 'keyConfigHex', false).trim(), hexIn(i, 'privateKeyHex', false).trim(), hexIn(i, 'requestHex', false).trim(), hexIn(i, 'responseHex', false).trim()).then(function (o) { o.action = a; return o; });
+    var kemName = oneOf(i, 'kem', ['X25519', 'P-256'], 'X25519'), aeadName = oneOf(i, 'aead', ['AES-128-GCM', 'AES-256-GCM'], 'AES-128-GCM');
+    var url = opt(i, 'url', 'string', 'https://relay.example/v1/health'); try { new URL(url); } catch (e) { throw E('E_VALUE', '"url" must be an absolute URL.'); }
+    return (async function () {
+      var kemId = KEM[kemName], kp = await G.genKey(kemId), cfg = G.serializeKeyConfig(1, kemId, kp.pk, [[1, AEAD[aeadName]]]);
+      var msg = G.bhttpMsg('request', 'GET', url, [['accept', 'application/json']], '');
+      var s = await G.ohttpEncapsulate(cfg, 0, msg);
+      var res = await G.ohttpRespond(s.ctx, s.enc, G.bhttpMsg('response', 200, null, [['content-type', 'application/json']], '{"ok":true}'));
+      var sealed = { keyConfigHex: G.hex(cfg), privateKeyHex: G.hex(kp.sk), requestHex: G.hex(s.req), responseHex: G.hex(res) };
+      var o = await ohttpInspect(sealed.keyConfigHex, sealed.privateKeyHex, sealed.requestHex, sealed.responseHex);
+      o.action = a; o.sealed = sealed; o.note = 'Throwaway test key pair. Test keys only.'; return o;
+    })();
+  }));
+  reg('fgt.set43.snmp', eng(function (i) {
+    var a = oneOf(i, 'action', ['oid', 'inspect'], i.oid != null ? 'oid' : 'inspect');
+    if (a === 'oid') {
+      var v = req(i, 'oid', 'string').trim();
+      if (/^\.?\d+(\.\d+)+$/.test(v)) { var r = G.oidEncode(v); return { action: a, direction: 'encode', oid: v.replace(/^\./, ''), arcs: r.rows, contentHex: r.content, tlvHex: r.tlv, arcCount: r.arcs, warning: r.warn }; }
+      if (!/^[\s0-9a-fA-F]+$/.test(v)) throw E('E_VALUE', '"oid" must be a dotted OID or OID hex.');
+      var d = G.oidFromHex(v); return { action: a, direction: 'decode', oid: d.oid, warnings: d.warns };
+    }
+    var alg = oneOf(i, 'authProtocol', ['md5', 'sha1', 'sha256', 'sha384', 'sha512'], 'sha256'), pw = opt(i, 'passphrase', 'string', ''), eid = hexIn(i, 'engineIdHex', false).trim(), m = hexIn(i, 'messageHex', false).trim();
+    if (!m && !(pw && eid)) throw E('E_MISSING', 'Give "messageHex", or "passphrase" with "engineIdHex".');
+    return (async function () {
+      var f = [], out = { action: a, authProtocol: alg };
+      if (m) { var r = await G.snmpInspect(m, alg, pw, eid); f.push.apply(f, r.findings); out.message = rows(r.desc); out.berTree = r.tree; }
+      if (pw && eid) { var k = await G.usmKeys(alg, pw, eid); f.push.apply(f, k.f); out.usmKeys = { protocol: k.proto, kuHex: k.ku, kulHex: k.kul, privacy: rows(k.priv) }; }
+      var ff = fnd(f); out.verdict = verdict(ff); out.findings = ff; return out;
+    })();
+  }));
+  reg('fgt.set43.clinical-scrub', eng(function (i) {
+    var t = req(i, 'text', 'string'), salt = req(i, 'salt', 'string');
+    if (salt.length < 16) throw E('E_VALUE', 'Use a salt of at least 16 characters; short salts let anyone re-identify tokens by brute force (SSNs, phone numbers).');
+    return G.clinicalScrub(t, salt).then(function (r) { var f = fnd(r.findings); return { kind: r.kind, verdict: verdict(f), findings: f, summary: rows(r.summary), scrubbed: r.kind === 'HL7 v2' ? r.scrubbed.replace(/\r/g, '\n') : r.scrubbed, mllpHex: r.mllp }; });
+  }));
+
+})();
+</script>
+</body>
+</html>

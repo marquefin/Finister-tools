@@ -1,0 +1,1325 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Dev Utility Engines Set 45 · Anchor Watch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Five in-browser developer tools: SAE J1939 CAN ID decoder, Kerberos keytab inspector, MLS (RFC 9420) message inspector, Apache Iceberg transform and metadata checker, Web App Manifest and apple-app-site-association validator.">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://finister.app/#marque-finister","name":"Marque Treyvaughn Finister","url":"https://finister.app/about"},{"@type":"Organization","@id":"https://finister.app/#finister-global-trust","name":"Finister Global Trust","url":"https://finister.app","founder":{"@id":"https://finister.app/#marque-finister"},"member":[{"@type":"Person","@id":"https://finister.app/#billy-bell-jr","name":"Billy Earl Bell Junior"},{"@type":"Person","@id":"https://finister.app/#gretta-marshall","name":"Gretta Janeen Marshall"},{"@type":"Person","@id":"https://finister.app/#vandre-pendergrass","name":"Vandre Lequan Pendergrass"},{"@type":"Person","@id":"https://finister.app/#markayla-wheat-finister","name":"Mar'Kayla Jataun Wheat-Finister"},{"@type":"Person","@id":"https://finister.app/#alonzo-coleman-jr","name":"Alonzo James Coleman Junior"}]}]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: chart-table workbench. Watch-board header, tab rail, one tool panel at a time. */
+:root{--bg:#EDF1F2;--panel:#FFFFFF;--ink:#14262E;--muted:#55707B;--rule:#C7D3D7;--brass:#A8761C;--sea:#0F5468;--good:#1F7A4D;--warn:#9A5B00;--bad:#B3261E;--field:#F6F9F9;
+--display:"Saira Condensed","Arial Narrow",sans-serif;--body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0C171C;--panel:#132229;--ink:#DCE8EB;--muted:#8FA9B2;--rule:#26404A;--brass:#D9A441;--sea:#5FB7CF;--good:#5CC98F;--warn:#E3A341;--bad:#F08079;--field:#0F1D23;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0C171C;--panel:#132229;--ink:#DCE8EB;--muted:#8FA9B2;--rule:#26404A;--brass:#D9A441;--sea:#5FB7CF;--good:#5CC98F;--warn:#E3A341;--bad:#F08079;--field:#0F1D23;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--body)}
+.wrap{max-width:1040px;margin:0 auto;padding-block:20px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 20px;border-bottom:3px double var(--brass);padding-bottom:12px}
+.eyebrow{font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin:0}
+h1{font:700 clamp(34px,7vw,56px)/.95 var(--display);margin:4px 0 0;letter-spacing:.01em;text-wrap:balance}
+.watch{font:13px var(--mono);color:var(--muted);text-align:right}
+.lede{color:var(--muted);max-width:68ch;margin:14px 0 18px}
+[role=tablist]{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+[role=tab]{font:600 17px var(--display);letter-spacing:.02em;border:1px solid var(--rule);background:var(--panel);color:var(--ink);padding:7px 12px;border-radius:3px;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+[role=tab] small{font:400 11px var(--mono);color:var(--muted)}
+[role=tab][aria-selected=true]{background:var(--sea);border-color:var(--sea);color:var(--bg)}
+[role=tab][aria-selected=true] small{color:var(--bg)}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+section.tool{background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:18px clamp(14px,3vw,24px)}
+h2{font:700 28px/1.1 var(--display);margin:0 0 4px}
+.std{font:12px var(--mono);color:var(--brass);margin:0 0 12px}
+h3{font:600 18px var(--display);margin:22px 0 8px;letter-spacing:.02em}
+p.help{color:var(--muted);margin:0 0 10px;max-width:72ch}
+textarea,input,select{font:14px var(--mono);color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:3px;padding:8px 10px;width:100%}
+textarea{min-height:120px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}
+.row label{display:flex;flex-direction:column;gap:3px;font:600 12px var(--body);color:var(--muted);flex:1 1 140px;min-width:0}
+.row label.wide{flex:3 1 260px}
+button.go{font:600 16px var(--display);letter-spacing:.04em;background:var(--ink);color:var(--bg);border:0;border-radius:3px;padding:9px 18px;cursor:pointer}
+button.ghost{font:600 13px var(--body);background:none;border:1px solid var(--rule);color:var(--ink);border-radius:3px;padding:6px 10px;cursor:pointer}
+.check{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}
+.check input{width:auto}
+.out{margin-top:14px;min-width:0}
+dl.kv{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:6px 16px;margin:0}
+dl.kv dt{font:600 13px var(--body);color:var(--muted)}
+dl.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+@media (max-width:520px){dl.kv{grid-template-columns:1fr}dl.kv dd{margin-bottom:6px}}
+code{font:13px var(--mono);overflow-wrap:anywhere}
+.tblwrap{overflow-x:auto;margin-top:12px;border:1px solid var(--rule);border-radius:3px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--field)}
+tr:last-child td{border-bottom:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.dim{color:var(--muted)}
+.big{font:700 26px var(--display);color:var(--sea)}
+.pill{display:inline-block;font:600 11px var(--mono);border-radius:10px;padding:1px 8px;border:1px solid currentColor}
+.pill.ok{color:var(--good)}.pill.warn{color:var(--warn)}
+.bad-t{color:var(--bad)}.warn-t{color:var(--warn)}
+ul.msgs{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:4px}
+.msg{margin:8px 0 0;padding:6px 10px;border-left:3px solid;font-size:14px}
+ul.msgs .msg{margin:0}
+.msg.bad{border-color:var(--bad);color:var(--bad)}.msg.warn{border-color:var(--warn)}.msg.note{border-color:var(--rule);color:var(--muted)}.msg.good{border-color:var(--good);color:var(--good)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.split>div{min-width:0}
+@media (max-width:760px){.split{grid-template-columns:1fr}}
+footer{margin-top:28px;border-top:1px solid var(--rule);padding-top:16px;font-size:14px;color:var(--muted);display:grid;gap:8px}
+footer strong{color:var(--ink)}
+footer blockquote{margin:6px 0 0;padding-left:12px;border-left:3px solid var(--brass);color:var(--ink);font-style:italic;max-width:72ch}
+.privacy{font:12px var(--mono);color:var(--good)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div class="wrap">
+<header><div><p class="eyebrow">Dev Utility Engines · Set 45</p><h1>Anchor Watch</h1></div>
+<div class="watch">5 engines · runs offline<br><span class="privacy">Nothing you paste or open leaves this tab</span></div></header>
+<p class="lede">Five decoders for formats that usually need a CLI or an SDK to read: truck and equipment CAN traffic, Kerberos keytabs, MLS group messages, Iceberg table layouts, and the two files that make a website installable or open in an app. Each one opens with a worked sample.</p>
+<div role="tablist" aria-label="Tools">
+<button role="tab" id="tab1" data-t="t-j1939" aria-controls="t-j1939">J1939 IDs <small>SAE</small></button>
+<button role="tab" id="tab2" data-t="t-keytab" aria-controls="t-keytab">Keytab <small>Kerberos</small></button>
+<button role="tab" id="tab3" data-t="t-mls" aria-controls="t-mls">MLS <small>RFC 9420</small></button>
+<button role="tab" id="tab4" data-t="t-ice" aria-controls="t-ice">Iceberg <small>Apache</small></button>
+<button role="tab" id="tab5" data-t="t-web" aria-controls="t-web">Manifest + AASA <small>W3C</small></button>
+</div>
+
+<section class="tool" id="t-j1939" role="tabpanel" aria-labelledby="tab1">
+<h2>J1939 CAN Identifier Decoder</h2><p class="std">SAE J1939-21 data link layer · J1939-71 application layer · J1939-81 address claim</p>
+<p class="help">Paste 29-bit IDs or candump lines (one per line). Each splits into priority, data page, PDU format, PDU specific and source address, then the PGN. Engine speed, vehicle speed, coolant temperature, requests and address-claim NAMEs are decoded from the data bytes.</p>
+<textarea id="j-in" spellcheck="false" aria-label="CAN frames">can0  0CF00400   [8]  F0 7D 7D 00 1A 7D 7D 7D
+(1795996800.120044) can0 18FEF100#FF0019FFFFFFFFFF
+18FEEE00#82FFFFFFFFFFFFFF
+18EA00F9#ECFE00
+18EEFF80#05000000008000A2
+1CFF1234</textarea>
+<div class="row"><button class="go" id="j-run">Decode</button></div>
+<div class="out" id="j-out" aria-live="polite"></div>
+<h3>Build an identifier</h3>
+<div class="row"><label>Priority (0–7)<input id="j-p" type="number" min="0" max="7" value="6"></label><label>PGN<input id="j-pgn" type="number" min="0" max="262143" value="59904"></label><label>Source address<input id="j-sa" type="number" min="0" max="255" value="249"></label><label>Destination (PDU1 only)<input id="j-da" type="number" min="0" max="255" value="0"></label><button class="go" id="j-enc">Build</button></div>
+<div class="out" id="j-encout"></div>
+</section>
+
+<section class="tool" id="t-keytab" role="tabpanel" aria-labelledby="tab2" hidden>
+<h2>Kerberos Keytab Inspector</h2><p class="std">MIT krb5 keytab format 0x0501 / 0x0502 · enctypes per RFC 3961, 3962, 8009, 8429</p>
+<p class="help">Open a .keytab file or paste it as base64 or hex. You get each principal, its key version number, encryption type and write time, with weak or deprecated encryption flagged. Key bytes stay hidden unless you choose to show them. The sample is a made-up keytab.</p>
+<div class="row"><label class="wide">Keytab file<input id="k-file" type="file" accept=".keytab,.kt,application/octet-stream"></label></div>
+<textarea id="k-in" spellcheck="false" aria-label="Keytab as base64 or hex"></textarea>
+<div class="row"><button class="go" id="k-run">Inspect</button><label class="check" style="flex:0 1 auto"><input type="checkbox" id="k-rev"> Show key bytes</label></div>
+<div class="out" id="k-out" aria-live="polite"></div>
+</section>
+
+<section class="tool" id="t-mls" role="tabpanel" aria-labelledby="tab3" hidden>
+<h2>MLS Message Inspector</h2><p class="std">IETF RFC 9420 Messaging Layer Security · §6 MLSMessage · §10 KeyPackage · §2.1.2 varint lengths</p>
+<p class="help">Paste an MLSMessage as hex or base64: KeyPackage, Welcome, GroupInfo, PrivateMessage, or a PublicMessage header. Lengths are checked against the minimal-encoding rule, and a KeyPackage's lifetime and capabilities are checked too. Signatures are shown, not verified. The sample is a KeyPackage built for this page.</p>
+<textarea id="m-in" spellcheck="false" aria-label="MLS message hex or base64"></textarea>
+<div class="row"><button class="go" id="m-run">Inspect</button></div>
+<div class="out" id="m-out" aria-live="polite"></div>
+</section>
+
+<section class="tool" id="t-ice" role="tabpanel" aria-labelledby="tab4" hidden>
+<h2>Iceberg Partition Transforms + Metadata Check</h2><p class="std">Apache Iceberg Table Spec · partition transforms · Appendix B 32-bit hash · table metadata v1–v4</p>
+<div class="split"><div>
+<h3>Which partition gets this value?</h3>
+<p class="help">Murmur3 hash, bucket[N], truncate[W] and the year, month, day and hour transforms, computed the way the spec says. Samples are the spec's own test values.</p>
+<div class="row"><label>Type<select id="i-type"><option>int</option><option>long</option><option>decimal</option><option>date</option><option>time</option><option>timestamp</option><option>timestamptz</option><option>timestamp_ns</option><option>timestamptz_ns</option><option selected>string</option><option>uuid</option><option>binary</option><option>fixed</option></select></label><label>N buckets<input id="i-n" type="number" min="1" value="16"></label><label>W width<input id="i-w" type="number" min="1" value="3"></label></div>
+<div class="row"><label class="wide">Value<input id="i-val" value="iceberg" spellcheck="false"></label><button class="go" id="i-run">Compute</button></div>
+<div class="out" id="i-out" aria-live="polite"></div>
+</div><div style="min-width:0">
+<h3>Check a metadata.json</h3>
+<p class="help">Paste a table metadata file. It lists the current schema and partitioning, finds the current snapshot, and names any field the format version requires but the file lacks.</p>
+<textarea id="md-in" spellcheck="false" aria-label="Iceberg metadata JSON" style="min-height:180px">{"format-version":2,"table-uuid":"9c12d441-03fe-4693-9a96-a0705ddf69c1","location":"s3://fleet-lake/telemetry/engine_events","last-sequence-number":2,"last-updated-ms":1795996800000,"last-column-id":4,
+"schemas":[{"type":"struct","schema-id":0,"fields":[{"id":1,"name":"vin","required":true,"type":"string"},{"id":2,"name":"event_ts","required":true,"type":"timestamptz"},{"id":3,"name":"pgn","required":false,"type":"int"},{"id":4,"name":"rpm","required":false,"type":"double"}]}],"current-schema-id":0,
+"partition-specs":[{"spec-id":0,"fields":[{"source-id":2,"field-id":1000,"name":"event_ts_day","transform":"day"},{"source-id":1,"field-id":1001,"name":"vin_bucket","transform":"bucket[16]"}]}],"default-spec-id":0,"last-partition-id":1001,
+"sort-orders":[{"order-id":0,"fields":[]}],"default-sort-order-id":0,"current-snapshot-id":3051729675574597004,
+"snapshots":[{"snapshot-id":3051729675574597004,"sequence-number":2,"timestamp-ms":1795996800000,"summary":{"operation":"append","added-records":"48210"},"manifest-list":"s3://fleet-lake/telemetry/engine_events/metadata/snap-3051729675574597004.avro","schema-id":0}],
+"refs":{"main":{"snapshot-id":3051729675574597004,"type":"branch"}}}</textarea>
+<div class="row"><button class="go" id="md-run">Check</button></div>
+<div class="out" id="md-out" aria-live="polite"></div>
+</div></div>
+</section>
+
+<section class="tool" id="t-web" role="tabpanel" aria-labelledby="tab5" hidden>
+<h2>Web App Manifest + App Site Association Validator</h2><p class="std">W3C Web Application Manifest (id, start_url, scope processing) · Apple apple-app-site-association (applinks components)</p>
+<div class="split"><div>
+<h3>manifest.json</h3>
+<p class="help">Resolves the app's id, start_url and scope exactly as a browser would, then checks display, colors and icons against what install prompts need.</p>
+<div class="row"><label class="wide">Manifest URL<input id="w-url" value="https://example.com/fleet/manifest.webmanifest" spellcheck="false"></label><label class="wide">Page URL that links it<input id="w-doc" value="https://example.com/fleet/" spellcheck="false"></label></div>
+<textarea id="w-in" spellcheck="false" aria-label="Manifest JSON" style="min-height:170px">{
+  "name": "Fleet Dashboard",
+  "short_name": "Fleet",
+  "id": "/fleet/",
+  "start_url": "./?source=pwa",
+  "scope": "/fleet/",
+  "display": "standalone",
+  "theme_color": "#0F5468",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}</textarea>
+<div class="row"><button class="go" id="w-run">Validate</button></div>
+<div class="out" id="w-out" aria-live="polite"></div>
+</div><div style="min-width:0">
+<h3>apple-app-site-association</h3>
+<p class="help">Checks app IDs and rule shape, then tests a URL against the rules in order: the first rule that matches decides whether the link opens the app.</p>
+<textarea id="a-in" spellcheck="false" aria-label="AASA JSON" style="min-height:170px">{
+  "applinks": {
+    "details": [{
+      "appIDs": ["ABCDE12345.com.example.fleet"],
+      "components": [
+        { "/": "/fleet/admin/*", "exclude": true, "comment": "admin stays on web" },
+        { "/": "/fleet/truck/*", "?": { "tab": "?*" } },
+        { "/": "/fleet/*" }
+      ]
+    }]
+  },
+  "webcredentials": { "apps": ["ABCDE12345.com.example.fleet"] }
+}</textarea>
+<div class="row"><button class="go" id="a-run">Validate</button></div>
+<div class="out" id="a-out" aria-live="polite"></div>
+<div class="row"><label class="wide">Test a URL<input id="a-url" value="https://example.com/fleet/admin/users" spellcheck="false"></label></div>
+<div class="out" id="a-test" aria-live="polite"></div>
+</div></div>
+</section>
+
+<footer>
+<div><strong>A Finister Global Trust tool</strong></div>
+<div>Founder: Marque Treyvaughn Finister</div>
+<div>Trust members: Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar'Kayla Jataun Wheat-Finister and Alonzo James Coleman Junior</div>
+<blockquote>GOD has the Bible explain and Holy Spirit breathe life into in Jesus Christ the Christ name amen And GOD is able to make all grace abound toward you, that you,always having sufficiency in all things, may have abundance for every good work.</blockquote>
+</footer>
+</div>
+<script>window.SAMPLE_KP="0001000500010001200404040404040404040404040404040404040404040404040404040404040404200101010101010101010101010101010101010101010101010101010101010101200202020202020202020202020202020202020202020202020202020202020202000111616c696365406578616d706c652e636f6d0200010400010003000002000101000000006553f100000000006b49d2000040400303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030300404005050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505";</script>
+<script>
+/* ===== Shared byte helpers ===== */
+function hexToBytes(s){s=String(s).replace(/0x/gi,'').replace(/[^0-9a-fA-F]/g,'');if(s.length%2)throw new Error('Hex input has an odd number of digits.');const b=new Uint8Array(s.length/2);for(let i=0;i<b.length;i++)b[i]=parseInt(s.substr(i*2,2),16);return b;}
+function bytesToHex(b,sep){return Array.from(b,x=>x.toString(16).padStart(2,'0')).join(sep||'');}
+function b64ToBytes(s){s=s.replace(/\s+/g,'').replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const bin=(typeof atob!=='undefined')?atob(s):Buffer.from(s,'base64').toString('binary');const b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b;}
+function looseBytes(s){const t=String(s).trim();if(/^[0-9a-fA-F\s:,x]+$/.test(t)&&t.replace(/0x/gi,'').replace(/[^0-9a-fA-F]/g,'').length%2===0)return hexToBytes(t);return b64ToBytes(t);}
+
+/* ===== 1. SAE J1939 ===== */
+const J1939_PGNS={59392:'Acknowledgment (ACKM)',59904:'Request (RQST)',60160:'Transport Protocol Data Transfer (TP.DT)',60416:'Transport Protocol Connection Mgmt (TP.CM)',60928:'Address Claimed (ACL)',61440:'Electronic Retarder Controller 1 (ERC1)',61441:'Electronic Brake Controller 1 (EBC1)',61442:'Electronic Transmission Controller 1 (ETC1)',61443:'Electronic Engine Controller 2 (EEC2)',61444:'Electronic Engine Controller 1 (EEC1)',61445:'Electronic Transmission Controller 2 (ETC2)',65226:'Active Diagnostic Trouble Codes (DM1)',65227:'Previously Active DTCs (DM2)',65242:'Software Identification (SOFT)',65247:'Electronic Engine Controller 3 (EEC3)',65248:'Vehicle Distance (VD)',65253:'Engine Hours, Revolutions (HOURS)',65257:'Fuel Consumption (Liquid) (LFC)',65259:'Component Identification (CI)',65260:'Vehicle Identification (VI)',65262:'Engine Temperature 1 (ET1)',65263:'Engine Fluid Level/Pressure 1 (EFL/P1)',65265:'Cruise Control/Vehicle Speed 1 (CCVS1)',65266:'Fuel Economy (Liquid) (LFE)',65269:'Ambient Conditions (AMB)',65270:'Inlet/Exhaust Conditions 1 (IC1)',65271:'Vehicle Electrical Power 1 (VEP1)',65272:'Transmission Fluids 1 (TRF1)',65276:'Dash Display (DD)'};
+const J1939_INDUSTRY=['Global','On-Highway Equipment','Agricultural and Forestry Equipment','Construction Equipment','Marine','Industrial-Process Control-Stationary','Reserved','Reserved'];
+function j1939Decode(id){
+  if(typeof id==='string'){const t=id.trim().replace(/^0x/i,'');if(!/^[0-9a-fA-F]{1,8}$/.test(t))throw new Error('Identifier must be 1 to 8 hex digits.');id=parseInt(t,16);}
+  if(!(id>=0&&id<=0x1FFFFFFF))throw new Error('A J1939 identifier is a 29-bit CAN extended ID (max 1FFFFFFF).');
+  const priority=(id>>>26)&7,edp=(id>>>25)&1,dp=(id>>>24)&1,pf=(id>>>16)&0xFF,ps=(id>>>8)&0xFF,sa=id&0xFF;
+  const pdu=pf<240?1:2;
+  const pgn=(edp<<17)|(dp<<16)|(pf<<8)|(pdu===2?ps:0);
+  const r={id,idHex:id.toString(16).toUpperCase().padStart(8,'0'),priority,edp,dp,pf,ps,sa,pdu,pgn,pgnHex:pgn.toString(16).toUpperCase().padStart(5,'0'),da:pdu===1?ps:255,ge:pdu===2?ps:null,name:J1939_PGNS[pgn]||null};
+  if(edp===1)r.note=dp?'EDP=1, DP=1: ISO 15765-3 frame, not J1939.':'EDP=1: reserved for future use.';
+  return r;
+}
+function j1939Encode(priority,pgn,sa,da){
+  pgn=Number(pgn);const pf=(pgn>>8)&0xFF;let ps=pgn&0xFF;
+  if(pf<240){if(ps!==0)throw new Error('PDU1 PGNs (PF < 240) must have a low byte of 00; the destination goes there.');ps=da==null?255:da;}
+  return(((priority&7)<<26)|(((pgn>>17)&1)<<25)|(((pgn>>16)&1)<<24)|(pf<<16)|(ps<<8)|(sa&0xFF))>>>0;
+}
+function j1939Name(bytes){ // 8 bytes, little-endian, from Address Claimed data
+  if(bytes.length!==8)throw new Error('The NAME is exactly 8 data bytes.');
+  let v=0n;for(let i=7;i>=0;i--)v=(v<<8n)|BigInt(bytes[i]);
+  const f=(sh,w)=>Number((v>>BigInt(sh))&((1n<<BigInt(w))-1n));
+  return{value:v,hex:v.toString(16).toUpperCase().padStart(16,'0'),arbitraryAddressCapable:f(63,1),industryGroup:f(60,3),industryName:J1939_INDUSTRY[f(60,3)],vehicleSystemInstance:f(56,4),vehicleSystem:f(49,7),reserved:f(48,1),function:f(40,8),functionInstance:f(35,5),ecuInstance:f(32,3),manufacturerCode:f(21,11),identityNumber:f(0,21)};
+}
+function j1939Signals(pgn,data){
+  const out=[];const u16=(i)=>data[i]|(data[i+1]<<8);const na=(v,max)=>v>max;
+  if(pgn===61444&&data.length>=5){const raw=u16(3);out.push(['SPN 190 Engine Speed',raw>0xFAFF?'not available / error':(raw*0.125).toFixed(3)+' rpm']);const t=data[2];out.push(['SPN 513 Actual Engine Percent Torque',t>250?'not available / error':(t-125)+' %']);}
+  if(pgn===65265&&data.length>=3){const raw=u16(1);out.push(['SPN 84 Wheel-Based Vehicle Speed',raw>0xFAFF?'not available / error':(raw/256).toFixed(3)+' km/h']);}
+  if(pgn===65262&&data.length>=1){const t=data[0];out.push(['SPN 110 Engine Coolant Temperature',t>250?'not available / error':(t-40)+' °C']);}
+  if(pgn===59904&&data.length>=3){const p=data[0]|(data[1]<<8)|(data[2]<<16);out.push(['Requested PGN',p+' (0x'+p.toString(16).toUpperCase()+')'+(J1939_PGNS[p]?' '+J1939_PGNS[p]:'')]);}
+  return out;
+}
+function parseCanLine(line){
+  // candump formats: "can0  0CF00400   [8]  F0 7D ..."  or "(123.4) can0 0CF00400#F07D..."  or "0CF00400 F0 7D ..."
+  const s=line.trim();if(!s)return null;
+  let m=s.match(/([0-9A-Fa-f]{3,8})#([0-9A-Fa-f.]*)/);
+  if(m)return{id:m[1],data:hexToBytes(m[2].replace(/\./g,''))};
+  m=s.match(/(?:^|\s)([0-9A-Fa-f]{8})\s+(?:\[\d+\]\s+)?((?:[0-9A-Fa-f]{2}\s*)*)$/);
+  if(m)return{id:m[1],data:hexToBytes(m[2]||'')};
+  m=s.match(/^(?:0x)?([0-9A-Fa-f]{1,8})$/);if(m)return{id:m[1],data:new Uint8Array(0)};
+  throw new Error('Could not read a 29-bit ID from: '+s);
+}
+
+/* ===== 2. Kerberos keytab ===== */
+const KRB_ENCTYPES={1:['des-cbc-crc','weak'],2:['des-cbc-md4','weak'],3:['des-cbc-md5','weak'],16:['des3-cbc-sha1','deprecated'],17:['aes128-cts-hmac-sha1-96','ok'],18:['aes256-cts-hmac-sha1-96','ok'],19:['aes128-cts-hmac-sha256-128','ok'],20:['aes256-cts-hmac-sha384-192','ok'],23:['rc4-hmac (arcfour-hmac)','deprecated'],24:['rc4-hmac-exp','weak'],25:['camellia128-cts-cmac','ok'],26:['camellia256-cts-cmac','ok']};
+const KRB_NAMETYPES={0:'NT-UNKNOWN',1:'NT-PRINCIPAL',2:'NT-SRV-INST',3:'NT-SRV-HST',4:'NT-SRV-XHST',5:'NT-UID',6:'NT-X500-PRINCIPAL',7:'NT-SMTP-NAME',10:'NT-ENTERPRISE',11:'NT-WELLKNOWN'};
+function parseKeytab(buf){
+  const b=buf instanceof Uint8Array?buf:new Uint8Array(buf);
+  if(b.length<2||b[0]!==5||(b[1]!==1&&b[1]!==2))throw new Error('Not a keytab: the file must start with 05 01 or 05 02.');
+  const ver=b[1];const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);const le=ver===1;
+  const u16=o=>dv.getUint16(o,le),u32=o=>dv.getUint32(o,le),i32=o=>dv.getInt32(o,le);
+  const dec=new TextDecoder();let p=2;const entries=[];let holes=0;const warnings=[];
+  while(p+4<=b.length){
+    const size=i32(p);p+=4;
+    if(size===0)break;
+    if(size<0){holes++;p+=-size;continue;}
+    const end=p+size;if(end>b.length){warnings.push('Entry at byte '+(p-4)+' claims '+size+' bytes but the file ends first.');break;}
+    let q=p;const need=n=>{if(q+n>end)throw new Error('Entry at byte '+(p-4)+' is truncated.');};
+    need(2);let nc=u16(q);q+=2;if(ver===1)nc-=1;
+    need(2);const rl=u16(q);q+=2;need(rl);const realm=dec.decode(b.subarray(q,q+rl));q+=rl;
+    const comps=[];for(let i=0;i<nc;i++){need(2);const l=u16(q);q+=2;need(l);comps.push(dec.decode(b.subarray(q,q+l)));q+=l;}
+    let nameType=1;if(ver===2){need(4);nameType=u32(q);q+=4;}
+    need(4);const ts=u32(q);q+=4;need(1);let kvno=b[q];q+=1;
+    need(4);const etype=u16(q);q+=2;const kl=u16(q);q+=2;need(kl);const key=b.slice(q,q+kl);q+=kl;
+    if(end-q>=4){const k32=u32(q);if(k32!==0)kvno=k32;q+=4;}
+    const et=KRB_ENCTYPES[etype]||['unknown ('+etype+')','unknown'];
+    entries.push({principal:comps.join('/')+'@'+realm,components:comps,realm,nameType,nameTypeName:KRB_NAMETYPES[nameType]||String(nameType),timestamp:ts,date:new Date(ts*1000).toISOString().replace('.000Z','Z'),kvno,enctype:etype,enctypeName:et[0],strength:et[1],keyLength:kl,key});
+    p=end;
+  }
+  return{version:'0x050'+ver,entries,holes,warnings};
+}
+function buildKeytab(entries){ // for tests and sample: version 0x0502
+  const parts=[5,2];const enc=new TextEncoder();
+  const push16=(a,v)=>a.push((v>>8)&255,v&255),push32=(a,v)=>a.push((v>>>24)&255,(v>>>16)&255,(v>>>8)&255,v&255);
+  for(const e of entries){const a=[];push16(a,e.components.length);const r=enc.encode(e.realm);push16(a,r.length);a.push(...r);
+    for(const c of e.components){const x=enc.encode(c);push16(a,x.length);a.push(...x);}
+    push32(a,e.nameType??1);push32(a,e.timestamp);a.push(e.kvno&255);push16(a,e.enctype);push16(a,e.key.length);a.push(...e.key);push32(a,e.kvno);
+    push32(parts,a.length);parts.push(...a);}
+  return new Uint8Array(parts);
+}
+
+/* ===== 3. MLS (RFC 9420) ===== */
+const MLS_SUITES={1:'MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519',2:'MLS_128_DHKEMP256_AES128GCM_SHA256_P256',3:'MLS_128_DHKEMX25519_CHACHA20POLY1305_SHA256_Ed25519',4:'MLS_256_DHKEMX448_AES256GCM_SHA512_Ed448',5:'MLS_256_DHKEMP521_AES256GCM_SHA512_P521',6:'MLS_256_DHKEMX448_CHACHA20POLY1305_SHA512_Ed448',7:'MLS_256_DHKEMP384_AES256GCM_SHA384_P384'};
+const MLS_WIRE={1:'mls_public_message',2:'mls_private_message',3:'mls_welcome',4:'mls_group_info',5:'mls_key_package'};
+const MLS_EXT={1:'application_id',2:'ratchet_tree',3:'required_capabilities',4:'external_pub',5:'external_senders'};
+const MLS_PROPOSALS={1:'add',2:'update',3:'remove',4:'psk',5:'reinit',6:'external_init',7:'group_context_extensions'};
+const MLS_CRED={1:'basic',2:'x509'};
+const MLS_CONTENT={1:'application',2:'proposal',3:'commit'};
+const MLS_SENDER={1:'member',2:'external',3:'new_member_proposal',4:'new_member_commit'};
+function mlsVarint(b,o){
+  if(o>=b.length)throw new Error('Unexpected end of data reading a length at byte '+o+'.');
+  const pre=b[o]>>6;
+  if(pre===0)return[b[o]&0x3f,1];
+  if(pre===1){if(o+2>b.length)throw new Error('Truncated 2-byte length.');const v=((b[o]&0x3f)<<8)|b[o+1];if(v<64)throw new Error('Non-minimal length encoding at byte '+o+' (RFC 9420 §2.1.2).');return[v,2];}
+  if(pre===2){if(o+4>b.length)throw new Error('Truncated 4-byte length.');const v=(((b[o]&0x3f)<<24)>>>0)+(b[o+1]<<16)+(b[o+2]<<8)+b[o+3];if(v<16384)throw new Error('Non-minimal length encoding at byte '+o+' (RFC 9420 §2.1.2).');return[v,4];}
+  throw new Error('Length prefix 0b11 at byte '+o+' is invalid in MLS (RFC 9420 §2.1.2).');
+}
+function mlsEncVarint(n){if(n<64)return[n];if(n<16384)return[0x40|(n>>8),n&255];if(n<1073741824)return[0x80|(n>>>24),(n>>16)&255,(n>>8)&255,n&255];throw new Error('too long');}
+function MlsReader(b){this.b=b;this.o=0;}
+MlsReader.prototype={need(n){if(this.o+n>this.b.length)throw new Error('Unexpected end of data at byte '+this.o+' (needed '+n+' more).');},
+ u8(){this.need(1);return this.b[this.o++];},u16(){this.need(2);const v=(this.b[this.o]<<8)|this.b[this.o+1];this.o+=2;return v;},
+ u64(){this.need(8);let v=0n;for(let i=0;i<8;i++)v=(v<<8n)|BigInt(this.b[this.o+i]);this.o+=8;return v;},
+ vec(){const[l,n]=mlsVarint(this.b,this.o);this.o+=n;this.need(l);const s=this.b.subarray(this.o,this.o+l);this.o+=l;return s;},
+ list(fn){const v=this.vec();const r=new MlsReader(v);const out=[];while(r.o<v.length)out.push(fn(r));return out;}};
+function mlsCapabilities(r){return{versions:r.list(x=>x.u16()),cipher_suites:r.list(x=>x.u16()),extensions:r.list(x=>x.u16()),proposals:r.list(x=>x.u16()),credentials:r.list(x=>x.u16())};}
+function mlsCredential(r){const t=r.u16();if(t===1)return{credential_type:t,type:'basic',identity:r.vec()};if(t===2)return{credential_type:t,type:'x509',certificates:r.list(x=>x.vec())};throw new Error('Unknown credential type '+t+'; cannot continue (its body has no length prefix).');}
+function mlsLeafNode(r){const n={encryption_key:r.vec(),signature_key:r.vec(),credential:mlsCredential(r),capabilities:mlsCapabilities(r)};n.leaf_node_source=r.u8();
+ if(n.leaf_node_source===1)n.lifetime={not_before:r.u64(),not_after:r.u64()};else if(n.leaf_node_source===3)n.parent_hash=r.vec();else if(n.leaf_node_source!==2)throw new Error('Invalid leaf_node_source '+n.leaf_node_source+'.');
+ n.extensions=r.list(x=>({extension_type:x.u16(),extension_data:x.vec()}));n.signature=r.vec();return n;}
+function mlsParse(bytes){
+  const r=new MlsReader(bytes);const version=r.u16();const wire=r.u16();
+  const res={version,versionName:version===1?'mls10':'unknown',wire_format:wire,wireName:MLS_WIRE[wire]||'unknown'};
+  if(version!==1)throw new Error('ProtocolVersion '+version+' is not mls10 (1). Is this an MLSMessage?');
+  if(wire===5){res.key_package={version:r.u16(),cipher_suite:r.u16(),init_key:r.vec(),leaf_node:mlsLeafNode(r),extensions:r.list(x=>({extension_type:x.u16(),extension_data:x.vec()})),signature:r.vec()};}
+  else if(wire===2){res.private_message={group_id:r.vec(),epoch:r.u64(),content_type:r.u8(),authenticated_data:r.vec(),encrypted_sender_data:r.vec(),ciphertext:r.vec()};}
+  else if(wire===1){const c={group_id:r.vec(),epoch:r.u64(),sender_type:r.u8()};if(c.sender_type===1||c.sender_type===2)c.sender_index=Number((BigInt(r.u16())<<16n)|BigInt(r.u16()));c.authenticated_data=r.vec();c.content_type=r.u8();res.public_message=c;res.partial=true;}
+  else if(wire===3){res.welcome={cipher_suite:r.u16(),secrets:r.list(x=>({new_member:x.vec(),encrypted_group_secrets:{kem_output:x.vec(),ciphertext:x.vec()}})),encrypted_group_info:r.vec()};}
+  else if(wire===4){const gc={version:r.u16(),cipher_suite:r.u16(),group_id:r.vec(),epoch:r.u64(),tree_hash:r.vec(),confirmed_transcript_hash:r.vec(),extensions:r.list(x=>({extension_type:x.u16(),extension_data:x.vec()}))};res.group_info={group_context:gc,extensions:r.list(x=>({extension_type:x.u16(),extension_data:x.vec()})),confirmation_tag:r.vec(),signer:((r.u16()<<16)>>>0)+r.u16(),signature:r.vec()};}
+  else throw new Error('Unknown wire_format '+wire+'.');
+  res.consumed=r.o;res.trailing=bytes.length-r.o;if(res.partial)res.trailing=0;
+  return res;
+}
+
+/* ===== 4. Apache Iceberg transforms ===== */
+function murmur3_32(bytes,seed){
+  let h=seed>>>0;const n=bytes.length;const nb=n>>2;const c1=0xcc9e2d51,c2=0x1b873593;
+  for(let i=0;i<nb;i++){let k=bytes[i*4]|(bytes[i*4+1]<<8)|(bytes[i*4+2]<<16)|(bytes[i*4+3]<<24);k=Math.imul(k,c1);k=(k<<15)|(k>>>17);k=Math.imul(k,c2);h^=k;h=(h<<13)|(h>>>19);h=(Math.imul(h,5)+0xe6546b64)|0;}
+  let k=0;const t=nb*4;switch(n&3){case 3:k^=bytes[t+2]<<16;case 2:k^=bytes[t+1]<<8;case 1:k^=bytes[t];k=Math.imul(k,c1);k=(k<<15)|(k>>>17);k=Math.imul(k,c2);h^=k;}
+  h^=n;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return h|0;
+}
+function longLE(v){v=BigInt.asUintN(64,BigInt(v));const b=new Uint8Array(8);for(let i=0;i<8;i++){b[i]=Number(v&255n);v>>=8n;}return b;}
+function decimalBytes(unscaled){ // minimal two's-complement big-endian
+  let v=BigInt(unscaled);const out=[];
+  while(true){out.unshift(Number(BigInt.asUintN(8,v)));const nv=v>>8n;const sign=(out[0]&0x80)!==0;if((nv===0n&&!sign)||(nv===-1n&&sign))break;v=nv;}
+  return new Uint8Array(out);
+}
+const DAY_MS=86400000;
+function parseDateDays(s){const m=/^(-?\d{4,})-(\d{2})-(\d{2})$/.exec(s.trim());if(!m)throw new Error('Date must be YYYY-MM-DD.');const t=Date.UTC(+m[1],+m[2]-1,+m[3]);if(isNaN(t))throw new Error('Invalid date.');return Math.floor(t/DAY_MS);}
+function parseTimeMicros(s){const m=/^(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?$/.exec(s.trim());if(!m)throw new Error('Time must be HH:MM:SS[.ffffff].');return BigInt(((+m[1])*3600+(+m[2])*60+(+m[3])))*1000000n+BigInt((m[4]||'').padEnd(6,'0')||0);}
+function parseTsMicros(s,tz){const m=/^(-?\d{4,})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})?$/.exec(s.trim());if(!m)throw new Error('Timestamp must be YYYY-MM-DDTHH:MM:SS[.fraction][Z|±HH:MM].');
+  let ms=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]);if(isNaN(ms))throw new Error('Invalid timestamp.');
+  if(m[8]&&m[8]!=='Z'){const sg=m[8][0]==='-'?-1:1;ms-=sg*((+m[8].substr(1,2))*60+(+m[8].substr(4,2)))*60000;}
+  return BigInt(Math.floor(ms/1000))*1000000n+BigInt((m[7]||'').padEnd(9,'0').slice(0,6));}
+function uuidBytes(s){const h=s.replace(/-/g,'');if(!/^[0-9a-fA-F]{32}$/.test(h))throw new Error('UUID must be 32 hex digits.');return hexToBytes(h);}
+function parseDecimal(s){const m=/^([+-]?)(\d*)(?:\.(\d*))?$/.exec(s.trim());if(!m||(m[2]+(m[3]||''))==='')throw new Error('Decimal must look like 14.20.');const scale=(m[3]||'').length;let u=BigInt((m[2]||'0')+(m[3]||''));if(m[1]==='-')u=-u;return{unscaled:u,scale};}
+function icebergHashBytes(type,value){
+  switch(type){
+    case 'int':case 'long':{if(!/^[+-]?\d+$/.test(value.trim()))throw new Error('Expected a whole number.');const v=BigInt(value.trim());if(type==='int'&&(v<-2147483648n||v>2147483647n))throw new Error('Out of range for int.');return longLE(v);}
+    case 'date':return longLE(parseDateDays(value));
+    case 'time':return longLE(parseTimeMicros(value));
+    case 'timestamp':case 'timestamptz':return longLE(parseTsMicros(value));
+    case 'timestamp_ns':case 'timestamptz_ns':return longLE(parseTsMicros(value)); // spec: hashed as microseconds
+    case 'string':return new TextEncoder().encode(value);
+    case 'uuid':return uuidBytes(value);
+    case 'decimal':return decimalBytes(parseDecimal(value).unscaled);
+    case 'binary':case 'fixed':return hexToBytes(value);
+  }
+  throw new Error('Type '+type+' cannot be bucketed.');
+}
+function icebergHash(type,value){return murmur3_32(icebergHashBytes(type,value),0);}
+function icebergBucket(type,value,n){n=Number(n);if(!(n>0&&Number.isInteger(n)))throw new Error('Bucket count N must be a positive whole number.');return((icebergHash(type,value)&0x7fffffff)%n);}
+function icebergTruncate(type,value,w){
+  w=Number(w);if(!(w>0&&Number.isInteger(w)))throw new Error('Width W must be a positive whole number.');
+  if(type==='int'||type==='long'){const v=BigInt(value.trim()),W=BigInt(w);return String(v-(((v%W)+W)%W));}
+  if(type==='decimal'){const d=parseDecimal(value),W=BigInt(w);const u=d.unscaled-(((d.unscaled%W)+W)%W);const neg=u<0n;let s=(neg?-u:u).toString().padStart(d.scale+1,'0');return(neg?'-':'')+(d.scale?s.slice(0,-d.scale)+'.'+s.slice(-d.scale):s);}
+  if(type==='string')return Array.from(value).slice(0,w).join('');
+  if(type==='binary')return bytesToHex(hexToBytes(value).slice(0,w));
+  throw new Error('truncate[W] applies to int, long, decimal, string and binary.');
+}
+function icebergTemporal(type,value,unit){
+  let micros;if(type==='date')micros=BigInt(parseDateDays(value))*86400000000n;else if(type.startsWith('timestamp'))micros=parseTsMicros(value);else throw new Error('year/month/day/hour apply to date and timestamp types.');
+  const fl=(a,b)=>{const q=a/b;return(a%b!==0n&&(a<0n)!==(b<0n))?q-1n:q;};
+  const days=Number(fl(micros,86400000000n));
+  if(unit==='hour'){if(type==='date')throw new Error('hour applies to timestamps only.');const h=fl(micros,3600000000n);return{value:Number(h),label:new Date(Number(h)*3600000).toISOString().slice(0,13)};}
+  if(unit==='day')return{value:days,label:new Date(days*DAY_MS).toISOString().slice(0,10)};
+  const d=new Date(days*DAY_MS);const y=d.getUTCFullYear()-1970;
+  if(unit==='year')return{value:y,label:String(d.getUTCFullYear())};
+  if(unit==='month')return{value:y*12+d.getUTCMonth(),label:d.toISOString().slice(0,7)};
+  throw new Error('Unknown unit.');
+}
+function icebergMetadata(json){
+  let m;try{m=JSON.parse(String(json).replace(/("(?:current-|parent-)?snapshot-id"\s*:\s*)(-?\d{16,})/g,'$1"$2"'));}catch(e){throw new Error('Not valid JSON: '+e.message);}
+  const v=m['format-version'];const problems=[];
+  if(![1,2,3,4].includes(v))problems.push('format-version must be 1, 2, 3 or 4 (found '+JSON.stringify(v)+').');
+  const req=['last-updated-ms','last-column-id'];
+  if(v!==4)req.push('location');
+  if(v>=2)req.push('table-uuid','last-sequence-number','schemas','current-schema-id','partition-specs','default-spec-id','last-partition-id','sort-orders','default-sort-order-id');
+  if(v>=3)req.push('next-row-id');
+  if(v===1&&!m['table-uuid'])problems.push('Note: no table-uuid (optional in v1, but recommended).');
+  if(v===1&&!m.schema&&!m.schemas)problems.push('v1 needs "schema" or "schemas".');
+  if(v===1&&!m['partition-spec']&&!m['partition-specs'])problems.push('v1 needs "partition-spec" or "partition-specs".');
+  for(const k of req)if(!(k in m))problems.push('Missing required field "'+k+'" for format v'+v+'.');
+  const schemas=m.schemas||(m.schema?[m.schema]:[]);const cur=schemas.find(s=>s['schema-id']===m['current-schema-id'])||schemas[schemas.length-1];
+  if(m.schemas&&'current-schema-id' in m&&!schemas.some(s=>s['schema-id']===m['current-schema-id']))problems.push('current-schema-id '+m['current-schema-id']+' matches no schema.');
+  const specs=m['partition-specs']||(m['partition-spec']?[{'spec-id':0,fields:m['partition-spec']}]:[]);
+  const spec=specs.find(s=>s['spec-id']===m['default-spec-id'])||specs[0];
+  const snaps=m.snapshots||[];const curSnap=snaps.find(s=>String(s['snapshot-id'])===String(m['current-snapshot-id']));
+  if(m['current-snapshot-id']!=null&&m['current-snapshot-id']!==-1&&!curSnap)problems.push('current-snapshot-id matches no snapshot.');
+  let maxId=0;const walk=t=>{if(t&&typeof t==='object'){if(Array.isArray(t.fields))t.fields.forEach(f=>{maxId=Math.max(maxId,f.id||0);walk(f.type);});if(t.type==='list'){maxId=Math.max(maxId,t['element-id']||0);walk(t.element);}if(t.type==='map'){maxId=Math.max(maxId,t['key-id']||0,t['value-id']||0);walk(t.key);walk(t.value);}}};
+  schemas.forEach(walk);if(typeof m['last-column-id']==='number'&&maxId>m['last-column-id'])problems.push('A field id ('+maxId+') is above last-column-id ('+m['last-column-id']+').');
+  const fieldName=id=>{let n=null;const f=(t,p)=>{if(t&&t.fields)t.fields.forEach(x=>{const nm=p?p+'.'+x.name:x.name;if(x.id===id)n=nm;f(x.type,nm);});};f(cur,'');return n||('#'+id);};
+  const typeStr=t=>typeof t==='string'?t:t.type==='list'?'list<'+typeStr(t.element)+'>':t.type==='map'?'map<'+typeStr(t.key)+', '+typeStr(t.value)+'>':t.type==='struct'?'struct<'+t.fields.map(f=>f.name+': '+typeStr(f.type)).join(', ')+'>':JSON.stringify(t);
+  return{version:v,uuid:m['table-uuid'],location:m.location,lastUpdated:m['last-updated-ms']?new Date(m['last-updated-ms']).toISOString():null,
+    columns:cur?(cur.fields||[]).map(f=>({id:f.id,name:f.name,type:typeStr(f.type),required:!!f.required})):[],
+    partition:spec?(spec.fields||[]).map(f=>({name:f.name,transform:f.transform,source:fieldName(f['source-id']!=null?f['source-id']:(f['source-ids']||[])[0])})):[],
+    snapshots:snaps.length,current:curSnap?{id:String(curSnap['snapshot-id']),when:new Date(curSnap['timestamp-ms']).toISOString(),op:(curSnap.summary||{}).operation||'',summary:curSnap.summary||{}}:null,
+    refs:Object.keys(m.refs||{}),properties:m.properties||{},problems};
+}
+
+/* ===== 5. Web App Manifest + apple-app-site-association ===== */
+const DISPLAY=['fullscreen','standalone','minimal-ui','browser'];
+const PURPOSES=['any','maskable','monochrome'];
+const ORIENT=['any','natural','landscape','portrait','portrait-primary','portrait-secondary','landscape-primary','landscape-secondary'];
+function sameOrigin(a,b){return a.origin===b.origin;}
+function withinScope(url,scope){if(!sameOrigin(url,scope))return false;return url.pathname.startsWith(scope.pathname);}
+function processManifest(text,manifestUrl,documentUrl){
+  let m;try{m=JSON.parse(text);}catch(e){throw new Error('Not valid JSON: '+e.message);}
+  if(!m||typeof m!=='object'||Array.isArray(m))throw new Error('A manifest must be a JSON object.');
+  const errs=[],warns=[],info=[];let mu;try{mu=new URL(manifestUrl);}catch(e){throw new Error('Manifest URL must be an absolute URL.');}
+  const du=new URL(documentUrl||manifestUrl);
+  // start_url
+  let start=du;if(typeof m.start_url==='string'&&m.start_url!==''){try{const s=new URL(m.start_url,mu);if(!sameOrigin(s,du))warns.push('start_url is not same-origin as the document; it is ignored and the document URL is used.');else start=s;}catch(e){warns.push('start_url does not parse; the document URL is used.');}}else if('start_url' in m&&typeof m.start_url!=='string')warns.push('start_url must be a string.');
+  // id
+  let id=new URL(start.href);id.hash='';
+  if(typeof m.id==='string'&&m.id!==''){try{const x=new URL(m.id,start.origin);if(x.origin!==start.origin)warns.push('id has a different origin than start_url; start_url is used as id.');else{id=x;id.hash='';}}catch(e){warns.push('id does not parse; start_url is used.');}}
+  else if(!('id' in m))info.push('No id: the app identity falls back to start_url, so changing start_url later would create a different app.');
+  // scope
+  let scope=new URL('.',start);scope.search='';scope.hash='';
+  if(typeof m.scope==='string'&&m.scope!==''){try{const s=new URL(m.scope,mu);s.search='';s.hash='';if(!sameOrigin(s,du))warns.push('scope is not same-origin as the document; default scope used.');else if(!withinScope(start,s))warns.push('start_url is outside scope; default scope used.');else scope=s;}catch(e){warns.push('scope does not parse; default scope used.');}}
+  // members
+  if(!m.name&&!m.short_name)errs.push('Neither name nor short_name is set; installers need at least one.');
+  if(m.short_name&&m.short_name.length>12)info.push('short_name is '+m.short_name.length+' characters; home screens often clip near 12.');
+  let display='browser';if('display' in m){if(DISPLAY.includes(m.display))display=m.display;else warns.push('display "'+m.display+'" is not one of '+DISPLAY.join(', ')+'; browser is used.');}
+  if(display==='browser')info.push('display is browser, so most browsers will not offer an app-like install.');
+  if(Array.isArray(m.display_override))m.display_override.forEach(d=>{if(!DISPLAY.concat(['window-controls-overlay','tabbed','borderless']).includes(d))warns.push('display_override value "'+d+'" is unknown and skipped.');});
+  if('orientation' in m&&!ORIENT.includes(m.orientation))warns.push('orientation "'+m.orientation+'" is not valid.');
+  const colRe=/^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\(.*\)|[a-z]+)$/i;
+  ['theme_color','background_color'].forEach(k=>{if(k in m&&!(typeof m[k]==='string'&&colRe.test(m[k].trim())))warns.push(k+' "'+m[k]+'" is not a CSS color.');});
+  const icons=[];let has192=false,has512=false,hasMask=false;
+  if('icons' in m&&!Array.isArray(m.icons))warns.push('icons must be an array.');
+  (Array.isArray(m.icons)?m.icons:[]).forEach((ic,i)=>{
+    if(!ic||typeof ic.src!=='string'||!ic.src){warns.push('icons['+i+'] has no src and is skipped.');return;}
+    let src;try{src=new URL(ic.src,mu).href;}catch(e){warns.push('icons['+i+'] src does not parse.');return;}
+    const sizes=typeof ic.sizes==='string'?ic.sizes.trim().split(/\s+/).filter(Boolean):[];
+    sizes.forEach(s=>{if(!/^(any|[1-9]\d*[xX][1-9]\d*)$/.test(s))warns.push('icons['+i+'] size "'+s+'" is not "any" or WxH.');const mm=/^(\d+)[xX](\d+)$/.exec(s);if(mm){if(+mm[1]>=192)has192=true;if(+mm[1]>=512)has512=true;}if(s==='any'){has192=has512=true;}});
+    let purpose=['any'];if(typeof ic.purpose==='string'){const ps=ic.purpose.toLowerCase().trim().split(/\s+/);const ok=ps.filter(p=>PURPOSES.includes(p));ps.filter(p=>!PURPOSES.includes(p)).forEach(p=>warns.push('icons['+i+'] purpose "'+p+'" is unknown.'));if(!ok.length){warns.push('icons['+i+'] has no valid purpose and is ignored.');return;}purpose=ok;}
+    if(purpose.includes('maskable'))hasMask=true;
+    icons.push({src,sizes:sizes.join(' ')||'(none)',type:ic.type||'',purpose:purpose.join(' ')});
+  });
+  if(!has192)warns.push('No icon of 192 px or larger; Chromium install needs one.');
+  if(!has512)info.push('No 512 px icon; splash screens look best with one.');
+  if(!hasMask)info.push('No maskable icon; Android may shrink your icon inside a white circle.');
+  return{id:id.href,start_url:start.href,scope:scope.href,display,name:m.name||'',short_name:m.short_name||'',icons,errors:errs,warnings:warns,notes:info,startInScope:withinScope(start,scope)};
+}
+const APPID_RE=/^[A-Z0-9]{10}\.[A-Za-z0-9.\-]+$/;
+function aasaGlob(pattern,str){ // * any run, ? one char
+  let re='^';for(const ch of pattern){if(ch==='*')re+='.*';else if(ch==='?')re+='.';else re+=ch.replace(/[.+^${}()|[\]\\]/g,'\\$&');}return new RegExp(re+'$').test(str);}
+function validateAasa(text){
+  let a;try{a=JSON.parse(text);}catch(e){throw new Error('Not valid JSON: '+e.message);}
+  const errs=[],warns=[];const apps=[];
+  if(!a||typeof a!=='object')throw new Error('The file must be a JSON object.');
+  const chkId=(id,where)=>{if(typeof id!=='string'||!APPID_RE.test(id))errs.push(where+': "'+id+'" is not TEAMID.bundle.id (10 upper-case letters or digits, a dot, then the bundle ID).');};
+  if(a.applinks){const al=a.applinks;
+    if(Array.isArray(al.apps)&&al.apps.length)warns.push('applinks.apps should be an empty array (legacy key); leave it out or keep it [].');
+    if(!Array.isArray(al.details))errs.push('applinks.details must be an array.');
+    (al.details||[]).forEach((d,i)=>{const ids=Array.isArray(d.appIDs)?d.appIDs:(d.appID?[d.appID]:[]);if(!ids.length)errs.push('applinks.details['+i+'] has no appIDs.');
+      if(d.appID&&!d.appIDs)warns.push('applinks.details['+i+'] uses legacy "appID"; iOS 13+ prefers "appIDs".');ids.forEach(x=>chkId(x,'applinks.details['+i+']'));
+      let comps=[];if(Array.isArray(d.components))comps=d.components.map((c,j)=>{['/','#'].forEach(k=>{if(k in c&&typeof c[k]!=='string')errs.push('details['+i+'].components['+j+'] "'+k+'" must be a string.');});if('?' in c&&typeof c['?']!=='string'&&(typeof c['?']!=='object'||Array.isArray(c['?'])))errs.push('details['+i+'].components['+j+'] "?" must be a string or an object.');return c;});
+      else if(Array.isArray(d.paths)){warns.push('applinks.details['+i+'] uses legacy "paths"; iOS 13+ reads "components".');comps=d.paths.map(p=>p.startsWith('NOT ')?{'/':p.slice(4),exclude:true}:{'/':p});}
+      else errs.push('applinks.details['+i+'] needs "components" (or legacy "paths").');
+      apps.push({ids,components:comps});});
+  }
+  ['webcredentials','appclips'].forEach(k=>{if(a[k]){if(!Array.isArray(a[k].apps))errs.push(k+'.apps must be an array.');else a[k].apps.forEach(x=>chkId(x,k));}});
+  if(!a.applinks&&!a.webcredentials&&!a.appclips)errs.push('No applinks, webcredentials or appclips section.');
+  return{errors:errs,warnings:warns,apps,sections:Object.keys(a)};
+}
+function aasaMatch(result,urlStr){
+  let u;try{u=new URL(urlStr,'https://example.com');}catch(e){throw new Error('URL does not parse.');}
+  const path=decodeURIComponent(u.pathname),frag=decodeURIComponent(u.hash.replace(/^#/,''));
+  const q=u.searchParams;
+  for(const d of result.apps){for(const c of d.components){
+    if('/' in c&&!aasaGlob(c['/'],path))continue;
+    if('#' in c&&!aasaGlob(c['#'],frag))continue;
+    if('?' in c){if(typeof c['?']==='string'){if(!aasaGlob(c['?'],u.search.replace(/^\?/,'')))continue;}else{let ok=true;for(const[k,v]of Object.entries(c['?'])){const got=q.get(k);if(got===null&&v!=='*'&&v!=='?*'){if(!aasaGlob(v,'')){ok=false;break;}}else if(got!==null&&!aasaGlob(v,got)){ok=false;break;}if(got===null&&(v==='?*'||v==='?')){ok=false;break;}}if(!ok)continue;}}
+    return{matched:!c.exclude,app:d.ids.join(', '),component:c};
+  }}
+  return{matched:false,app:null,component:null};
+}
+if(typeof module!=='undefined')module.exports={hexToBytes,bytesToHex,b64ToBytes,looseBytes,j1939Decode,j1939Encode,j1939Name,j1939Signals,parseCanLine,parseKeytab,buildKeytab,mlsVarint,mlsEncVarint,mlsParse,MLS_SUITES,murmur3_32,icebergHash,icebergBucket,icebergTruncate,icebergTemporal,icebergMetadata,decimalBytes,processManifest,validateAasa,aasaMatch,aasaGlob};
+</script>
+<script>
+(function(){
+const $=s=>document.querySelector(s);const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const kv=rows=>'<dl class="kv">'+rows.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+v+'</dd>').join('')+'</dl>';
+const err=(el,e)=>{el.innerHTML='<p class="msg bad" role="alert">'+esc(e.message||e)+'</p>';};
+const mono=s=>'<code>'+esc(s)+'</code>';
+const list=(cls,arr)=>arr.length?'<ul class="msgs">'+arr.map(x=>'<li class="msg '+cls+'">'+esc(x)+'</li>').join('')+'</ul>':'';
+/* tabs */
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function show(id){tabs.forEach(t=>{const on=t.dataset.t===id;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;document.getElementById(t.dataset.t).hidden=!on;});try{localStorage.setItem('s45tab',id);}catch(e){}}
+tabs.forEach((t,i)=>{t.addEventListener('click',()=>show(t.dataset.t));t.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();show(n.dataset.t);}});});
+let start='t-j1939';try{const s=localStorage.getItem('s45tab');if(s&&document.getElementById(s))start=s;}catch(e){}show(start);
+/* copy */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(!b)return;const t=document.getElementById(b.dataset.copy).innerText;const done=()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1400);};
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,()=>{const r=document.createRange();r.selectNodeContents(document.getElementById(b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected';});});
+const readFile=(input,cb)=>input.addEventListener('change',()=>{const f=input.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>cb(new Uint8Array(fr.result),f.name);fr.readAsArrayBuffer(f);});
+
+/* 1 J1939 */
+const jIn=$('#j-in'),jOut=$('#j-out');
+function runJ(){try{const lines=jIn.value.split(/\n/).filter(l=>l.trim());if(!lines.length)throw new Error('Paste a 29-bit ID or a candump line.');
+ jOut.innerHTML='<div class="tblwrap"><table><thead><tr><th>ID</th><th>Pri</th><th>PGN</th><th>Name</th><th>SA</th><th>DA</th><th>Decoded data</th></tr></thead><tbody>'+lines.map(l=>{try{const f=parseCanLine(l);const r=j1939Decode(f.id.padStart(8,'0'));let sig=j1939Signals(r.pgn,f.data).map(s=>esc(s[0])+': <b>'+esc(s[1])+'</b>').join('<br>');
+  if(r.pgn===60928&&f.data.length===8){const n=j1939Name(f.data);sig='NAME '+mono(n.hex)+'<br>Industry '+n.industryGroup+' ('+esc(n.industryName)+'), function '+n.function+', mfr '+n.manufacturerCode+', identity '+n.identityNumber+', arbitrary address '+(n.arbitraryAddressCapable?'yes':'no');}
+  if(!sig&&f.data.length)sig='<span class="dim">'+esc(bytesToHex(f.data,' ').toUpperCase())+'</span>';
+  return'<tr><td>'+mono(r.idHex)+'</td><td>'+r.priority+'</td><td class="num">'+r.pgn+' <span class="dim">0x'+r.pgnHex+'</span></td><td>'+(r.name?esc(r.name):'<span class="dim">'+(r.pgn>=65280?'Proprietary B':r.pgn===61184?'Proprietary A':'not in table')+'</span>')+(r.note?'<br><span class="warn-t">'+esc(r.note)+'</span>':'')+'</td><td class="num">'+r.sa+'</td><td class="num">'+(r.pdu===1?(r.da===255?'255 (global)':r.da):'<span class="dim">PDU2</span>')+'</td><td>'+(sig||'')+'</td></tr>';}catch(e){return'<tr><td colspan="7" class="bad-t">'+esc(e.message)+'</td></tr>';}}).join('')+'</tbody></table></div>';}catch(e){err(jOut,e);}}
+$('#j-run').onclick=runJ;
+$('#j-enc').onclick=()=>{const o=$('#j-encout');try{const id=j1939Encode(+$('#j-p').value,+$('#j-pgn').value,+$('#j-sa').value,$('#j-da').value===''?null:+$('#j-da').value);o.innerHTML='29-bit ID '+mono(id.toString(16).toUpperCase().padStart(8,'0'));}catch(e){err(o,e);}};
+/* 2 Keytab */
+const kOut=$('#k-out');let reveal=false,lastK=null;
+function renderK(k,name){lastK=[k,name];const weak=k.entries.filter(e=>e.strength!=='ok').length;
+ kOut.innerHTML=kv([['Source',esc(name)],['Format',k.version],['Entries',k.entries.length+(k.holes?' ('+k.holes+' deleted slots)':'')],['Weak or deprecated keys',weak?'<span class="pill warn">'+weak+'</span>':'<span class="pill ok">none</span>']])+list('warn',k.warnings)+
+ '<div class="tblwrap"><table><thead><tr><th>Principal</th><th>Name type</th><th>KVNO</th><th>Encryption type</th><th>Written</th><th>Key</th></tr></thead><tbody>'+k.entries.map(e=>'<tr><td>'+mono(e.principal)+'</td><td>'+esc(e.nameTypeName)+'</td><td class="num">'+e.kvno+'</td><td>'+e.enctype+' '+esc(e.enctypeName)+' <span class="pill '+(e.strength==='ok'?'ok':'warn')+'">'+esc(e.strength)+'</span></td><td class="num">'+esc(e.date)+'</td><td>'+(reveal?mono(bytesToHex(e.key)):e.keyLength+' bytes, hidden')+'</td></tr>').join('')+'</tbody></table></div>';}
+function runK(bytes,name){try{renderK(parseKeytab(bytes),name);}catch(e){err(kOut,e);}}
+readFile($('#k-file'),runK);
+$('#k-run').onclick=()=>{try{runK(looseBytes($('#k-in').value),'pasted text');}catch(e){err(kOut,e);}};
+$('#k-rev').onchange=e=>{reveal=e.target.checked;if(lastK)renderK(...lastK);};
+const sampleKt=buildKeytab([{components:['HTTP','intranet.example.com'],realm:'EXAMPLE.COM',nameType:3,timestamp:1795996800,kvno:4,enctype:18,key:new Uint8Array(32).map((_,i)=>i*7&255)},{components:['HTTP','intranet.example.com'],realm:'EXAMPLE.COM',nameType:3,timestamp:1795996800,kvno:4,enctype:17,key:new Uint8Array(16).map((_,i)=>i*11&255)},{components:['svc-backup'],realm:'EXAMPLE.COM',nameType:1,timestamp:1700000000,kvno:2,enctype:23,key:new Uint8Array(16).fill(0x5a)}]);
+$('#k-in').value=btoa(String.fromCharCode(...sampleKt));
+/* 3 MLS */
+const mOut=$('#m-out');const hexs=b=>b.length?(b.length>24?bytesToHex(b.subarray(0,24))+'… ('+b.length+' bytes)':bytesToHex(b)):'(empty)';
+const txt=b=>{try{const s=new TextDecoder('utf-8',{fatal:true}).decode(b);return/^[\x20-\x7e -￿]*$/.test(s)?s:null;}catch(e){return null;}};
+const suite=n=>n+' '+(MLS_SUITES[n]||(n>=0xF000?'private use':'unassigned'));
+const extName=n=>({1:'application_id',2:'ratchet_tree',3:'required_capabilities',4:'external_pub',5:'external_senders'})[n]||(n>=0xF000?'private use':'unassigned');
+const ts=v=>{const n=Number(v);return v>=18446744073709551615n?'max':new Date(n*1000).toISOString().replace('.000Z','Z');};
+$('#m-run').onclick=()=>{try{const m=mlsParse(looseBytes($('#m-in').value));const rows=[['Version',m.version+' ('+m.versionName+')'],['Wire format',m.wire_format+' '+m.wireName]];
+ if(m.key_package){const k=m.key_package,l=k.leaf_node,cr=l.credential,c=l.capabilities;const now=Date.now()/1000;
+  rows.push(['Cipher suite',esc(suite(k.cipher_suite))],['Init key (HPKE)',mono(hexs(k.init_key))],['Encryption key',mono(hexs(l.encryption_key))],['Signature key',mono(hexs(l.signature_key))],
+  ['Credential',cr.type==='basic'?'basic, identity '+mono(txt(cr.identity)??hexs(cr.identity)):'x509, '+cr.certificates.length+' certificate(s)'],
+  ['Capabilities','versions ['+c.versions.join(', ')+'], suites ['+c.cipher_suites.join(', ')+'], extensions ['+c.extensions.join(', ')+'], proposals ['+c.proposals.join(', ')+'], credentials ['+c.credentials.join(', ')+']'],
+  ['Leaf source',l.leaf_node_source+(l.leaf_node_source===1?' key_package':'')],
+  ['Lifetime',l.lifetime?esc(ts(l.lifetime.not_before)+' to '+ts(l.lifetime.not_after))+' '+(Number(l.lifetime.not_after)<now?'<span class="pill warn">expired</span>':Number(l.lifetime.not_before)>now?'<span class="pill warn">not yet valid</span>':'<span class="pill ok">valid now</span>'):'n/a'],
+  ['Extensions',k.extensions.concat(l.extensions).map(e=>e.extension_type+' '+extName(e.extension_type)).join(', ')||'none'],['Signatures',l.signature.length+' + '+k.signature.length+' bytes (not verified)']);
+  if(!c.cipher_suites.includes(k.cipher_suite))rows.push(['Problem','<span class="bad-t">Capabilities omit the KeyPackage\'s own cipher suite (RFC 9420 §10.1).</span>']);
+  if(!c.versions.includes(1))rows.push(['Problem','<span class="bad-t">Capabilities do not list mls10.</span>']);}
+ if(m.private_message){const p=m.private_message;rows.push(['Group ID',mono(txt(p.group_id)??hexs(p.group_id))],['Epoch',String(p.epoch)],['Content type',p.content_type+' '+(MLS_CONTENT_N[p.content_type]||'')],['Authenticated data',p.authenticated_data.length+' bytes'],['Encrypted sender data',p.encrypted_sender_data.length+' bytes'],['Ciphertext',p.ciphertext.length+' bytes']);}
+ if(m.public_message){const p=m.public_message;rows.push(['Group ID',mono(txt(p.group_id)??hexs(p.group_id))],['Epoch',String(p.epoch)],['Sender',p.sender_type+' '+(MLS_SENDER_N[p.sender_type]||'')+(p.sender_index!=null?', index '+p.sender_index:'')],['Content type',p.content_type+' '+(MLS_CONTENT_N[p.content_type]||'')],['Note','Header only; the body that follows depends on the content type.']);}
+ if(m.welcome){rows.push(['Cipher suite',esc(suite(m.welcome.cipher_suite))],['New members',m.welcome.secrets.length],['Encrypted GroupInfo',m.welcome.encrypted_group_info.length+' bytes']);}
+ if(m.group_info){const g=m.group_info.group_context;rows.push(['Cipher suite',esc(suite(g.cipher_suite))],['Group ID',mono(txt(g.group_id)??hexs(g.group_id))],['Epoch',String(g.epoch)],['Tree hash',mono(hexs(g.tree_hash))],['Signer leaf',m.group_info.signer],['Extensions',m.group_info.extensions.map(e=>e.extension_type+' '+extName(e.extension_type)).join(', ')||'none']);}
+ if(m.trailing)rows.push(['Trailing bytes','<span class="warn-t">'+m.trailing+' bytes after the message</span>']);
+ mOut.innerHTML=kv(rows);}catch(e){err(mOut,e);}};
+window.MLS_CONTENT_N={1:'application',2:'proposal',3:'commit'};window.MLS_SENDER_N={1:'member',2:'external',3:'new_member_proposal',4:'new_member_commit'};
+/* 4 Iceberg */
+const iOut=$('#i-out');
+$('#i-run').onclick=()=>{try{const t=$('#i-type').value,v=$('#i-val').value,n=$('#i-n').value,w=$('#i-w').value;const rows=[];
+ const h=icebergHash(t,v);rows.push(['Murmur3 x86 32 hash',mono(String(h))],['Bytes hashed',mono(bytesToHex(icebergHashBytes(t,v)))],['bucket['+n+']','<b class="big">'+icebergBucket(t,v,n)+'</b>']);
+ if(['int','long','decimal','string','binary'].includes(t))rows.push(['truncate['+w+']',mono(icebergTruncate(t,v,w))]);
+ if(t==='date'||t.startsWith('timestamp'))['year','month','day','hour'].forEach(u=>{if(u==='hour'&&t==='date')return;const r=icebergTemporal(t,v,u);rows.push([u,r.value+' <span class="dim">('+esc(r.label)+')</span>']);});
+ iOut.innerHTML=kv(rows);}catch(e){err(iOut,e);}};
+$('#i-type').onchange=()=>{const ex={int:'34',long:'34',decimal:'14.20',date:'2017-11-16',time:'22:31:08',timestamp:'2017-11-16T22:31:08',timestamptz:'2017-11-16T14:31:08-08:00',timestamp_ns:'2017-11-16T22:31:08.000001001',timestamptz_ns:'2017-11-16T14:31:08.000001001-08:00',string:'iceberg',uuid:'f79c3e09-677c-4bbd-a479-3f349cb785e7',binary:'00 01 02 03',fixed:'00 01 02 03'};$('#i-val').value=ex[$('#i-type').value];$('#i-run').click();};
+const mdOut=$('#md-out');
+$('#md-run').onclick=()=>{try{const m=icebergMetadata($('#md-in').value);
+ mdOut.innerHTML=kv([['Format version',m.version],['Table UUID',mono(m.uuid||'(none)')],['Location',mono(m.location||'(none)')],['Last updated',esc(m.lastUpdated||'')],['Snapshots',m.snapshots+(m.current?', current '+mono(m.current.id)+' '+esc(m.current.op)+' at '+esc(m.current.when):'')],['Refs',esc(m.refs.join(', ')||'none')],
+  ['Partitioning',m.partition.length?m.partition.map(p=>mono(p.transform+'('+p.source+')')+' as '+esc(p.name)).join(', '):'unpartitioned']])+
+  '<div class="tblwrap"><table><thead><tr><th>ID</th><th>Column</th><th>Type</th><th>Required</th></tr></thead><tbody>'+m.columns.map(c=>'<tr><td class="num">'+c.id+'</td><td>'+esc(c.name)+'</td><td>'+mono(c.type)+'</td><td>'+(c.required?'yes':'no')+'</td></tr>').join('')+'</tbody></table></div>'+
+  (m.problems.length?list('bad',m.problems):'<p class="msg good">All fields required for format v'+m.version+' are present.</p>');}catch(e){err(mdOut,e);}};
+/* 5 Manifest / AASA */
+const wOut=$('#w-out');
+$('#w-run').onclick=()=>{try{const r=processManifest($('#w-in').value,$('#w-url').value.trim(),$('#w-doc').value.trim()||$('#w-url').value.trim());
+ wOut.innerHTML=kv([['App id',mono(r.id)],['start_url',mono(r.start_url)],['scope',mono(r.scope)+(r.startInScope?' <span class="pill ok">start_url in scope</span>':'')],['display',esc(r.display)],['Name',esc(r.name||'(none)')+(r.short_name?' / '+esc(r.short_name):'')],['Icons',r.icons.length?r.icons.map(i=>esc(i.sizes)+' '+esc(i.purpose)).join('; '):'none']])+list('bad',r.errors)+list('warn',r.warnings)+list('note',r.notes)+((!r.errors.length&&!r.warnings.length)?'<p class="msg good">No errors or warnings.</p>':'');}catch(e){err(wOut,e);}};
+const aOut=$('#a-out');let lastA=null;
+$('#a-run').onclick=()=>{try{const r=validateAasa($('#a-in').value);lastA=r;aOut.innerHTML=kv([['Sections',esc(r.sections.join(', '))],['App link entries',r.apps.length],['Rules',r.apps.map(a=>esc(a.ids.join(', '))+': '+a.components.length+' component(s)').join('<br>')||'none']])+list('bad',r.errors)+list('warn',r.warnings)+(!r.errors.length&&!r.warnings.length?'<p class="msg good">Structure is valid.</p>':'');testA();}catch(e){lastA=null;err(aOut,e);}};
+function testA(){const o=$('#a-test');if(!lastA){o.textContent='';return;}try{const m=aasaMatch(lastA,$('#a-url').value);o.innerHTML=m.component?(m.matched?'<span class="pill ok">Opens the app</span> ':'<span class="pill warn">Stays in browser (excluded)</span> ')+'first matching rule '+mono(JSON.stringify(m.component)):'<span class="pill warn">No rule matches; opens in the browser</span>';}catch(e){o.innerHTML='<span class="bad-t">'+esc(e.message)+'</span>';}}
+$('#a-url').addEventListener('input',testA);
+/* initial state */
+runJ();$('#j-enc').click();$('#k-run').click();$('#m-in').value=window.SAMPLE_KP;$('#m-run').click();$('#i-run').click();$('#md-run').click();$('#w-run').click();$('#a-run').click();
+})();
+</script>
+
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 45,
+ "setName": "Anchor Watch",
+ "page": "https://claude.ai/artifact/CiqZbYcSU4v3wrjJ5oP7uP",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set45.j1939-can-id",
+   "name": "J1939 CAN Identifier Decoder",
+   "version": "1.0.0",
+   "set": 45,
+   "setName": "Anchor Watch",
+   "description": "Decodes 29-bit J1939 CAN identifiers or candump lines into priority, PGN (PDU1/PDU2), source and destination address, known parameter group names and decoded signals, including Address Claimed NAME fields; or builds a 29-bit ID from priority, PGN and addresses.",
+   "specs": [
+    "SAE J1939-21",
+    "SAE J1939-71",
+    "SAE J1939-81",
+    "ISO 11898-1"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "lines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "IDs like 18FEF100, or candump lines like 18FEF100#FF0032FFFFFFFFFF."
+     },
+     "text": {
+      "type": "string",
+      "description": "Same as lines, one per line."
+     },
+     "encode": {
+      "type": "object",
+      "properties": {
+       "priority": {
+        "type": "integer"
+       },
+       "pgn": {
+        "type": "integer"
+       },
+       "sa": {
+        "type": "integer"
+       },
+       "da": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "priority",
+       "pgn",
+       "sa"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "action": {
+      "enum": [
+       "decode",
+       "encode"
+      ]
+     },
+     "frames": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "id": {
+      "type": "integer"
+     },
+     "idHex": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "action"
+    ]
+   },
+   "example": {
+    "input": {
+     "lines": [
+      "(1.0) can0 18FEF100#FF0032FFFFFFFFFF",
+      "18EAFF00#00EE00"
+     ]
+    },
+    "output": {
+     "ok": true,
+     "action": "decode",
+     "frames": [
+      {
+       "line": "(1.0) can0 18FEF100#FF0032FFFFFFFFFF",
+       "idHex": "18FEF100",
+       "priority": 6,
+       "pgn": 65265,
+       "pgnHex": "0FEF1",
+       "pdu": 2,
+       "sa": 0,
+       "da": 255,
+       "name": "Cruise Control/Vehicle Speed 1 (CCVS1)",
+       "note": null,
+       "dataHex": "ff0032ffffffffff",
+       "signals": [
+        {
+         "signal": "SPN 84 Wheel-Based Vehicle Speed",
+         "value": "50.000 km/h"
+        }
+       ]
+      },
+      {
+       "line": "18EAFF00#00EE00",
+       "idHex": "18EAFF00",
+       "priority": 6,
+       "pgn": 59904,
+       "pgnHex": "0EA00",
+       "pdu": 1,
+       "sa": 0,
+       "da": 255,
+       "name": "Request (RQST)",
+       "note": null,
+       "dataHex": "00ee00",
+       "signals": [
+        {
+         "signal": "Requested PGN",
+         "value": "60928 (0xEE00) Address Claimed (ACL)"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set45.kerberos-keytab",
+   "name": "Kerberos Keytab Inspector",
+   "version": "1.0.0",
+   "set": 45,
+   "setName": "Anchor Watch",
+   "description": "Parses an MIT 0x0502 keytab: principals, realms, name types, KVNOs, encryption types and timestamps, and flags weak or deprecated encryption types (DES, RC4) and format problems. Keys stay hidden unless asked for.",
+   "specs": [
+    "MIT krb5 keytab format 0x0502",
+    "RFC 4120",
+    "RFC 3962",
+    "RFC 8429"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "keytabBase64": {
+      "type": "string",
+      "description": "The .keytab file as base64."
+     },
+     "keytabHex": {
+      "type": "string"
+     },
+     "revealKeys": {
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "version": {
+      "type": "string"
+     },
+     "entries": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "warnings": {
+      "type": "array"
+     },
+     "weakKeys": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ok",
+     "version",
+     "entries"
+    ]
+   },
+   "example": {
+    "input": {
+     "keytabBase64": "BQIAAABXAAIAC0VYQU1QTEUuQ09NAARIVFRQAA93ZWIuZXhhbXBsZS5jb20AAAABawy8gAMAEgAgAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8AAAADAAAARwACAAtFWEFNUExFLkNPTQAEaG9zdAAPd2ViLmV4YW1wbGUuY29tAAAAAWsMvIACABcAEAAAAAAAAAAAAAAAAAAAAAAAAAAC"
+    },
+    "output": {
+     "ok": true,
+     "version": "0x0502",
+     "entries": [
+      {
+       "principal": "HTTP/web.example.com@EXAMPLE.COM",
+       "components": [
+        "HTTP",
+        "web.example.com"
+       ],
+       "realm": "EXAMPLE.COM",
+       "nameType": 1,
+       "nameTypeName": "NT-PRINCIPAL",
+       "timestamp": 1795996800,
+       "date": "2026-11-30T00:00:00Z",
+       "kvno": 3,
+       "enctype": 18,
+       "enctypeName": "aes256-cts-hmac-sha1-96",
+       "strength": "ok",
+       "keyLength": 32,
+       "key": "(hidden; pass revealKeys:true)"
+      },
+      {
+       "principal": "host/web.example.com@EXAMPLE.COM",
+       "components": [
+        "host",
+        "web.example.com"
+       ],
+       "realm": "EXAMPLE.COM",
+       "nameType": 1,
+       "nameTypeName": "NT-PRINCIPAL",
+       "timestamp": 1795996800,
+       "date": "2026-11-30T00:00:00Z",
+       "kvno": 2,
+       "enctype": 23,
+       "enctypeName": "rc4-hmac (arcfour-hmac)",
+       "strength": "deprecated",
+       "keyLength": 16,
+       "key": "(hidden; pass revealKeys:true)"
+      }
+     ],
+     "holes": 0,
+     "warnings": [],
+     "weakKeys": 1
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set45.mls-message",
+   "name": "MLS Message Inspector",
+   "version": "1.0.0",
+   "set": 45,
+   "setName": "Anchor Watch",
+   "description": "Decodes an RFC 9420 MLSMessage (KeyPackage, Welcome, GroupInfo, PublicMessage, PrivateMessage): version, wire format, cipher suite, keys, credential, capabilities, lifetime and extensions, with consistency problems. Signatures are not verified.",
+   "specs": [
+    "RFC 9420 (MLS 1.0)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "hex": {
+      "type": "string"
+     },
+     "base64": {
+      "type": "string"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "version": {
+      "type": "integer"
+     },
+     "versionName": {
+      "type": "string"
+     },
+     "wire_format": {
+      "type": "integer"
+     },
+     "wireName": {
+      "type": "string"
+     },
+     "problems": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "signaturesVerified": {
+      "const": false
+     }
+    },
+    "required": [
+     "ok",
+     "version",
+     "wire_format",
+     "problems"
+    ]
+   },
+   "example": {
+    "input": {
+     "hex": "0001000500010001200404040404040404040404040404040404040404040404040404040404040404200101010101010101010101010101010101010101010101010101010101010101200202020202020202020202020202020202020202020202020202020202020202000111616c696365406578616d706c652e636f6d0200010400010003000002000101000000006553f100000000006b49d2000040400303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030300404005050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505"
+    },
+    "output": {
+     "ok": true,
+     "version": 1,
+     "versionName": "mls10",
+     "wire_format": 5,
+     "wireName": "mls_key_package",
+     "key_package": {
+      "version": 1,
+      "cipher_suite": 1,
+      "init_key": "0404040404040404040404040404040404040404040404040404040404040404",
+      "leaf_node": {
+       "encryption_key": "0101010101010101010101010101010101010101010101010101010101010101",
+       "signature_key": "0202020202020202020202020202020202020202020202020202020202020202",
+       "credential": {
+        "credential_type": 1,
+        "type": "basic",
+        "identity": "616c696365406578616d706c652e636f6d"
+       },
+       "capabilities": {
+        "versions": [
+         1
+        ],
+        "cipher_suites": [
+         1,
+         3
+        ],
+        "extensions": [],
+        "proposals": [],
+        "credentials": [
+         1
+        ]
+       },
+       "leaf_node_source": 1,
+       "lifetime": {
+        "not_before": "1700000000",
+        "not_after": "1800000000"
+       },
+       "extensions": [],
+       "signature": "03030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303"
+      },
+      "extensions": [],
+      "signature": "05050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505"
+     },
+     "consumed": 291,
+     "trailing": 0,
+     "problems": [],
+     "signaturesVerified": false
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set45.iceberg-transforms",
+   "name": "Iceberg Partition Transforms and Metadata Check",
+   "version": "1.0.0",
+   "set": 45,
+   "setName": "Anchor Watch",
+   "description": "Computes Apache Iceberg Murmur3 x86 32 hashes, bucket[N], truncate[W] and year/month/day/hour transforms for every Iceberg type, or summarises a table metadata.json (snapshots, refs, schema, partitioning) and lists fields missing for its format version.",
+   "specs": [
+    "Apache Iceberg Table Spec v1 to v3",
+    "MurmurHash3 x86_32"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "action": {
+      "enum": [
+       "transform",
+       "metadata"
+      ],
+      "default": "transform"
+     },
+     "type": {
+      "enum": [
+       "int",
+       "long",
+       "decimal",
+       "date",
+       "time",
+       "timestamp",
+       "timestamptz",
+       "timestamp_ns",
+       "timestamptz_ns",
+       "string",
+       "uuid",
+       "fixed",
+       "binary"
+      ]
+     },
+     "value": {
+      "type": [
+       "string",
+       "number"
+      ]
+     },
+     "buckets": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 16
+     },
+     "width": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 10
+     },
+     "metadataJson": {
+      "type": "string"
+     },
+     "metadata": {
+      "type": "object"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "action": {
+      "type": "string"
+     },
+     "hash": {
+      "type": "integer"
+     },
+     "bucket": {
+      "type": "integer"
+     },
+     "truncate": {},
+     "temporal": {
+      "type": "object"
+     },
+     "version": {},
+     "problems": {
+      "type": "array"
+     },
+     "columns": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "ok",
+     "action"
+    ]
+   },
+   "example": {
+    "input": {
+     "type": "int",
+     "value": "34",
+     "buckets": 16,
+     "width": 10
+    },
+    "output": {
+     "ok": true,
+     "action": "transform",
+     "type": "int",
+     "value": "34",
+     "hash": 2017239379,
+     "bytesHashedHex": "2200000000000000",
+     "buckets": 16,
+     "bucket": 3,
+     "width": 10,
+     "truncate": "30"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set45.webapp-manifest-aasa",
+   "name": "Web App Manifest and App Site Association Validator",
+   "version": "1.0.0",
+   "set": 45,
+   "setName": "Anchor Watch",
+   "description": "Processes a Web App Manifest the way browsers do (id, start_url, scope, display, icons) and validates apple-app-site-association files, testing which URLs open the app under the ordered components rules.",
+   "specs": [
+    "W3C Web Application Manifest",
+    "Apple apple-app-site-association (applinks components)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "action": {
+      "enum": [
+       "manifest",
+       "aasa"
+      ],
+      "default": "manifest"
+     },
+     "manifest": {
+      "type": [
+       "string",
+       "object"
+      ]
+     },
+     "manifestUrl": {
+      "type": "string"
+     },
+     "documentUrl": {
+      "type": "string"
+     },
+     "aasa": {
+      "type": [
+       "string",
+       "object"
+      ]
+     },
+     "testUrls": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "action": {
+      "type": "string"
+     },
+     "id": {
+      "type": "string"
+     },
+     "start_url": {
+      "type": "string"
+     },
+     "scope": {
+      "type": "string"
+     },
+     "display": {
+      "type": "string"
+     },
+     "errors": {
+      "type": "array"
+     },
+     "warnings": {
+      "type": "array"
+     },
+     "tests": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "ok",
+     "action"
+    ]
+   },
+   "example": {
+    "input": {
+     "action": "aasa",
+     "aasa": {
+      "applinks": {
+       "details": [
+        {
+         "appIDs": [
+          "ABCDE12345.com.example.app"
+         ],
+         "components": [
+          {
+           "/": "/buy/*",
+           "exclude": true
+          },
+          {
+           "/": "/*"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     "testUrls": [
+      "https://example.com/buy/42",
+      "https://example.com/help"
+     ]
+    },
+    "output": {
+     "ok": true,
+     "action": "aasa",
+     "errors": [],
+     "warnings": [],
+     "apps": [
+      {
+       "ids": [
+        "ABCDE12345.com.example.app"
+       ],
+       "components": [
+        {
+         "/": "/buy/*",
+         "exclude": true
+        },
+        {
+         "/": "/*"
+        }
+       ]
+      }
+     ],
+     "sections": [
+      "applinks"
+     ],
+     "tests": [
+      {
+       "url": "https://example.com/buy/42",
+       "opensApp": false,
+       "rule": {
+        "/": "/buy/*",
+        "exclude": true
+       }
+      },
+      {
+       "url": "https://example.com/help",
+       "opensApp": true,
+       "rule": {
+        "/": "/*"
+       }
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  function bytesIn(i, hexKey, b64Key) {
+    if (i[b64Key] != null) return b64ToBytes(typed(i, b64Key, 'string'), b64Key);
+    if (i[hexKey] != null) { var s = typed(i, hexKey, 'string'); try { return looseBytes(s); } catch (e) { throw E('E_HEX', String(e.message)); } }
+    throw E('E_MISSING', 'Give "' + b64Key + '" (base64) or "' + hexKey + '" (hex).');
+  }
+  reg('fgt.set45.j1939-can-id', function (i) {
+    if (i.encode != null) {
+      var en = typed(i, 'encode', 'object');
+      var id = j1939Encode(req(en, 'priority', 'integer'), req(en, 'pgn', 'integer'), req(en, 'sa', 'integer'), opt(en, 'da', 'integer', null));
+      return { action: 'encode', id: id, idHex: id.toString(16).toUpperCase().padStart(8, '0') };
+    }
+    var lines = i.lines != null ? typed(i, 'lines', 'array') : String(req(i, 'text', 'string')).split(/\n/);
+    lines = lines.map(String).filter(function (l) { return l.trim(); });
+    if (!lines.length) throw E('E_MISSING', 'Give a 29-bit ID or candump line in "lines" or "text".');
+    return { action: 'decode', frames: lines.map(function (l) {
+      try { var f = parseCanLine(l), r = j1939Decode(f.id.padStart(8, '0'));
+        var o = { line: l, idHex: r.idHex, priority: r.priority, pgn: r.pgn, pgnHex: r.pgnHex, pdu: r.pdu, sa: r.sa, da: r.da, name: r.name || null, note: r.note || null, dataHex: bytesToHex(f.data, ''),
+          signals: j1939Signals(r.pgn, f.data).map(function (s) { return { signal: s[0], value: s[1] }; }) };
+        if (r.pgn === 60928 && f.data.length === 8) o.addressClaimName = j1939Name(f.data);
+        return o; } catch (e) { return { line: l, error: String(e.message || e) }; } }) };
+  });
+  reg('fgt.set45.kerberos-keytab', function (i) {
+    var k = parseKeytab(bytesIn(i, 'keytabHex', 'keytabBase64')), reveal = opt(i, 'revealKeys', 'boolean', false);
+    var out = plain(k);
+    out.entries.forEach(function (e) { if (!reveal) e.key = '(hidden; pass revealKeys:true)'; });
+    out.weakKeys = k.entries.filter(function (e) { return e.strength !== 'ok'; }).length;
+    return out;
+  });
+  reg('fgt.set45.mls-message', function (i) {
+    var m = mlsParse(bytesIn(i, 'hex', 'base64'));
+    var out = plain(m), problems = [];
+    if (m.key_package) { var c = m.key_package.leaf_node.capabilities;
+      if (c.cipher_suites.indexOf(m.key_package.cipher_suite) < 0) problems.push('Capabilities omit the KeyPackage’s own cipher suite (RFC 9420 §10.1).');
+      if (c.versions.indexOf(1) < 0) problems.push('Capabilities do not list mls10.'); }
+    if (m.trailing) problems.push(m.trailing + ' trailing bytes after the message.');
+    out.problems = problems; out.signaturesVerified = false;
+    return out;
+  });
+  var ICE_TYPES = ['int', 'long', 'decimal', 'date', 'time', 'timestamp', 'timestamptz', 'timestamp_ns', 'timestamptz_ns', 'string', 'uuid', 'fixed', 'binary'];
+  reg('fgt.set45.iceberg-transforms', function (i) {
+    var a = oneOf(i, 'action', ['transform', 'metadata'], 'transform');
+    if (a === 'metadata') { var mj = i.metadata != null && typeof i.metadata === 'object' ? JSON.stringify(i.metadata) : req(i, 'metadataJson', 'string'); return Object.assign({ action: a }, icebergMetadata(mj)); }
+    var t = oneOf(i, 'type', ICE_TYPES), v = String(req(i, 'value', i.value != null && typeof i.value === 'number' ? 'number' : 'string')), n = opt(i, 'buckets', 'integer', 16), w = opt(i, 'width', 'integer', 10);
+    var out = { action: a, type: t, value: v, hash: icebergHash(t, v), bytesHashedHex: bytesToHex(icebergHashBytes(t, v), ''), buckets: n, bucket: icebergBucket(t, v, n) };
+    if (['int', 'long', 'decimal', 'string', 'binary'].indexOf(t) >= 0) { out.width = w; out.truncate = icebergTruncate(t, v, w); }
+    if (t === 'date' || t.indexOf('timestamp') === 0) { out.temporal = {}; ['year', 'month', 'day', 'hour'].forEach(function (u) { if (u === 'hour' && t === 'date') return; out.temporal[u] = icebergTemporal(t, v, u); }); }
+    return out;
+  });
+  reg('fgt.set45.webapp-manifest-aasa', function (i) {
+    var a = oneOf(i, 'action', ['manifest', 'aasa'], 'manifest');
+    function txt(k) { var v = i[k]; if (v != null && typeof v === 'object') return JSON.stringify(v); return req(i, k, 'string'); }
+    if (a === 'manifest') { var mu = req(i, 'manifestUrl', 'string'); return Object.assign({ action: a }, processManifest(txt('manifest'), mu, opt(i, 'documentUrl', 'string', '') || mu)); }
+    var r = validateAasa(txt('aasa')), urls = opt(i, 'testUrls', 'array', []);
+    var out = Object.assign({ action: a }, plain(r));
+    out.tests = urls.map(function (u) { try { var m = aasaMatch(r, String(u)); return { url: String(u), opensApp: !!(m.component && m.matched), rule: m.component || null }; } catch (e) { return { url: String(u), error: String(e.message || e) }; } });
+    return out;
+  });
+
+})();
+</script>
+</body></html>

@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Man the Rails: Set 44</title>
+<meta name="description" content="Five offline developer tools on open specifications: check digits (ISO 13616, GS1, ISBN, ISSN, Luhn), RFC 4648 base encodings, WHATWG URL inspector, POSIX chmod calculator, Unicode inspector. Finister Global Trust.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+/* VOICE: a precise inspection desk; plain, confident, no ornament.
+   IDEA: an audit report: each engine prints its verdict like a stamped finding.
+   PICTURE: the live verdict, large, on one yellow slab beside the inputs.
+   COLOUR and TYPE: white ground, ink #101418, slate support, warm yellow #ffd84a behind the key figure only; Manrope.
+   LAYOUT: title band, tab row of five engines, two-column workbench (inputs | verdict), details below, credits band. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--slate:light-dark(#4a5563,#a3adba);--line:light-dark(#dde2e8,#2a323b);--panel:light-dark(#f4f6f8,#171d23);--slab:#ffd84a;--slabink:#101418;--bad:light-dark(#b42318,#ff8a7a);--warn:light-dark(#8a5a00,#f5c451);--ok:light-dark(#1d6b3a,#7bd89b);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance;letter-spacing:-.02em}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px;font-weight:800}
+h3{font-size:16px;margin:22px 0 8px;font-weight:700}
+.lede{color:var(--slate);max-width:68ch;margin:0}
+.top{border-bottom:1px solid var(--line);padding-bottom:20px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0}
+.tabs button{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+.tool{display:none}.tool.on{display:block}
+.spec{color:var(--slate);font-size:14px;margin:0 0 18px}
+.bench{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+@media(max-width:760px){.bench{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+textarea,input[type=text],select{width:100%;font:16px/1.45 var(--mono);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+textarea{min-height:150px;resize:vertical}
+select{font-family:inherit;min-height:44px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row>*{flex:1 1 160px}
+.chk{display:flex;align-items:center;gap:8px;font-weight:500;font-size:15px;margin:10px 0;min-height:32px}
+.chk input{width:20px;height:20px}
+.btn{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.slab{background:var(--slab);color:var(--slabink);border-radius:14px;padding:clamp(18px,3vw,28px)}
+.slab .k{font-size:14px;font-weight:700;opacity:.75;margin:0}
+.slab .big{font-size:clamp(30px,5vw,46px);font-weight:800;line-height:1.08;margin:4px 0 8px;overflow-wrap:anywhere;letter-spacing:-.01em}
+.slab .big.mono{font-family:var(--mono);font-size:clamp(24px,4vw,36px);letter-spacing:0}
+.slab p{margin:4px 0}
+.out{font:14px/1.5 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.copyrow{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:14px 0 6px}
+.copyrow h3{margin:0}
+.copy{font:inherit;font-size:13px;font-weight:700;min-height:36px;padding:4px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+ul.flags{list-style:none;padding:0;margin:10px 0 0}
+ul.flags li{padding:8px 0 8px 14px;border-left:4px solid var(--line);margin:6px 0;font-size:15px}
+ul.flags li.bad{border-color:var(--bad)}ul.flags li.warn{border-color:var(--warn)}ul.flags li.ok{border-color:var(--ok)}ul.flags li.info{border-color:var(--slate)}
+.slab ul.flags li{border-color:rgba(16,20,24,.35)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;color:var(--slate);font-size:13px}
+td.m{font-family:var(--mono);overflow-wrap:anywhere}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:light-dark(#d9f2e1,#14301f);color:var(--ok)}.pill.bad{background:light-dark(#fde2df,#3a1714);color:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.tiles div{border-top:2px solid rgba(16,20,24,.3);padding-top:6px}
+.tiles b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1}
+.tiles span{font-size:13px;font-weight:700;opacity:.8}
+@media(max-width:480px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.grid3{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px 10px;align-items:center;margin-top:8px}
+.grid3 .h{font-size:13px;font-weight:700;color:var(--slate);text-align:center}
+.grid3 .w{font-weight:700;font-size:14px}
+.grid3 label.cb{margin:0;display:flex;justify-content:center;align-items:center;min-height:40px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-family:var(--mono);font-size:15px}
+.grid3 label.cb:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid3 input{position:absolute;opacity:0;width:1px;height:1px}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--slate);margin:8px 0 0}
+.credits{background:var(--ink);color:var(--bg)}
+.credits h2{font-size:clamp(24px,3vw,32px)}
+.credits .cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+@media(max-width:760px){.credits .cols{grid-template-columns:minmax(0,1fr)}}
+.credits blockquote{margin:12px 0 0;font-size:18px;line-height:1.6;border-left:4px solid var(--slab);padding-left:16px}
+.credits ul{margin:8px 0 0;padding-left:18px}
+.credits .small{opacity:.75;font-size:14px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-family:Manrope,system-ui,sans-serif;font-weight:700;color:var(--slate)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.slab{transition:background-color .25s}}
+.slab.badv{background:#ffb4a6}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>Man the Rails: five offline engines for everyday data checks</h1>
+  <p class="lede">Dev Utility Engines Set 44 from Finister Global Trust. Every engine runs in your browser on open specifications; nothing you paste leaves this page.</p>
+  <nav class="tabs" role="tablist" aria-label="Engines">
+    <button role="tab" id="t-check" aria-controls="check" aria-selected="true">Check digits</button>
+    <button role="tab" id="t-base" aria-controls="base" aria-selected="false">Base64 and Base32</button>
+    <button role="tab" id="t-url" aria-controls="url" aria-selected="false">URL inspector</button>
+    <button role="tab" id="t-chmod" aria-controls="chmod" aria-selected="false">chmod and umask</button>
+    <button role="tab" id="t-uni" aria-controls="uni" aria-selected="false">Unicode inspector</button>
+  </nav>
+</div></header>
+
+<main class="band"><div class="wrap">
+
+<section class="tool on" id="check" role="tabpanel" aria-labelledby="t-check">
+  <h2>Check digit desk</h2>
+  <p class="spec">IBAN (ISO 13616, ISO 7064 MOD 97-10) · GTIN-8/12/13/14, UPC and EAN (GS1 General Specifications) · ISBN-10 and ISBN-13 (ISO 2108) · ISSN (ISO 3297) · Luhn (ISO/IEC 7812, IMEI)</p>
+  <div class="bench">
+    <div>
+      <label for="ck-in">One number per line; the type is detected</label>
+      <textarea id="ck-in" spellcheck="false"></textarea>
+      <p class="note">Sample lines are standard published examples, not real accounts.</p>
+    </div>
+    <div class="slab" id="ck-slab" aria-live="polite"></div>
+  </div>
+  <h3>All lines</h3>
+  <div class="scroll"><table class="stack" id="ck-table"><thead><tr><th>Input</th><th>Type</th><th>Result</th><th>Check digit</th><th>Details</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="tool" id="base" role="tabpanel" aria-labelledby="t-base">
+  <h2>RFC 4648 base encodings</h2>
+  <p class="spec">Base64 (§4), base64url (§5), Base32 (§6), base32hex (§7), Base16 (§8), with strict padding and canonical-bit checks (§3.2, §3.3, §3.5)</p>
+  <div class="bench">
+    <div>
+      <div class="row">
+        <div><label for="b-mode">Direction</label><select id="b-mode"><option value="dec">Decode</option><option value="enc">Encode</option></select></div>
+        <div><label for="b-scheme">Alphabet</label><select id="b-scheme"><option value="auto">Detect</option><option value="base64">Base64</option><option value="base64url">base64url</option><option value="base32">Base32</option><option value="base32hex">base32hex</option><option value="base16">Base16 (hex)</option></select></div>
+        <div id="b-fmtwrap"><label for="b-fmt">Input is</label><select id="b-fmt"><option value="text">Text (UTF-8)</option><option value="hex">Hex bytes</option></select></div>
+      </div>
+      <label for="b-in">Input</label>
+      <textarea id="b-in" spellcheck="false"></textarea>
+      <label class="chk"><input type="checkbox" id="b-pad" checked> Add padding when encoding</label>
+    </div>
+    <div class="slab" id="b-slab" aria-live="polite"></div>
+  </div>
+  <div id="b-more"></div>
+</section>
+
+<section class="tool" id="url" role="tabpanel" aria-labelledby="t-url">
+  <h2>URL inspector</h2>
+  <p class="spec">WHATWG URL Standard parsing as browsers and Node do it, RFC 3986 comparisons, percent-encode sets, and application/x-www-form-urlencoded</p>
+  <div class="bench">
+    <div>
+      <label for="u-in">URL</label>
+      <input type="text" id="u-in" spellcheck="false" autocomplete="off">
+      <label for="u-base">Base URL for relative input (optional)</label>
+      <input type="text" id="u-base" spellcheck="false" autocomplete="off" placeholder="https://example.com/docs/">
+      <h3>Query parameters</h3>
+      <div class="scroll"><table id="u-params"><thead><tr><th>Name</th><th>Value (decoded)</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost" id="u-add" type="button">Add parameter</button></div>
+    </div>
+    <div class="slab" id="u-slab" aria-live="polite"></div>
+  </div>
+  <h3>Components</h3>
+  <div class="scroll"><table class="stack" id="u-parts"><thead><tr><th>Part</th><th>Value as parsed</th><th>Decoded</th></tr></thead><tbody></tbody></table></div>
+  <h3>Percent-encoding bench</h3>
+  <div class="bench">
+    <div>
+      <label for="p-in">Text</label>
+      <textarea id="p-in" spellcheck="false" style="min-height:90px"></textarea>
+    </div>
+    <div class="scroll"><table class="stack" id="p-table"><thead><tr><th>Encode set</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="tool" id="chmod" role="tabpanel" aria-labelledby="t-chmod">
+  <h2>chmod and umask calculator</h2>
+  <p class="spec">POSIX.1-2024 chmod and umask: octal modes, ls -l strings, symbolic clauses (who, + - =, rwxXst, ugo copy), setuid, setgid and sticky</p>
+  <div class="bench">
+    <div>
+      <label for="c-in">Mode: octal (755), ls string (-rwsr-xr-x) or a chmod clause (u+x,g-w)</label>
+      <div class="row"><input type="text" id="c-in" spellcheck="false" autocomplete="off"><button class="btn" id="c-go" type="button" style="flex:0 0 auto">Apply</button></div>
+      <p class="note" id="c-msg" aria-live="polite"></p>
+      <div class="grid3" id="c-grid"></div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="c-dir"> It is a directory</label>
+        <div><label for="c-umask">umask</label><input type="text" id="c-umask" value="022" spellcheck="false" autocomplete="off"></div>
+      </div>
+    </div>
+    <div class="slab" id="c-slab" aria-live="polite"></div>
+  </div>
+  <div id="c-more"></div>
+</section>
+
+<section class="tool" id="uni" role="tabpanel" aria-labelledby="t-uni">
+  <h2>Unicode inspector</h2>
+  <p class="spec">Unicode 16 code points and general categories, UTF-8 (RFC 3629) and UTF-16 units, UAX #15 normalization, UAX #29 graphemes, UTS #39 mixed-script and Trojan Source (CVE-2021-42574) checks</p>
+  <div class="bench">
+    <div>
+      <label for="x-in">Text</label>
+      <textarea id="x-in" spellcheck="false"></textarea>
+      <p class="note">The sample hides a right-to-left override, a zero-width space and a Cyrillic letter.</p>
+    </div>
+    <div class="slab" id="x-slab" aria-live="polite"></div>
+  </div>
+  <div id="x-more"></div>
+</section>
+
+</div></main>
+
+<footer class="band credits"><div class="wrap cols">
+  <div>
+    <h2>Credits</h2>
+    <p>Built by Finister Global Trust, founded by Marque Treyvaughn Finister.</p>
+    <blockquote>GOD has the Bible explain and Holy Spirit breathe life into in Jesus Christ the Christ name amen And GOD is able to make all grace abound toward you, that you,always having sufficiency in all things, may have abundance for every good work.</blockquote>
+    <p class="small">2 Corinthians 9:8</p>
+  </div>
+  <div>
+    <h3>Trust members</h3>
+    <ul>
+      <li>Billy Earl Bell Junior</li>
+      <li>Gretta Janeen Marshall</li>
+      <li>Vandre Lequan Pendergrass</li>
+      <li>Mar'Kayla Jataun Wheat-Finister</li>
+      <li>Alonzo James Coleman Junior</li>
+    </ul>
+    <p class="small">Dev Utility Engines Set 44, "Man the Rails". All engines run offline in the browser. The IBAN country lengths are a snapshot of the SWIFT IBAN registry; a newly added country may show as unknown.</p>
+  </div>
+</div></footer>
+<script>
+/* Finister Dev Utility Engines Set 44 "Man the Rails" — pure engine logic (runs in browser and Node) */
+var FE = (function () {
+  'use strict';
+  // ---------- shared ----------
+  function utf8(str) { return Array.from(new TextEncoder().encode(str)); }
+  function hex(bytes, sep) { return bytes.map(function (b) { return b.toString(16).toUpperCase().padStart(2, '0'); }).join(sep == null ? ' ' : sep); }
+
+  // ================= 1. CHECK DIGIT DESK =================
+  var IBAN_LEN = {AD:24,AE:23,AL:28,AT:20,AZ:28,BA:20,BE:16,BG:22,BH:22,BI:27,BR:29,BY:28,CH:21,CR:22,CY:28,CZ:24,DE:22,DJ:27,DK:18,DO:28,EE:20,EG:29,ES:24,FI:18,FK:18,FO:18,FR:27,GB:22,GE:22,GI:23,GL:18,GR:27,GT:28,HN:28,HR:21,HU:28,IE:22,IL:23,IQ:23,IS:26,IT:27,JO:30,KW:30,KZ:20,LB:28,LC:32,LI:21,LT:20,LU:20,LV:21,LY:25,MC:27,MD:24,ME:22,MK:19,MN:20,MR:27,MT:31,MU:30,NI:28,NL:18,NO:15,OM:23,PK:24,PL:28,PS:29,PT:25,QA:29,RO:24,RS:22,RU:33,SA:24,SC:31,SD:18,SE:24,SI:19,SK:24,SM:27,SO:23,ST:25,SV:28,TL:23,TN:24,TR:26,UA:29,VA:22,VG:24,XK:20,YE:30};
+  function mod97(numStr) { var r = 0; for (var i = 0; i < numStr.length; i += 7) { r = Number(String(r) + numStr.slice(i, i + 7)) % 97; } return r; }
+  function ibanDigits(s) { return s.replace(/[A-Z]/g, function (c) { return String(c.charCodeAt(0) - 55); }); }
+  function iban(input) {
+    var s = String(input).toUpperCase().replace(/^IBAN/, '').replace(/[\s-]/g, '');
+    var out = { kind: 'IBAN', normalized: s, issues: [] };
+    if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(s)) { out.issues.push('An IBAN is 2 letters, 2 check digits, then letters and digits only.'); out.valid = false; return out; }
+    var cc = s.slice(0, 2), len = IBAN_LEN[cc];
+    out.country = cc; out.expectedLength = len || null; out.length = s.length;
+    out.checkDigits = s.slice(2, 4); out.bban = s.slice(4);
+    if (!len) out.issues.push('Country ' + cc + ' is not in the IBAN registry snapshot used here.');
+    else if (s.length !== len) out.issues.push(cc + ' IBANs are ' + len + ' characters; this one has ' + s.length + '.');
+    var rem = mod97(ibanDigits(s.slice(4) + s.slice(0, 4)));
+    out.remainder = rem;
+    var expect = 98 - mod97(ibanDigits(out.bban + cc + '00'));
+    out.expectedCheck = String(expect).padStart(2, '0');
+    if (rem !== 1) out.issues.push('ISO 7064 MOD 97-10 remainder is ' + rem + ', not 1. Check digits for this BBAN should be ' + out.expectedCheck + '.');
+    if (out.checkDigits === '00' || out.checkDigits === '01' || out.checkDigits === '99') out.issues.push('Check digits 00, 01 and 99 are never issued.');
+    out.formatted = s.replace(/(.{4})/g, '$1 ').trim();
+    out.valid = rem === 1 && !!len && s.length === len && ['00','01','99'].indexOf(out.checkDigits) < 0;
+    return out;
+  }
+  function gs1Check(body) { // body = digits without check digit
+    var sum = 0; for (var i = body.length - 1, w = 3; i >= 0; i--, w = w === 3 ? 1 : 3) sum += Number(body[i]) * w;
+    return (10 - (sum % 10)) % 10;
+  }
+  function gtin(input) {
+    var d = String(input).replace(/[\s-]/g, '');
+    var names = { 8: 'GTIN-8 (EAN-8)', 12: 'GTIN-12 (UPC-A)', 13: 'GTIN-13 (EAN-13)', 14: 'GTIN-14' };
+    var out = { kind: names[d.length] || 'GTIN', normalized: d, issues: [] };
+    if (!/^\d+$/.test(d) || !names[d.length]) { out.issues.push('GTINs are 8, 12, 13 or 14 digits.'); out.valid = false; return out; }
+    var c = gs1Check(d.slice(0, -1)); out.expectedCheck = String(c); out.checkDigit = d.slice(-1);
+    out.valid = c === Number(d.slice(-1));
+    if (!out.valid) out.issues.push('GS1 mod-10 check digit should be ' + c + ', not ' + d.slice(-1) + '.');
+    out.gtin14 = d.padStart(14, '0');
+    if (d.length === 13 && /^97[89]/.test(d)) out.note = 'Bookland prefix: this is also an ISBN-13.';
+    if (d.length === 13 && /^977/.test(d)) out.note = 'Prefix 977: this is an ISSN barcode.';
+    if (d.length === 13 && /^0/.test(d)) out.note = 'Leading 0: the UPC-A form is ' + d.slice(1) + '.';
+    return out;
+  }
+  function isbn10Check(nine) { var s = 0; for (var i = 0; i < 9; i++) s += Number(nine[i]) * (10 - i); var c = (11 - (s % 11)) % 11; return c === 10 ? 'X' : String(c); }
+  function isbn(input) {
+    var d = String(input).toUpperCase().replace(/^ISBN(-1[03])?:?/, '').replace(/[\s-]/g, '');
+    var out = { normalized: d, issues: [] };
+    if (/^\d{9}[\dX]$/.test(d)) {
+      out.kind = 'ISBN-10'; out.expectedCheck = isbn10Check(d.slice(0, 9)); out.checkDigit = d[9];
+      out.valid = out.expectedCheck === d[9];
+      if (!out.valid) out.issues.push('Mod-11 check digit should be ' + out.expectedCheck + ', not ' + d[9] + '.');
+      var b = '978' + d.slice(0, 9); out.isbn13 = b + gs1Check(b);
+    } else if (/^97[89]\d{10}$/.test(d)) {
+      out.kind = 'ISBN-13'; var c = gs1Check(d.slice(0, 12)); out.expectedCheck = String(c); out.checkDigit = d[12];
+      out.valid = c === Number(d[12]);
+      if (!out.valid) out.issues.push('Mod-10 check digit should be ' + c + ', not ' + d[12] + '.');
+      if (d.slice(0, 3) === '978') out.isbn10 = d.slice(3, 12) + isbn10Check(d.slice(3, 12));
+      else out.isbn10 = null, out.note = '979 ISBNs have no ISBN-10 form.';
+    } else { out.kind = 'ISBN'; out.valid = false; out.issues.push('ISBN-10 is 9 digits plus 0-9 or X; ISBN-13 starts 978 or 979.'); }
+    return out;
+  }
+  function issn(input) {
+    var d = String(input).toUpperCase().replace(/^ISSN:?/, '').replace(/[\s-]/g, '');
+    var out = { kind: 'ISSN', normalized: d, issues: [] };
+    if (!/^\d{7}[\dX]$/.test(d)) { out.valid = false; out.issues.push('An ISSN is 7 digits plus 0-9 or X.'); return out; }
+    var s = 0; for (var i = 0; i < 7; i++) s += Number(d[i]) * (8 - i);
+    var c = (11 - (s % 11)) % 11; out.expectedCheck = c === 10 ? 'X' : String(c); out.checkDigit = d[7];
+    out.valid = out.expectedCheck === d[7];
+    if (!out.valid) out.issues.push('Mod-11 check digit should be ' + out.expectedCheck + ', not ' + d[7] + '.');
+    out.formatted = d.slice(0, 4) + '-' + d.slice(4);
+    var e = '977' + d.slice(0, 7) + '00'; out.ean13 = e + gs1Check(e);
+    return out;
+  }
+  function luhn(input) {
+    var d = String(input).replace(/[\s-]/g, '');
+    var out = { kind: d.length === 15 ? 'Luhn (IMEI length)' : 'Luhn (ISO/IEC 7812)', normalized: d, issues: [] };
+    if (!/^\d{2,}$/.test(d)) { out.valid = false; out.issues.push('Luhn works on digits only.'); return out; }
+    var sum = 0; for (var i = d.length - 2, dbl = true; i >= 0; i--, dbl = !dbl) { var n = Number(d[i]); if (dbl) { n *= 2; if (n > 9) n -= 9; } sum += n; }
+    var c = (10 - (sum % 10)) % 10; out.expectedCheck = String(c); out.checkDigit = d.slice(-1);
+    out.valid = c === Number(d.slice(-1));
+    if (!out.valid) out.issues.push('Luhn check digit should be ' + c + ', not ' + d.slice(-1) + '.');
+    return out;
+  }
+  function detectCheck(input) {
+    var raw = String(input).trim(); var u = raw.toUpperCase().replace(/[\s-]/g, '');
+    if (/^ISSN/i.test(raw) || /^\d{4}-\d{3}[\dXx]$/.test(raw)) return issn(raw);
+    if (/^ISBN/i.test(raw)) return isbn(raw);
+    if (/^(IBAN)?[A-Z]{2}\d{2}[A-Z0-9]{8,}$/.test(u)) return iban(raw);
+    if (/^\d{9}X$/.test(u)) return isbn(raw);
+    if (/^\d{7}X$/.test(u)) return issn(raw);
+    if (/^97[89]\d{10}$/.test(u)) { var r = isbn(raw); r.alsoGtin = gtin(raw); return r; }
+    if (/^\d{10}$/.test(u)) return isbn(raw);
+    if (/^\d+$/.test(u) && [8, 12, 13, 14].indexOf(u.length) >= 0) return gtin(raw);
+    if (/^\d+$/.test(u)) return luhn(raw);
+    return { kind: 'Unknown', valid: false, normalized: u, issues: ['Not recognised as an IBAN, GTIN, ISBN, ISSN or Luhn number.'] };
+  }
+
+  // ================= 2. RFC 4648 BASE ENCODINGS =================
+  var ALPH = {
+    base64: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',
+    base64url: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',
+    base32: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',
+    base32hex: '0123456789ABCDEFGHIJKLMNOPQRSTUV',
+    base16: '0123456789ABCDEF'
+  };
+  var BITS = { base64: 6, base64url: 6, base32: 5, base32hex: 5, base16: 4 };
+  var GROUP = { base64: 4, base64url: 4, base32: 8, base32hex: 8, base16: 1 };
+  function encode(bytes, scheme, pad) {
+    var a = ALPH[scheme], bits = BITS[scheme], out = '', buf = 0, n = 0;
+    for (var i = 0; i < bytes.length; i++) { buf = (buf << 8) | bytes[i]; n += 8; while (n >= bits) { n -= bits; out += a[(buf >> n) & ((1 << bits) - 1)]; } buf &= (1 << n) - 1; }
+    if (n > 0) out += a[(buf << (bits - n)) & ((1 << bits) - 1)];
+    if (pad !== false) while (out.length % GROUP[scheme]) out += '=';
+    return out;
+  }
+  function decode(str, scheme, opts) {
+    opts = opts || {};
+    var a = ALPH[scheme], bits = BITS[scheme], issues = [], s = String(str);
+    if (opts.ignoreWhitespace !== false) s = s.replace(/[\s]/g, '');
+    if (scheme === 'base16' || scheme === 'base32' || scheme === 'base32hex') { if (s !== s.toUpperCase()) { issues.push('Lowercase letters accepted; RFC 4648 alphabets for ' + scheme + ' are uppercase.'); s = s.toUpperCase(); } }
+    var padIdx = s.indexOf('='), body = padIdx < 0 ? s : s.slice(0, padIdx), padding = padIdx < 0 ? '' : s.slice(padIdx);
+    if (/[^=]/.test(padding)) { issues.push('Characters after padding at position ' + (padIdx + padding.search(/[^=]/)) + ' (RFC 4648 §3.3).'); return { ok: false, issues: issues, bytes: [] }; }
+    for (var i = 0; i < body.length; i++) if (a.indexOf(body[i]) < 0) { issues.push('Character "' + body[i] + '" at position ' + i + ' is not in the ' + scheme + ' alphabet.'); return { ok: false, issues: issues, bytes: [] }; }
+    var g = GROUP[scheme];
+    if (padding) { if (s.length % g) issues.push('Padded input should be a multiple of ' + g + ' characters; it is ' + s.length + '.'); }
+    else if (g > 1 && body.length % g) issues.push('No padding; fine for ' + (scheme === 'base64url' ? 'base64url (RFC 4648 §5 allows omitting it)' : scheme + ' only if the spec using it says padding may be omitted (§3.2)') + '.');
+    var rem = (body.length * bits) % 8, leftoverBits = rem;
+    var validRem = { 6: [0, 4, 2], 5: [0, 2, 4, 1, 3], 4: [0] }[bits];
+    if (validRem.indexOf(leftoverBits) < 0 || (bits === 6 && body.length % 4 === 1) || (bits === 5 && [1, 3, 6].indexOf(body.length % 8) >= 0)) { issues.push('Length ' + body.length + ' leaves an impossible partial group; the data is truncated.'); return { ok: false, issues: issues, bytes: [] }; }
+    var buf = 0, n = 0, out = [];
+    for (var j = 0; j < body.length; j++) { buf = (buf << bits) | a.indexOf(body[j]); n += bits; if (n >= 8) { n -= 8; out.push((buf >> n) & 255); } buf &= (1 << n) - 1; }
+    if (n > 0 && buf !== 0) issues.push('Non-canonical: the last character carries ' + n + ' nonzero pad bit(s) (RFC 4648 §3.5). Strict decoders reject this; the canonical form ends "' + encode(out, scheme, false).slice(-1) + '".');
+    return { ok: true, issues: issues, bytes: out, canonical: n === 0 || buf === 0 };
+  }
+  function detectScheme(s) {
+    var t = String(s).replace(/\s/g, '').replace(/=+$/, '');
+    if (!t) return null;
+    if (/^[0-9A-Fa-f]+$/.test(t) && t.length % 2 === 0) return 'base16';
+    if (/^[A-Z2-7]+$/.test(t)) return 'base32';
+    if (/^[0-9A-V]+$/.test(t)) return 'base32hex';
+    if (/[-_]/.test(t) && /^[A-Za-z0-9_-]+$/.test(t)) return 'base64url';
+    if (/^[A-Za-z0-9+/]+$/.test(t)) return (!/=$/.test(String(s).trim()) && !/[+/]/.test(t) && t.length % 4) ? 'base64url' : 'base64';
+    return null;
+  }
+  function bytesToText(bytes) {
+    try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes)), utf8: true }; }
+    catch (e) { return { text: new TextDecoder('utf-8').decode(new Uint8Array(bytes)), utf8: false }; }
+  }
+
+  // ================= 3. URL INSPECTOR (WHATWG URL + RFC 3986) =================
+  var C0 = function (c) { return c < 0x20 || c > 0x7E; };
+  var SETS = {};
+  SETS.query = function (c) { return C0(c) || c === 0x20 || c === 0x22 || c === 0x23 || c === 0x3C || c === 0x3E; };
+  SETS.path = function (c) { return SETS.query(c) || c === 0x3F || c === 0x60 || c === 0x7B || c === 0x7D; };
+  SETS.userinfo = function (c) { return SETS.path(c) || c === 0x2F || c === 0x3A || c === 0x3B || c === 0x3D || c === 0x40 || (c >= 0x5B && c <= 0x5E) || c === 0x7C; };
+  SETS.component = function (c) { return SETS.userinfo(c) || (c >= 0x24 && c <= 0x26) || c === 0x2B || c === 0x2C; };
+  SETS.form = function (c) { return SETS.component(c) || c === 0x21 || (c >= 0x27 && c <= 0x29) || c === 0x7E; };
+  SETS.rfc3986 = function (c) { return !((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || c === 0x2D || c === 0x2E || c === 0x5F || c === 0x7E); };
+  function percentEncode(str, set) {
+    var test = SETS[set], out = '';
+    utf8(String(str)).forEach(function (b) {
+      if (set === 'form' && b === 0x20) out += '+';
+      else if (test(b)) out += '%' + b.toString(16).toUpperCase().padStart(2, '0');
+      else out += String.fromCharCode(b);
+    });
+    return out;
+  }
+  function percentDecode(str, plusAsSpace) {
+    var s = String(str), issues = [], bytes = [];
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (ch === '%') {
+        var h = s.slice(i + 1, i + 3);
+        if (/^[0-9A-Fa-f]{2}$/.test(h)) { bytes.push(parseInt(h, 16)); i += 2; continue; }
+        issues.push('Stray "%" at position ' + i + ' is not followed by two hex digits; kept as-is.');
+        bytes.push(0x25); continue;
+      }
+      if (plusAsSpace && ch === '+') { bytes.push(0x20); continue; }
+      utf8(ch.length === 1 && /[\uD800-\uDBFF]/.test(ch) ? s.slice(i, i + 2) : ch).forEach(function (b) { bytes.push(b); });
+      if (/[\uD800-\uDBFF]/.test(ch)) i++;
+    }
+    var r = bytesToText(bytes);
+    if (!r.utf8) issues.push('Decoded bytes are not valid UTF-8; invalid sequences shown as U+FFFD.');
+    return { text: r.text, issues: issues };
+  }
+  var DEFAULT_PORT = { 'http:': '80', 'https:': '443', 'ws:': '80', 'wss:': '443', 'ftp:': '21' };
+  function inspectUrl(input, baseInput) {
+    var raw = String(input), out = { input: raw, warnings: [] }, u;
+    try { u = baseInput ? new URL(raw, baseInput) : new URL(raw); }
+    catch (e) { out.ok = false; out.error = baseInput ? 'Not a valid URL, even relative to the base.' : 'Not a valid absolute URL. Add a scheme (https://) or a base URL.'; return out; }
+    out.ok = true; out.href = u.href; out.origin = u.origin;
+    out.parts = [['protocol', u.protocol], ['username', u.username], ['password', u.password], ['hostname', u.hostname], ['port', u.port], ['pathname', u.pathname], ['search', u.search], ['hash', u.hash]];
+    out.params = []; u.searchParams.forEach(function (v, k) { out.params.push([k, v]); });
+    var w = out.warnings;
+    if (/[\t\n\r]/.test(raw)) w.push('Tabs or newlines were silently removed by the parser.');
+    if (/^[\s\u0000-\u001F]|[\s\u0000-\u001F]$/.test(raw)) w.push('Leading or trailing spaces or control characters were trimmed.');
+    if (/\\/.test(raw.split(/[?#]/)[0]) && /^(https?|wss?|ftp|file):/i.test(u.protocol)) w.push('Backslashes in a special URL are treated as "/". Servers that follow RFC 3986 may read the path differently.');
+    if (u.username || u.password) w.push('Credentials are embedded in the URL; they leak through logs, history and Referer.');
+    if (/[A-Z]/.test(raw.split(/[/?#]/).slice(0, 3).join('/')) && raw.toLowerCase() !== raw) w.push('Scheme and host are case-insensitive; normalized to lowercase.');
+    var m = raw.match(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*:(\d+)/i);
+    if (m && DEFAULT_PORT[u.protocol] === String(Number(m[1]))) w.push('Port ' + m[1] + ' is the default for ' + u.protocol + ' and was dropped.');
+    if (/\/\.\.?(\/|$|[?#])|%2e/i.test(raw.split(/[?#]/)[0])) w.push('Dot segments ("." or "..", including %2e) were resolved; check for path traversal assumptions.');
+    if (u.hostname.indexOf('xn--') >= 0) w.push('Host uses Punycode (IDNA). Displayed Unicode form may hide look-alike characters.');
+    if (/^\d+$/.test(u.hostname.replace(/\./g, '')) && raw.indexOf(u.hostname) < 0) w.push('The host was a numeric or hex IPv4 form and was rewritten to ' + u.hostname + '. Allow-lists that match text can be bypassed this way.');
+    if (/^\[.*\]$/.test(u.hostname)) w.push('IPv6 literal host.');
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(u.hostname) && /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/.test(u.hostname)) w.push('Private, loopback or link-local IPv4 address: an SSRF target if a server fetches this.');
+    if (u.protocol === 'javascript:' || u.protocol === 'data:' || u.protocol === 'vbscript:') w.push(u.protocol + ' URLs run or embed content; never allow them in user-supplied links.');
+    var dup = {}; out.params.forEach(function (p) { dup[p[0]] = (dup[p[0]] || 0) + 1; });
+    Object.keys(dup).forEach(function (k) { if (dup[k] > 1) w.push('Parameter "' + k + '" appears ' + dup[k] + ' times; frameworks disagree on first, last or array (parameter pollution).'); });
+    if (/\+/.test(u.search)) w.push('"+" in the query means space to URLSearchParams and form decoders, but a literal plus to RFC 3986 decoders.');
+    return out;
+  }
+  function buildQuery(pairs) { var p = new URLSearchParams(); pairs.forEach(function (kv) { p.append(kv[0], kv[1]); }); return p.toString(); }
+
+  // ================= 4. CHMOD / UMASK (POSIX) =================
+  var BITNAMES = [['u','r',0o400],['u','w',0o200],['u','x',0o100],['g','r',0o40],['g','w',0o20],['g','x',0o10],['o','r',0o4],['o','w',0o2],['o','x',0o1]];
+  function toLs(mode, type) {
+    var s = type || '-';
+    s += (mode & 0o400 ? 'r' : '-') + (mode & 0o200 ? 'w' : '-') + (mode & 0o4000 ? (mode & 0o100 ? 's' : 'S') : (mode & 0o100 ? 'x' : '-'));
+    s += (mode & 0o40 ? 'r' : '-') + (mode & 0o20 ? 'w' : '-') + (mode & 0o2000 ? (mode & 0o10 ? 's' : 'S') : (mode & 0o10 ? 'x' : '-'));
+    s += (mode & 0o4 ? 'r' : '-') + (mode & 0o2 ? 'w' : '-') + (mode & 0o1000 ? (mode & 0o1 ? 't' : 'T') : (mode & 0o1 ? 'x' : '-'));
+    return s;
+  }
+  function fromLs(str) {
+    var s = String(str).trim(); var type = '-';
+    if (s.length === 10) { type = s[0]; s = s.slice(1); }
+    if (!/^[r-][w-][xsS-][r-][w-][xsS-][r-][w-][xtT-]$/.test(s)) return null;
+    var m = 0;
+    if (s[0] === 'r') m |= 0o400; if (s[1] === 'w') m |= 0o200; if ('xs'.indexOf(s[2]) >= 0) m |= 0o100; if ('sS'.indexOf(s[2]) >= 0) m |= 0o4000;
+    if (s[3] === 'r') m |= 0o40; if (s[4] === 'w') m |= 0o20; if ('xs'.indexOf(s[5]) >= 0) m |= 0o10; if ('sS'.indexOf(s[5]) >= 0) m |= 0o2000;
+    if (s[6] === 'r') m |= 0o4; if (s[7] === 'w') m |= 0o2; if ('xt'.indexOf(s[8]) >= 0) m |= 0o1; if ('tT'.indexOf(s[8]) >= 0) m |= 0o1000;
+    return { mode: m, type: type };
+  }
+  function toOctal(mode) { return (mode & 0o7777).toString(8).padStart(4, '0'); }
+  function toSymbolic(mode) {
+    function who(sh, sp, spc) { var p = ''; var b = (mode >> sh) & 7; if (b & 4) p += 'r'; if (b & 2) p += 'w'; if (b & 1) p += 'x'; if (mode & sp) p += spc; return p; }
+    return 'u=' + who(6, 0o4000, 's') + ',g=' + who(3, 0o2000, 's') + ',o=' + who(0, 0o1000, 't');
+  }
+  // POSIX chmod symbolic_mode grammar: clause[,clause]; clause: who* action+; action: op (perm* | permcopy)
+  function applySymbolic(base, expr, opts) {
+    opts = opts || {}; var isDir = !!opts.isDir, umask = opts.umask == null ? 0o022 : opts.umask;
+    var mode = base & 0o7777, clauses = String(expr).replace(/\s/g, '').split(',');
+    for (var ci = 0; ci < clauses.length; ci++) {
+      var c = clauses[ci], m = c.match(/^([ugoa]*)((?:[-+=](?:[ugo]|[rwxXst]*))+)$/);
+      if (!m) throw new Error('Cannot parse clause "' + c + '". Expected who (u,g,o,a), then + - or =, then perms (rwxXst) or u/g/o.');
+      var whoStr = m[1], useMask = whoStr === '';
+      var who = 0; if (useMask || whoStr.indexOf('a') >= 0) who = 0o7777; else { if (whoStr.indexOf('u') >= 0) who |= 0o4700; if (whoStr.indexOf('g') >= 0) who |= 0o2070; if (whoStr.indexOf('o') >= 0) who |= 0o1007; }
+      var actions = m[2].match(/[-+=](?:[ugo]|[rwxXst]*)/g);
+      actions.forEach(function (act) {
+        var op = act[0], p = act.slice(1), bits = 0;
+        if (/^[ugo]$/.test(p)) { var sh = p === 'u' ? 6 : p === 'g' ? 3 : 0; var t = (mode >> sh) & 7; bits = (t << 6) | (t << 3) | t; }
+        else {
+          var rwx = 0; if (p.indexOf('r') >= 0) rwx |= 4; if (p.indexOf('w') >= 0) rwx |= 2;
+          if (p.indexOf('x') >= 0 || (p.indexOf('X') >= 0 && (isDir || (mode & 0o111)))) rwx |= 1;
+          bits = (rwx << 6) | (rwx << 3) | rwx;
+          if (p.indexOf('s') >= 0) bits |= 0o6000; if (p.indexOf('t') >= 0) bits |= 0o1000;
+        }
+        var mask = who; if (useMask) mask &= ~umask | 0o7000; // umask limits rwx when who omitted
+        bits &= mask;
+        if (op === '+') mode |= bits;
+        else if (op === '-') mode &= ~bits;
+        else mode = (mode & ~who) | bits;
+      });
+    }
+    return mode & 0o7777;
+  }
+  function parseMode(input) {
+    var s = String(input).trim();
+    if (/^[0-7]{1,4}$/.test(s)) return { mode: parseInt(s, 8), type: '-', from: 'octal' };
+    var ls = fromLs(s); if (ls) { ls.from = 'ls'; return ls; }
+    return null;
+  }
+  function umaskDefaults(umask) { return { file: 0o666 & ~umask, dir: 0o777 & ~umask }; }
+  function auditMode(mode, isDir) {
+    var a = [];
+    if (mode & 0o2) a.push(isDir && !(mode & 0o1000) ? 'World-writable directory without the sticky bit: anyone can delete or rename others’ files.' : 'World-writable: any local user can change it.');
+    if (mode & 0o4000) a.push(isDir ? 'setuid on a directory is ignored on Linux.' : 'setuid: runs with the file owner’s privileges. Audit any setuid binary, especially one owned by root.');
+    if (mode & 0o2000) a.push(isDir ? 'setgid directory: new files inherit the directory’s group.' : 'setgid: runs with the file’s group privileges.');
+    if ((mode & 0o4000) && !(mode & 0o100)) a.push('Capital S: setuid without owner execute does nothing useful; it is usually a mistake.');
+    if ((mode & 0o1000) && !isDir) a.push('Sticky bit on a regular file is ignored by modern Linux and BSD.');
+    if (isDir && (mode & 0o444) && !(mode & 0o111)) a.push('Directory readable but not searchable (no x): names list, files cannot be opened.');
+    if ((mode & 0o077) === 0 && !isDir) a.push('Owner-only: the right mode for SSH private keys and secrets (600 or 400).');
+    if ((mode & 0o070) > ((mode & 0o700) >> 3) || (mode & 0o7) > ((mode & 0o70) >> 3)) a.push('Group or others have a permission the owner lacks; unusual but legal.');
+    return a.filter(Boolean);
+  }
+
+  // ================= 5. UNICODE / UTF-8 INSPECTOR =================
+  var GC = ['Lu','Ll','Lt','Lm','Lo','Mn','Mc','Me','Nd','Nl','No','Pc','Pd','Ps','Pe','Pi','Pf','Po','Sm','Sc','Sk','So','Zs','Zl','Zp','Cc','Cf','Co','Cn'];
+  var GC_RE = GC.map(function (g) { return [g, new RegExp('^\\p{' + g + '}$', 'u')]; });
+  var SCRIPTS = ['Latin','Cyrillic','Greek','Armenian','Hebrew','Arabic','Devanagari','Bengali','Thai','Georgian','Hangul','Hiragana','Katakana','Han','Cherokee','Ethiopic','Common','Inherited'];
+  var SC_RE = SCRIPTS.map(function (s) { return [s, new RegExp('^\\p{Script=' + s + '}$', 'u')]; });
+  var BIDI = { 0x202A: 'LRE', 0x202B: 'RLE', 0x202C: 'PDF', 0x202D: 'LRO', 0x202E: 'RLO', 0x2066: 'LRI', 0x2067: 'RLI', 0x2068: 'FSI', 0x2069: 'PDI', 0x200E: 'LRM', 0x200F: 'RLM', 0x061C: 'ALM' };
+  var INVIS = { 0x200B: 'ZERO WIDTH SPACE', 0x200C: 'ZERO WIDTH NON-JOINER', 0x200D: 'ZERO WIDTH JOINER', 0x2060: 'WORD JOINER', 0xFEFF: 'BYTE ORDER MARK / ZWNBSP', 0x00AD: 'SOFT HYPHEN', 0x180E: 'MONGOLIAN VOWEL SEPARATOR', 0x3164: 'HANGUL FILLER', 0x115F: 'HANGUL CHOSEONG FILLER', 0x00A0: 'NO-BREAK SPACE', 0x2028: 'LINE SEPARATOR', 0x2029: 'PARAGRAPH SEPARATOR' };
+  function category(ch) { for (var i = 0; i < GC_RE.length; i++) if (GC_RE[i][1].test(ch)) return GC_RE[i][0]; return 'Cn'; }
+  function script(ch) { for (var i = 0; i < SC_RE.length; i++) if (SC_RE[i][1].test(ch)) return SC_RE[i][0]; return 'Other'; }
+  function codepoints(str) {
+    var out = [], s = String(str);
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length) { var d = s.charCodeAt(i + 1); if (d >= 0xDC00 && d <= 0xDFFF) { out.push({ cp: (c - 0xD800) * 0x400 + (d - 0xDC00) + 0x10000, units: [c, d] }); i++; continue; } }
+      out.push({ cp: c, units: [c], lone: c >= 0xD800 && c <= 0xDFFF });
+    }
+    return out;
+  }
+  function utf8Of(cp) {
+    if (cp < 0x80) return [cp];
+    if (cp < 0x800) return [0xC0 | (cp >> 6), 0x80 | (cp & 63)];
+    if (cp < 0x10000) return [0xE0 | (cp >> 12), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63)];
+    return [0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63)];
+  }
+  function graphemes(str) {
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(str)).length;
+    return null;
+  }
+  function inspectText(str) {
+    var s = String(str), cps = codepoints(s), rows = [], flags = [], u8 = 0, lone = 0;
+    cps.forEach(function (o, i) {
+      var ch = o.lone ? '' : String.fromCodePoint(o.cp), b = o.lone ? [0xEF, 0xBF, 0xBD] : utf8Of(o.cp); u8 += b.length;
+      var r = { i: i, cp: o.cp, hex: 'U+' + o.cp.toString(16).toUpperCase().padStart(4, '0'), ch: ch, utf8: b, utf16: o.units, gc: o.lone ? 'Cs' : category(ch), script: o.lone ? '' : script(ch), note: '' };
+      if (o.lone) { r.note = 'lone surrogate'; lone++; }
+      else if (BIDI[o.cp]) r.note = 'bidi control ' + BIDI[o.cp];
+      else if (INVIS[o.cp]) r.note = INVIS[o.cp].toLowerCase();
+      else if (o.cp >= 0xFE00 && o.cp <= 0xFE0F || o.cp >= 0xE0100 && o.cp <= 0xE01EF) r.note = 'variation selector';
+      else if (o.cp >= 0xE0000 && o.cp <= 0xE007F) r.note = 'tag character';
+      else if ((o.cp & 0xFFFE) === 0xFFFE || (o.cp >= 0xFDD0 && o.cp <= 0xFDEF)) r.note = 'noncharacter';
+      else if (r.gc === 'Cc' && o.cp !== 10 && o.cp !== 13 && o.cp !== 9) r.note = 'control';
+      else if (r.gc === 'Co') r.note = 'private use';
+      rows.push(r);
+    });
+    var bidi = rows.filter(function (r) { return /^bidi/.test(r.note); });
+    if (bidi.length) flags.push({ level: 'bad', text: bidi.length + ' bidirectional control character(s). Text can display in a different order than it is parsed (Trojan Source, CVE-2021-42574).' });
+    var inv = rows.filter(function (r) { return INVIS[r.cp] && r.cp !== 0x00A0; });
+    if (inv.length) flags.push({ level: 'warn', text: inv.length + ' invisible or zero-width character(s); they break string comparison, search and identifiers.' });
+    var nbsp = rows.filter(function (r) { return r.cp === 0xA0; }); if (nbsp.length) flags.push({ level: 'warn', text: nbsp.length + ' no-break space(s) that look like ordinary spaces.' });
+    if (lone) flags.push({ level: 'bad', text: lone + ' unpaired surrogate(s): not valid Unicode text. UTF-8 encoders replace them with U+FFFD; JSON and databases may reject them.' });
+    var ctrl = rows.filter(function (r) { return r.note === 'control'; }); if (ctrl.length) flags.push({ level: 'warn', text: ctrl.length + ' C0/C1 control character(s).' });
+    var vs = rows.filter(function (r) { return r.note === 'tag character'; }); if (vs.length) flags.push({ level: 'bad', text: vs.length + ' Unicode tag character(s) (U+E0000 block). They are invisible and can smuggle hidden instructions into text.' });
+    // mixed script per word (UTS #39 single-script check, simplified)
+    s.split(/[\s\p{P}]+/u).forEach(function (w) {
+      if (!w) return; var set = {};
+      Array.from(w).forEach(function (ch) { var sc = script(ch); if (sc !== 'Common' && sc !== 'Inherited') set[sc] = 1; });
+      var k = Object.keys(set);
+      var cjk = k.every(function (x) { return ['Han', 'Hiragana', 'Katakana', 'Latin'].indexOf(x) >= 0; }) && k.indexOf('Latin') < 0;
+      if (k.length > 1 && !cjk) flags.push({ level: 'bad', text: 'Mixed scripts in "' + w + '": ' + k.join(' + ') + '. A classic homoglyph spoof (UTS #39).' });
+    });
+    var forms = ['NFC', 'NFD', 'NFKC', 'NFKD'].map(function (f) { var n = lone ? null : s.normalize(f); return { form: f, text: n, same: n === s, cps: n == null ? null : Array.from(n).length }; });
+    if (!lone && s.normalize('NFC') !== s) flags.push({ level: 'warn', text: 'Not in NFC. Two strings that look identical may compare unequal; normalize before comparing or storing keys.' });
+    if (!lone && s.normalize('NFKC') !== s.normalize('NFC')) flags.push({ level: 'info', text: 'Contains compatibility characters (ligatures, full-width, superscripts) that NFKC folds.' });
+    return { rows: rows, flags: flags, counts: { codePoints: cps.length, utf16: s.length, utf8: u8, graphemes: graphemes(s) }, forms: forms };
+  }
+  function escapes(str, kind) {
+    return codepoints(str).map(function (o) {
+      var cp = o.cp, h = cp.toString(16).toUpperCase();
+      if (kind === 'js') return cp < 0x80 && cp >= 0x20 && cp !== 0x5C && cp !== 0x22 ? String.fromCharCode(cp) : (cp > 0xFFFF ? '\\u{' + h + '}' : '\\u' + h.padStart(4, '0'));
+      if (kind === 'html') return cp < 0x80 && cp >= 0x20 && '<>&"\''.indexOf(String.fromCharCode(cp)) < 0 ? String.fromCharCode(cp) : '&#x' + h + ';';
+      if (kind === 'python') return cp < 0x80 && cp >= 0x20 && cp !== 0x5C ? String.fromCharCode(cp) : (cp > 0xFFFF ? '\\U' + h.padStart(8, '0') : '\\u' + h.padStart(4, '0'));
+      if (kind === 'css') return cp < 0x80 && cp >= 0x20 && /[A-Za-z0-9 _-]/.test(String.fromCharCode(cp)) ? String.fromCharCode(cp) : '\\' + h + ' ';
+      if (kind === 'url') return o.lone ? '%EF%BF%BD' : percentEncode(String.fromCodePoint(cp), 'rfc3986');
+      return '';
+    }).join('');
+  }
+
+  return {
+    utf8: utf8, hex: hex,
+    iban: iban, gtin: gtin, isbn: isbn, issn: issn, luhn: luhn, detectCheck: detectCheck, IBAN_LEN: IBAN_LEN,
+    encode: encode, decode: decode, detectScheme: detectScheme, bytesToText: bytesToText, ALPH: ALPH,
+    percentEncode: percentEncode, percentDecode: percentDecode, inspectUrl: inspectUrl, buildQuery: buildQuery,
+    toLs: toLs, fromLs: fromLs, toOctal: toOctal, toSymbolic: toSymbolic, applySymbolic: applySymbolic, parseMode: parseMode, umaskDefaults: umaskDefaults, auditMode: auditMode,
+    inspectText: inspectText, escapes: escapes, codepoints: codepoints, utf8Of: utf8Of
+  };
+})();
+if (typeof module !== 'undefined') module.exports = FE;
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const store = { get(k, d) { try { const v = localStorage.getItem('fe44-' + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('fe44-' + k, v); } catch (e) {} } };
+const pill = ok => ok ? '<span class="pill ok">Valid</span>' : '<span class="pill bad">Invalid</span>';
+const flagList = (items, cls) => items.length ? '<ul class="flags">' + items.map(f => typeof f === 'string' ? '<li class="' + (cls || 'warn') + '">' + esc(f) + '</li>' : '<li class="' + f.level + '">' + esc(f.text) + '</li>').join('') + '</ul>' : '';
+const copyBlock = (title, text, id) => '<div class="copyrow"><h3>' + esc(title) + '</h3><button class="copy" type="button" data-copy="' + id + '">Copy</button></div><pre class="out" id="' + id + '">' + esc(text) + '</pre>';
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const t = $(b.dataset.copy).textContent;
+  try { navigator.clipboard.writeText(t).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1400); }, () => { b.textContent = 'Select and copy'; }); } catch (err) { b.textContent = 'Select and copy'; }
+});
+
+// tabs
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function show(id) {
+  tabs.forEach(t => { const on = t.getAttribute('aria-controls') === id; t.setAttribute('aria-selected', on); document.getElementById(t.getAttribute('aria-controls')).classList.toggle('on', on); });
+  store.set('tab', id);
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => { show(t.getAttribute('aria-controls')); if (location.hash !== '#' + t.getAttribute('aria-controls')) history.replaceState(null, '', '#' + t.getAttribute('aria-controls')); });
+  t.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); n.click(); } });
+});
+const ids = tabs.map(t => t.getAttribute('aria-controls'));
+const fromHash = () => { const h = location.hash.slice(1); if (ids.includes(h)) show(h); };
+window.addEventListener('hashchange', fromHash);
+show(ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : (ids.includes(store.get('tab', '')) ? store.get('tab', '') : 'check'));
+
+// ---------- 1. check digits ----------
+const ckIn = $('ck-in');
+ckIn.value = store.get('ck', 'GB82 WEST 1234 5698 7654 32\nDE89 3704 0044 0532 0130 01\n978-0-306-40615-7\n0-306-40615-2\n4006381333931\n036000291452\n0378-5955\n490154203237518');
+function details(r) {
+  const d = [];
+  if (r.kind === 'IBAN') { if (r.formatted) d.push(r.formatted); if (r.country) d.push('Country ' + r.country + (r.expectedLength ? ', length ' + r.length + ' of ' + r.expectedLength : '')); if (r.bban) d.push('BBAN ' + r.bban); }
+  if (r.isbn13) d.push('ISBN-13 ' + r.isbn13);
+  if (r.isbn10) d.push('ISBN-10 ' + r.isbn10);
+  if (r.gtin14) d.push('GTIN-14 ' + r.gtin14);
+  if (r.alsoGtin) d.push('Also a valid EAN-13 barcode: ' + (r.alsoGtin.valid ? 'yes' : 'no'));
+  if (r.ean13) d.push('ISSN barcode ' + r.ean13);
+  if (r.formatted && r.kind === 'ISSN') d.unshift(r.formatted);
+  if (r.note) d.push(r.note);
+  return d.concat(r.issues || []);
+}
+function runCheck() {
+  store.set('ck', ckIn.value);
+  const lines = ckIn.value.split('\n').map(s => s.trim()).filter(Boolean);
+  const res = lines.map(l => [l, FE.detectCheck(l)]);
+  $('ck-table').tBodies[0].innerHTML = res.map(([l, r]) => '<tr><td class="m">' + esc(l) + '</td><td>' + esc(r.kind) + '</td><td>' + pill(r.valid) + '</td><td class="m">' + esc(r.checkDigit != null ? r.checkDigit + (r.valid ? '' : ' (want ' + r.expectedCheck + ')') : (r.checkDigits != null ? r.checkDigits + (r.valid ? '' : ' (want ' + r.expectedCheck + ')') : '')) + '</td><td>' + esc(details(r).join(' · ')) + '</td></tr>').join('');
+  const slab = $('ck-slab');
+  if (!res.length) { slab.innerHTML = '<p class="k">Waiting for input</p><p class="big">Paste a number</p><p>IBANs, barcodes, ISBNs, ISSNs and Luhn numbers are recognised automatically.</p>'; slab.classList.remove('badv'); return; }
+  const good = res.filter(x => x[1].valid).length, bad = res.length - good, first = res[0][1];
+  slab.classList.toggle('badv', bad > 0);
+  slab.innerHTML = '<p class="k">' + res.length + ' line' + (res.length > 1 ? 's' : '') + ' checked</p><p class="big">' + (bad ? bad + ' failed, ' + good + ' passed' : 'All ' + good + ' pass') + '</p>' +
+    '<p><b>First line:</b> ' + esc(first.kind) + ', ' + (first.valid ? 'valid' : 'invalid') + '.</p>' + flagList((first.issues || []).map(t => ({ level: 'bad', text: t })));
+}
+ckIn.addEventListener('input', runCheck);
+
+// ---------- 2. base encodings ----------
+const bIn = $('b-in'), bMode = $('b-mode'), bScheme = $('b-scheme'), bFmt = $('b-fmt'), bPad = $('b-pad');
+bMode.value = store.get('bmode', 'dec'); bScheme.value = store.get('bscheme', 'auto');
+bIn.value = store.get('bin', 'eyJhbGciOiJFUzI1NiIsImtpZCI6IkZpbmlzdGVyIn0');
+function hexToBytes(h) { const t = h.replace(/0x/gi, '').replace(/[^0-9a-f]/gi, ''); if (t.length % 2) throw new Error('Hex input has an odd number of digits.'); return t.match(/../g) ? t.match(/../g).map(x => parseInt(x, 16)) : []; }
+function runBase() {
+  store.set('bmode', bMode.value); store.set('bscheme', bScheme.value); store.set('bin', bIn.value);
+  const enc = bMode.value === 'enc'; $('b-fmtwrap').style.display = enc ? '' : 'none';
+  const slab = $('b-slab'), more = $('b-more'); slab.classList.remove('badv');
+  if (enc) {
+    let bytes; try { bytes = bFmt.value === 'hex' ? hexToBytes(bIn.value) : FE.utf8(bIn.value); } catch (e) { slab.classList.add('badv'); slab.innerHTML = '<p class="k">Cannot encode</p><p class="big">Check the hex</p><p>' + esc(e.message) + '</p>'; more.innerHTML = ''; return; }
+    const sch = bScheme.value === 'auto' ? 'base64' : bScheme.value;
+    const out = FE.encode(bytes, sch, bPad.checked);
+    slab.innerHTML = '<p class="k">' + esc(sch) + ' of ' + bytes.length + ' byte' + (bytes.length === 1 ? '' : 's') + '</p><p class="big mono">' + esc(out.length > 160 ? out.slice(0, 160) + '…' : out || '(empty)') + '</p><p>' + out.length + ' characters; ratio ' + (bytes.length ? (out.length / bytes.length).toFixed(2) : '0') + ' per byte.</p>';
+    const rows = ['base64', 'base64url', 'base32', 'base32hex', 'base16'].map(s => [s, FE.encode(bytes, s, s === 'base64url' ? false : bPad.checked)]);
+    more.innerHTML = copyBlock('Full output', out, 'b-o1') + '<h3>Every alphabet</h3><div class="scroll"><table class="stack"><thead><tr><th>Alphabet</th><th>Output</th></tr></thead><tbody>' + rows.map(r => '<tr><td>' + esc(r[0]) + (r[0] === 'base64url' ? ' (unpadded, as JWT uses it)' : '') + '</td><td class="m">' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table></div>';
+    return;
+  }
+  const raw = bIn.value.trim();
+  let sch = bScheme.value === 'auto' ? FE.detectScheme(raw) : bScheme.value;
+  if (!raw) { slab.innerHTML = '<p class="k">Waiting for input</p><p class="big">Paste encoded data</p>'; more.innerHTML = ''; return; }
+  if (!sch) { slab.classList.add('badv'); slab.innerHTML = '<p class="k">No alphabet fits</p><p class="big">Not RFC 4648 data</p><p>Characters outside every RFC 4648 alphabet were found. Pick an alphabet to see where.</p>'; more.innerHTML = ''; return; }
+  const r = FE.decode(raw, sch);
+  if (!r.ok) { slab.classList.add('badv'); slab.innerHTML = '<p class="k">' + esc(sch) + '</p><p class="big">Cannot decode</p>' + flagList(r.issues.map(t => ({ level: 'bad', text: t }))); more.innerHTML = ''; return; }
+  const t = FE.bytesToText(r.bytes);
+  let json = null; if (t.utf8) { try { json = JSON.stringify(JSON.parse(t.text), null, 2); } catch (e) {} }
+  slab.innerHTML = '<p class="k">' + esc(sch) + (bScheme.value === 'auto' ? ' (detected)' : '') + ' · ' + r.bytes.length + ' bytes · ' + (t.utf8 ? 'valid UTF-8' : 'binary, not UTF-8') + '</p><p class="big mono">' + esc((t.utf8 ? t.text : FE.hex(r.bytes.slice(0, 48))) .slice(0, 160) || '(empty)') + '</p>' + (r.issues.length ? flagList(r.issues.map(x => ({ level: /Non-canonical/.test(x) ? 'bad' : 'warn', text: x }))) : '<p>Clean: canonical bits and padding.</p>');
+  more.innerHTML = (json ? copyBlock('JSON (pretty)', json, 'b-o0') : '') + copyBlock(t.utf8 ? 'Decoded text' : 'Decoded text (lossy)', t.text, 'b-o1') + copyBlock('Hex bytes', FE.hex(r.bytes), 'b-o2') + copyBlock('Canonical re-encoding', FE.encode(r.bytes, sch, sch === 'base64url' ? false : true), 'b-o3');
+}
+[bIn, bMode, bScheme, bFmt, bPad].forEach(el => el.addEventListener('input', runBase));
+
+// ---------- 3. URL ----------
+const uIn = $('u-in'), uBase = $('u-base'), pIn = $('p-in');
+uIn.value = store.get('url', 'HTTPS://admin:hunter2@Shop.Example.COM:443/api/../v2/./items?id=7&sort=price+asc&id=8&q=caf%C3%A9#reviews');
+uBase.value = store.get('ubase', '');
+pIn.value = store.get('pin', "Café & Co / 100% open (yes!)");
+let params = [];
+function renderParams() {
+  $('u-params').tBodies[0].innerHTML = params.map((p, i) => '<tr><td><input type="text" data-i="' + i + '" data-k="0" value="' + esc(p[0]) + '" aria-label="Name ' + (i + 1) + '"></td><td><input type="text" data-i="' + i + '" data-k="1" value="' + esc(p[1]) + '" aria-label="Value ' + (i + 1) + '"></td><td><button class="copy" type="button" data-del="' + i + '" aria-label="Remove parameter ' + (i + 1) + '">Remove</button></td></tr>').join('') || '<tr><td colspan="3" class="note">No query parameters.</td></tr>';
+}
+function rebuildFromParams() {
+  try { const u = uBase.value.trim() ? new URL(uIn.value, uBase.value.trim()) : new URL(uIn.value); const q = FE.buildQuery(params); u.search = q ? '?' + q : ''; uIn.value = u.href; } catch (e) { return; }
+  runUrl(true);
+}
+$('u-params').addEventListener('input', e => { const t = e.target; if (t.dataset.i == null) return; params[+t.dataset.i][+t.dataset.k] = t.value; rebuildFromParams(); });
+$('u-params').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; params.splice(+b.dataset.del, 1); rebuildFromParams(); renderParams(); });
+$('u-add').addEventListener('click', () => { params.push(['key', 'value']); rebuildFromParams(); renderParams(); });
+function runUrl(keepParams) {
+  store.set('url', uIn.value); store.set('ubase', uBase.value);
+  const r = FE.inspectUrl(uIn.value.trim(), uBase.value.trim() || undefined), slab = $('u-slab');
+  if (!r.ok) { slab.classList.add('badv'); slab.innerHTML = '<p class="k">Parser result</p><p class="big">Invalid URL</p><p>' + esc(r.error) + '</p>'; $('u-parts').tBodies[0].innerHTML = ''; if (!keepParams) { params = []; renderParams(); } return; }
+  slab.classList.toggle('badv', r.warnings.length > 0 && r.warnings.some(w => /Credentials|SSRF|javascript|run or embed/.test(w)));
+  slab.innerHTML = '<p class="k">Normalized href · origin ' + esc(r.origin) + '</p><p class="big mono">' + esc(r.href) + '</p>' + (r.warnings.length ? '<p><b>' + r.warnings.length + ' thing' + (r.warnings.length > 1 ? 's' : '') + ' to know</b></p>' + flagList(r.warnings) : '<p>Nothing unusual: the parser kept this URL as written.</p>');
+  $('u-parts').tBodies[0].innerHTML = r.parts.map(([k, v]) => { const d = v && /%/.test(v) ? FE.percentDecode(v, k === 'search').text : ''; return '<tr><td>' + k + '</td><td class="m">' + esc(v || '') + '</td><td class="m">' + esc(d && d !== v ? d : '') + '</td></tr>'; }).join('');
+  if (!keepParams) { params = r.params.map(p => p.slice()); renderParams(); }
+}
+function runPct() {
+  store.set('pin', pIn.value);
+  const s = pIn.value, d1 = FE.percentDecode(s, false), d2 = FE.percentDecode(s, true);
+  const rows = [
+    ['component (encodeURIComponent)', FE.percentEncode(s, 'component')],
+    ['form (URLSearchParams, space as +)', FE.percentEncode(s, 'form')],
+    ['RFC 3986 unreserved only', FE.percentEncode(s, 'rfc3986')],
+    ['path segment set', FE.percentEncode(s, 'path')],
+    ['query set (what the parser leaves)', FE.percentEncode(s, 'query')],
+    ['decoded, + kept', d1.text + (d1.issues.length ? '   ⚠ ' + d1.issues.join(' ') : '')],
+    ['decoded, + as space', d2.text]
+  ];
+  $('p-table').tBodies[0].innerHTML = rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td class="m">' + esc(r[1]) + '</td></tr>').join('');
+}
+uIn.addEventListener('input', () => runUrl(false)); uBase.addEventListener('input', () => runUrl(false)); pIn.addEventListener('input', runPct);
+
+// ---------- 4. chmod ----------
+const cIn = $('c-in'), cDir = $('c-dir'), cUmask = $('c-umask');
+let mode = parseInt(store.get('cmode', '4755'), 8) || 0;
+const BITS = [['Owner (u)', 0o400, 0o200, 0o100], ['Group (g)', 0o40, 0o20, 0o10], ['Others (o)', 0o4, 0o2, 0o1], ['Special', 0o4000, 0o2000, 0o1000]];
+const HEAD = [['read', 'write', 'execute'], ['read', 'write', 'execute'], ['read', 'write', 'execute'], ['setuid', 'setgid', 'sticky']];
+$('c-grid').innerHTML = '<span></span><span class="h">r</span><span class="h">w</span><span class="h">x</span>' + BITS.map((b, i) => '<span class="w">' + b[0] + '</span>' + [1, 2, 3].map(j => '<label class="cb"><input type="checkbox" data-bit="' + b[j] + '" aria-label="' + b[0] + ' ' + HEAD[i][j - 1] + '">' + (i === 3 ? ['s', 's', 't'][j - 1] : 'rwx'[j - 1]) + '</label>').join('')).join('');
+cDir.checked = store.get('cdir', '0') === '1';
+cIn.value = store.get('cin', 'go-w,+t');
+function umaskVal() { const v = cUmask.value.trim(); return /^[0-7]{1,4}$/.test(v) ? parseInt(v, 8) : null; }
+function applyInput() {
+  const v = cIn.value.trim(), msg = $('c-msg'); store.set('cin', v);
+  if (!v) { msg.textContent = ''; return; }
+  const p = FE.parseMode(v);
+  if (p) { mode = p.mode; if (p.type === 'd') cDir.checked = true; msg.textContent = 'Read as ' + (p.from === 'octal' ? 'an octal mode.' : 'an ls -l string.'); renderChmod(); return; }
+  try { const before = mode; mode = FE.applySymbolic(mode, v, { isDir: cDir.checked, umask: umaskVal() ?? 0o022 }); msg.textContent = 'Applied "' + v + '": ' + FE.toOctal(before) + ' became ' + FE.toOctal(mode) + '.'; renderChmod(); }
+  catch (e) { msg.textContent = e.message; }
+}
+$('c-go').addEventListener('click', applyInput);
+cIn.addEventListener('keydown', e => { if (e.key === 'Enter') applyInput(); });
+$('c-grid').addEventListener('change', e => { const b = +e.target.dataset.bit; mode = e.target.checked ? mode | b : mode & ~b; renderChmod(); });
+cDir.addEventListener('change', () => { store.set('cdir', cDir.checked ? '1' : '0'); renderChmod(); });
+cUmask.addEventListener('input', renderChmod);
+function renderChmod() {
+  store.set('cmode', FE.toOctal(mode));
+  document.querySelectorAll('#c-grid input').forEach(i => i.checked = !!(mode & +i.dataset.bit));
+  const dir = cDir.checked, oct = FE.toOctal(mode), ls = FE.toLs(mode, dir ? 'd' : '-'), audit = FE.auditMode(mode, dir);
+  const slab = $('c-slab'); slab.classList.toggle('badv', !!(mode & 0o2) && !(dir && mode & 0o1000));
+  slab.innerHTML = '<p class="k">Mode</p><p class="big mono">' + oct + ' &nbsp; ' + esc(ls) + '</p><p>' + esc(FE.toSymbolic(mode)) + '</p>' + (audit.length ? flagList(audit) : '<p>No risky bits set.</p>');
+  const um = umaskVal(); let umHtml = '';
+  if (um == null) umHtml = '<p class="note">umask must be 1 to 4 octal digits.</p>';
+  else { const d = FE.umaskDefaults(um); umHtml = '<div class="scroll"><table class="stack"><thead><tr><th>Created by</th><th>Requested</th><th>After umask ' + esc(um.toString(8).padStart(3, '0')) + '</th><th>ls</th></tr></thead><tbody><tr><td>New file (touch, editors)</td><td class="m">666</td><td class="m">' + FE.toOctal(d.file).slice(1) + '</td><td class="m">' + FE.toLs(d.file) + '</td></tr><tr><td>New directory (mkdir)</td><td class="m">777</td><td class="m">' + FE.toOctal(d.dir).slice(1) + '</td><td class="m">' + FE.toLs(d.dir, 'd') + '</td></tr></tbody></table></div>'; }
+  const cmds = 'chmod ' + (mode > 0o777 ? oct : oct.slice(1)) + ' path\nchmod ' + FE.toSymbolic(mode) + ' path\n' + (dir ? 'find dir -type d -exec chmod ' + oct.slice(1) + ' {} +\n' : '') + 'stat -c "%a %A %n" path   # check it (GNU); BSD/macOS: stat -f "%Lp %Sp %N" path';
+  $('c-more').innerHTML = copyBlock('Commands', cmds, 'c-o1') + '<h3>What the umask does</h3>' + umHtml +
+    '<h3>Common modes</h3><div class="row">' + [['644', 'web file'], ['600', 'SSH key'], ['755', 'script or dir'], ['700', 'private dir'], ['1777', '/tmp'], ['2775', 'shared group dir'], ['4755', 'setuid binary']].map(m => '<button class="btn ghost" type="button" data-mode="' + m[0] + '">' + m[0] + ' ' + m[1] + '</button>').join('') + '</div>';
+}
+$('c-more').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b) return; mode = parseInt(b.dataset.mode, 8); cDir.checked = /dir|tmp/.test(b.textContent); renderChmod(); });
+
+// ---------- 5. Unicode ----------
+const xIn = $('x-in');
+xIn.value = store.get('xin', 'Pay to: pаypal.com​\nisAdmin = false ‮⁦ // check later⁩⁦\nCafé (NFD): Café · ﬁ · 👍🏽 · 東京');
+function runUni() {
+  store.set('xin', xIn.value);
+  const r = FE.inspectText(xIn.value), slab = $('x-slab');
+  const bad = r.flags.filter(f => f.level === 'bad').length;
+  slab.classList.toggle('badv', bad > 0);
+  slab.innerHTML = '<p class="k">' + (r.flags.length ? r.flags.length + ' finding' + (r.flags.length > 1 ? 's' : '') : 'No findings') + '</p><p class="big">' + (bad ? bad + ' spoofing or validity risk' + (bad > 1 ? 's' : '') : r.flags.length ? 'Text is valid, with notes' : 'Clean text') + '</p>' +
+    '<div class="tiles"><div><b>' + (r.counts.graphemes ?? '–') + '</b><span>characters seen</span></div><div><b>' + r.counts.codePoints + '</b><span>code points</span></div><div><b>' + r.counts.utf16 + '</b><span>UTF-16 units (JS length)</span></div><div><b>' + r.counts.utf8 + '</b><span>UTF-8 bytes</span></div></div>';
+  const rows = r.rows.slice(0, 400);
+  const shown = ch => ch === '' ? '' : /^[\p{L}\p{N}\p{P}\p{S}]$/u.test(ch) ? ch : '';
+  $('x-more').innerHTML = (r.flags.length ? '<h3>Findings</h3>' + flagList(r.flags) : '') +
+    '<h3>Normalization (UAX #15)</h3><div class="scroll"><table class="stack"><thead><tr><th>Form</th><th>Same as input</th><th>Code points</th><th>Result</th></tr></thead><tbody>' + r.forms.map(f => '<tr><td>' + f.form + '</td><td>' + (f.text == null ? 'n/a' : f.same ? 'yes' : '<b>no</b>') + '</td><td class="n">' + (f.cps ?? '') + '</td><td class="m">' + esc(f.text == null ? 'Cannot normalize text with lone surrogates' : f.text) + '</td></tr>').join('') + '</tbody></table></div>' +
+    '<h3>Code points' + (r.rows.length > 400 ? ' (first 400 of ' + r.rows.length + ')' : '') + '</h3><div class="scroll"><table class="stack"><thead><tr><th>Glyph</th><th>Code point</th><th>Category</th><th>Script</th><th>UTF-8</th><th>UTF-16</th><th>Note</th></tr></thead><tbody>' +
+    rows.map(x => '<tr><td>' + esc(shown(x.ch)) + '</td><td class="m">' + x.hex + '</td><td>' + x.gc + '</td><td>' + esc(x.script) + '</td><td class="m">' + FE.hex(x.utf8) + '</td><td class="m">' + x.utf16.map(u => u.toString(16).toUpperCase().padStart(4, '0')).join(' ') + '</td><td>' + esc(x.note) + '</td></tr>').join('') + '</tbody></table></div>' +
+    copyBlock('JavaScript / JSON escapes', FE.escapes(xIn.value, 'js'), 'x-o1') + copyBlock('Python escapes', FE.escapes(xIn.value, 'python'), 'x-o2') + copyBlock('HTML character references', FE.escapes(xIn.value, 'html'), 'x-o3') + copyBlock('URL percent-encoding (UTF-8)', FE.escapes(xIn.value, 'url'), 'x-o4') + copyBlock('Cleaned: NFC, controls and invisibles removed', xIn.value.replace(/[‪-‮⁦-⁩​-‏⁠﻿؜­᠎]|[\u{E0000}-\u{E007F}]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/gu, '').normalize('NFC'), 'x-o5');
+}
+xIn.addEventListener('input', runUni);
+
+runCheck(); runBase(); runUrl(false); runPct(); renderChmod(); runUni();
+}
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 44,
+ "setName": "Man the Rails",
+ "page": "https://claude.ai/artifact/QzmoYUYPDj9YP7yDcz4U6j",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set44.check-digit-desk",
+   "name": "Check Digit Desk",
+   "version": "1.0.0",
+   "set": 44,
+   "setName": "Man the Rails",
+   "description": "Validates and explains check digits for IBAN, GTIN/EAN/UPC, ISBN-10/13, ISSN and Luhn numbers, with the expected digit and conversions.",
+   "specs": [
+    "ISO 13616 (IBAN, MOD 97-10)",
+    "GS1 General Specifications (GTIN)",
+    "ISO 2108 (ISBN)",
+    "ISO 3297 (ISSN)",
+    "ISO/IEC 7812 (Luhn)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "value": {
+      "type": "string",
+      "description": "The number to check, spaces and hyphens allowed."
+     },
+     "scheme": {
+      "enum": [
+       "auto",
+       "iban",
+       "gtin",
+       "isbn",
+       "issn",
+       "luhn"
+      ],
+      "default": "auto"
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "scheme": {
+      "type": "string"
+     },
+     "result": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "normalized": {
+        "type": "string"
+       },
+       "valid": {
+        "type": "boolean"
+       },
+       "issues": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "expectedCheck": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "valid",
+       "issues"
+      ]
+     }
+    },
+    "required": [
+     "ok",
+     "scheme",
+     "result"
+    ]
+   },
+   "example": {
+    "input": {
+     "value": "GB82 WEST 1234 5698 7654 32"
+    },
+    "output": {
+     "ok": true,
+     "scheme": "auto",
+     "result": {
+      "kind": "IBAN",
+      "normalized": "GB82WEST12345698765432",
+      "issues": [],
+      "country": "GB",
+      "expectedLength": 22,
+      "length": 22,
+      "checkDigits": "82",
+      "bban": "WEST12345698765432",
+      "remainder": 1,
+      "expectedCheck": "82",
+      "formatted": "GB82 WEST 1234 5698 7654 32",
+      "valid": true
+     }
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set44.rfc4648-codec",
+   "name": "Base64 / Base32 / Base16 Codec",
+   "version": "1.0.0",
+   "set": 44,
+   "setName": "Man the Rails",
+   "description": "Encodes text or bytes to Base64, Base64url, Base32, Base32hex or Base16, decodes with strict RFC 4648 checks (alphabet, padding, non-canonical trailing bits), or detects the scheme.",
+   "specs": [
+    "RFC 4648"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "action": {
+      "enum": [
+       "encode",
+       "decode",
+       "detect"
+      ],
+      "default": "encode"
+     },
+     "scheme": {
+      "enum": [
+       "base64",
+       "base64url",
+       "base32",
+       "base32hex",
+       "base16"
+      ]
+     },
+     "text": {
+      "type": "string",
+      "description": "UTF-8 text to encode."
+     },
+     "bytesBase64": {
+      "type": "string",
+      "description": "Raw bytes to encode, as base64 (instead of text)."
+     },
+     "data": {
+      "type": "string",
+      "description": "Encoded string to decode or detect."
+     },
+     "pad": {
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "action": {
+      "type": "string"
+     },
+     "scheme": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "encoded": {
+      "type": "string"
+     },
+     "valid": {
+      "type": "boolean"
+     },
+     "canonical": {
+      "type": "boolean"
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "byteLength": {
+      "type": "integer"
+     },
+     "hex": {
+      "type": "string"
+     },
+     "bytesBase64": {
+      "type": "string"
+     },
+     "text": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "isUtf8": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ok",
+     "action"
+    ]
+   },
+   "example": {
+    "input": {
+     "action": "decode",
+     "data": "MZXW6YTBOI======"
+    },
+    "output": {
+     "ok": true,
+     "action": "decode",
+     "scheme": "base32",
+     "valid": true,
+     "canonical": true,
+     "issues": [],
+     "byteLength": 6,
+     "hex": "666F6F626172",
+     "bytesBase64": "Zm9vYmFy",
+     "text": "foobar",
+     "isUtf8": true
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set44.url-inspector",
+   "name": "URL Inspector",
+   "version": "1.0.0",
+   "set": 44,
+   "setName": "Man the Rails",
+   "description": "Parses a URL the way browsers do (WHATWG), lists its parts and query parameters, warns about parameter pollution and other traps, and percent-encodes or decodes with the WHATWG encode sets or RFC 3986 unreserved.",
+   "specs": [
+    "WHATWG URL Standard",
+    "RFC 3986"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "action": {
+      "enum": [
+       "inspect",
+       "percent-encode",
+       "percent-decode",
+       "build-query"
+      ],
+      "default": "inspect"
+     },
+     "url": {
+      "type": "string"
+     },
+     "base": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "set": {
+      "enum": [
+       "query",
+       "path",
+       "userinfo",
+       "component",
+       "form",
+       "rfc3986"
+      ],
+      "default": "component"
+     },
+     "plusAsSpace": {
+      "type": "boolean"
+     },
+     "pairs": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2
+      }
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "action": {
+      "type": "string"
+     },
+     "valid": {
+      "type": "boolean"
+     },
+     "error": {
+      "type": "string"
+     },
+     "href": {
+      "type": "string"
+     },
+     "origin": {
+      "type": "string"
+     },
+     "parts": {
+      "type": "object"
+     },
+     "params": {
+      "type": "array"
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "encoded": {
+      "type": "string"
+     },
+     "set": {
+      "type": "string"
+     },
+     "decoded": {
+      "type": "string"
+     },
+     "issues": {
+      "type": "array"
+     },
+     "query": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "action"
+    ]
+   },
+   "example": {
+    "input": {
+     "url": "https://user@example.com:8443/a/../b?q=1&q=2#top"
+    },
+    "output": {
+     "ok": true,
+     "action": "inspect",
+     "valid": true,
+     "href": "https://user@example.com:8443/b?q=1&q=2#top",
+     "origin": "https://example.com:8443",
+     "parts": {
+      "protocol": "https:",
+      "username": "user",
+      "password": "",
+      "hostname": "example.com",
+      "port": "8443",
+      "pathname": "/b",
+      "search": "?q=1&q=2",
+      "hash": "#top"
+     },
+     "params": [
+      [
+       "q",
+       "1"
+      ],
+      [
+       "q",
+       "2"
+      ]
+     ],
+     "warnings": [
+      "Credentials are embedded in the URL; they leak through logs, history and Referer.",
+      "Dot segments (\".\" or \"..\", including %2e) were resolved; check for path traversal assumptions.",
+      "Parameter \"q\" appears 2 times; frameworks disagree on first, last or array (parameter pollution)."
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set44.chmod-umask",
+   "name": "chmod and umask Calculator",
+   "version": "1.0.0",
+   "set": 44,
+   "setName": "Man the Rails",
+   "description": "Converts permission modes between octal, symbolic and ls forms, applies symbolic chmod clauses, shows what a umask gives new files and directories, and flags risky bits (world-writable, setuid, setgid).",
+   "specs": [
+    "POSIX.1-2024 chmod",
+    "POSIX.1-2024 umask"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "mode": {
+      "type": "string",
+      "description": "Octal (0755) or ls form (-rwxr-xr-x).",
+      "default": "644"
+     },
+     "apply": {
+      "type": "string",
+      "description": "Symbolic clauses to apply, e.g. u+x,go-w."
+     },
+     "umask": {
+      "type": "string",
+      "pattern": "^[0-7]{1,4}$",
+      "default": "022"
+     },
+     "isDir": {
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "before": {
+      "type": "string"
+     },
+     "octal": {
+      "type": "string"
+     },
+     "symbolic": {
+      "type": "string"
+     },
+     "ls": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "umask": {
+      "type": "object"
+     },
+     "command": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "octal",
+     "symbolic",
+     "ls",
+     "findings"
+    ]
+   },
+   "example": {
+    "input": {
+     "mode": "0755",
+     "apply": "g+w,o-rx,u+s"
+    },
+    "output": {
+     "ok": true,
+     "before": "0755",
+     "octal": "4770",
+     "symbolic": "u=rwxs,g=rwx,o=",
+     "ls": "-rwsrwx---",
+     "findings": [
+      "setuid: runs with the file owner’s privileges. Audit any setuid binary, especially one owned by root."
+     ],
+     "umask": {
+      "umask": "0022",
+      "newFile": "0644",
+      "newDir": "0755"
+     },
+     "command": "chmod 4770 path"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set44.unicode-inspector",
+   "name": "Unicode Inspector",
+   "version": "1.0.0",
+   "set": 44,
+   "setName": "Man the Rails",
+   "description": "Breaks text into code points with category, script and UTF-8 bytes, counts graphemes, compares NFC/NFD/NFKC/NFKD, flags mixed-script homographs, bidi (Trojan Source) and invisible characters, and gives escapes for JS, Python, HTML, CSS and URLs.",
+   "specs": [
+    "RFC 3629 (UTF-8)",
+    "UAX #15",
+    "UAX #29",
+    "UTS #39",
+    "CVE-2021-42574 (Trojan Source)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string"
+     },
+     "maxRows": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 400
+     },
+     "escapes": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "js",
+        "python",
+        "html",
+        "css",
+        "url"
+       ]
+      }
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "counts": {
+      "type": "object"
+     },
+     "flags": {
+      "type": "array"
+     },
+     "forms": {
+      "type": "array"
+     },
+     "rows": {
+      "type": "array"
+     },
+     "rowsTotal": {
+      "type": "integer"
+     },
+     "escapes": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "ok",
+     "counts",
+     "flags",
+     "forms",
+     "rows"
+    ]
+   },
+   "example": {
+    "input": {
+     "text": "pаypal",
+     "escapes": [
+      "js"
+     ]
+    },
+    "output": {
+     "ok": true,
+     "counts": {
+      "codePoints": 6,
+      "utf16": 6,
+      "utf8": 7,
+      "graphemes": 6
+     },
+     "flags": [
+      {
+       "level": "bad",
+       "text": "Mixed scripts in \"pаypal\": Latin + Cyrillic. A classic homoglyph spoof (UTS #39)."
+      }
+     ],
+     "forms": [
+      {
+       "form": "NFC",
+       "text": "pаypal",
+       "same": true,
+       "cps": 6
+      },
+      {
+       "form": "NFD",
+       "text": "pаypal",
+       "same": true,
+       "cps": 6
+      },
+      {
+       "form": "NFKC",
+       "text": "pаypal",
+       "same": true,
+       "cps": 6
+      },
+      {
+       "form": "NFKD",
+       "text": "pаypal",
+       "same": true,
+       "cps": 6
+      }
+     ],
+     "rows": [
+      {
+       "cp": "U+0070",
+       "ch": "p",
+       "gc": "Ll",
+       "script": "Latin",
+       "utf8": "70",
+       "note": ""
+      },
+      {
+       "cp": "U+0430",
+       "ch": "а",
+       "gc": "Ll",
+       "script": "Cyrillic",
+       "utf8": "D0 B0",
+       "note": ""
+      },
+      {
+       "cp": "U+0079",
+       "ch": "y",
+       "gc": "Ll",
+       "script": "Latin",
+       "utf8": "79",
+       "note": ""
+      },
+      {
+       "cp": "U+0070",
+       "ch": "p",
+       "gc": "Ll",
+       "script": "Latin",
+       "utf8": "70",
+       "note": ""
+      },
+      {
+       "cp": "U+0061",
+       "ch": "a",
+       "gc": "Ll",
+       "script": "Latin",
+       "utf8": "61",
+       "note": ""
+      },
+      {
+       "cp": "U+006C",
+       "ch": "l",
+       "gc": "Ll",
+       "script": "Latin",
+       "utf8": "6C",
+       "note": ""
+      }
+     ],
+     "rowsTotal": 6,
+     "escapes": {
+      "js": "p\\u0430ypal"
+     }
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function done(out) { return Object.assign({ ok: true }, JSON.parse(JSON.stringify(out === undefined ? {} : out))); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  var FE = root.FE;
+  var CHECKS = { auto: FE.detectCheck, iban: FE.iban, gtin: FE.gtin, isbn: FE.isbn, issn: FE.issn, luhn: FE.luhn };
+  reg('fgt.set44.check-digit-desk', function (i) {
+    var v = req(i, 'value', 'string'), s = oneOf(i, 'scheme', Object.keys(CHECKS), 'auto');
+    var r = CHECKS[s](v); if (r.kind === undefined) r.kind = null;
+    return { scheme: s, result: r };
+  });
+  var SCHEMES = Object.keys(FE.ALPH);
+  reg('fgt.set44.rfc4648-codec', function (i) {
+    var a = oneOf(i, 'action', ['encode', 'decode', 'detect'], 'encode');
+    if (a === 'encode') {
+      var bytes = i.bytesBase64 != null ? Array.from(b64ToBytes(typed(i, 'bytesBase64', 'string'), 'bytesBase64')) : FE.utf8(req(i, 'text', 'string'));
+      var sch = oneOf(i, 'scheme', SCHEMES, 'base64'), pad = sch === 'base64url' ? opt(i, 'pad', 'boolean', false) : opt(i, 'pad', 'boolean', true);
+      return { action: a, scheme: sch, byteLength: bytes.length, encoded: FE.encode(bytes, sch, pad) };
+    }
+    var data = req(i, 'data', 'string');
+    var det = FE.detectScheme(data);
+    if (a === 'detect') return { action: a, scheme: det };
+    var sc = i.scheme == null ? det : oneOf(i, 'scheme', SCHEMES);
+    if (!sc) throw E('E_VALUE', 'Could not detect the scheme; pass "scheme".');
+    var r = FE.decode(data, sc), t = FE.bytesToText(r.bytes);
+    return { action: a, scheme: sc, valid: r.ok, canonical: !!r.canonical, issues: r.issues, byteLength: r.bytes.length, hex: FE.hex(r.bytes, ''), bytesBase64: FE.encode(r.bytes, 'base64', true), text: t.utf8 ? t.text : null, isUtf8: t.utf8 };
+  });
+  var PSETS = ['query', 'path', 'userinfo', 'component', 'form', 'rfc3986'];
+  reg('fgt.set44.url-inspector', function (i) {
+    var a = oneOf(i, 'action', ['inspect', 'percent-encode', 'percent-decode', 'build-query'], 'inspect');
+    if (a === 'percent-encode') { var set = oneOf(i, 'set', PSETS, 'component'); return { action: a, set: set, encoded: FE.percentEncode(req(i, 'text', 'string'), set) }; }
+    if (a === 'percent-decode') { var d = FE.percentDecode(req(i, 'text', 'string'), opt(i, 'plusAsSpace', 'boolean', false)); return { action: a, decoded: d.text, issues: d.issues }; }
+    if (a === 'build-query') { var p = req(i, 'pairs', 'array'); p.forEach(function (x) { if (!Array.isArray(x) || x.length !== 2) throw E('E_TYPE', 'Each pair must be [name, value].'); }); return { action: a, query: FE.buildQuery(p.map(function (x) { return [String(x[0]), String(x[1])]; })) }; }
+    var r = FE.inspectUrl(req(i, 'url', 'string').trim(), opt(i, 'base', 'string', '') || undefined);
+    if (r.ok === false) return { action: a, valid: false, error: r.error, warnings: r.warnings };
+    var parts = {}; (r.parts || []).forEach(function (kv) { parts[kv[0]] = kv[1]; });
+    return { action: a, valid: true, href: r.href, origin: r.origin, parts: parts, params: r.params, warnings: r.warnings };
+  });
+  function oct(s, k) { if (!/^[0-7]{1,4}$/.test(s)) throw E('E_VALUE', 'Field "' + k + '" must be 1 to 4 octal digits.'); return parseInt(s, 8); }
+  reg('fgt.set44.chmod-umask', function (i) {
+    var isDir = opt(i, 'isDir', 'boolean', false), um = oct(opt(i, 'umask', 'string', '022'), 'umask');
+    var p = FE.parseMode(opt(i, 'mode', 'string', '644')); if (!p) throw E('E_VALUE', 'Field "mode" must be octal (0755) or ls form (-rwxr-xr-x).');
+    var mode = p.mode, before = mode, out = {};
+    if (i.apply != null) { mode = FE.applySymbolic(mode, typed(i, 'apply', 'string'), { isDir: isDir, umask: um }); out.before = FE.toOctal(before); }
+    var d = FE.umaskDefaults(um);
+    out.octal = FE.toOctal(mode); out.symbolic = FE.toSymbolic(mode); out.ls = FE.toLs(mode, isDir ? 'd' : '-');
+    out.findings = FE.auditMode(mode, isDir);
+    out.umask = { umask: um.toString(8).padStart(4, '0'), newFile: FE.toOctal(d.file), newDir: FE.toOctal(d.dir) };
+    out.command = 'chmod ' + (mode > 0o777 ? out.octal : out.octal.slice(1)) + ' path';
+    return out;
+  });
+  var ESC = ['js', 'python', 'html', 'css', 'url'];
+  reg('fgt.set44.unicode-inspector', function (i) {
+    var s = req(i, 'text', 'string'), max = opt(i, 'maxRows', 'integer', 400), kinds = opt(i, 'escapes', 'array', ESC);
+    kinds.forEach(function (k) { if (ESC.indexOf(k) < 0) throw E('E_VALUE', 'Escape kinds are: ' + ESC.join(', ') + '.'); });
+    var r = FE.inspectText(s), esc = {};
+    kinds.forEach(function (k) { esc[k] = FE.escapes(s, k); });
+    return { counts: r.counts, flags: r.flags, forms: r.forms, rows: r.rows.slice(0, Math.max(0, max)).map(function (x) { return { cp: x.hex, ch: x.ch, gc: x.gc, script: x.script, utf8: FE.hex(x.utf8, ' '), note: x.note }; }), rowsTotal: r.rows.length, escapes: esc };
+  });
+
+})();
+</script>
+</body></html>

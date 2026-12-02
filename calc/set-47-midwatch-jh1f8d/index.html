@@ -1,0 +1,2175 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Dev Utility Engines Set 47: Midwatch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Five in-browser tools: ISO 6346 container code checker, UN/EDIFACT interchange validator, METAR decoder with flight category, AIS AIVDM decoder, and an ITU Morse code keyer.">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://finister.app/#marque-finister","name":"Marque Treyvaughn Finister","url":"https://finister.app/about"},{"@type":"Organization","@id":"https://finister.app/#finister-global-trust","name":"Finister Global Trust","url":"https://finister.app","founder":{"@id":"https://finister.app/#marque-finister"},"member":[{"@type":"Person","@id":"https://finister.app/#billy-bell-jr","name":"Billy Earl Bell Junior"},{"@type":"Person","@id":"https://finister.app/#gretta-marshall","name":"Gretta Janeen Marshall"},{"@type":"Person","@id":"https://finister.app/#vandre-pendergrass","name":"Vandre Lequan Pendergrass"},{"@type":"Person","@id":"https://finister.app/#markayla-wheat-finister","name":"Mar'Kayla Jataun Wheat-Finister"},{"@type":"Person","@id":"https://finister.app/#alonzo-coleman-jr","name":"Alonzo James Coleman Junior"}]}]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: a night bridge watch station. Red-lit console in dark mode, chart-room paper in light. Tool strip, then a two-pane console (input | readout) that stacks on phones. */
+:root {
+  --ground: #EEF0EC; --panel: #FFFFFF; --ink: #1A1F1C; --dim: #5C665F; --rule: #CDD3CC; --well: #F5F7F3;
+  --lamp: #B3261E; --lamp-ink: #FFFFFF; --brass: #8A6A1F;
+  --ok: #2B6E45; --warn: #8E5B00; --bad: #B3261E; --info: #2D5C80;
+  --ok-bg: #E2F0E6; --warn-bg: #F7ECD6; --bad-bg: #F8E0DD; --info-bg: #E1EBF3;
+  --display: "Chakra Petch", "Arial Narrow", sans-serif;
+  --body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --ground: #0E0B0B; --panel: #171111; --ink: #F1DCD8; --dim: #B08C86; --rule: #3A2826; --well: #120D0D;
+  --lamp: #E5483D; --lamp-ink: #0E0B0B; --brass: #D3A852;
+  --ok: #7CC796; --warn: #E7B85E; --bad: #FF8A7E; --info: #8FB9DE;
+  --ok-bg: #16281C; --warn-bg: #2E2410; --bad-bg: #351816; --info-bg: #132332; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --ground: #0E0B0B; --panel: #171111; --ink: #F1DCD8; --dim: #B08C86; --rule: #3A2826; --well: #120D0D;
+  --lamp: #E5483D; --lamp-ink: #0E0B0B; --brass: #D3A852;
+  --ok: #7CC796; --warn: #E7B85E; --bad: #FF8A7E; --info: #8FB9DE;
+  --ok-bg: #16281C; --warn-bg: #2E2410; --bad-bg: #351816; --info-bg: #132332; color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 22px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 24px; align-items: end; border-bottom: 2px solid var(--ink); padding-bottom: 14px; }
+@media (max-width: 720px) { header.top { grid-template-columns: minmax(0, 1fr); } }
+.eyebrow { font: 600 13px var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+h1 { font: 700 clamp(38px, 8vw, 64px)/.9 var(--display); margin: 4px 0 0; letter-spacing: -.01em; text-wrap: balance; }
+h1 .no { color: var(--lamp); }
+.lede { color: var(--dim); max-width: 62ch; margin: 10px 0 0; font-size: 15px; }
+.clock { font: 500 13px var(--mono); color: var(--dim); text-align: right; line-height: 1.6; }
+.clock b { display: block; font: 700 30px var(--display); color: var(--ink); letter-spacing: .04em; }
+@media (max-width: 720px) { .clock { text-align: left; } }
+nav.tabs { display: flex; gap: 4px; margin: 18px 0 0; overflow-x: auto; scrollbar-width: thin; }
+nav.tabs button { flex: 0 0 auto; border: 1px solid var(--rule); background: var(--panel); color: var(--dim); padding: 8px 14px; font: 600 17px var(--display); letter-spacing: .03em; cursor: pointer; border-radius: 3px; text-align: left; }
+nav.tabs button small { display: block; font: 400 11px var(--mono); letter-spacing: 0; }
+nav.tabs button[aria-selected="true"] { background: var(--lamp); border-color: var(--lamp); color: var(--lamp-ink); }
+section.tool { padding-top: 20px; }
+.tool h2 { font: 700 30px/1 var(--display); margin: 0 0 4px; }
+.spec { font: 12px var(--mono); color: var(--dim); margin: 0 0 14px; }
+.console { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .console { grid-template-columns: minmax(0, 1fr); } }
+.pane { background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 14px; min-width: 0; }
+.pane h3 { font: 600 14px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }
+textarea, input[type=text], input[type=number], select { width: 100%; font: 14px/1.45 var(--mono); color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: 3px; padding: 8px 10px; }
+textarea { min-height: 200px; resize: vertical; }
+label.lbl { display: block; font-size: 13px; color: var(--dim); margin: 10px 0 4px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.row > input, .row > select { flex: 1 1 120px; width: auto; }
+button.btn { font: 600 15px var(--display); letter-spacing: .04em; border-radius: 3px; padding: 7px 14px; cursor: pointer; border: 1px solid var(--ink); background: var(--ink); color: var(--panel); min-height: 40px; }
+button.btn.ghost { background: transparent; color: var(--ink); border-color: var(--rule); }
+button.btn.lamp { background: var(--lamp); border-color: var(--lamp); color: var(--lamp-ink); }
+button.btn:disabled { opacity: .5; cursor: default; }
+.file { position: relative; overflow: hidden; display: inline-block; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+.issues { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.issues li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; font-size: 14px; padding: 6px 8px; border-radius: 3px; }
+.issues li b { font: 600 11px var(--mono); text-transform: uppercase; padding: 1px 6px; border-radius: 3px; margin-top: 2px; }
+.issues .error { background: var(--bad-bg); } .issues .error b { background: var(--bad); color: var(--panel); }
+.issues .warn { background: var(--warn-bg); } .issues .warn b { background: var(--warn); color: var(--panel); }
+.issues .info { background: var(--info-bg); } .issues .info b { background: var(--info); color: var(--panel); }
+.verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 10px 12px; border-radius: 3px; margin-bottom: 12px; border-left: 5px solid var(--dim); background: var(--well); }
+.verdict.ok { border-color: var(--ok); background: var(--ok-bg); } .verdict.bad { border-color: var(--bad); background: var(--bad-bg); } .verdict.warn { border-color: var(--warn); background: var(--warn-bg); }
+.verdict strong { font: 700 26px var(--display); letter-spacing: .02em; }
+.verdict span { font-size: 14px; color: var(--dim); }
+dl.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 12px; font-size: 14px; }
+dl.kv dt { color: var(--dim); } dl.kv dd { margin: 0; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.tbl { overflow-x: auto; border: 1px solid var(--rule); border-radius: 3px; max-height: 480px; overflow-y: auto; margin-bottom: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { position: sticky; top: 0; background: var(--well); font: 600 12px var(--body); color: var(--dim); white-space: nowrap; }
+td.mono, .mono { font-family: var(--mono); font-size: 12.5px; }
+td.wrap { overflow-wrap: anywhere; min-width: 140px; }
+.pill { display: inline-block; font: 600 11px var(--mono); padding: 1px 7px; border-radius: 3px; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); } .pill.bad { background: var(--bad-bg); color: var(--bad); } .pill.warn { background: var(--warn-bg); color: var(--warn); } .pill.info { background: var(--info-bg); color: var(--info); }
+.cat { display: inline-block; font: 700 28px var(--display); padding: 0 12px; border-radius: 3px; color: var(--panel); }
+.cat.VFR { background: #2B8A3E; } .cat.MVFR { background: #1C64B8; } .cat.IFR { background: #C92A2A; } .cat.LIFR { background: #A21CAF; }
+.card { border: 1px solid var(--rule); border-radius: 4px; padding: 10px 12px; margin-bottom: 10px; background: var(--panel); }
+.card h4 { margin: 0 0 6px; font: 600 16px var(--display); overflow-wrap: anywhere; }
+.muted { color: var(--dim); font-size: 13px; }
+.note { font-size: 13px; color: var(--dim); margin: 8px 0 0; }
+.code { font: 15px/1.7 var(--mono); background: var(--well); border: 1px solid var(--rule); border-radius: 3px; padding: 10px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.seg-tree .segtag { font: 600 13px var(--mono); color: var(--lamp); }
+.lampbox { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+.signal { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--rule); background: var(--well); transition: background .02s; flex: 0 0 auto; }
+.signal.on { background: var(--lamp); border-color: var(--lamp); box-shadow: 0 0 18px var(--lamp); }
+.key { width: 100%; min-height: 70px; font: 700 20px var(--display); letter-spacing: .1em; border: 2px dashed var(--rule); background: var(--well); color: var(--ink); border-radius: 4px; cursor: pointer; touch-action: none; user-select: none; }
+.key.down { background: var(--lamp); color: var(--lamp-ink); border-style: solid; border-color: var(--lamp); }
+.map { width: 100%; height: auto; display: block; border: 1px solid var(--rule); border-radius: 3px; background: var(--well); }
+footer.credits { margin-top: 44px; border-top: 2px solid var(--ink); padding-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 20px; }
+@media (max-width: 760px) { footer.credits { grid-template-columns: minmax(0, 1fr); } }
+footer .mark { font: 700 26px var(--display); margin: 0; }
+footer ul { margin: 6px 0 0; padding-left: 18px; font-size: 15px; }
+footer blockquote { margin: 0; padding: 14px 16px; background: var(--panel); border-left: 4px solid var(--lamp); font-size: 15.5px; line-height: 1.65; border-radius: 0 3px 3px 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .signal.on { box-shadow: none; } }
+</style>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Dev Utility Engines · Set <span class="no">47</span></div>
+      <h1>Midwatch</h1>
+      <p class="lede">Five tools for the formats that move ships, cargo and aircraft: container codes, EDI interchanges, airport weather, ship transponder traffic and Morse. Each follows its published standard and runs entirely in this tab.</p>
+    </div>
+    <div class="clock" aria-live="off"><b id="zulu">--:--Z</b>Watch time (UTC)<br>Nothing you paste leaves this page</div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Tools" id="tabs">
+    <button role="tab" id="t-box" aria-controls="p-box" aria-selected="true">Container code<small>ISO 6346</small></button>
+    <button role="tab" id="t-edi" aria-controls="p-edi" aria-selected="false">EDIFACT<small>ISO 9735</small></button>
+    <button role="tab" id="t-wx" aria-controls="p-wx" aria-selected="false">METAR<small>WMO FM 15</small></button>
+    <button role="tab" id="t-ais" aria-controls="p-ais" aria-selected="false">AIS<small>ITU-R M.1371</small></button>
+    <button role="tab" id="t-cw" aria-controls="p-cw" aria-selected="false">Morse<small>ITU-R M.1677</small></button>
+  </nav>
+
+  <section class="tool" role="tabpanel" id="p-box" aria-labelledby="t-box">
+    <h2>Container code checker</h2>
+    <p class="spec">ISO 6346: owner code, equipment category, serial, mod-11 check digit, and size-type codes</p>
+    <div class="console">
+      <div class="pane">
+        <h3>Container numbers</h3>
+        <label class="lbl" for="box-in">One per line. Add a size-type code after the number to decode it too.</label>
+        <textarea id="box-in" spellcheck="false"></textarea>
+        <div class="row"><button class="btn" id="box-run" type="button">Check</button><button class="btn lamp" id="box-sample" type="button">Load sample</button></div>
+        <label class="lbl" for="box-gen">Make the check digit for owner code + 6-digit serial</label>
+        <div class="row" style="margin-top:0"><input type="text" id="box-gen" maxlength="12" placeholder="e.g. MSKU123456" autocomplete="off"><span class="mono" id="box-gen-out" aria-live="polite"></span></div>
+        <p class="note">Sample numbers are textbook examples, not tracked boxes.</p>
+      </div>
+      <div class="pane" id="box-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="tool" role="tabpanel" id="p-edi" aria-labelledby="t-edi" hidden>
+    <h2>UN/EDIFACT interchange validator</h2>
+    <p class="spec">ISO 9735 syntax: UNA service string advice, release character, UNB/UNZ, UNG/UNE and UNH/UNT control counts and references</p>
+    <div class="console">
+      <div class="pane">
+        <h3>Interchange</h3>
+        <textarea id="edi-in" spellcheck="false" aria-label="EDIFACT interchange"></textarea>
+        <div class="row"><button class="btn" id="edi-run" type="button">Validate</button><button class="btn lamp" id="edi-sample" type="button">Load sample</button>
+          <span class="file"><button class="btn ghost" type="button" tabindex="-1">Open file</button><input type="file" id="edi-file" aria-label="Open an EDIFACT file"></span></div>
+        <p class="note">Works with any message type (IFTMIN, ORDERS, INVOIC, BAPLIE, COPRAR). Segment content is shown split into elements and components with release characters removed.</p>
+      </div>
+      <div class="pane" id="edi-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="tool" role="tabpanel" id="p-wx" aria-labelledby="t-wx" hidden>
+    <h2>METAR decoder</h2>
+    <p class="spec">WMO FM 15 METAR / FM 16 SPECI with ICAO Annex 3 and FAA (FMH-1) groups · flight categories per FAA AIM 7-1-7</p>
+    <div class="console">
+      <div class="pane">
+        <h3>Reports</h3>
+        <label class="lbl" for="wx-in">One report per line, as copied from an aviation weather feed</label>
+        <textarea id="wx-in" spellcheck="false"></textarea>
+        <div class="row"><button class="btn" id="wx-run" type="button">Decode</button><button class="btn lamp" id="wx-sample" type="button">Load sample</button></div>
+        <p class="note">Sample reports are made up for the demo. For flight planning, always use an official briefing.</p>
+      </div>
+      <div class="pane" id="wx-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="tool" role="tabpanel" id="p-ais" aria-labelledby="t-ais" hidden>
+    <h2>AIS AIVDM decoder</h2>
+    <p class="spec">ITU-R M.1371-5 messages 1, 2, 3, 4, 5, 11, 18, 21 and 24 · IEC 61162-1 (NMEA 0183) sentence framing, fragments and checksums</p>
+    <div class="console">
+      <div class="pane">
+        <h3>Sentences</h3>
+        <textarea id="ais-in" spellcheck="false" aria-label="AIVDM sentences"></textarea>
+        <div class="row"><button class="btn" id="ais-run" type="button">Decode</button><button class="btn lamp" id="ais-sample" type="button">Load sample</button>
+          <span class="file"><button class="btn ghost" type="button" tabindex="-1">Open log</button><input type="file" id="ais-file" aria-label="Open an AIS log"></span></div>
+        <p class="note">Paste raw receiver output. Leading timestamps or tag blocks are skipped. Two-sentence messages are joined by sequence ID and channel.</p>
+      </div>
+      <div class="pane" id="ais-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="tool" role="tabpanel" id="p-cw" aria-labelledby="t-cw" hidden>
+    <h2>Morse code keyer</h2>
+    <p class="spec">ITU-R M.1677-1 code table and procedure signals · PARIS word timing · ARRL Farnsworth spacing</p>
+    <div class="console">
+      <div class="pane">
+        <h3>Text or code</h3>
+        <label class="lbl" for="cw-text">Plain text (use &lt;SK&gt;, &lt;AR&gt;, &lt;BT&gt;, &lt;KA&gt;, &lt;SN&gt; for prosigns)</label>
+        <textarea id="cw-text" spellcheck="false" style="min-height:90px"></textarea>
+        <label class="lbl" for="cw-code">Morse (dots and dashes, space between letters, / between words)</label>
+        <textarea id="cw-code" spellcheck="false" style="min-height:90px"></textarea>
+        <div class="row">
+          <div style="flex:1 1 100px"><label class="lbl" for="cw-wpm">Character speed (WPM)</label><input type="number" id="cw-wpm" min="5" max="60" value="20"></div>
+          <div style="flex:1 1 100px"><label class="lbl" for="cw-fwpm">Overall speed (WPM)</label><input type="number" id="cw-fwpm" min="3" max="60" value="20"></div>
+          <div style="flex:1 1 100px"><label class="lbl" for="cw-hz">Tone (Hz)</label><input type="number" id="cw-hz" min="300" max="1200" value="650"></div>
+        </div>
+        <div class="row"><button class="btn lamp" id="cw-play" type="button">Play</button><button class="btn ghost" id="cw-stop" type="button" disabled>Stop</button></div>
+        <div class="lampbox"><div class="signal" id="cw-lamp" aria-hidden="true"></div><span class="muted" id="cw-status">The lamp flashes with the tone, like a signal lamp.</span></div>
+      </div>
+      <div class="pane">
+        <div id="cw-out" aria-live="polite"></div>
+        <h3 style="margin-top:16px">Practice key</h3>
+        <button class="key" id="cw-key" type="button">Hold to key (or Space)</button>
+        <div class="row"><span class="mono" id="cw-keyed" style="flex:1 1 200px;overflow-wrap:anywhere"></span><button class="btn ghost" id="cw-clear" type="button">Clear</button></div>
+        <p class="note" id="cw-keyread"></p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="credits">
+    <div>
+      <p class="mark">A Finister Global Trust tool</p>
+      <p class="muted" style="margin:4px 0 0">Founder: Marque Treyvaughn Finister</p>
+      <p class="muted" style="margin:10px 0 0">Trust members</p>
+      <ul>
+        <li>Billy Earl Bell Junior</li>
+        <li>Gretta Janeen Marshall</li>
+        <li>Vandre Lequan Pendergrass</li>
+        <li>Mar'Kayla Jataun Wheat-Finister</li>
+        <li>Alonzo James Coleman Junior</li>
+      </ul>
+    </div>
+    <blockquote>GOD has the Bible explain and Holy Spirit breathe life into in Jesus Christ the Christ name amen And GOD is able to make all grace abound toward you, that you,always having sufficiency in all things, may have abundance for every good work.</blockquote>
+  </footer>
+</div>
+<script>
+/* Dev Utility Engines Set 47 "Midwatch" — engine logic (browser and Node) */
+var MW = (function () {
+  'use strict';
+
+  /* ===================== 1. ISO 6346 container codes ===================== */
+  var LV = {};
+  (function () { var v = 10; for (var i = 0; i < 26; i++) { if (v % 11 === 0) v++; LV[String.fromCharCode(65 + i)] = v; v++; } })();
+  var CAT = { U: 'Freight container', J: 'Detachable freight container-related equipment', Z: 'Trailer or chassis' };
+  var LEN = { '1': '10 ft (2991 mm)', '2': '20 ft (6068 mm)', '3': '30 ft (9125 mm)', '4': '40 ft (12192 mm)', 'A': '7150 mm', 'B': '24 ft (7315 mm)', 'C': '24 ft 6 in (7430 mm)', 'D': '7450 mm', 'E': '7820 mm', 'F': '8100 mm', 'G': '41 ft (12500 mm)', 'H': '43 ft (13106 mm)', 'K': '13600 mm', 'L': '45 ft (13716 mm)', 'M': '48 ft (14630 mm)', 'N': '49 ft (14935 mm)', 'P': '16154 mm' };
+  var HT = { '0': '8 ft (2438 mm), width 8 ft', '2': '8 ft 6 in (2591 mm), width 8 ft', '4': '9 ft (2743 mm), width 8 ft', '5': '9 ft 6 in (2896 mm), width 8 ft (high cube)', '6': 'over 9 ft 6 in, width 8 ft', '8': '4 ft 3 in (1295 mm), width 8 ft', '9': 'up to 4 ft (1219 mm), width 8 ft',
+    'C': '8 ft 6 in, width 2438-2500 mm', 'D': '9 ft, width 2438-2500 mm', 'E': '9 ft 6 in, width 2438-2500 mm', 'F': 'over 9 ft 6 in, width 2438-2500 mm', 'L': '8 ft 6 in, width over 2500 mm', 'M': '9 ft, width over 2500 mm', 'N': '9 ft 6 in, width over 2500 mm', 'P': 'over 9 ft 6 in, width over 2500 mm' };
+  var TG = { G: 'General purpose', V: 'General purpose, ventilated', B: 'Dry bulk', S: 'Named cargo (livestock, auto, fish)', R: 'Thermal, refrigerated (mechanical)', H: 'Thermal, insulated or heated', U: 'Open top', P: 'Platform or flat rack', T: 'Tank', A: 'Air/surface' };
+  var TC = { G0: 'Opening(s) at one or both ends', G1: 'Passive vents at upper part of cargo space', G2: 'Openings at one or both ends plus full openings on one or both sides', G3: 'Openings at one or both ends plus partial openings on one or both sides', V0: 'Non-mechanical, vents at lower and upper parts', V2: 'Mechanical ventilation, located internally', V4: 'Mechanical ventilation, located externally', R0: 'Mechanically refrigerated', R1: 'Mechanically refrigerated and heated', R2: 'Self-powered refrigerated', R3: 'Self-powered refrigerated and heated', U0: 'Openings at one or both ends', U1: 'Openings at both ends, removable top members', P0: 'Plain platform', P1: 'Two complete and fixed ends', P2: 'Fixed posts, free-standing or with removable top member', P3: 'Folding complete end structure', P4: 'Folding posts', P5: 'Open top, open ends (skeletal)', T0: 'Non-dangerous liquids, min. pressure 0.45 bar', T1: 'Non-dangerous liquids, min. pressure 1.5 bar', T2: 'Non-dangerous liquids, min. pressure 2.65 bar', T3: 'Dangerous liquids, min. pressure 1.5 bar', T4: 'Dangerous liquids, min. pressure 2.65 bar', T5: 'Dangerous liquids, min. pressure 4 bar', T6: 'Dangerous liquids, min. pressure 6 bar', T7: 'Gases, min. pressure 9.1 bar', T8: 'Gases, min. pressure 22 bar', T9: 'Gases, pressure to be decided', B0: 'Closed, non-pressurized', B1: 'Airtight, non-pressurized', H0: 'Refrigerated or heated with removable equipment, external', H1: 'Refrigerated or heated with removable equipment, internal', H2: 'Refrigerated or heated with removable equipment, external', H5: 'Insulated', H6: 'Insulated', S0: 'Livestock carrier', S1: 'Automobile carrier', S2: 'Live fish carrier' };
+  function containerCheck(first10) {
+    var s = 0;
+    for (var i = 0; i < 10; i++) { var c = first10[i]; var v = /[A-Z]/.test(c) ? LV[c] : Number(c); s += v * Math.pow(2, i); }
+    return (s % 11) % 10;
+  }
+  function container(input) {
+    var raw = String(input).trim(), out = { input: raw, issues: [], notes: [] };
+    var m = raw.toUpperCase().replace(/[\s\-\/.]/g, '');
+    var sizeType = null;
+    var st = m.match(/^([A-Z]{4}\d{6,7})([0-9A-Z]{2}[A-Z][0-9A-Z])$/);
+    if (st && st[1].length === 11) { m = st[1]; sizeType = st[2]; }
+    out.code = m;
+    if (!/^[A-Z]{3}[UJZ]\d{6}\d?$/.test(m)) {
+      if (/^[A-Z]{4}\d{6,7}$/.test(m)) out.issues.push('The 4th letter is the equipment category and must be U, J or Z (ISO 6346 §3.1.2); "' + m[3] + '" is not one.');
+      else out.issues.push('Expected 3 owner letters, a category letter (U, J or Z), 6 serial digits and 1 check digit, like CSQU 305438 3.');
+      out.valid = false; return out;
+    }
+    out.owner = m.slice(0, 3); out.category = m[3]; out.categoryName = CAT[m[3]]; out.serial = m.slice(4, 10);
+    out.ownerCode = m.slice(0, 4);
+    var c = containerCheck(m.slice(0, 10)); out.expectedCheck = c;
+    out.steps = [];
+    for (var i = 0; i < 10; i++) { var ch = m[i]; var v = /[A-Z]/.test(ch) ? LV[ch] : Number(ch); out.steps.push({ ch: ch, value: v, weight: Math.pow(2, i), product: v * Math.pow(2, i) }); }
+    out.sum = out.steps.reduce(function (a, b) { return a + b.product; }, 0);
+    if (m.length === 10) { out.valid = null; out.notes.push('No check digit given. It should be ' + c + '.'); }
+    else { out.checkDigit = Number(m[10]); out.valid = out.checkDigit === c; if (!out.valid) out.issues.push('Check digit is ' + m[10] + ' but the ISO 6346 calculation gives ' + c + '.'); }
+    if ((out.sum % 11) === 10) out.notes.push('The sum leaves remainder 10, so the check digit is 0. ISO 6346 advises owners not to use serials that need this, because 0 is shared with remainder 0.');
+    out.formatted = m.slice(0, 4) + ' ' + m.slice(4, 10) + ' ' + c;
+    if (sizeType) out.sizeType = sizeTypeCode(sizeType);
+    return out;
+  }
+  function sizeTypeCode(code) {
+    var s = String(code).toUpperCase().trim(), r = { code: s, issues: [] };
+    if (!/^[0-9A-Z]{2}[A-Z][0-9]$/.test(s)) { r.issues.push('A size-type code is 4 characters: length, height/width, type group letter, type digit (for example 22G1, 45R1).'); return r; }
+    r.length = LEN[s[0]] || null; r.height = HT[s[1]] || null; r.group = TG[s[2]] || null; r.detail = TC[s[2] + s[3]] || null;
+    if (!r.length) r.issues.push('Length code "' + s[0] + '" is not in the ISO 6346 table.');
+    if (!r.height) r.issues.push('Height/width code "' + s[1] + '" is not in the ISO 6346 table.');
+    if (!r.group) r.issues.push('Type group "' + s[2] + '" is not an ISO 6346 group.');
+    if (r.group && !r.detail) r.issues.push('Type ' + s[2] + s[3] + ' has no defined detail in the ISO 6346 type table used here.');
+    var teu = { '1': 0.5, '2': 1, '3': 1.5, '4': 2, 'L': 2.25, 'M': 2.4, 'B': 1.2, 'C': 1.225, 'G': 2.05, 'H': 2.15 }[s[0]];
+    if (teu) r.teu = teu;
+    return r;
+  }
+
+  /* ===================== 2. UN/EDIFACT (ISO 9735) ===================== */
+  function edifact(text) {
+    var src = String(text).replace(/^﻿/, '');
+    var res = { issues: [], segments: [], una: null, messages: [], groups: [] };
+    var add = function (level, msg) { res.issues.push({ level: level, msg: msg }); };
+    var sep = { comp: ':', elem: '+', dec: '.', rel: '?', rep: ' ', seg: "'" };
+    var t = src.replace(/^\s+/, '');
+    if (t.slice(0, 3) === 'UNA') {
+      var u = t.slice(3, 9);
+      if (u.length < 6) { add('error', 'UNA must be followed by exactly 6 service characters.'); return res; }
+      sep = { comp: u[0], elem: u[1], dec: u[2], rel: u[3], rep: u[4], seg: u[5] };
+      res.una = sep; t = t.slice(9);
+      var vals = [sep.comp, sep.elem, sep.rel, sep.seg];
+      if (new Set(vals).size !== vals.length) add('error', 'UNA uses the same character for two different separators.');
+      if (sep.dec !== '.' && sep.dec !== ',') add('warn', 'Decimal mark "' + sep.dec + '" is neither "." nor ",".');
+    }
+    // split segments honoring release char
+    var segs = [], cur = '', i;
+    for (i = 0; i < t.length; i++) {
+      var ch = t[i];
+      if (ch === sep.rel) { cur += ch + (t[i + 1] || ''); i++; continue; }
+      if (ch === sep.seg) { segs.push(cur); cur = ''; continue; }
+      cur += ch;
+    }
+    if (cur.replace(/[\r\n\s]+/g, '') !== '') { segs.push(cur); add('error', 'Last segment "' + cur.trim().slice(0, 20) + '" has no segment terminator (' + sep.seg + ').'); }
+    function splitOn(s, d) {
+      var parts = [], c = '';
+      for (var k = 0; k < s.length; k++) {
+        if (s[k] === sep.rel) { c += s[k] + (s[k + 1] || ''); k++; continue; }
+        if (s[k] === d) { parts.push(c); c = ''; continue; }
+        c += s[k];
+      }
+      parts.push(c); return parts;
+    }
+    function unescape(s) { var o = ''; for (var k = 0; k < s.length; k++) { if (s[k] === sep.rel) { o += s[k + 1] || ''; k++; } else o += s[k]; } return o; }
+    var syntaxVersion = null;
+    segs.forEach(function (raw, idx) {
+      var s = raw.replace(/^[\r\n]+/, '');
+      if (s === '') return;
+      var els = splitOn(s, sep.elem);
+      var tag = els[0];
+      if (!/^[A-Z0-9]{3}$/.test(tag.replace(/[\r\n]/g, ''))) add('error', 'Segment ' + (idx + 1) + ' tag "' + tag.slice(0, 10) + '" is not 3 uppercase letters or digits.');
+      var data = els.slice(1).map(function (e) { return splitOn(e, sep.comp).map(unescape); });
+      res.segments.push({ n: res.segments.length + 1, tag: tag.trim(), elements: data, raw: s });
+    });
+    var S = res.segments;
+    if (!S.length) { add('error', 'No segments found.'); return res; }
+    var unb = S[0];
+    if (unb.tag !== 'UNB') add('error', 'The interchange must start with UNB (after the optional UNA); it starts with ' + unb.tag + '.');
+    else {
+      var syn = unb.elements[0] || [];
+      res.syntax = { id: syn[0], version: syn[1] };
+      syntaxVersion = Number(syn[1]);
+      if (!/^UNO[A-Y]$/.test(syn[0] || '')) add('warn', 'Syntax identifier "' + (syn[0] || '') + '" is not a UNOx character set.');
+      if (syntaxVersion === 4 && sep.rep === ' ') add('info', 'Syntax version 4 normally uses "*" as the repetition separator; this UNA reserves a space.');
+      res.sender = (unb.elements[1] || [])[0]; res.recipient = (unb.elements[2] || [])[0];
+      var dt = unb.elements[3] || []; res.prepared = dt.join(' ');
+      if (dt[0] && !/^\d{6}(\d{2})?$/.test(dt[0])) add('error', 'UNB date "' + dt[0] + '" should be YYMMDD (or CCYYMMDD in version 4).');
+      if (dt[1] && !/^\d{4}$/.test(dt[1])) add('error', 'UNB time "' + dt[1] + '" should be HHMM.');
+      res.controlRef = (unb.elements[4] || [])[0];
+      if (!res.controlRef) add('error', 'UNB has no interchange control reference (element 0020).');
+    }
+    var last = S[S.length - 1];
+    var msg = null, grp = null, topCount = 0, grpUsed = false;
+    S.forEach(function (sg) {
+      if (sg.tag === 'UNG') { grpUsed = true; grp = { ref: (sg.elements[4] || [])[0], type: (sg.elements[0] || [])[0], msgs: 0, start: sg.n }; topCount++; return; }
+      if (sg.tag === 'UNE') {
+        if (!grp) { add('error', 'UNE at segment ' + sg.n + ' has no matching UNG.'); return; }
+        var cnt = Number((sg.elements[0] || [])[0]), ref = (sg.elements[1] || [])[0];
+        if (cnt !== grp.msgs) add('error', 'UNE says ' + cnt + ' message(s) in group ' + grp.ref + ' but the group holds ' + grp.msgs + '.');
+        if (ref !== grp.ref) add('error', 'UNE reference "' + ref + '" does not match UNG reference "' + grp.ref + '".');
+        res.groups.push(grp); grp = null; return;
+      }
+      if (sg.tag === 'UNH') {
+        if (msg) add('error', 'UNH at segment ' + sg.n + ' starts a new message before UNT closed message ' + msg.ref + '.');
+        var id = sg.elements[1] || [];
+        msg = { ref: (sg.elements[0] || [])[0], type: id[0], version: id[1], release: id[2], agency: id[3], assoc: id[4], start: sg.n, count: 1, tags: {} };
+        if (!msg.ref) add('error', 'UNH at segment ' + sg.n + ' has no message reference number (0062).');
+        if (!msg.type || !msg.version || !msg.release || !msg.agency) add('error', 'UNH message identifier (S009) needs type, version, release and agency, e.g. ORDERS:D:96A:UN.');
+        if (grp) grp.msgs++; else topCount++;
+        return;
+      }
+      if (sg.tag === 'UNT') {
+        if (!msg) { add('error', 'UNT at segment ' + sg.n + ' has no matching UNH.'); return; }
+        msg.count++;
+        var n = Number((sg.elements[0] || [])[0]), r = (sg.elements[1] || [])[0];
+        msg.declared = n;
+        if (n !== msg.count) add('error', 'Message ' + msg.ref + ' (' + msg.type + '): UNT says ' + n + ' segments but there are ' + msg.count + ' counting UNH and UNT.');
+        if (r !== msg.ref) add('error', 'UNT reference "' + r + '" does not match UNH reference "' + msg.ref + '".');
+        res.messages.push(msg); msg = null; return;
+      }
+      if (sg.tag === 'UNB' || sg.tag === 'UNZ') return;
+      if (msg) { msg.count++; msg.tags[sg.tag] = (msg.tags[sg.tag] || 0) + 1; }
+      else add('error', 'Segment ' + sg.n + ' (' + sg.tag + ') sits outside any UNH/UNT message.');
+    });
+    if (msg) add('error', 'Message ' + msg.ref + ' was never closed with UNT.');
+    if (grp) add('error', 'Group ' + grp.ref + ' was never closed with UNE.');
+    if (last.tag !== 'UNZ') add('error', 'The interchange must end with UNZ; it ends with ' + last.tag + '.');
+    else {
+      var zc = Number((last.elements[0] || [])[0]), zr = (last.elements[1] || [])[0];
+      var expect = grpUsed ? res.groups.length : res.messages.length;
+      res.unzCount = zc; res.expectedUnz = expect;
+      if (zc !== expect) add('error', 'UNZ count is ' + zc + ' but the interchange holds ' + expect + ' ' + (grpUsed ? 'functional group(s)' : 'message(s)') + '.');
+      if (res.controlRef && zr !== res.controlRef) add('error', 'UNZ control reference "' + zr + '" does not match UNB "' + res.controlRef + '".');
+    }
+    res.sep = sep;
+    return res;
+  }
+
+  /* ===================== 3. METAR / SPECI (WMO FM 15, ICAO Annex 3) ===================== */
+  var WXD = { MI: 'shallow', PR: 'partial', BC: 'patches', DR: 'low drifting', BL: 'blowing', SH: 'showers', TS: 'thunderstorm', FZ: 'freezing' };
+  var WXP = { DZ: 'drizzle', RA: 'rain', SN: 'snow', SG: 'snow grains', IC: 'ice crystals', PL: 'ice pellets', GR: 'hail', GS: 'small hail/snow pellets', UP: 'unknown precipitation', BR: 'mist', FG: 'fog', FU: 'smoke', VA: 'volcanic ash', DU: 'widespread dust', SA: 'sand', HZ: 'haze', PY: 'spray', PO: 'dust/sand whirls', SQ: 'squalls', FC: 'funnel cloud', SS: 'sandstorm', DS: 'duststorm' };
+  var COVER = { FEW: 'few (1-2 oktas)', SCT: 'scattered (3-4 oktas)', BKN: 'broken (5-7 oktas)', OVC: 'overcast (8 oktas)', VV: 'vertical visibility (sky obscured)' };
+  function fracToNum(s) { var p = s.split(' '), v = 0; p.forEach(function (x) { if (x.indexOf('/') > 0) { var q = x.split('/'); v += Number(q[0]) / Number(q[1]); } else v += Number(x); }); return v; }
+  function decodeWx(tok) {
+    var m = tok.match(/^(\+|-|VC)?((?:MI|PR|BC|DR|BL|SH|TS|FZ)?)((?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)*)$/);
+    if (!m || (!m[2] && !m[3])) return null;
+    var phen = (m[3].match(/../g) || []).map(function (p) { return WXP[p]; });
+    var words = [];
+    if (m[1] === '+') words.push(m[3] === 'FC' ? 'tornado/waterspout' : 'heavy'); else if (m[1] === '-') words.push('light'); else if (!m[1] && (phen.length && /DZ|RA|SN|SG|PL|GR|GS|UP/.test(m[3]))) words.push('moderate');
+    if (m[2]) words.push(WXD[m[2]]);
+    if (!(m[1] === '+' && m[3] === 'FC')) words.push(phen.join(' and '));
+    var s = words.filter(Boolean).join(' ');
+    if (m[1] === 'VC') s += ' in the vicinity';
+    return s.replace(/\s+/g, ' ').trim();
+  }
+  function metar(text) {
+    var r = { issues: [], wx: [], clouds: [], rvr: [], unparsed: [], remarks: null };
+    var add = function (level, msg) { r.issues.push({ level: level, msg: msg }); };
+    var s = String(text).replace(/\s+/g, ' ').trim().replace(/=$/, '');
+    var rmk = s.search(/\sRMK\s/);
+    var body = rmk >= 0 ? s.slice(0, rmk) : s;
+    if (rmk >= 0) r.remarks = s.slice(rmk + 5);
+    var trend = body.search(/\s(NOSIG|BECMG|TEMPO)(\s|$)/);
+    if (trend >= 0) { r.trend = body.slice(trend + 1); body = body.slice(0, trend); }
+    var tk = body.split(' '), i = 0;
+    if (/^(METAR|SPECI)$/.test(tk[i])) r.type = tk[i++]; else r.type = 'METAR';
+    if (tk[i] === 'COR') { r.corrected = true; i++; }
+    if (/^[A-Z][A-Z0-9]{3}$/.test(tk[i])) r.station = tk[i++]; else { add('error', 'Expected a 4-letter ICAO station identifier, got "' + (tk[i] || '') + '".'); }
+    var tm = (tk[i] || '').match(/^(\d{2})(\d{2})(\d{2})Z$/);
+    if (tm) { r.day = +tm[1]; r.time = tm[2] + ':' + tm[3] + ' UTC'; i++; if (r.day < 1 || r.day > 31 || +tm[2] > 23 || +tm[3] > 59) add('error', 'Observation time ' + tk[i - 1] + ' is out of range.'); }
+    else add('error', 'Expected the observation time as DDHHMMZ, got "' + (tk[i] || '') + '".');
+    if (tk[i] === 'AUTO' || tk[i] === 'NIL') { r[tk[i] === 'AUTO' ? 'auto' : 'nil'] = true; i++; }
+    if (r.nil) return r;
+    var w = (tk[i] || '').match(/^(\d{3}|VRB|\/\/\/)(\d{2,3}|\/\/)(?:G(\d{2,3}))?(KT|MPS|KMH)$/);
+    if (w) {
+      r.wind = { dir: w[1] === 'VRB' ? 'variable' : w[1] === '///' ? null : +w[1], speed: w[2] === '//' ? null : +w[2], gust: w[3] ? +w[3] : null, unit: w[4] };
+      if (typeof r.wind.dir === 'number' && (r.wind.dir > 360 || r.wind.dir % 10)) add('warn', 'Wind direction ' + w[1] + ' should be a multiple of 10 between 010 and 360.');
+      if (r.wind.speed === 0 && r.wind.dir === 0) r.wind.calm = true;
+      if (r.wind.gust != null && r.wind.speed != null && r.wind.gust <= r.wind.speed) add('warn', 'Gust ' + r.wind.gust + ' is not higher than the mean speed ' + r.wind.speed + '.');
+      var toKt = { KT: 1, MPS: 1.943844, KMH: 0.539957 }[w[4]];
+      r.wind.kt = r.wind.speed == null ? null : Math.round(r.wind.speed * toKt);
+      r.wind.gustKt = r.wind.gust == null ? null : Math.round(r.wind.gust * toKt);
+      i++;
+      var vv = (tk[i] || '').match(/^(\d{3})V(\d{3})$/);
+      if (vv) { r.wind.from = +vv[1]; r.wind.to = +vv[2]; i++; }
+    } else add('warn', 'No wind group found where expected ("' + (tk[i] || '') + '").');
+    if (tk[i] === 'CAVOK') { r.cavok = true; r.visibility = { m: 10000, sm: 6.21, text: '10 km or more, no cloud below 5000 ft, no significant weather' }; i++; }
+    else {
+      var vs = null;
+      if (/^\d+$/.test(tk[i] || '') && /^\d\/\dSM$/.test(tk[i + 1] || '')) { vs = tk[i] + ' ' + tk[i + 1]; i += 2; }
+      else if (/^[MP]?\d+(\/\d+)?SM$/.test(tk[i] || '')) { vs = tk[i]; i++; }
+      if (vs) {
+        var less = /^M/.test(vs), more = /^P/.test(vs);
+        var n = fracToNum(vs.replace(/^[MP]/, '').replace('SM', ''));
+        r.visibility = { sm: n, m: Math.round(n * 1609.344), text: (less ? 'less than ' : more ? 'more than ' : '') + vs.replace(/^[MP]/, '').replace('SM', '') + ' statute mile' + (n === 1 && !less ? '' : 's') };
+        r.visibility.qualifier = less ? '<' : more ? '>' : '=';
+      } else if (/^\d{4}(NDV)?$/.test(tk[i] || '')) {
+        var mm = +tk[i].slice(0, 4);
+        r.visibility = { m: mm, sm: +(mm / 1609.344).toFixed(2), text: mm === 9999 ? '10 km or more' : mm + ' m' };
+        if (mm === 9999) r.visibility.qualifier = '>';
+        i++;
+        if (/^\d{4}(N|NE|E|SE|S|SW|W|NW)$/.test(tk[i] || '')) { r.visibility.minimum = tk[i]; i++; }
+      } else add('warn', 'No visibility group found where expected ("' + (tk[i] || '') + '").');
+    }
+    var rv;
+    while (tk[i] && (rv = tk[i].match(/^R(\d{2}[LCR]?)\/([PM]?\d{4})(?:V([PM]?\d{4}))?(FT)?(?:\/?([UDN]))?$/))) {
+      r.rvr.push({ runway: rv[1], low: rv[2], high: rv[3] || null, unit: rv[4] ? 'ft' : 'm', tend: { U: 'rising', D: 'falling', N: 'no change' }[rv[5]] || null }); i++;
+    }
+    while (tk[i]) {
+      var d = decodeWx(tk[i]);
+      if (d) { r.wx.push({ code: tk[i], text: d }); i++; } else break;
+    }
+    var cl;
+    while (tk[i] && (cl = tk[i].match(/^(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)(CB|TCU|\/\/\/)?$/) || /^(SKC|CLR|NSC|NCD)$/.test(tk[i]))) {
+      if (cl) r.clouds.push({ cover: cl[1], text: COVER[cl[1]], base: cl[2] === '///' ? null : +cl[2] * 100, type: cl[3] && cl[3] !== '///' ? (cl[3] === 'CB' ? 'cumulonimbus' : 'towering cumulus') : null });
+      else r.clouds.push({ cover: tk[i], text: { SKC: 'sky clear', CLR: 'no clouds below 12,000 ft (automated)', NSC: 'no significant cloud', NCD: 'no cloud detected (automated)' }[tk[i]], base: null });
+      i++; cl = null;
+    }
+    var td = (tk[i] || '').match(/^(M?\d{2})\/(M?\d{2})?$/);
+    if (td) { var cv = function (x) { return x == null ? null : x[0] === 'M' ? -Number(x.slice(1)) : Number(x); }; r.temp = cv(td[1]); r.dew = cv(td[2]); i++; if (r.dew != null && r.dew > r.temp) add('error', 'Dew point ' + r.dew + ' °C is higher than temperature ' + r.temp + ' °C.'); }
+    else add('warn', 'No temperature/dew point group found where expected ("' + (tk[i] || '') + '").');
+    var al = (tk[i] || '').match(/^([AQ])(\d{4})$/);
+    if (al) { if (al[1] === 'A') { r.altimeter = { inHg: +al[2] / 100, hPa: Math.round(+al[2] / 100 * 33.8639 * 10) / 10 }; } else { r.altimeter = { hPa: +al[2], inHg: Math.round(+al[2] / 33.8639 * 100) / 100 }; } i++; }
+    else add('warn', 'No altimeter group (A or Q) found where expected ("' + (tk[i] || '') + '").');
+    while (tk[i]) { if (!/^(RE|WS)/.test(tk[i])) r.unparsed.push(tk[i]); else (r.recent = r.recent || []).push(tk[i]); i++; }
+    if (r.unparsed.length) add('warn', 'Groups not decoded: ' + r.unparsed.join(' ') + '.');
+    // remarks: T group, SLP, AO2, peak wind kept simple
+    if (r.remarks) {
+      var t = r.remarks.match(/\bT([01])(\d{3})([01])(\d{3})\b/);
+      if (t) { r.tempPrecise = (t[1] === '1' ? -1 : 1) * Number(t[2]) / 10; r.dewPrecise = (t[3] === '1' ? -1 : 1) * Number(t[4]) / 10; }
+      var slp = r.remarks.match(/\bSLP(\d{3})\b/);
+      if (slp) { var v = Number(slp[1]) / 10; r.slp = v >= 50 ? 900 + v : 1000 + v; r.slp = Math.round(r.slp * 10) / 10; }
+      var ao = r.remarks.match(/\bAO([12])\b/); if (ao) r.station_type = ao[1] === '2' ? 'automated, with precipitation discriminator' : 'automated, no precipitation discriminator';
+    }
+    // ceiling and flight category (FAA AIM 7-1-7 definitions)
+    var ceil = null; r.clouds.forEach(function (c) { if ((c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV') && c.base != null && (ceil == null || c.base < ceil)) ceil = c.base; });
+    r.ceiling = ceil;
+    if (r.visibility || ceil != null) {
+      var vis = r.visibility ? r.visibility.sm : 99, cat = 'VFR';
+      var eff = function (vv) { return r.visibility && r.visibility.qualifier === '<' ? vv - 0.0001 : vv; };
+      var v2 = eff(vis), c2 = ceil == null ? 1e9 : ceil;
+      if (c2 < 500 || v2 < 1) cat = 'LIFR'; else if (c2 < 1000 || v2 < 3) cat = 'IFR'; else if (c2 <= 3000 || v2 <= 5) cat = 'MVFR';
+      r.category = cat;
+    }
+    var T = r.tempPrecise != null ? r.tempPrecise : r.temp, Dd = r.dewPrecise != null ? r.dewPrecise : r.dew;
+    if (T != null && Dd != null) {
+      var mag = function (x) { return Math.exp(17.625 * x / (243.04 + x)); };
+      r.rh = Math.round(100 * mag(Dd) / mag(T));
+      r.spread = Math.round((T - Dd) * 10) / 10;
+    }
+    return r;
+  }
+
+  /* ===================== 4. AIS AIVDM/AIVDO (ITU-R M.1371-5) ===================== */
+  function nmeaChecksum(body) { var c = 0; for (var k = 0; k < body.length; k++) c ^= body.charCodeAt(k); return c.toString(16).toUpperCase().padStart(2, '0'); }
+  function armorToBits(payload, fill) {
+    var bits = [];
+    for (var k = 0; k < payload.length; k++) {
+      var v = payload.charCodeAt(k) - 48; if (v > 40) v -= 8;
+      if (v < 0 || v > 63) throw new Error('Character "' + payload[k] + '" is not valid AIS 6-bit armoring.');
+      for (var b = 5; b >= 0; b--) bits.push((v >> b) & 1);
+    }
+    if (fill) bits.length = bits.length - fill;
+    return bits;
+  }
+  function U(bits, start, len) { var v = 0; for (var k = 0; k < len; k++) v = v * 2 + (bits[start + k] || 0); return v; }
+  function I(bits, start, len) { var v = U(bits, start, len); return bits[start] ? v - Math.pow(2, len) : v; }
+  function T6(bits, start, chars) {
+    var s = '';
+    for (var k = 0; k < chars; k++) { var v = U(bits, start + 6 * k, 6); s += String.fromCharCode(v < 32 ? v + 64 : v); }
+    return s.replace(/@.*$/, '').replace(/\s+$/, '');
+  }
+  var NAV = ['Under way using engine', 'At anchor', 'Not under command', 'Restricted manoeuvrability', 'Constrained by her draught', 'Moored', 'Aground', 'Engaged in fishing', 'Under way sailing', 'Reserved (HSC)', 'Reserved (WIG)', 'Power-driven vessel towing astern', 'Power-driven vessel pushing ahead or towing alongside', 'Reserved', 'AIS-SART / MOB / EPIRB active', 'Not defined'];
+  var EPFD = ['Undefined', 'GPS', 'GLONASS', 'GPS + GLONASS', 'Loran-C', 'Chayka', 'Integrated navigation system', 'Surveyed', 'Galileo'];
+  function shipType(n) {
+    if (n === 0) return 'Not available';
+    if (n >= 20 && n <= 29) return 'Wing in ground';
+    var x = { 30: 'Fishing', 31: 'Towing', 32: 'Towing, large', 33: 'Dredging or underwater ops', 34: 'Diving ops', 35: 'Military ops', 36: 'Sailing', 37: 'Pleasure craft', 50: 'Pilot vessel', 51: 'Search and rescue vessel', 52: 'Tug', 53: 'Port tender', 54: 'Anti-pollution equipment', 55: 'Law enforcement', 58: 'Medical transport', 59: 'Noncombatant ship' }[n];
+    if (x) return x;
+    var base = { 4: 'High speed craft', 6: 'Passenger', 7: 'Cargo', 8: 'Tanker', 9: 'Other type' }[Math.floor(n / 10)];
+    if (!base) return 'Reserved (' + n + ')';
+    var cat = ['', ', hazardous category A', ', hazardous category B', ', hazardous category C', ', hazardous category D'][n % 10] || '';
+    return base + cat;
+  }
+  function fmtLon(v) { return v === 181 ? null : Math.round(v * 1e6) / 1e6; }
+  function decodeAisBits(b) {
+    var t = U(b, 0, 6), o = { type: t, repeat: U(b, 6, 2), mmsi: String(U(b, 8, 30)).padStart(9, '0'), bits: b.length };
+    if (t >= 1 && t <= 3) {
+      if (b.length < 168) o.warn = 'Position report should be 168 bits; got ' + b.length + '.';
+      o.kind = 'Class A position report';
+      o.status = U(b, 38, 4); o.statusText = NAV[o.status];
+      var rot = I(b, 42, 8);
+      o.rot = rot === -128 ? null : rot === 0 ? 0 : rot === 127 ? 'turning right >5°/30s' : rot === -127 ? 'turning left >5°/30s' : Math.round(Math.sign(rot) * Math.pow(rot / 4.733, 2) * 10) / 10;
+      var sog = U(b, 50, 10); o.sog = sog === 1023 ? null : sog / 10;
+      o.accuracy = U(b, 60, 1);
+      o.lon = fmtLon(I(b, 61, 28) / 600000); o.lat = I(b, 89, 27) / 600000; if (o.lat === 91) o.lat = null; else o.lat = Math.round(o.lat * 1e6) / 1e6;
+      var cog = U(b, 116, 12); o.cog = cog === 3600 ? null : cog / 10;
+      var hdg = U(b, 128, 9); o.heading = hdg === 511 ? null : hdg;
+      o.second = U(b, 137, 6); o.maneuver = U(b, 143, 2); o.raim = U(b, 148, 1);
+    } else if (t === 4 || t === 11) {
+      o.kind = t === 4 ? 'Base station report' : 'UTC/date response';
+      o.utc = U(b, 38, 14) + '-' + String(U(b, 52, 4)).padStart(2, '0') + '-' + String(U(b, 56, 5)).padStart(2, '0') + ' ' + String(U(b, 61, 5)).padStart(2, '0') + ':' + String(U(b, 66, 6)).padStart(2, '0') + ':' + String(U(b, 72, 6)).padStart(2, '0') + ' UTC';
+      o.accuracy = U(b, 78, 1);
+      o.lon = fmtLon(I(b, 79, 28) / 600000); o.lat = Math.round(I(b, 107, 27) / 600000 * 1e6) / 1e6;
+      o.epfd = EPFD[U(b, 134, 4)] || 'Reserved';
+    } else if (t === 5) {
+      o.kind = 'Static and voyage data';
+      if (b.length < 424) o.warn = 'Message 5 should be 424 bits (two sentences); got ' + b.length + '.';
+      o.aisVersion = U(b, 38, 2); o.imo = U(b, 40, 30) || null; o.callsign = T6(b, 70, 7); o.name = T6(b, 112, 20);
+      o.shipType = U(b, 232, 8); o.shipTypeText = shipType(o.shipType);
+      o.toBow = U(b, 240, 9); o.toStern = U(b, 249, 9); o.toPort = U(b, 258, 6); o.toStarboard = U(b, 264, 6);
+      o.length = o.toBow + o.toStern; o.beam = o.toPort + o.toStarboard;
+      o.epfd = EPFD[U(b, 270, 4)] || 'Reserved';
+      var mo = U(b, 274, 4), dy = U(b, 278, 5), hr = U(b, 283, 5), mi = U(b, 288, 6);
+      o.eta = (mo ? String(mo).padStart(2, '0') : '--') + '-' + (dy ? String(dy).padStart(2, '0') : '--') + ' ' + (hr === 24 ? '--' : String(hr).padStart(2, '0')) + ':' + (mi === 60 ? '--' : String(mi).padStart(2, '0')) + ' UTC';
+      o.draught = U(b, 294, 8) / 10; o.destination = T6(b, 302, 20); o.dte = U(b, 422, 1);
+    } else if (t === 18) {
+      o.kind = 'Class B position report';
+      var s18 = U(b, 46, 10); o.sog = s18 === 1023 ? null : s18 / 10;
+      o.accuracy = U(b, 56, 1);
+      o.lon = fmtLon(I(b, 57, 28) / 600000); var la = I(b, 85, 27) / 600000; o.lat = la === 91 ? null : Math.round(la * 1e6) / 1e6;
+      var c18 = U(b, 112, 12); o.cog = c18 === 3600 ? null : c18 / 10;
+      var h18 = U(b, 124, 9); o.heading = h18 === 511 ? null : h18;
+      o.second = U(b, 133, 6); o.csUnit = U(b, 141, 1) ? 'Carrier-sense (CS)' : 'SOTDMA';
+    } else if (t === 24) {
+      o.part = U(b, 38, 2);
+      if (o.part === 0) { o.kind = 'Static data, part A'; o.name = T6(b, 40, 20); }
+      else { o.kind = 'Static data, part B'; o.shipType = U(b, 40, 8); o.shipTypeText = shipType(o.shipType); o.vendor = T6(b, 48, 3); o.callsign = T6(b, 90, 7); o.toBow = U(b, 132, 9); o.toStern = U(b, 141, 9); o.toPort = U(b, 150, 6); o.toStarboard = U(b, 156, 6); o.length = o.toBow + o.toStern; o.beam = o.toPort + o.toStarboard; }
+    } else if (t === 21) {
+      o.kind = 'Aid to navigation report'; o.aidType = U(b, 38, 5); o.name = T6(b, 43, 20);
+      o.lon = fmtLon(I(b, 164, 28) / 600000); o.lat = Math.round(I(b, 192, 27) / 600000 * 1e6) / 1e6;
+      o.offPosition = U(b, 259, 1); o.virtual = U(b, 269, 1);
+    } else { o.kind = 'Message type ' + t + ' (header only)'; }
+    var mid = Number(o.mmsi.slice(0, 3));
+    if (/^00/.test(o.mmsi)) o.mmsiKind = 'Coast station (00 + MID)';
+    else if (/^0/.test(o.mmsi)) o.mmsiKind = 'Group of ships (0 + MID)';
+    else if (/^111/.test(o.mmsi)) o.mmsiKind = 'SAR aircraft';
+    else if (/^970/.test(o.mmsi)) o.mmsiKind = 'AIS-SART';
+    else if (/^972/.test(o.mmsi)) o.mmsiKind = 'Man overboard device';
+    else if (/^974/.test(o.mmsi)) o.mmsiKind = 'EPIRB-AIS';
+    else if (/^99/.test(o.mmsi)) o.mmsiKind = 'Aid to navigation';
+    else if (/^98/.test(o.mmsi)) o.mmsiKind = 'Craft associated with a parent ship';
+    else if (mid >= 201 && mid <= 775) o.mmsiKind = 'Ship station, MID ' + mid;
+    else o.mmsiKind = 'Unrecognized MMSI pattern';
+    return o;
+  }
+  function ais(text) {
+    var lines = String(text).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var res = { messages: [], issues: [] }, pend = {};
+    lines.forEach(function (line, ln) {
+      var at = line.search(/[!$]AI[VD]D[MO],|[!$][A-Z]{2}VD[MO],/);
+      if (at < 0) { res.issues.push({ level: 'warn', msg: 'Line ' + (ln + 1) + ' is not an AIVDM/AIVDO sentence; skipped.' }); return; }
+      var s = line.slice(at), star = s.lastIndexOf('*');
+      if (star < 0) { res.issues.push({ level: 'error', msg: 'Line ' + (ln + 1) + ' has no *hh checksum.' }); return; }
+      var body = s.slice(1, star), cs = s.slice(star + 1, star + 3).toUpperCase(), calc = nmeaChecksum(body);
+      var f = body.split(',');
+      if (f.length < 7) { res.issues.push({ level: 'error', msg: 'Line ' + (ln + 1) + ' has ' + f.length + ' fields; AIVDM needs 7.' }); return; }
+      if (cs !== calc) res.issues.push({ level: 'error', msg: 'Line ' + (ln + 1) + ' checksum is ' + cs + ' but the sentence computes to ' + calc + '.' });
+      var total = +f[1], num = +f[2], seq = f[3], chan = f[4], payload = f[5], fill = +f[6];
+      var key = seq + '|' + chan;
+      if (total === 1) { finish([{ payload: payload, fill: fill }], ln + 1, chan, f[0], cs === calc); return; }
+      if (num === 1) pend[key] = { parts: [], first: ln + 1 };
+      if (!pend[key]) { res.issues.push({ level: 'error', msg: 'Line ' + (ln + 1) + ' is fragment ' + num + ' of ' + total + ' but fragment 1 was not seen.' }); return; }
+      if (pend[key].parts.length !== num - 1) { res.issues.push({ level: 'error', msg: 'Line ' + (ln + 1) + ' fragment ' + num + ' arrived out of order.' }); delete pend[key]; return; }
+      pend[key].parts.push({ payload: payload, fill: fill, ok: cs === calc });
+      if (num === total) { var p = pend[key]; delete pend[key]; finish(p.parts, p.first, chan, f[0], p.parts.every(function (x) { return x.ok; })); }
+    });
+    Object.keys(pend).forEach(function (k) { res.issues.push({ level: 'error', msg: 'Multi-sentence message starting on line ' + pend[k].first + ' is missing fragments.' }); });
+    function finish(parts, line, chan, talker, ok) {
+      try {
+        var bits = [];
+        parts.forEach(function (p, idx) { bits = bits.concat(armorToBits(p.payload, idx === parts.length - 1 ? p.fill : 0)); });
+        var m = decodeAisBits(bits); m.line = line; m.channel = chan; m.own = /VDO$/.test(talker); m.checksumOk = ok; res.messages.push(m);
+      } catch (e) { res.issues.push({ level: 'error', msg: 'Line ' + line + ': ' + e.message }); }
+    }
+    return res;
+  }
+
+  /* ===================== 5. Morse code (ITU-R M.1677-1) ===================== */
+  var MORSE = { A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....', I: '..', J: '.---', K: '-.-', L: '.-..', M: '--', N: '-.', O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..',
+    '1': '.----', '2': '..---', '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.', '0': '-----',
+    '.': '.-.-.-', ',': '--..--', ':': '---...', '?': '..--..', "'": '.----.', '-': '-....-', '/': '-..-.', '(': '-.--.', ')': '-.--.-', '"': '.-..-.', '=': '-...-', '+': '.-.-.', '×': '-..-', '@': '.--.-.', 'É': '..-..' };
+  var NONITU = { '!': '-.-.--', ';': '-.-.-.', '&': '.-...', '_': '..--.-', '$': '...-..-' };
+  var PROSIGN = { '<SN>': '...-.', '<AS>': '.-...', '<SK>': '...-.-', '<KA>': '-.-.-', '<HH>': '........', '<AR>': '.-.-.', '<BT>': '-...-', '<K>': '-.-' };
+  var PROSIGN_NAME = { '<SN>': 'understood', '<AS>': 'wait', '<SK>': 'end of work', '<KA>': 'starting signal', '<HH>': 'error', '<AR>': 'end of message (cross)', '<BT>': 'new section (double hyphen)', '<K>': 'invitation to transmit' };
+  var REV = {}; Object.keys(MORSE).forEach(function (k) { if (!REV[MORSE[k]] && k !== '×') REV[MORSE[k]] = k; });
+  Object.keys(NONITU).forEach(function (k) { if (!REV[NONITU[k]]) REV[NONITU[k]] = k; });
+  REV['........'] = '<HH>'; REV['...-.'] = '<SN>'; REV['...-.-'] = '<SK>'; REV['-.-.-'] = '<KA>';
+  function morseEncode(text, opts) {
+    opts = opts || {}; var out = [], notes = [];
+    var s = String(text).normalize('NFC').toUpperCase().replace(/\s+/g, ' ').trim();
+    var words = s.split(' ');
+    words.forEach(function (w) {
+      var letters = [], k = 0;
+      while (k < w.length) {
+        if (w[k] === '<') { var e = w.indexOf('>', k); var ps = e > 0 ? w.slice(k, e + 1) : null; if (ps && PROSIGN[ps]) { letters.push(PROSIGN[ps]); k = e + 1; continue; } }
+        var ch = w[k];
+        if (MORSE[ch]) letters.push(MORSE[ch]);
+        else if (NONITU[ch]) { letters.push(NONITU[ch]); if (notes.indexOf(ch) < 0) notes.push(ch); }
+        else if (ch === '%') { letters.push('-----', '-..-.', '-----'); }
+        else if (ch === '‰') { letters.push('-----', '-..-.', '-----', '-----'); }
+        else letters.push('#' + ch);
+        k++;
+      }
+      out.push(letters);
+    });
+    var unknown = []; out.forEach(function (l) { l.forEach(function (x) { if (x[0] === '#') unknown.push(x.slice(1)); }); });
+    return { words: out, code: out.map(function (l) { return l.filter(function (x) { return x[0] !== '#'; }).join(' '); }).join(' / '), nonItu: notes, unknown: unknown };
+  }
+  function morseDecode(code) {
+    var s = String(code).replace(/[•·]/g, '.').replace(/[–—−_]/g, '-').trim();
+    var words = s.split(/\s*(?:\/|\|)\s*|\s{3,}/), bad = [];
+    var text = words.map(function (w) { return w.trim().split(/\s+/).filter(Boolean).map(function (c) { if (REV[c]) return REV[c]; bad.push(c); return '□'; }).join(''); }).join(' ');
+    return { text: text, bad: bad };
+  }
+  function units(words) { // standard timing units for encoded words
+    var u = 0;
+    words.forEach(function (letters, wi) {
+      letters.forEach(function (l, li) {
+        if (l[0] === '#') return;
+        for (var k = 0; k < l.length; k++) { u += l[k] === '.' ? 1 : 3; if (k < l.length - 1) u += 1; }
+        if (li < letters.length - 1) u += 3;
+      });
+      if (wi < words.length - 1) u += 7;
+    });
+    return u;
+  }
+  function timing(wpm, fwpm) { // ARRL / Bloom Farnsworth timing
+    var dot = 1200 / wpm, res = { dot: dot, dash: 3 * dot, intra: dot, letter: 3 * dot, word: 7 * dot };
+    if (fwpm && fwpm < wpm) { var ta = (60 * wpm - 37.2 * fwpm) / (fwpm * wpm) * 1000; res.letter = 3 * ta / 19; res.word = 7 * ta / 19; res.farnsworth = true; }
+    return res;
+  }
+  function schedule(words, t) { // returns [{on, start, dur}] in ms
+    var ev = [], at = 0;
+    words.forEach(function (letters, wi) {
+      var real = letters.filter(function (x) { return x[0] !== '#'; });
+      real.forEach(function (l, li) {
+        for (var k = 0; k < l.length; k++) { var d = l[k] === '.' ? t.dot : t.dash; ev.push({ start: at, dur: d }); at += d; if (k < l.length - 1) at += t.intra; }
+        if (li < real.length - 1) at += t.letter;
+      });
+      if (wi < words.length - 1) at += t.word;
+    });
+    return { events: ev, total: at };
+  }
+  function classifyKeying(presses) { // presses: [{down, up}] ms; adaptive dot length via 2-cluster split
+    if (!presses.length) return { code: '', dot: null };
+    var d = presses.map(function (p) { return p.up - p.down; });
+    var mn = Math.min.apply(null, d), mx = Math.max.apply(null, d), dot;
+    if (mx < mn * 2) dot = mn; else { var th = Math.sqrt(mn * mx); var shorts = d.filter(function (x) { return x < th; }); dot = shorts.reduce(function (a, b) { return a + b; }, 0) / shorts.length; }
+    var out = '';
+    presses.forEach(function (p, k) {
+      if (k > 0) { var gap = p.down - presses[k - 1].up; if (gap > dot * 5) out += ' / '; else if (gap > dot * 2) out += ' '; }
+      out += (p.up - p.down) < dot * 2 ? '.' : '-';
+    });
+    return { code: out, dot: Math.round(dot), wpm: Math.round(1200 / dot) };
+  }
+
+  return {
+    containerCheck: containerCheck, container: container, sizeTypeCode: sizeTypeCode, LV: LV,
+    edifact: edifact,
+    metar: metar, decodeWx: decodeWx,
+    ais: ais, nmeaChecksum: nmeaChecksum, armorToBits: armorToBits, decodeAisBits: decodeAisBits, shipType: shipType,
+    morseEncode: morseEncode, morseDecode: morseDecode, units: units, timing: timing, schedule: schedule, classifyKeying: classifyKeying, PROSIGN_NAME: PROSIGN_NAME, MORSE: MORSE
+  };
+})();
+if (typeof module !== 'undefined') module.exports = MW;
+</script>
+<script>
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const issuesHtml = (list) => list.length ? '<ul class="issues">' + list.map((i) => '<li class="' + i.level + '"><b>' + i.level + '</b><span>' + esc(i.msg) + '</span></li>').join('') + '</ul>' : '';
+const kv = (rows) => '<dl class="kv">' + rows.filter((r) => r[1] !== undefined && r[1] !== null && r[1] !== '').map((r) => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl>';
+const store = { get(k, d) { try { const v = localStorage.getItem('mw47-' + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('mw47-' + k, v); } catch (e) {} } };
+
+/* tabs */
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function show(id) {
+  tabs.forEach((t) => { const on = t.id === id; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; $(t.getAttribute('aria-controls')).hidden = !on; });
+  store.set('tab', id);
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => show(t.id));
+  t.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; show(n.id); n.focus(); } });
+});
+show(tabs.some((t) => t.id === store.get('tab')) ? store.get('tab') : 't-box');
+
+/* clock */
+function tick() { const d = new Date(); $('zulu').textContent = String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') + 'Z'; }
+tick(); setInterval(tick, 15000);
+
+function readFile(input, target, run) {
+  input.addEventListener('change', () => { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { target.value = r.result; run(); }; r.readAsText(f); input.value = ''; });
+}
+
+/* ========== 1. ISO 6346 ========== */
+const BOX_SAMPLE = 'CSQU3054383 22G1\nCSQU 305438 4\nTGHU 000000 8 45R1\nMSKU1234565\nABCD1234567';
+function runBox() {
+  const lines = $('box-in').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) { $('box-out').innerHTML = '<p class="muted">Paste one or more container numbers.</p>'; return; }
+  const res = lines.map((l) => MW.container(l));
+  const good = res.filter((r) => r.valid === true).length, bad = res.filter((r) => r.valid === false).length;
+  let h = '<div class="verdict ' + (bad ? 'bad' : 'ok') + '"><strong>' + good + ' of ' + res.length + ' valid</strong><span>' + (bad ? bad + ' failed the check' : 'every check digit matches') + '</span></div>';
+  h += '<div class="tbl"><table><thead><tr><th>Number</th><th>Owner</th><th>Category</th><th>Check</th><th>Result</th></tr></thead><tbody>';
+  res.forEach((r) => {
+    const pill = r.valid === true ? '<span class="pill ok">valid</span>' : r.valid === null ? '<span class="pill info">no check digit</span>' : '<span class="pill bad">invalid</span>';
+    h += '<tr><td class="mono">' + esc(r.formatted || r.input) + '</td><td class="mono">' + esc(r.ownerCode || '') + '</td><td>' + esc(r.categoryName || '') + '</td><td class="mono">' + (r.expectedCheck != null ? r.expectedCheck : '') + '</td><td>' + pill + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  res.forEach((r) => {
+    const iss = r.issues.map((m) => ({ level: 'error', msg: m })).concat(r.notes.map((m) => ({ level: 'info', msg: m })));
+    if (r.sizeType) iss.push(...r.sizeType.issues.map((m) => ({ level: 'warn', msg: m })));
+    if (!iss.length && !r.sizeType) return;
+    h += '<div class="card"><h4>' + esc(r.formatted || r.input) + '</h4>' + issuesHtml(iss);
+    if (r.sizeType) h += kv([['Size-type', r.sizeType.code], ['Length', r.sizeType.length], ['Height / width', r.sizeType.height], ['Type group', r.sizeType.group], ['Type detail', r.sizeType.detail], ['TEU', r.sizeType.teu]]);
+    h += '</div>';
+  });
+  const first = res.find((r) => r.steps);
+  if (first) {
+    h += '<h3>Working for ' + esc(first.formatted) + '</h3><div class="tbl"><table><thead><tr><th>Character</th><th>Value</th><th>× 2ⁿ</th><th>Product</th></tr></thead><tbody>';
+    first.steps.forEach((s) => { h += '<tr><td class="mono">' + s.ch + '</td><td class="mono">' + s.value + '</td><td class="mono">' + s.weight + '</td><td class="mono">' + s.product + '</td></tr>'; });
+    h += '<tr><th colspan="3">Sum, then mod 11 (10 becomes 0)</th><th class="mono">' + first.sum + ' → ' + (first.sum % 11) + ' → ' + first.expectedCheck + '</th></tr></tbody></table></div>';
+    h += '<p class="note">Letters skip multiples of 11: A = 10, B = 12 … K = 21, L = 23 … U = 32, V = 34 … Z = 38.</p>';
+  }
+  $('box-out').innerHTML = h;
+}
+$('box-run').onclick = runBox;
+$('box-sample').onclick = () => { $('box-in').value = BOX_SAMPLE; runBox(); };
+$('box-gen').addEventListener('input', () => {
+  const v = $('box-gen').value.toUpperCase().replace(/\s/g, '');
+  if (/^[A-Z]{3}[UJZ]\d{6}$/.test(v)) $('box-gen-out').textContent = v.slice(0, 4) + ' ' + v.slice(4) + ' ' + MW.containerCheck(v);
+  else $('box-gen-out').textContent = v ? 'need 4 letters (last is U, J or Z) + 6 digits' : '';
+});
+$('box-in').value = BOX_SAMPLE; runBox();
+
+/* ========== 2. EDIFACT ========== */
+const EDI_SAMPLE = "UNA:+.? '\nUNB+UNOC:3+FINISTERSHIP:ZZZ+HARBORLINE:ZZZ+261130:1507+00042'\nUNH+M1+IFTMIN:D:01B:UN'\nBGM+610+BKG?+7741+9'\nDTM+137:202611301507:203'\nNAD+CZ+++FINISTER GLOBAL TRUST'\nNAD+CN+++HARBOR?'S EDGE IMPORTS'\nEQD+CN+CSQU3054383+22G1:6:5'\nUNT+7+M1'\nUNH+M2+IFTMIN:D:01B:UN'\nBGM+610+BKG7742+9'\nEQD+CN+TGHU0000008+45R1:6:5'\nUNT+4+M2'\nUNZ+2+00042'";
+function runEdi() {
+  const r = MW.edifact($('edi-in').value);
+  const errs = r.issues.filter((i) => i.level === 'error').length;
+  let h = '<div class="verdict ' + (errs ? 'bad' : 'ok') + '"><strong>' + (errs ? errs + ' error' + (errs > 1 ? 's' : '') : 'Envelope checks out') + '</strong><span>' + r.segments.length + ' segments · ' + r.messages.length + ' message(s)' + (r.groups.length ? ' · ' + r.groups.length + ' group(s)' : '') + '</span></div>';
+  h += issuesHtml(r.issues);
+  h += kv([['Syntax', r.syntax ? r.syntax.id + ' version ' + r.syntax.version : ''], ['Sender', r.sender], ['Recipient', r.recipient], ['Prepared', r.prepared], ['Control reference', r.controlRef], ['Separators', r.sep ? 'component ' + r.sep.comp + '  element ' + r.sep.elem + '  decimal ' + r.sep.dec + '  release ' + r.sep.rel + '  segment ' + r.sep.seg + (r.una ? ' (from UNA)' : ' (defaults)') : '']]);
+  if (r.messages.length) {
+    h += '<h3>Messages</h3><div class="tbl"><table><thead><tr><th>Ref</th><th>Type</th><th>Directory</th><th>UNT count</th><th>Actual</th><th>Segment tags</th></tr></thead><tbody>';
+    r.messages.forEach((m) => { h += '<tr><td class="mono">' + esc(m.ref) + '</td><td class="mono">' + esc(m.type) + '</td><td class="mono">' + esc([m.version, m.release, m.agency].join(':')) + '</td><td class="mono">' + esc(m.declared) + '</td><td class="mono">' + m.count + ' ' + (m.declared === m.count ? '<span class="pill ok">ok</span>' : '<span class="pill bad">off</span>') + '</td><td class="mono wrap">' + esc(Object.keys(m.tags).map((k) => k + (m.tags[k] > 1 ? '×' + m.tags[k] : '')).join(' ')) + '</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  if (r.segments.length) {
+    h += '<h3>Segments</h3><div class="tbl seg-tree"><table><thead><tr><th>#</th><th>Tag</th><th>Elements (components split by ·)</th></tr></thead><tbody>';
+    r.segments.slice(0, 2000).forEach((s) => { h += '<tr><td class="mono">' + s.n + '</td><td class="segtag">' + esc(s.tag) + '</td><td class="mono wrap">' + s.elements.map((e, i) => '<span class="muted">' + String(i + 1).padStart(2, '0') + '</span> ' + esc(e.join(' · '))).join('<br>') + '</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  $('edi-out').innerHTML = h;
+}
+$('edi-run').onclick = runEdi;
+$('edi-sample').onclick = () => { $('edi-in').value = EDI_SAMPLE; runEdi(); };
+readFile($('edi-file'), $('edi-in'), runEdi);
+$('edi-in').value = EDI_SAMPLE; runEdi();
+
+/* ========== 3. METAR ========== */
+const WX_SAMPLE = 'METAR KSFO 301756Z 28012G20KT 250V310 1 1/2SM R28L/2400FT -RA BR BKN008 OVC025 16/09 A3002 RMK AO2 SLP165 T01610089\nEGLL 301750Z 24015KT 9999 SCT030 M02/M05 Q1002 NOSIG\nSPECI KDEN 301812Z 33022G31KT 3SM -SN BKN018 OVC030 M04/M07 A2981 RMK AO2\nKJFK 301751Z 00000KT 1/4SM FG VV002 05/05 A2990';
+function windText(w) {
+  if (!w) return '';
+  if (w.calm) return 'calm';
+  let s = (w.dir === 'variable' ? 'variable' : w.dir == null ? 'direction missing' : 'from ' + String(w.dir).padStart(3, '0') + '°') + ' at ' + (w.speed == null ? '?' : w.speed) + ' ' + w.unit;
+  if (w.gust) s += ', gusting ' + w.gust;
+  if (w.unit !== 'KT' && w.kt != null) s += ' (' + w.kt + (w.gustKt ? 'G' + w.gustKt : '') + ' kt)';
+  if (w.from != null) s += ', varying ' + String(w.from).padStart(3, '0') + '° to ' + String(w.to).padStart(3, '0') + '°';
+  return s;
+}
+function runWx() {
+  const lines = $('wx-in').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) { $('wx-out').innerHTML = '<p class="muted">Paste a METAR or SPECI.</p>'; return; }
+  let h = '';
+  lines.forEach((l) => {
+    const r = MW.metar(l);
+    h += '<div class="card"><h4>' + esc(r.station || '?') + ' · ' + esc(r.type) + (r.day ? ' · day ' + r.day + ', ' + esc(r.time) : '') + (r.auto ? ' · automated' : '') + '</h4>';
+    if (r.category) h += '<div class="lampbox" style="margin-top:0"><span class="cat ' + r.category + '">' + r.category + '</span><span class="muted">' + (r.ceiling != null ? 'Ceiling ' + r.ceiling.toLocaleString() + ' ft' : 'No ceiling') + (r.visibility ? ' · visibility ' + esc(r.visibility.text) : '') + '</span></div>';
+    h += issuesHtml(r.issues);
+    const T = r.tempPrecise != null ? r.tempPrecise : r.temp, D = r.dewPrecise != null ? r.dewPrecise : r.dew;
+    h += kv([
+      ['Wind', windText(r.wind)],
+      ['Visibility', r.visibility ? r.visibility.text + (r.visibility.m && !/m$/.test(r.visibility.text) ? ' (' + r.visibility.m.toLocaleString() + ' m)' : r.visibility.sm && /m$/.test(r.visibility.text) ? ' (' + r.visibility.sm + ' SM)' : '') + (r.visibility.minimum ? '; minimum ' + r.visibility.minimum : '') : ''],
+      ['Runway visual range', r.rvr.map((v) => 'RWY ' + v.runway + ' ' + v.low.replace(/^M/, '<').replace(/^P/, '>') + (v.high ? ' to ' + v.high.replace(/^P/, '>') : '') + ' ' + v.unit + (v.tend ? ', ' + v.tend : '')).join('; ')],
+      ['Weather', r.wx.map((w) => w.text).join('; ')],
+      ['Sky', r.cavok ? 'CAVOK' : r.clouds.map((c) => c.text + (c.base != null ? ' at ' + c.base.toLocaleString() + ' ft' : '') + (c.type ? ' (' + c.type + ')' : '')).join('; ')],
+      ['Temperature', T != null ? T + ' °C (' + Math.round((T * 9 / 5 + 32) * 10) / 10 + ' °F)' : ''],
+      ['Dew point', D != null ? D + ' °C, spread ' + r.spread + ' °C, RH ' + r.rh + '%' : ''],
+      ['Altimeter', r.altimeter ? r.altimeter.inHg.toFixed(2) + ' inHg / ' + r.altimeter.hPa + ' hPa' : ''],
+      ['Sea-level pressure', r.slp ? r.slp + ' hPa' : ''],
+      ['Station', r.station_type],
+      ['Recent / wind shear', (r.recent || []).join(' ')],
+      ['Trend', r.trend],
+      ['Remarks', r.remarks]
+    ]);
+    h += '</div>';
+  });
+  h += '<p class="note">Categories: VFR ceiling above 3,000 ft and visibility above 5 SM · MVFR 1,000-3,000 ft or 3-5 SM · IFR 500 to below 1,000 ft or 1 to below 3 SM · LIFR below 500 ft or below 1 SM.</p>';
+  $('wx-out').innerHTML = h;
+}
+$('wx-run').onclick = runWx;
+$('wx-sample').onclick = () => { $('wx-in').value = WX_SAMPLE; runWx(); };
+$('wx-in').value = WX_SAMPLE; runWx();
+
+/* ========== 4. AIS ========== */
+const AIS_SAMPLE = '!AIVDM,1,1,,A,15RTgt0PAso;90TKcjM8h6g208CQ,0*4A\n!AIVDM,2,1,1,A,55?MbV02;H;s<HtKR20EHE:0@T4@Dn2222222216L961O5Gf0NSQEp6ClRp8,0*1C\n!AIVDM,2,2,1,A,88888888880,2*25\n!AIVDM,1,1,,B,15RTgt0PAso;90TKcjM8h6g208CQ,0*4B';
+function mapSvg(msgs) {
+  const pts = msgs.filter((m) => m.lat != null && m.lon != null);
+  if (!pts.length) return '';
+  let minX = Math.min(...pts.map((p) => p.lon)), maxX = Math.max(...pts.map((p) => p.lon)), minY = Math.min(...pts.map((p) => p.lat)), maxY = Math.max(...pts.map((p) => p.lat));
+  const pad = Math.max(0.02, (maxX - minX) * 0.2, (maxY - minY) * 0.2); minX -= pad; maxX += pad; minY -= pad; maxY += pad;
+  const W = 600, H = 260, k = Math.cos((minY + maxY) / 2 * Math.PI / 180);
+  const sx = (x) => 30 + (x - minX) / (maxX - minX) * (W - 60), sy = (y) => H - 24 - (y - minY) / (maxY - minY) * (H - 48);
+  let s = '<svg class="map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Plot of decoded positions">';
+  for (let i = 0; i <= 4; i++) { const y = 24 + i * (H - 48) / 4; s += '<line x1="30" x2="' + (W - 30) + '" y1="' + y + '" y2="' + y + '" stroke="var(--rule)" stroke-width="1"/>'; }
+  s += '<text x="30" y="16" fill="var(--dim)" font-size="11" font-family="var(--mono)">' + maxY.toFixed(3) + '°</text><text x="30" y="' + (H - 6) + '" fill="var(--dim)" font-size="11" font-family="var(--mono)">' + minY.toFixed(3) + '° · ' + minX.toFixed(3) + '° to ' + maxX.toFixed(3) + '° (longitude scale ×' + k.toFixed(2) + ')</text>';
+  pts.forEach((p) => {
+    const x = sx(p.lon), y = sy(p.lat);
+    if (p.cog != null && p.sog) { const a = (p.cog - 90) * Math.PI / 180, L = 14 + Math.min(30, p.sog * 2); s += '<line x1="' + x + '" y1="' + y + '" x2="' + (x + Math.cos(a) * L) + '" y2="' + (y + Math.sin(a) * L) + '" stroke="var(--brass)" stroke-width="2"/>'; }
+    s += '<circle cx="' + x + '" cy="' + y + '" r="5" fill="var(--lamp)"/><text x="' + (x + 8) + '" y="' + (y - 8) + '" fill="var(--ink)" font-size="12" font-family="var(--mono)">' + esc(p.name || p.mmsi) + '</text>';
+  });
+  return s + '</svg><p class="note">Brass line shows course over ground; its length grows with speed.</p>';
+}
+function runAis() {
+  const r = MW.ais($('ais-in').value);
+  // merge static names into positions by MMSI
+  const names = {}; r.messages.forEach((m) => { if (m.name) names[m.mmsi] = m.name; });
+  const pos = {}; r.messages.forEach((m) => { if (m.lat != null) pos[m.mmsi] = Object.assign({}, m, { name: names[m.mmsi] }); });
+  const errs = r.issues.filter((i) => i.level === 'error').length;
+  let h = '<div class="verdict ' + (errs ? 'warn' : 'ok') + '"><strong>' + r.messages.length + ' message' + (r.messages.length === 1 ? '' : 's') + '</strong><span>' + Object.keys(names).concat(Object.keys(pos)).filter((v, i, a) => a.indexOf(v) === i).length + ' station(s)' + (errs ? ' · ' + errs + ' problem(s)' : ' · all checksums good') + '</span></div>';
+  h += issuesHtml(r.issues);
+  h += mapSvg(Object.values(pos));
+  r.messages.forEach((m) => {
+    h += '<div class="card"><h4>' + esc(m.kind) + ' · MMSI ' + esc(m.mmsi) + (names[m.mmsi] ? ' · ' + esc(names[m.mmsi]) : '') + '</h4>';
+    if (m.warn) h += issuesHtml([{ level: 'warn', msg: m.warn }]);
+    h += kv([
+      ['Line / channel', m.line + ' / ' + m.channel + (m.own ? ' (own ship, VDO)' : '') + (m.checksumOk ? '' : ' · checksum failed')],
+      ['MMSI type', m.mmsiKind],
+      ['Status', m.statusText],
+      ['Position', m.lat != null ? m.lat.toFixed(5) + '°, ' + m.lon.toFixed(5) + '° ' + (m.accuracy ? '(DGNSS, under 10 m)' : '(over 10 m)') : (m.type <= 3 || m.type === 18 ? 'not available' : '')],
+      ['Speed over ground', m.sog === undefined ? undefined : m.sog == null ? 'not available' : m.sog + ' kn'],
+      ['Course over ground', m.cog === undefined ? undefined : m.cog == null ? 'not available' : m.cog + '°'],
+      ['True heading', m.heading === undefined ? undefined : m.heading == null ? 'not available' : m.heading + '°'],
+      ['Rate of turn', m.rot === undefined ? undefined : m.rot == null ? 'not available' : typeof m.rot === 'number' ? m.rot + '°/min' : m.rot],
+      ['UTC second', m.second === undefined ? undefined : m.second >= 60 ? 'not available' : m.second],
+      ['UTC', m.utc], ['Fix type', m.epfd], ['Unit', m.csUnit],
+      ['IMO number', m.imo], ['Call sign', m.callsign], ['Name', m.name],
+      ['Ship type', m.shipType != null ? m.shipType + ', ' + m.shipTypeText : ''],
+      ['Size', m.length ? m.length + ' m × ' + m.beam + ' m (bow ' + m.toBow + ', stern ' + m.toStern + ', port ' + m.toPort + ', starboard ' + m.toStarboard + ')' : ''],
+      ['ETA', m.eta], ['Draught', m.draught ? m.draught + ' m' : ''], ['Destination', m.destination],
+      ['Aid type', m.aidType], ['Virtual aid', m.virtual === undefined ? undefined : m.virtual ? 'yes' : 'no'],
+      ['Bits', m.bits]
+    ]);
+    h += '</div>';
+  });
+  $('ais-out').innerHTML = h;
+}
+$('ais-run').onclick = runAis;
+$('ais-sample').onclick = () => { $('ais-in').value = AIS_SAMPLE; runAis(); };
+readFile($('ais-file'), $('ais-in'), runAis);
+$('ais-in').value = AIS_SAMPLE; runAis();
+
+/* ========== 5. Morse ========== */
+let syncing = false;
+function renderCw(enc) {
+  const wpm = Math.max(5, Math.min(60, +$('cw-wpm').value || 20));
+  let f = Math.max(3, Math.min(60, +$('cw-fwpm').value || wpm)); if (f > wpm) f = wpm;
+  const t = MW.timing(wpm, f < wpm ? f : 0), sch = MW.schedule(enc.words, t), u = MW.units(enc.words);
+  const iss = [];
+  if (enc.unknown.length) iss.push({ level: 'error', msg: 'No Morse for: ' + [...new Set(enc.unknown)].join(' ') + '. They are left out.' });
+  if (enc.nonItu.length) iss.push({ level: 'warn', msg: enc.nonItu.join(' ') + ' are not in ITU-R M.1677-1. The common amateur codes are used; write them out in words for formal traffic.' });
+  let h = '<div class="verdict ok"><strong>' + (sch.total / 1000).toFixed(1) + ' s</strong><span>' + u + ' units · ' + wpm + ' WPM' + (t.farnsworth ? ', Farnsworth ' + f + ' WPM overall' : '') + '</span></div>';
+  h += issuesHtml(iss);
+  h += '<div class="code">' + esc(enc.code || '·') + '</div>';
+  h += kv([['Dot', Math.round(t.dot) + ' ms'], ['Dash', Math.round(t.dash) + ' ms'], ['Gap inside a letter', Math.round(t.intra) + ' ms'], ['Gap between letters', Math.round(t.letter) + ' ms'], ['Gap between words', Math.round(t.word) + ' ms']]);
+  h += '<p class="note">PARIS is 50 units long, so a dot lasts 1200 ÷ WPM milliseconds. Prosigns: ' + Object.keys(MW.PROSIGN_NAME).map((k) => k + ' ' + MW.PROSIGN_NAME[k]).join(', ') + '.</p>';
+  $('cw-out').innerHTML = h;
+  return { t, sch };
+}
+function fromText() { if (syncing) return; syncing = true; const enc = MW.morseEncode($('cw-text').value); $('cw-code').value = enc.code; renderCw(enc); syncing = false; }
+function fromCode() {
+  if (syncing) return; syncing = true;
+  const d = MW.morseDecode($('cw-code').value); $('cw-text').value = d.text;
+  const enc = MW.morseEncode(d.text.replace(/□/g, '')); renderCw(enc);
+  if (d.bad.length) $('cw-out').insertAdjacentHTML('afterbegin', issuesHtml([{ level: 'error', msg: 'Not a known code: ' + d.bad.join('  ') + ' (shown as □).' }]));
+  syncing = false;
+}
+$('cw-text').addEventListener('input', fromText);
+$('cw-code').addEventListener('input', fromCode);
+['cw-wpm', 'cw-fwpm'].forEach((id) => $(id).addEventListener('input', fromText));
+$('cw-text').value = 'CQ CQ DE FINISTER <AR> K'; fromText();
+
+let ctx = null, stopTimers = [], osc = null;
+function stopPlay() { stopTimers.forEach(clearTimeout); stopTimers = []; if (osc) { try { osc.stop(); } catch (e) {} osc = null; } $('cw-lamp').classList.remove('on'); $('cw-play').disabled = false; $('cw-stop').disabled = true; $('cw-status').textContent = 'Stopped.'; }
+$('cw-play').onclick = () => {
+  const enc = MW.morseEncode($('cw-text').value), { sch } = renderCw(enc);
+  if (!sch.events.length) return;
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; }
+  const hz = Math.max(300, Math.min(1200, +$('cw-hz').value || 650));
+  if (ctx) {
+    if (ctx.state === 'suspended') ctx.resume();
+    const t0 = ctx.currentTime + 0.08, g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination);
+    osc = ctx.createOscillator(); osc.frequency.value = hz; osc.connect(g); osc.start(t0);
+    sch.events.forEach((e) => { const a = t0 + e.start / 1000, b = a + e.dur / 1000; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(0.25, a + 0.005); g.gain.setValueAtTime(0.25, b - 0.005); g.gain.linearRampToValueAtTime(0, b); });
+    osc.stop(t0 + sch.total / 1000 + 0.05);
+  }
+  const lamp = $('cw-lamp');
+  sch.events.forEach((e) => { stopTimers.push(setTimeout(() => lamp.classList.add('on'), e.start + 80)); stopTimers.push(setTimeout(() => lamp.classList.remove('on'), e.start + e.dur + 80)); });
+  stopTimers.push(setTimeout(() => { $('cw-play').disabled = false; $('cw-stop').disabled = true; $('cw-status').textContent = 'Done.'; osc = null; }, sch.total + 150));
+  $('cw-play').disabled = true; $('cw-stop').disabled = false; $('cw-status').textContent = ctx ? 'Sending at ' + hz + ' Hz…' : 'Sound is unavailable here; the lamp still flashes.';
+};
+$('cw-stop').onclick = stopPlay;
+
+/* practice key */
+let presses = [], downAt = null, keyOsc = null, idle = null;
+function keyDown() {
+  if (downAt != null) return; downAt = performance.now(); $('cw-key').classList.add('down'); $('cw-lamp').classList.add('on'); clearTimeout(idle);
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); const g = ctx.createGain(); g.gain.value = 0.2; g.connect(ctx.destination); keyOsc = ctx.createOscillator(); keyOsc.frequency.value = +$('cw-hz').value || 650; keyOsc.connect(g); keyOsc.start(); } catch (e) { keyOsc = null; }
+}
+function keyUp() {
+  if (downAt == null) return; presses.push({ down: downAt, up: performance.now() }); downAt = null;
+  $('cw-key').classList.remove('down'); $('cw-lamp').classList.remove('on'); if (keyOsc) { try { keyOsc.stop(); } catch (e) {} keyOsc = null; }
+  const k = MW.classifyKeying(presses), d = MW.morseDecode(k.code);
+  $('cw-keyed').textContent = k.code; $('cw-keyread').textContent = 'Reads as "' + d.text + '"' + (presses.length > 3 ? ' · your dot is about ' + k.dot + ' ms (' + k.wpm + ' WPM)' : '');
+}
+const key = $('cw-key');
+key.addEventListener('pointerdown', (e) => { e.preventDefault(); key.setPointerCapture && key.setPointerCapture(e.pointerId); keyDown(); });
+key.addEventListener('pointerup', keyUp); key.addEventListener('pointercancel', keyUp);
+key.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) keyDown(); } });
+key.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); keyUp(); } });
+$('cw-clear').onclick = () => { presses = []; $('cw-keyed').textContent = ''; $('cw-keyread').textContent = ''; };
+})();
+</script>
+
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 47,
+ "setName": "Midwatch",
+ "page": "https://claude.ai/artifact/JH1F8DDDRVdz7Xf353AGVb",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set47.iso6346-container",
+   "name": "ISO 6346 Container Code Checker",
+   "version": "1.0.0",
+   "set": 47,
+   "setName": "Midwatch",
+   "description": "Checks shipping container codes: owner, equipment category, serial and the ISO 6346 check digit with every weighted step, and decodes an optional size-type code (length, height, type group, TEU).",
+   "specs": [
+    "ISO 6346:2022"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "codes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Codes like CSQU3054383, optionally followed by a size-type such as 22G1."
+     },
+     "text": {
+      "type": "string",
+      "description": "Same as codes, one per line."
+     },
+     "sizeType": {
+      "type": "string",
+      "description": "A size-type code on its own, like 45R1."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "action": {
+      "enum": [
+       "check",
+       "size-type"
+      ]
+     },
+     "results": {
+      "type": "array"
+     },
+     "sizeType": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "ok",
+     "action"
+    ]
+   },
+   "example": {
+    "input": {
+     "codes": [
+      "CSQU3054383 22G1",
+      "CSQU 305438 4",
+      "ABCD1234567"
+     ]
+    },
+    "output": {
+     "ok": true,
+     "action": "check",
+     "results": [
+      {
+       "input": "CSQU3054383 22G1",
+       "issues": [],
+       "notes": [],
+       "code": "CSQU3054383",
+       "owner": "CSQ",
+       "category": "U",
+       "categoryName": "Freight container",
+       "serial": "305438",
+       "ownerCode": "CSQU",
+       "expectedCheck": 3,
+       "steps": [
+        {
+         "ch": "C",
+         "value": 13,
+         "weight": 1,
+         "product": 13
+        },
+        {
+         "ch": "S",
+         "value": 30,
+         "weight": 2,
+         "product": 60
+        },
+        {
+         "ch": "Q",
+         "value": 28,
+         "weight": 4,
+         "product": 112
+        },
+        {
+         "ch": "U",
+         "value": 32,
+         "weight": 8,
+         "product": 256
+        },
+        {
+         "ch": "3",
+         "value": 3,
+         "weight": 16,
+         "product": 48
+        },
+        {
+         "ch": "0",
+         "value": 0,
+         "weight": 32,
+         "product": 0
+        },
+        {
+         "ch": "5",
+         "value": 5,
+         "weight": 64,
+         "product": 320
+        },
+        {
+         "ch": "4",
+         "value": 4,
+         "weight": 128,
+         "product": 512
+        },
+        {
+         "ch": "3",
+         "value": 3,
+         "weight": 256,
+         "product": 768
+        },
+        {
+         "ch": "8",
+         "value": 8,
+         "weight": 512,
+         "product": 4096
+        }
+       ],
+       "sum": 6185,
+       "checkDigit": 3,
+       "valid": true,
+       "formatted": "CSQU 305438 3",
+       "sizeType": {
+        "code": "22G1",
+        "issues": [],
+        "length": "20 ft (6068 mm)",
+        "height": "8 ft 6 in (2591 mm), width 8 ft",
+        "group": "General purpose",
+        "detail": "Passive vents at upper part of cargo space",
+        "teu": 1
+       }
+      },
+      {
+       "input": "CSQU 305438 4",
+       "issues": [
+        "Check digit is 4 but the ISO 6346 calculation gives 3."
+       ],
+       "notes": [],
+       "code": "CSQU3054384",
+       "owner": "CSQ",
+       "category": "U",
+       "categoryName": "Freight container",
+       "serial": "305438",
+       "ownerCode": "CSQU",
+       "expectedCheck": 3,
+       "steps": [
+        {
+         "ch": "C",
+         "value": 13,
+         "weight": 1,
+         "product": 13
+        },
+        {
+         "ch": "S",
+         "value": 30,
+         "weight": 2,
+         "product": 60
+        },
+        {
+         "ch": "Q",
+         "value": 28,
+         "weight": 4,
+         "product": 112
+        },
+        {
+         "ch": "U",
+         "value": 32,
+         "weight": 8,
+         "product": 256
+        },
+        {
+         "ch": "3",
+         "value": 3,
+         "weight": 16,
+         "product": 48
+        },
+        {
+         "ch": "0",
+         "value": 0,
+         "weight": 32,
+         "product": 0
+        },
+        {
+         "ch": "5",
+         "value": 5,
+         "weight": 64,
+         "product": 320
+        },
+        {
+         "ch": "4",
+         "value": 4,
+         "weight": 128,
+         "product": 512
+        },
+        {
+         "ch": "3",
+         "value": 3,
+         "weight": 256,
+         "product": 768
+        },
+        {
+         "ch": "8",
+         "value": 8,
+         "weight": 512,
+         "product": 4096
+        }
+       ],
+       "sum": 6185,
+       "checkDigit": 4,
+       "valid": false,
+       "formatted": "CSQU 305438 3"
+      },
+      {
+       "input": "ABCD1234567",
+       "issues": [
+        "The 4th letter is the equipment category and must be U, J or Z (ISO 6346 §3.1.2); \"D\" is not one."
+       ],
+       "notes": [],
+       "code": "ABCD1234567",
+       "valid": false
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set47.edifact",
+   "name": "UN/EDIFACT Interchange Parser",
+   "version": "1.0.0",
+   "set": 47,
+   "setName": "Midwatch",
+   "description": "Parses a UN/EDIFACT interchange with its UNA service string, release characters and separators; lists segments, groups and messages and checks UNB/UNZ and UNH/UNT counts and references.",
+   "specs": [
+    "ISO 9735 (UN/EDIFACT syntax)",
+    "UN/EDIFACT directories D.01B"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "The interchange text."
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "error",
+          "warn",
+          "info"
+         ]
+        },
+        "msg": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "msg"
+       ]
+      }
+     },
+     "segments": {
+      "type": "array"
+     },
+     "una": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "messages": {
+      "type": "array"
+     },
+     "groups": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "ok",
+     "issues",
+     "segments",
+     "messages"
+    ]
+   },
+   "example": {
+    "input": {
+     "text": "UNA:+.? '\nUNB+UNOC:3+FINISTERSHIP:ZZZ+HARBORLINE:ZZZ+261130:1507+00042'\nUNH+M1+IFTMIN:D:01B:UN'\nBGM+610+BKG?+7741+9'\nDTM+137:202611301507:203'\nNAD+CZ+++FINISTER GLOBAL TRUST'\nNAD+CN+++HARBOR?'S EDGE IMPORTS'\nEQD+CN+CSQU3054383+22G1:6:5'\nUNT+7+M1'\nUNH+M2+IFTMIN:D:01B:UN'\nBGM+610+BKG7742+9'\nEQD+CN+TGHU0000008+45R1:6:5'\nUNT+4+M2'\nUNZ+2+00042'"
+    },
+    "output": {
+     "ok": true,
+     "issues": [],
+     "segments": [
+      {
+       "n": 1,
+       "tag": "UNB",
+       "elements": [
+        [
+         "UNOC",
+         "3"
+        ],
+        [
+         "FINISTERSHIP",
+         "ZZZ"
+        ],
+        [
+         "HARBORLINE",
+         "ZZZ"
+        ],
+        [
+         "261130",
+         "1507"
+        ],
+        [
+         "00042"
+        ]
+       ],
+       "raw": "UNB+UNOC:3+FINISTERSHIP:ZZZ+HARBORLINE:ZZZ+261130:1507+00042"
+      },
+      {
+       "n": 2,
+       "tag": "UNH",
+       "elements": [
+        [
+         "M1"
+        ],
+        [
+         "IFTMIN",
+         "D",
+         "01B",
+         "UN"
+        ]
+       ],
+       "raw": "UNH+M1+IFTMIN:D:01B:UN"
+      },
+      {
+       "n": 3,
+       "tag": "BGM",
+       "elements": [
+        [
+         "610"
+        ],
+        [
+         "BKG+7741"
+        ],
+        [
+         "9"
+        ]
+       ],
+       "raw": "BGM+610+BKG?+7741+9"
+      },
+      {
+       "n": 4,
+       "tag": "DTM",
+       "elements": [
+        [
+         "137",
+         "202611301507",
+         "203"
+        ]
+       ],
+       "raw": "DTM+137:202611301507:203"
+      },
+      {
+       "n": 5,
+       "tag": "NAD",
+       "elements": [
+        [
+         "CZ"
+        ],
+        [
+         ""
+        ],
+        [
+         ""
+        ],
+        [
+         "FINISTER GLOBAL TRUST"
+        ]
+       ],
+       "raw": "NAD+CZ+++FINISTER GLOBAL TRUST"
+      },
+      {
+       "n": 6,
+       "tag": "NAD",
+       "elements": [
+        [
+         "CN"
+        ],
+        [
+         ""
+        ],
+        [
+         ""
+        ],
+        [
+         "HARBOR'S EDGE IMPORTS"
+        ]
+       ],
+       "raw": "NAD+CN+++HARBOR?'S EDGE IMPORTS"
+      },
+      {
+       "n": 7,
+       "tag": "EQD",
+       "elements": [
+        [
+         "CN"
+        ],
+        [
+         "CSQU3054383"
+        ],
+        [
+         "22G1",
+         "6",
+         "5"
+        ]
+       ],
+       "raw": "EQD+CN+CSQU3054383+22G1:6:5"
+      },
+      {
+       "n": 8,
+       "tag": "UNT",
+       "elements": [
+        [
+         "7"
+        ],
+        [
+         "M1"
+        ]
+       ],
+       "raw": "UNT+7+M1"
+      },
+      {
+       "n": 9,
+       "tag": "UNH",
+       "elements": [
+        [
+         "M2"
+        ],
+        [
+         "IFTMIN",
+         "D",
+         "01B",
+         "UN"
+        ]
+       ],
+       "raw": "UNH+M2+IFTMIN:D:01B:UN"
+      },
+      {
+       "n": 10,
+       "tag": "BGM",
+       "elements": [
+        [
+         "610"
+        ],
+        [
+         "BKG7742"
+        ],
+        [
+         "9"
+        ]
+       ],
+       "raw": "BGM+610+BKG7742+9"
+      },
+      {
+       "n": 11,
+       "tag": "EQD",
+       "elements": [
+        [
+         "CN"
+        ],
+        [
+         "TGHU0000008"
+        ],
+        [
+         "45R1",
+         "6",
+         "5"
+        ]
+       ],
+       "raw": "EQD+CN+TGHU0000008+45R1:6:5"
+      },
+      {
+       "n": 12,
+       "tag": "UNT",
+       "elements": [
+        [
+         "4"
+        ],
+        [
+         "M2"
+        ]
+       ],
+       "raw": "UNT+4+M2"
+      },
+      {
+       "n": 13,
+       "tag": "UNZ",
+       "elements": [
+        [
+         "2"
+        ],
+        [
+         "00042"
+        ]
+       ],
+       "raw": "UNZ+2+00042"
+      }
+     ],
+     "una": {
+      "comp": ":",
+      "elem": "+",
+      "dec": ".",
+      "rel": "?",
+      "rep": " ",
+      "seg": "'"
+     },
+     "messages": [
+      {
+       "ref": "M1",
+       "type": "IFTMIN",
+       "version": "D",
+       "release": "01B",
+       "agency": "UN",
+       "start": 2,
+       "count": 7,
+       "tags": {
+        "BGM": 1,
+        "DTM": 1,
+        "NAD": 2,
+        "EQD": 1
+       },
+       "declared": 7
+      },
+      {
+       "ref": "M2",
+       "type": "IFTMIN",
+       "version": "D",
+       "release": "01B",
+       "agency": "UN",
+       "start": 9,
+       "count": 4,
+       "tags": {
+        "BGM": 1,
+        "EQD": 1
+       },
+       "declared": 4
+      }
+     ],
+     "groups": [],
+     "syntax": {
+      "id": "UNOC",
+      "version": "3"
+     },
+     "sender": "FINISTERSHIP",
+     "recipient": "HARBORLINE",
+     "prepared": "261130 1507",
+     "controlRef": "00042",
+     "unzCount": 2,
+     "expectedUnz": 2,
+     "sep": {
+      "comp": ":",
+      "elem": "+",
+      "dec": ".",
+      "rel": "?",
+      "rep": " ",
+      "seg": "'"
+     }
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set47.metar",
+   "name": "METAR and SPECI Decoder",
+   "version": "1.0.0",
+   "set": 47,
+   "setName": "Midwatch",
+   "description": "Decodes METAR and SPECI reports: station, time, wind and gusts, variable direction, visibility (statute miles or metres), runway visual range, weather, cloud layers, temperature and dew point (with RMK T-group precision), altimeter, flight category and relative humidity, with format problems.",
+   "specs": [
+    "WMO No. 306 FM 15/16",
+    "FAA Order JO 7900.5",
+    "ICAO Annex 3"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "reports": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "text": {
+      "type": "string",
+      "description": "One report per line."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "reports": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "input": {
+         "type": "string"
+        },
+        "issues": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "level": {
+            "enum": [
+             "error",
+             "warn",
+             "info"
+            ]
+           },
+           "msg": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "level",
+           "msg"
+          ]
+         }
+        }
+       },
+       "required": [
+        "input",
+        "issues"
+       ]
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "reports"
+    ]
+   },
+   "example": {
+    "input": {
+     "reports": [
+      "METAR KSFO 301756Z 28012G20KT 250V310 1 1/2SM R28L/2400FT -RA BR BKN008 OVC025 16/09 A3002 RMK AO2 SLP165 T01610089",
+      "EGLL 301750Z 24015KT 9999 SCT030 M02/M05 Q1002 NOSIG"
+     ]
+    },
+    "output": {
+     "ok": true,
+     "reports": [
+      {
+       "input": "METAR KSFO 301756Z 28012G20KT 250V310 1 1/2SM R28L/2400FT -RA BR BKN008 OVC025 16/09 A3002 RMK AO2 SLP165 T01610089",
+       "issues": [],
+       "wx": [
+        {
+         "code": "-RA",
+         "text": "light rain"
+        },
+        {
+         "code": "BR",
+         "text": "mist"
+        }
+       ],
+       "clouds": [
+        {
+         "cover": "BKN",
+         "text": "broken (5-7 oktas)",
+         "base": 800,
+         "type": null
+        },
+        {
+         "cover": "OVC",
+         "text": "overcast (8 oktas)",
+         "base": 2500,
+         "type": null
+        }
+       ],
+       "rvr": [
+        {
+         "runway": "28L",
+         "low": "2400",
+         "high": null,
+         "unit": "ft",
+         "tend": null
+        }
+       ],
+       "unparsed": [],
+       "remarks": "AO2 SLP165 T01610089",
+       "type": "METAR",
+       "station": "KSFO",
+       "day": 30,
+       "time": "17:56 UTC",
+       "wind": {
+        "dir": 280,
+        "speed": 12,
+        "gust": 20,
+        "unit": "KT",
+        "kt": 12,
+        "gustKt": 20,
+        "from": 250,
+        "to": 310
+       },
+       "visibility": {
+        "sm": 1.5,
+        "m": 2414,
+        "text": "1 1/2 statute miles",
+        "qualifier": "="
+       },
+       "temp": 16,
+       "dew": 9,
+       "altimeter": {
+        "inHg": 30.02,
+        "hPa": 1016.6
+       },
+       "tempPrecise": 16.1,
+       "dewPrecise": 8.9,
+       "slp": 1016.5,
+       "station_type": "automated, with precipitation discriminator",
+       "ceiling": 800,
+       "category": "IFR",
+       "rh": 62,
+       "spread": 7.2
+      },
+      {
+       "input": "EGLL 301750Z 24015KT 9999 SCT030 M02/M05 Q1002 NOSIG",
+       "issues": [],
+       "wx": [],
+       "clouds": [
+        {
+         "cover": "SCT",
+         "text": "scattered (3-4 oktas)",
+         "base": 3000,
+         "type": null
+        }
+       ],
+       "rvr": [],
+       "unparsed": [],
+       "remarks": null,
+       "trend": "NOSIG",
+       "type": "METAR",
+       "station": "EGLL",
+       "day": 30,
+       "time": "17:50 UTC",
+       "wind": {
+        "dir": 240,
+        "speed": 15,
+        "gust": null,
+        "unit": "KT",
+        "kt": 15,
+        "gustKt": null
+       },
+       "visibility": {
+        "m": 9999,
+        "sm": 6.21,
+        "text": "10 km or more",
+        "qualifier": ">"
+       },
+       "temp": -2,
+       "dew": -5,
+       "altimeter": {
+        "hPa": 1002,
+        "inHg": 29.59
+       },
+       "ceiling": null,
+       "category": "VFR",
+       "rh": 80,
+       "spread": 3
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set47.ais",
+   "name": "AIS AIVDM/AIVDO Decoder",
+   "version": "1.0.0",
+   "set": 47,
+   "setName": "Midwatch",
+   "description": "Decodes AIVDM and AIVDO sentences, joining multi-sentence messages and checking checksums: position reports, static and voyage data (name, call sign, ship type, dimensions, destination) and other message types.",
+   "specs": [
+    "ITU-R M.1371-5",
+    "IEC 61162-1 (NMEA 0183)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sentences": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "text": {
+      "type": "string",
+      "description": "One sentence per line."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "messages": {
+      "type": "array"
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "error",
+          "warn",
+          "info"
+         ]
+        },
+        "msg": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "msg"
+       ]
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "messages",
+     "issues"
+    ]
+   },
+   "example": {
+    "input": {
+     "sentences": [
+      "!AIVDM,1,1,,A,15RTgt0PAso;90TKcjM8h6g208CQ,0*4A",
+      "!AIVDM,2,1,1,A,55?MbV02;H;s<HtKR20EHE:0@T4@Dn2222222216L961O5Gf0NSQEp6ClRp8,0*1C",
+      "!AIVDM,2,2,1,A,88888888880,2*25"
+     ]
+    },
+    "output": {
+     "ok": true,
+     "messages": [
+      {
+       "type": 1,
+       "repeat": 0,
+       "mmsi": "371798000",
+       "bits": 168,
+       "kind": "Class A position report",
+       "status": 0,
+       "statusText": "Under way using engine",
+       "rot": "turning left >5°/30s",
+       "sog": 12.3,
+       "accuracy": 1,
+       "lon": -123.395383,
+       "lat": 48.381633,
+       "cog": 224,
+       "heading": 215,
+       "second": 33,
+       "maneuver": 0,
+       "raim": 0,
+       "mmsiKind": "Ship station, MID 371",
+       "line": 1,
+       "channel": "A",
+       "own": false,
+       "checksumOk": true
+      },
+      {
+       "type": 5,
+       "repeat": 0,
+       "mmsi": "351759000",
+       "bits": 424,
+       "kind": "Static and voyage data",
+       "aisVersion": 0,
+       "imo": 9134270,
+       "callsign": "3FOF8",
+       "name": "EVER DIADEM",
+       "shipType": 70,
+       "shipTypeText": "Cargo",
+       "toBow": 225,
+       "toStern": 70,
+       "toPort": 1,
+       "toStarboard": 31,
+       "length": 295,
+       "beam": 32,
+       "epfd": "GPS",
+       "eta": "05-15 14:00 UTC",
+       "draught": 12.2,
+       "destination": "NEW YORK",
+       "dte": 0,
+       "mmsiKind": "Ship station, MID 351",
+       "line": 2,
+       "channel": "A",
+       "own": false,
+       "checksumOk": true
+      }
+     ],
+     "issues": []
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set47.morse",
+   "name": "Morse Code Encoder, Decoder and Timing",
+   "version": "1.0.0",
+   "set": 47,
+   "setName": "Midwatch",
+   "description": "Encodes text to ITU Morse with prosigns and gives PARIS timing (dot, dash and gaps, with Farnsworth spacing), decodes Morse back to text, or classifies a list of key presses into dots and dashes with an adaptive dot length.",
+   "specs": [
+    "ITU-R M.1677-1",
+    "ARRL Farnsworth timing"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "action": {
+      "enum": [
+       "encode",
+       "decode",
+       "keying"
+      ]
+     },
+     "text": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     },
+     "wpm": {
+      "type": "number",
+      "minimum": 5,
+      "maximum": 60,
+      "default": 20
+     },
+     "farnsworthWpm": {
+      "type": "number"
+     },
+     "includeSchedule": {
+      "type": "boolean",
+      "default": false
+     },
+     "presses": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "down": {
+         "type": "number"
+        },
+        "up": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "down",
+        "up"
+       ]
+      }
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "action": {
+      "enum": [
+       "encode",
+       "decode",
+       "keying"
+      ]
+     },
+     "text": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     },
+     "units": {
+      "type": "integer"
+     },
+     "durationMs": {
+      "type": "integer"
+     },
+     "timingMs": {
+      "type": "object"
+     },
+     "farnsworth": {
+      "type": "boolean"
+     },
+     "wpm": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "ok",
+     "action",
+     "code"
+    ]
+   },
+   "example": {
+    "input": {
+     "text": "CQ DE FGT <AR>",
+     "wpm": 20,
+     "farnsworthWpm": 12
+    },
+    "output": {
+     "ok": true,
+     "action": "encode",
+     "text": "CQ DE FGT <AR>",
+     "code": "-.-. --.- / -.. . / ..-. --. - / .-.-.",
+     "units": 99,
+     "durationMs": 9414,
+     "timingMs": {
+      "dot": 60,
+      "dash": 180,
+      "intra": 60,
+      "letter": 496,
+      "word": 1157
+     },
+     "farnsworth": true,
+     "nonItu": [],
+     "unknown": []
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  function linesOf(i, arrKey, textKey) {
+    var l = i[arrKey] != null ? typed(i, arrKey, 'array').map(String) : String(req(i, textKey, 'string')).split(/\r?\n/);
+    l = l.map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!l.length) throw E('E_MISSING', 'Give at least one entry in "' + arrKey + '" or "' + textKey + '".');
+    return l;
+  }
+  reg('fgt.set47.iso6346-container', function (i) {
+    if (i.sizeType != null && i.codes == null && i.text == null) return { action: 'size-type', sizeType: MW.sizeTypeCode(typed(i, 'sizeType', 'string')) };
+    return { action: 'check', results: linesOf(i, 'codes', 'text').map(function (c) { return MW.container(c); }) };
+  });
+  reg('fgt.set47.edifact', function (i) {
+    return MW.edifact(req(i, 'text', 'string'));
+  });
+  reg('fgt.set47.metar', function (i) {
+    return { reports: linesOf(i, 'reports', 'text').map(function (l) { return Object.assign({ input: l }, MW.metar(l)); }) };
+  });
+  reg('fgt.set47.ais', function (i) {
+    var t = i.sentences != null ? typed(i, 'sentences', 'array').map(String).join('\n') : req(i, 'text', 'string');
+    return MW.ais(t);
+  });
+  reg('fgt.set47.morse', function (i) {
+    var a = oneOf(i, 'action', ['encode', 'decode', 'keying'], i.text != null ? 'encode' : i.code != null ? 'decode' : 'keying');
+    if (a === 'keying') {
+      var p = typed(i, 'presses', 'array');
+      p.forEach(function (x) { if (!x || typeof x.down !== 'number' || typeof x.up !== 'number' || x.up < x.down) throw E('E_VALUE', 'Each press needs numeric down and up times in ms, with up >= down.'); });
+      var k = MW.classifyKeying(p), d = MW.morseDecode(k.code);
+      return { action: a, code: k.code, dotMs: k.dot, wpm: k.wpm, text: d.text, unknownCodes: d.bad };
+    }
+    var text = a === 'encode' ? req(i, 'text', 'string') : null, dec = null;
+    if (a === 'decode') { dec = MW.morseDecode(req(i, 'code', 'string')); text = dec.text.replace(/□/g, ''); }
+    var wpm = opt(i, 'wpm', 'number', 20), f = opt(i, 'farnsworthWpm', 'number', 0);
+    if (wpm < 5 || wpm > 60) throw E('E_VALUE', '"wpm" must be 5 to 60.');
+    if (f && (f < 3 || f > wpm)) throw E('E_VALUE', '"farnsworthWpm" must be 3 to wpm.');
+    var enc = MW.morseEncode(text), t = MW.timing(wpm, f && f < wpm ? f : 0), sch = MW.schedule(enc.words, t);
+    var out = { action: a, text: a === 'decode' ? dec.text : text, code: enc.code, units: MW.units(enc.words), durationMs: Math.round(sch.total), timingMs: { dot: Math.round(t.dot), dash: Math.round(t.dash), intra: Math.round(t.intra), letter: Math.round(t.letter), word: Math.round(t.word) }, farnsworth: !!t.farnsworth, nonItu: enc.nonItu, unknown: enc.unknown };
+    if (dec) out.unknownCodes = dec.bad;
+    if (opt(i, 'includeSchedule', 'boolean', false)) out.schedule = sch.events.map(function (e) { return { start: Math.round(e.start), dur: Math.round(e.dur) }; });
+    return out;
+  });
+
+})();
+</script>
+</body></html>
