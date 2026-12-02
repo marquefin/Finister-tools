@@ -76,6 +76,13 @@ export function neonSource(env, fetchImpl = fetch) {
     // PayPal app settings, when they are kept in the database rather than the function's environment.
     paypalSettings: async () => (await sql(`select client_id, client_secret, webhook_id, env from public.runner_paypal_setting where id = 1`))[0] || null,
     paypalApply: async (event) => (await sql(`select public.runner_paypal_apply($1::jsonb) j`, [JSON.stringify(event)]))[0].j,
+    // The runner team (sql/004_runner_team.sql): whether it runs on the hourly tick, the last round, and saving a round.
+    team: {
+      onTick: async () => { const r = await sql(`select on_tick from public.runner_team_setting where id = 1`); return !!(r[0] && r[0].on_tick); },
+      last: async () => JSON.parse((await sql(`select public.runner_team_last()::text j`))[0].j),
+      record: async (round) => (await sql(`select public.runner_team_record($1::jsonb) j`, [JSON.stringify(round)]))[0].j,
+      latest: async () => { const r = await sql(`select row_to_json(x)::text j from (select id, finished_at, trigger, ok, report, passed, failed, runnable, ms, supervisor->'perRunner' as runners, supervisor->'problems' as problems from public.runner_team_round order by id desc limit 1) x`); return r[0] ? JSON.parse(r[0].j) : null; },
+    },
     // For the keyed end-to-end check only: the first key, used on this runner's own address and never returned.
     testKey: async () => { const k = await one(sql, `select coalesce(json_agg(key order by id), '[]')::text j from public.runner_key`); return k[0] || null; },
   };

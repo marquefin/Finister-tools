@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { canon } from './canon.mjs';
 import { PAYPAL_MAX_BYTES, paypalVerifier } from './paypal.mjs';
+import { runRound } from './team.mjs';
 
 export const LIMITS = {
   runMs: 2000,               // time allowed per run
@@ -188,7 +189,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
   app.onError((e, c) => { log({ at: new Date().toISOString(), via: 'http', status: 500, error: 'E_SERVER' }); return c.json(err('E_SERVER', 'Something went wrong in the runner.'), 500); });
   app.notFound((c) => c.json(err('E_NOT_FOUND', 'No such route.'), 404));
 
-  app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/selftest', 'GET /v1/selftest/keyed', 'GET /v1/usage', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp', 'POST /v1/paypal/webhook'] }));
+  app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/selftest', 'GET /v1/selftest/keyed', 'GET /v1/usage', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp', 'POST /v1/paypal/webhook', 'GET /v1/team', 'POST /v1/team/run'] }));
   app.get('/v1/health', async (c) => {
     try { const s = await current(); return c.json({ ok: true, tools: s.tools.size, runnable: [...s.tools.values()].filter(t => t.runnable).length, passed: s.tests.passed, keySet: keys.configured(s.keys), build: env.RUNNER_BUILD || null }); }
     catch { return c.json({ ok: false, tools: 0, build: env.RUNNER_BUILD || null }, 503); }
@@ -259,6 +260,25 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
     return c.json(await keyedCheck(publicOrigin(c)));
   });
 
+  // Runner team (src/team.mjs): one round at a time; the result is saved through opts.team.record.
+  let teamRound = null;
+  function teamRun(trigger) {
+    if (teamRound) return teamRound;
+    teamRound = (async () => {
+      let last = null;
+      try { const l = await opts.team.last(); if (l) last = { failing: l.failing || [], ms: new Map(Object.entries(l.ms || {})) }; } catch { /* first round, or the database is busy */ }
+      const r = await runRound(store, { limitMs: LIMITS.runMs, last });
+      tools = (await store.ready()).tools;
+      const results = r.lanes.flatMap(l => l.results.map(x => ({ ...x, runner: l.runner })));
+      let round = null;
+      try { round = await opts.team.record({ startedAt: r.startedAt, trigger, lead: r.plan, supervisor: r.supervisor, manager: r.manager, results }); }
+      catch (e) { log({ at: new Date().toISOString(), event: 'team-record', error: String(e && e.message).slice(0, 200) }); }
+      log({ at: new Date().toISOString(), event: 'team', trigger, round, ok: r.manager.ok, passed: r.manager.passed, failed: r.manager.failed, ms: r.manager.ms });
+      return { round, ...r.manager, runners: r.supervisor.perRunner, problems: r.supervisor.problems };
+    })().finally(() => { teamRound = null; });
+    return teamRound;
+  }
+
   // Scheduled tick (a Neon trigger calls it every few minutes): picks up new rows and page pins, reruns the
   // examples when anything changed, runs the keyed end-to-end check, and records both in runner_checks.
   app.all('/v1/tick', async (c) => {
@@ -268,11 +288,34 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
     tools = s.tools;
     const summary = { tools: s.tools.size, runnable: [...s.tools.values()].filter(t => t.runnable).length, passed: s.tests.passed, failed: s.tests.failed, untested: s.tests.untested, failing: s.tests.failing, pages: s.pages.length, pagesLoaded: s.pages.filter(p => p.loaded).length, testedAt: s.testedAt, build: env.RUNNER_BUILD || null };
     const k = opts.testKey ? await keyedCheck(publicOrigin(c)) : null;
+    let team = null;
+    if (opts.team) {
+      let on = false;
+      try { on = await opts.team.onTick(); } catch { /* setting unreadable: the team sits this tick out */ }
+      // At most one tick round every 50 minutes, so calling /v1/tick again can't make the team run more often.
+      if (on) { try { const l = await opts.team.last(); if (l && l.trigger === 'tick' && Date.now() - Date.parse(l.at) < 50 * 60000) on = false; } catch { on = false; } }
+      if (on) { try { const t = await teamRun('tick'); team = { round: t.round, ok: t.ok, passed: t.passed, failed: t.failed, ms: t.ms }; } catch { team = { ok: false, error: 'E_TEAM' }; } }
+    }
     if (opts.recordCheck) {
-      try { await opts.recordCheck('tick', s.tests.failed === 0 && (!k || k.ok), { pins, selftest: summary, keyed: k }); }
+      try { await opts.recordCheck('tick', s.tests.failed === 0 && (!k || k.ok) && (!team || team.ok), { pins, selftest: summary, keyed: k, ...(team ? { team } : {}) }); }
       catch (e) { log({ at: new Date().toISOString(), event: 'record-check', error: String(e && e.message).slice(0, 200) }); }
     }
-    return c.json({ ok: true, pins, selftest: summary, keyed: k });
+    return c.json({ ok: true, pins, selftest: summary, keyed: k, ...(team ? { team } : {}) });
+  });
+
+  // The runner team's latest report: counts, tool ids and times only, never inputs or answers.
+  app.get('/v1/team', async (c) => {
+    if (!opts.team) return c.json(err('E_UNAVAILABLE', 'The runner team is not set up here.'), 503);
+    try { const r = await opts.team.latest(); return r ? c.json({ ok: true, latest: r }) : c.json({ ok: true, latest: null }); }
+    catch { return c.json(err('E_UNAVAILABLE', 'The team report could not be read just now.'), 503); }
+  });
+  // Runs one team round now. Owner keys only: a buyer key can't start one.
+  app.post('/v1/team/run', async (c) => {
+    if (!opts.team) return c.json(err('E_UNAVAILABLE', 'The runner team is not set up here.'), 503);
+    const g = await guard(c); if (g.res) return g.res;
+    if (g.buyer) return c.json(err('E_FORBIDDEN', 'Only an owner key can start a team round.'), 403);
+    try { return c.json({ ok: true, ...(await teamRun('manual')) }); }
+    catch { return c.json(err('E_TEAM', 'The team round could not finish.'), 500); }
   });
 
   app.get('/robots.txt', (c) => c.text('User-agent: *\nAllow: /\n'));
