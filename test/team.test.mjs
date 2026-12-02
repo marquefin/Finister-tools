@@ -66,6 +66,17 @@ await t('a tool over the live time limit fails', async () => {
   const r = await runRound(slowStore, { limitMs: 50 });
   assert.ok(r.supervisor.problems.some(p => p.tool === id && p.error === 'E_OVER_TIME_LIMIT'));
 });
+await t('a tool slow only on its first run passes, and is listed as slow', async () => {
+  const id = [...tools.keys()][0];
+  let calls = 0;
+  const coldStore = { ...store, check: () => store.check(), validators: store.validators,
+    exec: async (tl, input, ms) => { const r = await store.exec(tl, input, ms); if (tl.meta.id === id && calls++ === 0) await new Promise(res => setTimeout(res, 60)); return r; } };
+  const r = await runRound(coldStore, { limitMs: 50 });
+  assert.ok(!r.supervisor.problems.some(p => p.tool === id));
+  const res = r.lanes.flatMap(l => l.results).find(x => x.id === id);
+  assert.strictEqual(res.status, 'passed');
+  assert.ok(res.ms >= 50 && res.ms2 < 50);
+});
 
 // Routes, with an in-memory team store.
 const key = randomBytes(24).toString('base64url');

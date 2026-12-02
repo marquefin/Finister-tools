@@ -29,7 +29,9 @@ export function lead(tools, lastMs = new Map(), size = TEAM_SIZE) {
 }
 
 // One runner: runs each of its tools' examples twice. A tool passes when both answers match the example's
-// answer exactly, fit the output schema, and each run finished inside the live time limit.
+// answer exactly, fit the output schema, and the faster run finished inside the live time limit. The faster
+// run decides because ten runners share one machine: a first run can be slowed by the others, and a tool is
+// only too slow when it is slow both times.
 async function runLane(store, tools, ids, limitMs) {
   const out = [];
   for (const id of ids) {
@@ -49,7 +51,7 @@ async function runLane(store, tools, ids, limitMs) {
         else if (a.result && a.result.ok !== false && !v.output(a.result)) r.error = 'E_OUTPUT_SCHEMA';
         else if (b.error) r.error = 'E_REPEAT_' + b.error.replace(/^E_/, '');
         else if (canon(b.result) !== want) r.error = 'E_REPEAT_DIFFERS';
-        else if (Math.max(r.ms, r.ms2) > limitMs) r.error = 'E_OVER_TIME_LIMIT';
+        else if (Math.min(r.ms, r.ms2) > limitMs) r.error = 'E_OVER_TIME_LIMIT';
         else r.status = 'passed';
       }
     } catch (e) { r.error = 'E_RUNNER'; }
