@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Wardlock: The Locksmith's Oath (v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Alegreya+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a warm, weathered storybook about opening doors; plain words, small victories.
+   IDEA: the game housing is a locksmith's brass key-plate set into dark iron.
+   PICTURE: five live-drawn regions of the Keyhaven valley; every fight is a cut-away pin-tumbler lock.
+   COLOUR and TYPE: iron night #12161f, brass #c9952f, rust #d0602e, verdigris for success. IM Fell English SC titles, Alegreya Sans body.
+   LAYOUT: HUD strip, full-bleed world with minimap, touch pad; overlays for lock, journal, shop, bench, guild. */
+:root{color-scheme:dark;--bg:#12161f;--panel:#1c2230;--panel2:#242c3d;--ink:#f1e8d6;--dim:#b9ae98;--brass:#c9952f;--brass2:#e9bb4c;--rust:#d0602e;--verd:#5fb3a1;--line:#3a4256}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#hud{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px;background:linear-gradient(#232b3b,#1a2030);border-bottom:2px solid var(--brass);font-size:14px}
+#hud .stat{display:flex;align-items:center;gap:5px;white-space:nowrap}
+#hud .stat b{color:var(--brass2);font-weight:800}
+#hRegion{font-family:"IM Fell English SC",serif;font-size:17px;color:var(--brass2);white-space:nowrap}
+.bar{height:10px;background:#0c0f15;border:1px solid var(--line);border-radius:6px;overflow:hidden;width:80px}
+.bar i{display:block;height:100%;background:var(--verd);transition:width .15s}
+.bar.xp i{background:var(--brass)}.bar.atk i{background:var(--rust);transition:none}
+.hbtns{margin-left:auto;display:flex;gap:6px}
+button{font:700 16px "Alegreya Sans",sans-serif;color:var(--ink);background:var(--panel2);border:1.5px solid var(--brass);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button:hover{background:#2e384d}button:focus-visible{outline:3px solid var(--brass2);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--brass);color:#1a1408;border-color:var(--brass2)}
+#hud button{min-height:34px;padding:3px 11px;font-size:14px}
+@media(max-width:560px){#hud{font-size:13px;gap:3px 9px}.bar{width:56px}#hRegion{width:100%}}
+#stage{position:relative;flex:1;overflow:hidden}
+#world{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#pad{position:absolute;left:12px;bottom:12px;display:none;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:4px;touch-action:none}
+#pad button{padding:0;background:rgba(28,34,48,.72);font-size:22px;border-radius:14px}
+#pad button.on{background:var(--brass);color:#1a1408}
+@media (pointer:coarse),(max-width:700px){#pad{display:grid}}
+.screen{position:fixed;inset:0;z-index:20;overflow:auto;background:radial-gradient(circle at 50% 20%,#222a3b,#0e1118 75%);display:flex;flex-direction:column;align-items:center;padding:20px 14px}
+.screen[hidden],#dialog[hidden],#hud[hidden]{display:none}
+.wrap{width:100%;max-width:760px;margin:auto 0}
+h1,h2,h3{font-family:"IM Fell English SC",serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0;color:var(--brass2)}
+h1{font-size:clamp(44px,11vw,72px)}h2{font-size:clamp(30px,7vw,42px);margin-bottom:12px}h3{font-size:22px;margin:16px 0 8px}
+.sub{font-family:"IM Fell English SC",serif;font-size:22px;margin:4px 0 18px}
+#title .wrap{text-align:center}
+#emblem{width:min(240px,56vw);height:auto;display:block;margin:0 auto 10px}
+.menu{display:grid;gap:10px;max-width:300px;margin:0 auto}
+.small{font-size:14px;color:var(--dim)}
+.panel{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:18px}
+.panel p{margin:0 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.items{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;background:var(--panel2);border-radius:12px;padding:11px 12px}
+.item b{color:var(--brass2)}.item span{grid-column:1;color:var(--dim);font-size:14px}.item button{grid-row:1/3;grid-column:2;white-space:nowrap}
+.item.locked b{color:var(--dim)}
+.pips{color:var(--verd);letter-spacing:2px;font-weight:400}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.tabs button{min-height:40px;padding:6px 12px;font-size:15px}.tabs button.on{background:var(--brass);color:#1a1408}
+ol.steps{margin:0;padding-left:22px}ol.steps li{margin:6px 0}ol.steps li.done{color:var(--verd);text-decoration:line-through;text-decoration-color:rgba(95,179,161,.5)}
+#battle{padding:10px;justify-content:flex-start}
+#battle .wrap{display:flex;flex-direction:column;gap:8px;height:100%;margin:0}
+.bhead{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:8px 12px}
+.bhead .bar{width:100%;height:12px;margin-top:3px}
+#foeCv{width:56px;height:56px}
+.bhead b{font-size:15px}.bhead small{color:var(--dim);font-size:13px;display:block}
+.fig{position:relative;flex:1;min-height:230px;border-radius:14px;overflow:hidden;border:2px solid var(--brass);background:#151a24}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#bMsg{margin:0;min-height:46px;text-align:center;font-size:16px}
+.bbtns{display:grid;grid-template-columns:2fr repeat(5,minmax(0,1fr));gap:7px}
+.bbtns button{padding:8px 6px;font-size:15px}
+.bbtns .primary{font-size:19px;min-height:58px}
+@media(max-width:560px){.bbtns{grid-template-columns:repeat(5,minmax(0,1fr))}.bbtns .primary{grid-column:1/-1}.bbtns button{font-size:13px;padding:6px 2px}.bhead{grid-template-columns:auto minmax(0,1fr)}.bhead .me{grid-column:1/-1}}
+#dialog{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(680px,calc(100% - 24px));z-index:40;background:linear-gradient(#262e40,#1b2130);border:2px solid var(--brass);border-radius:16px;padding:14px 18px 12px;box-shadow:0 10px 40px rgba(0,0,0,.6);cursor:pointer}
+#dlgWho{font-family:"IM Fell English SC",serif;color:var(--brass2);font-size:19px;margin:0 0 2px}
+#dlgText{margin:0;font-size:17px;line-height:1.45}
+#dlgMore{display:block;text-align:right;color:var(--dim);font-size:13px;margin-top:6px}
+#dlgChoices{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:50;background:var(--brass);color:#1a1408;font-weight:800;padding:8px 16px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1}
+ul.help{padding-left:20px;margin:0}ul.help li{margin:6px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud" hidden>
+    <span id="hRegion">Keyhaven</span>
+    <div class="stat">Grit <b id="hGrit">14/14</b><div class="bar"><i id="hGritBar"></i></div></div>
+    <div class="stat">Lv <b id="hLvl">1</b><div class="bar xp"><i id="hXpBar"></i></div></div>
+    <div class="stat">Brass <b id="hCoins">0</b></div>
+    <div class="stat">Scrap <b id="hScrap">0</b></div>
+    <div class="stat">Picks <b id="hPicks">0</b></div>
+    <div class="stat">Ward keys <b id="hKeys">0/4</b></div>
+    <div class="hbtns"><button id="mapBtn">Map</button><button id="jBtn">Journal</button><button id="menuBtn">Menu</button></div>
+  </header>
+  <main id="stage">
+    <canvas id="world" aria-label="The Keyhaven valley"></canvas>
+    <div id="pad" aria-label="Movement pad">
+      <span></span><button data-d="up" aria-label="Up">▲</button><span></span>
+      <button data-d="left" aria-label="Left">◀</button><span></span><button data-d="right" aria-label="Right">▶</button>
+      <span></span><button data-d="down" aria-label="Down">▼</button><span></span>
+    </div>
+  </main>
+</div>
+
+<section id="title" class="screen">
+  <div class="wrap">
+    <svg id="emblem" viewBox="0 0 200 200" aria-hidden="true">
+      <defs><radialGradient id="gb" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#f3cf6e"/><stop offset=".6" stop-color="#c9952f"/><stop offset="1" stop-color="#7a5414"/></radialGradient></defs>
+      <circle cx="100" cy="100" r="92" fill="#0b0e14"/><circle cx="100" cy="100" r="84" fill="url(#gb)"/>
+      <circle cx="100" cy="100" r="70" fill="none" stroke="#7a5414" stroke-width="3" stroke-dasharray="6 7"/>
+      <g fill="#8a5a12"><circle cx="100" cy="24" r="5"/><circle cx="100" cy="176" r="5"/><circle cx="24" cy="100" r="5"/><circle cx="176" cy="100" r="5"/></g>
+      <circle cx="100" cy="86" r="22" fill="#14100c"/><path d="M88 96h24l8 46H80z" fill="#14100c"/>
+      <path d="M150 40c-14 0-25 11-25 25 0 4 1 8 3 11l-46 46 8 8 6-6 7 7 7-7-7-7 6-6 7 7 7-7-7-7 13-13c3 2 7 3 11 3 14 0 25-11 25-25s-11-25-25-25zm0 12a13 13 0 110 26 13 13 0 010-26z" fill="#d0602e" opacity=".92"/>
+    </svg>
+    <h1>Wardlock</h1>
+    <p class="sub">The Locksmith's Oath</p>
+    <div class="menu">
+      <button id="newBtn" class="primary">New game</button>
+      <button id="contBtn">Continue</button>
+      <button id="helpBtn">How to play</button>
+      <button id="credBtn">Credits</button>
+    </div>
+    <p class="small" style="margin-top:18px">A Finister Global Trust game</p>
+  </div>
+</section>
+
+<section id="help" class="screen" hidden>
+  <div class="wrap panel">
+    <h2>How to play</h2>
+    <ul class="help">
+      <li><b>Move</b> with arrow keys, WASD or the pad. <b>J</b> opens your journal, <b>M</b> toggles the map, <b>Esc</b> pauses.</li>
+      <li><b>Walk into</b> doors, chests and people to use them. Walk into a rust creature to fight it.</li>
+      <li>In a lock, the pick lifts the glowing pin. Press <b>Set pin</b> (Space, or tap the lock) as its top crosses the green window on the shear line.</li>
+      <li>Pin types: <b>spool</b> (set twice), <b>serrated</b> (set three times), <b>ghost</b> (only visible near the shear line), <b>drift</b> (the window wanders), <b>trap</b> (a miss costs double and the lock bites).</li>
+      <li>Misses add strain. Too much strain snaps a pick and drops your last set pin.</li>
+      <li>Tools in a fight: <b>Rake</b> sets a pin, <b>Oil</b> restores 6 Grit, <b>Graphite</b> slows the pins, a <b>Bell</b> stops the creature striking for 5 seconds.</li>
+      <li>Creatures drop <b>scrap</b>. Craft tools at your workshop bench. Spend <b>skill points</b> from your journal.</li>
+      <li>Take side quests from the <b>Lockwrights' Guild</b> and from people you meet.</li>
+      <li>Earn the four ward keys of Keyhaven, Rustwood, Saltgate and the Ironmine Deeps, then open the Warden's Spire.</li>
+    </ul>
+    <div class="row"><button class="primary" data-close>Back</button></div>
+  </div>
+</section>
+
+<section id="credits" class="screen" hidden>
+  <div class="wrap panel">
+    <h2>Credits</h2>
+    <p><b>Wardlock: The Locksmith's Oath</b><br>A Finister Global Trust game</p>
+    <p>Created by <b>Marque Treyvaughn Finister</b>, founder of Finister Global Trust</p>
+    <p class="small">Trust members</p>
+    <ul class="help"><li>Billy Earl Bell Junior</li><li>Gretta Janeen Marshall</li><li>Vandre Lequan Pendergrass</li><li>Mar'Kayla Jataun Wheat-Finister</li><li>Alonzo James Coleman Junior</li></ul>
+    <p class="small" style="margin-top:12px">Built with Claude. © Finister Global Trust.</p>
+    <div class="row"><button class="primary" data-close>Back</button></div>
+  </div>
+</section>
+
+<section id="menu" class="screen" hidden>
+  <div class="wrap panel" style="max-width:420px">
+    <h2>Paused</h2>
+    <p id="menuStats" class="small"></p>
+    <div class="menu" style="max-width:none">
+      <button id="resumeBtn" class="primary">Resume</button>
+      <button id="saveBtn">Save game</button>
+      <button id="mHelpBtn">How to play</button>
+      <button id="quitBtn">Quit to title</button>
+    </div>
+  </div>
+</section>
+
+<section id="shop" class="screen" hidden>
+  <div class="wrap panel">
+    <h2>Hettie's Tool Shop</h2>
+    <p>"Picks, oil, rakes, and a wrench that won't slip. Brass up front, dear." <span class="small">You have <b id="shopCoins">0</b> brass.</span></p>
+    <div class="items" id="shopItems"></div>
+    <div class="row"><button class="primary" id="shopClose">Leave the shop</button></div>
+  </div>
+</section>
+
+<section id="bench" class="screen" hidden>
+  <div class="wrap panel">
+    <h2>Corwin's Workbench</h2>
+    <p>File, vise and a jar of springs. Rust creatures leave good scrap behind. <span class="small" id="benchInfo"></span></p>
+    <div class="items" id="benchItems"></div>
+    <div class="row"><button class="primary" id="benchClose">Done</button></div>
+  </div>
+</section>
+
+<section id="guild" class="screen" hidden>
+  <div class="wrap panel">
+    <h2>Lockwrights' Guild</h2>
+    <p>The quest board is mostly rusted notices. A few are fresh.</p>
+    <div class="items" id="guildItems"></div>
+    <div class="row"><button class="primary" id="guildClose">Leave</button></div>
+  </div>
+</section>
+
+<section id="journal" class="screen" hidden>
+  <div class="wrap panel">
+    <h2>Journal</h2>
+    <div class="tabs" id="jTabs"><button data-t="quests">Quests</button><button data-t="skills">Skills</button><button data-t="gear">Gear</button><button data-t="beasts">Bestiary</button><button data-t="map">Valley</button></div>
+    <div id="jBody"></div>
+    <div class="row"><button class="primary" id="jClose">Close</button></div>
+  </div>
+</section>
+
+<section id="battle" class="screen" hidden>
+  <div class="wrap">
+    <div class="bhead">
+      <canvas id="foeCv" width="112" height="112"></canvas>
+      <div class="foe"><b id="bName">Rustling</b><div class="bar atk"><i id="bAtk"></i></div><small id="bAtkTxt">Strikes soon</small></div>
+      <div class="me"><b>You · Grit <span id="bGrit">14/14</span></b><div class="bar"><i id="bGritBar"></i></div><small id="bTools"></small></div>
+    </div>
+    <div class="fig" id="lockFig"><canvas id="lockCv"></canvas></div>
+    <p id="bMsg" aria-live="polite"></p>
+    <div class="bbtns">
+      <button id="setBtn" class="primary">Set pin</button>
+      <button id="rakeBtn">Rake</button>
+      <button id="oilBtn">Oil</button>
+      <button id="graphBtn">Graphite</button>
+      <button id="bellBtn">Bell</button>
+      <button id="fleeBtn">Flee</button>
+    </div>
+  </div>
+</section>
+
+<section id="ending" class="screen" hidden>
+  <div class="wrap panel" style="text-align:center">
+    <h2>Every door stands open</h2>
+    <p>The Rust Warden is red dust on the wind. From the woods to the wharf to the deepest seam of the mine, the valley's people walk out into the light, and nobody locks anything that night.</p>
+    <p id="endStats" class="small"></p>
+    <div class="row" style="justify-content:center"><button class="primary" id="walkBtn">Walk the open valley</button><button id="endCred">Credits</button></div>
+  </div>
+</section>
+
+<div id="dialog" hidden role="dialog" aria-live="polite">
+  <p id="dlgWho"></p><p id="dlgText"></p>
+  <div id="dlgChoices"></div>
+  <span id="dlgMore">Tap or press Space</span>
+</div>
+<div id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const SAVE='wardlock-save-v2';
+let ac=null;
+function tone(f,d,type,v,slide){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=type||'square';o.frequency.setValueAtTime(f,n);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),n+d);g.gain.setValueAtTime(v||.05,n);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+d+.02)}catch(e){}}
+const sfx={set(){tone(880,.06,'triangle',.07);setTimeout(()=>tone(1320,.06,'triangle',.05),45)},spool(){tone(520,.08,'triangle',.06)},miss(){tone(150,.14,'sawtooth',.05,-70)},snap(){tone(320,.05,'square',.07);setTimeout(()=>tone(90,.22,'sawtooth',.06,-40),50)},hit(){tone(110,.2,'square',.07,-50)},win(){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.14,'triangle',.06),i*90))},step(){tone(200,.02,'triangle',.012)},buy(){tone(990,.07,'triangle',.05)},bell(){tone(1568,.5,'sine',.06);tone(784,.6,'sine',.04)}};
+const rngOf=seed=>{let s=seed;return()=>(s=s*16807%2147483647)/2147483647};
+const hash=(x,y)=>(((x*73856093)^(y*19349663))>>>0);
+const held=[];
+
+/* ================= CONTENT ================= */
+const FOES={
+ rustling:{name:'Rustling',pins:'nnn',speed:.5,atk:3.4,dmg:2,xp:4,coin:[3,5],shape:'gear',body:'#b8562c',light:'#e8894f',dark:'#6e2e14',eye:'#ffd27a',lore:'A knot of rust that learned to roll. Harmless alone, rude in groups.'},
+ corroder:{name:'Corroder',pins:'nnnn',speed:.58,atk:3,dmg:3,xp:7,coin:[6,9],shape:'gear',body:'#3f7a62',light:'#7fc2a3',dark:'#24493a',eye:'#eaffb0',lore:'Verdigris grown thick and hungry. It eats brass hinges.'},
+ ironmite:{name:'Iron Mite',pins:'nnsnn',speed:.64,atk:2.6,dmg:4,xp:11,coin:[10,14],shape:'spark',body:'#4a4f5c',light:'#8a90a0',dark:'#262932',eye:'#ff5a3c',lore:'Quick and spiteful. Its spool pin is the trick.'},
+ briarling:{name:'Briarling',pins:'ngnn',speed:.58,atk:3.2,dmg:3,xp:8,coin:[5,8],shape:'thorn',body:'#5a6b2a',light:'#9fb04a',dark:'#2e3a14',eye:'#ffe08a',lore:'A bramble with a lock for a heart. Its ghost pin hides until it is close.'},
+ mossgear:{name:'Mossgear',pins:'nsgnn',speed:.62,atk:3,dmg:3,xp:10,coin:[6,10],shape:'gear',body:'#4d6b3c',light:'#8fb072',dark:'#283a1e',eye:'#d9ffb0',lore:'An old mill cog the forest swallowed and taught to walk.'},
+ hasp:{name:'Hasp Hound',pins:'ngngn',speed:.68,atk:2.5,dmg:4,xp:13,coin:[8,12],shape:'hound',body:'#7a5a3a',light:'#b48a5a',dark:'#3e2b1a',eye:'#ffb347',lore:'A hinge on four legs. Bites on a short timer.'},
+ crab:{name:'Bolt Crab',pins:'nzn',speed:.6,atk:3,dmg:3,xp:10,coin:[7,10],shape:'crab',body:'#b0563e',light:'#e08a6a',dark:'#5a2418',eye:'#fff0c0',lore:'Its serrated pin clicks three times before it holds.'},
+ brine:{name:'Brine Mite',pins:'nzsn',speed:.64,atk:2.8,dmg:4,xp:12,coin:[8,12],shape:'spark',body:'#3d6f80',light:'#7fb6c8',dark:'#1d3a45',eye:'#ffe9a0',lore:'Salt-crusted and fizzing. Never still.'},
+ wraith:{name:'Anchor Wraith',pins:'gzngz',speed:.68,atk:2.6,dmg:4,xp:15,coin:[10,15],shape:'wraith',body:'#5d7a8a',light:'#b9d6e0',dark:'#2a3d48',eye:'#d0f4ff',lore:'The ghost of a drowned padlock. Mostly ghost pins.'},
+ golem:{name:'Slag Golem',pins:'ntnnt',speed:.54,atk:3.6,dmg:6,xp:16,coin:[12,16],shape:'golem',body:'#5a4a44',light:'#8a7468',dark:'#2c221e',eye:'#ff7a2a',lore:'Slow and crushing. Never miss on its trap pins.'},
+ spark:{name:'Spark Mite',pins:'dndn',speed:.7,atk:2.3,dmg:4,xp:14,coin:[10,14],shape:'spark',body:'#6a5a2a',light:'#e8c84a',dark:'#3a3014',eye:'#fff6c0',lore:'Its loose plug makes the shear point wander.'},
+ wyrm:{name:'Ore Wyrm',pins:'tdzdt',speed:.72,atk:2.4,dmg:5,xp:19,coin:[14,20],shape:'wyrm',body:'#4a5a6a',light:'#8aa0b4',dark:'#222b34',eye:'#6af0ff',lore:'A chain of ore that learned to coil. Everything at once.'}
+};
+const FACES={warden:{shape:'gear',body:'#8a3418',light:'#d4602c',dark:'#3a160a',eye:'#ffec8a'},briar:{shape:'thorn',body:'#3e4f1c',light:'#7a9a34',dark:'#1c260a',eye:'#ff9a3a'},captain:{shape:'crab',body:'#7a3a2a',light:'#c0704e',dark:'#3a160e',eye:'#ffe08a'},engine:{shape:'golem',body:'#3c3f48',light:'#6f7584',dark:'#1a1c22',eye:'#ff4a1a'}};
+const BOSSES={
+ briar:{name:'The Briar Lock',face:'briar',special:'thorn',key:'woods',
+  phases:[{pins:'ngnsng',speed:.66,atk:3.1,dmg:3},{pins:'gzngsgn',speed:.75,atk:2.8,dmg:4}],
+  intro:[{who:'The Briar Lock',text:'Little hands. The forest grew round me so no key would ever reach.'}],
+  mids:[[{who:'The Briar Lock',text:'You cut one ward. I have roots for more.'},'Thorns tighten around your wrench. Each second strike adds strain to your pick.']],
+  win:['The thorns go slack and crumble into dry leaves. In the hollow’s heart hangs an old brass lantern, still warm.','You take the Rustwood ward key and the lantern. The mine road south of Keyhaven is no longer dark to you.'],
+  reward:()=>{P.flags.lantern=true;P.coins+=40;return 60}},
+ captain:{name:'Captain Bolt-Barnacle',face:'captain',special:'tide',key:'harbor',
+  phases:[{pins:'znsdzn',speed:.7,atk:2.9,dmg:4},{pins:'dzsdznz',speed:.78,atk:2.6,dmg:4}],
+  intro:[{who:'Captain Bolt-Barnacle',text:'Nobody leaves this harbor, landlubber. Not the ships, not the gulls, not you.'}],
+  mids:[[{who:'Captain Bolt-Barnacle',text:'Ha! Feel that swell? The tide runs with me.'},'When the captain calls the tide, your pins rise faster for a while.']],
+  win:['The captain’s barnacles pop loose one by one. What’s left is an old ship’s padlock, rusted open.','In the hold you find the Saltgate ward key and a tide compass that steadies your hand.'],
+  reward:()=>{P.charms.compass=true;P.coins+=60;return 80}},
+ engine:{name:'The Foreman Engine',face:'engine',special:'steam',key:'mines',
+  phases:[{pins:'tdnsdt',speed:.72,atk:2.8,dmg:4},{pins:'dtzdstd',speed:.79,atk:2.5,dmg:5},{pins:'tdgzdtsn',speed:.85,atk:2.3,dmg:5}],
+  intro:[{who:'The Foreman Engine',text:'SHIFT. NEVER. ENDS. RETURN. TO. WORK.'}],
+  mids:[[{who:'The Foreman Engine',text:'PRESSURE. RISING.'},'Steam vents hiss. When it blows, every pin turns to ghost.'],[{who:'The Foreman Engine',text:'ALL. HANDS. TO. THE. FURNACE.'},'Its last ward drops into place. Eight pins.']],
+  win:['The Engine shudders, breathes out a last cloud of steam, and goes still. The furnace door swings open by itself.','Inside, wrapped in oilcloth, lies the Ironmine ward key.'],
+  reward:()=>{P.coins+=80;return 100}},
+ warden:{name:'The Rust Warden',face:'warden',special:'spray',key:null,
+  phases:[{pins:'nsnsnn',speed:.72,atk:3,dmg:4},{pins:'gzgsgz',speed:.79,atk:2.8,dmg:4},{pins:'dtdzdtd',speed:.85,atk:2.6,dmg:5},{pins:'sgzdtsgzn',speed:.9,atk:2.3,dmg:5}],
+  intro:[{who:'The Rust Warden',text:'Four keys. You have been busy, key-cutter. Come and be rusted.'}],
+  mids:[[{who:'The Rust Warden',text:'Every lock you open, I rust two more.'},'Its iron shell grinds round. A second ward rises, thick with ghosts.'],[{who:'The Rust Warden',text:'Doors are for keeping out. Why do you keep letting them in?'},'The third ward wanders and bites: drift and trap pins.'],[{who:'The Rust Warden',text:'Then I will be the last locked thing in this valley.'},'Its final ward slams into place. Nine pins, every kind you know.']],
+  win:['The final pin lifts. The Warden’s iron shell splits along every seam and falls away as red dust.','Underneath is only the old mine bell. It rings once, clear, across the whole valley.'],
+  reward:()=>{P.won=true;return 0}}
+};
+const PIN_NAMES={s:'spool',z:'serrated',g:'ghost',d:'drift',t:'trap'};
+const TUT={n:'The pick lifts the glowing pin. Press Set pin (Space) as its top crosses the green window on the dashed shear line.',s:'Spool pin: a waisted driver. It false-sets once, so set it twice.',z:'Serrated pin: a notched driver. It clicks three times, so set it three times.',g:'Ghost pin: it fades from sight except close to the shear line. Watch for the shimmer.',d:'Drift pin: a loose plug. The green window wanders up and down, so chase it.',t:'Trap pin: a red driver. A miss costs double strain and the lock bites back.'};
+const CHARMS={acorn:{name:'Woodfolk acorn',desc:'+3 max Grit'},brine:{name:'Brine charm',desc:'creatures strike 10% slower'},mark:{name:"Miner's mark",desc:'+10% XP'},ring:{name:"Hettie's favor",desc:'shop prices 10% lower'},compass:{name:'Tide compass',desc:'your pick takes one more miss'},ember:{name:'Ember glass',desc:'+15% brass from creatures'}};
+const ITEMS={satchel:"Wren's satchel",ledger:'the drowned ledger',ring:"Hettie's ring"};
+const NAMES={picks:'picks',oil:'oil flasks',rakes:'rakes',graphite:'graphite puffs',bells:'bell tokens'};
+const PICKS={hook:{n:'Hook pick',d:'Reliable. No modifiers.'},half:{n:'Half-diamond pick',d:'Pins rise 8% slower.'},bogota:{n:'Bogota pick',d:'Takes one more miss before snapping.'}};
+const SKILLS=[
+ {id:'touch',br:'Finesse',name:'Light Touch',max:3,desc:'Shear window about 6% wider per rank.'},
+ {id:'steady',br:'Finesse',name:'Steady Eye',max:3,desc:'Pins rise 4% slower per rank.'},
+ {id:'feel',br:'Finesse',name:'Feel the Spool',max:3,desc:'12% chance per rank that a spool or serrated pin sets fully at once.'},
+ {id:'coat',br:'Iron',name:'Thick Coat',max:3,desc:'+3 max Grit per rank.',learn:()=>{P.maxGrit+=3;P.grit+=3}},
+ {id:'brace',br:'Iron',name:'Brace',max:3,desc:'Hits deal 12% less per rank (never below 1).'},
+ {id:'wind',br:'Iron',name:'Second Wind',max:3,desc:'Recover 2 Grit per rank after unlocking a creature.'},
+ {id:'spring',br:'Craft',name:'Spring Steel',max:3,desc:'Your pick takes one more miss per rank before it snaps.'},
+ {id:'scav',br:'Craft',name:'Scavenger',max:3,desc:'More scrap, and 8% more brass per rank, from creatures.'},
+ {id:'haggle',br:'Craft',name:'Haggler',max:3,desc:'Shop prices 8% lower per rank.'}
+];
+const QUESTS={
+ cull:{title:'Rust Cull',from:'guild',desc:'Unlock 12 rust creatures anywhere in the valley.',prog:()=>`${Math.min(P.stats.cull,12)}/12`,done:()=>P.stats.cull>=12,reward:'+40 brass, +1 skill point',give:()=>{P.coins+=40;P.sp++}},
+ spool:{title:'Spool Study',from:'guild',desc:'Set 25 spool or serrated pins.',prog:()=>`${Math.min(P.stats.spools,25)}/25`,done:()=>P.stats.spools>=25,reward:'+1 skill point, +2 rakes',give:()=>{P.sp++;P.rakes+=2}},
+ ring:{title:"Hettie's Lost Ring",from:'guild',desc:'Hettie dropped her mother’s ring in the Ironmine Deeps. It is likely shut in a locked chest down there.',prog:()=>P.items.ring?'found':'not found',done:()=>!!P.items.ring,reward:"Hettie's favor (10% off), +30 brass",give:()=>{P.charms.ring=true;P.coins+=30;delete P.items.ring}},
+ wyrm:{title:'Wyrm Bounty',from:'guild',desc:'Unlock 3 Ore Wyrms in the Ironmine Deeps.',prog:()=>`${Math.min(P.seen.wyrm||0,3)}/3`,done:()=>(P.seen.wyrm||0)>=3,reward:'+80 brass, +6 scrap',give:()=>{P.coins+=80;P.scrap+=6}},
+ satchel:{title:"Wren's Satchel",from:'Wren',desc:'Wren’s satchel is shut in a locked chest somewhere on the Rustwood paths.',prog:()=>P.items.satchel?'found':'not found',done:()=>!!P.items.satchel,reward:'Woodfolk acorn (+3 max Grit)',give:()=>{P.charms.acorn=true;P.maxGrit+=3;P.grit+=3;delete P.items.satchel}},
+ ledger:{title:'The Drowned Ledger',from:'Nell',desc:'Nell’s harbor ledger went into a chest at the end of the north dock.',prog:()=>P.items.ledger?'found':'not found',done:()=>!!P.items.ledger,reward:'Brine charm (creatures strike 10% slower)',give:()=>{P.charms.brine=true;delete P.items.ledger}},
+ father:{title:'Find the Foreman',from:'Pia',desc:'Pia’s father, Foreman Brand, is locked behind the south-east miners’ gate.',prog:()=>P.freed.M4?'freed':'still locked in',done:()=>!!P.freed.M4,reward:"Miner's mark (+10% XP)",give:()=>{P.charms.mark=true}}
+};
+const NPCS={
+ tam:{name:'Old Tam',look:{coat:'#55606e',apron:'#6b7584',skin:'#c48a62',hat:'none',beard:'#e8e2d6'}},
+ wren:{name:'Wren',look:{coat:'#4f7a3a',apron:'#7a9a4a',skin:'#8d5a3a',hat:'hood',hatC:'#3e6a2c'},quest:'satchel',
+  offer:[{who:'Wren',text:'You’re a lockpick? Oh, thank the pines.'},{who:'Wren',text:'My satchel’s shut in one of those rusted chests along the paths. My whole season of seeds is in it. Find it and I’ll give you something the woodfolk made.'}],
+  waiting:[{who:'Wren',text:'Still out there somewhere. A chest along the paths, I’m sure of it.'}],
+  thanks:[{who:'Wren',text:'My seeds! Here, a woodfolk acorn. Keep it in your pocket and you’ll feel the forest holding you up.'}],
+  idle:()=>[{who:'Wren',text:'The Briar Hollow is at the far west end of the main road. Don’t go in until all four cages are open.'}]},
+ nell:{name:'Nell',look:{coat:'#2f4a7a',apron:'#4a6a9a',skin:'#d0a07a',hat:'cap',hatC:'#1e2a40'},quest:'ledger',
+  offer:[{who:'Nell',text:'Forty years I’ve kept the harbor books, and the night the rust came I dropped the ledger in a sea chest out on the north dock.'},{who:'Nell',text:'Fetch it for me? I’ve a charm that keeps the salt off your hands.'}],
+  waiting:[{who:'Nell',text:'North dock, very end. Mind the crabs.'}],
+  thanks:[{who:'Nell',text:'Every debt in Saltgate, still written down. Take the brine charm, love. Creatures will feel slow next to you.'}],
+  idle:()=>[{who:'Nell',text:'Four buildings sealed, and that great barnacled thing on the south dock wearing a ship. Free the town first.'}]},
+ pia:{name:'Pia',look:{coat:'#7a5a2a',apron:'#a07a3a',skin:'#6e4a30',hat:'helmet',hatC:'#e0b030'},quest:'father',
+  offer:[{who:'Pia',text:'My father’s the foreman. When the Engine woke he pushed us all out and got locked in behind the south-east gate.'},{who:'Pia',text:'Please. Get him out.'}],
+  waiting:[{who:'Pia',text:'South-east gate. Follow the rails along the bottom.'}],
+  thanks:[{who:'Pia',text:'He’s out! He says you pick locks like you’re listening to them. Take his miner’s mark. It’s brought him luck for thirty years.'}],
+  idle:()=>[{who:'Pia',text:'The Engine Hall is in the deep south, below the middle rails. It only stops when the miners are free.'}]}
+};
+const REG_DEFS={
+ town:{name:'Keyhaven',style:'town',w:36,h:29,seed:11,obst:80,decor:40,cap:5,
+  water:[[2,2,7,5]],paths:[[0,16,35,16],[1,24,34,24],[18,6,18,28],[19,7,26,7],[26,6,26,7]],
+  post:m=>{m[2][2]=m[2][7]=m[5][2]=m[5][7]='.'},keep:(x,y)=>y>=6&&y<=8&&x>=14&&x<=27,
+  structs:[
+   {id:'home',kind:'home',x:3,y:19,w:5,h:4,roof:'#5a3d26',name:'Your workshop',link:24},
+   {id:'shop',kind:'shop',x:29,y:19,w:5,h:4,roof:'#355a63',name:"Hettie's Tools",link:24},
+   {id:'guild',kind:'guild',x:24,y:2,w:5,h:4,roof:'#6a2f3a',name:"Lockwrights' Guild"},
+   {id:'spire',kind:'tower',x:15,y:1,w:7,h:5,name:"The Warden's Spire"},
+   {id:'A',kind:'house',x:3,y:9,w:5,h:4,roof:'#9a4a2c',link:16,name:'Dunmore Bakery',who:'Marta Dunmore',lock:{pins:'nnnn',speed:.5,atk:4.2,dmg:2},
+    lines:["Light! I've been kneading the same dough for three days.","Take these: oil for your picks, and bread for you. Eat it while it's warm."],gift:'+2 oil, Grit fully restored',give:()=>{P.oil+=2;P.grit=P.maxGrit},after:'The bakery smells like a morning again.'},
+   {id:'B',kind:'house',x:10,y:9,w:5,h:4,roof:'#7b5a8a',link:16,name:"Pell's Chandlery",who:'Ivo Pell',lock:{pins:'nnsnn',speed:.55,atk:4,dmg:2},
+    lines:["I couldn't so much as strike a match in there.","Here, two rakes from my late husband's kit. They'll walk a stubborn pin up for you."],gift:'+2 rakes',give:()=>{P.rakes+=2},after:'Ivo has every candle in the shop lit at once.'},
+   {id:'C',kind:'house',x:23,y:9,w:5,h:4,roof:'#4f6a3a',link:16,name:'Okafor Forge',who:'Bram Okafor',lock:{pins:'nnsnn',speed:.58,atk:3.8,dmg:3},
+    lines:["You're Corwin's apprentice? He'd be proud of you.","Hand me that tension wrench. A little temper and it won't slip on you."],gift:'Tension wrench improved one tier',give:()=>{if(P.wrench<5)P.wrench++;else P.coins+=30},after:'The forge rings like a bell under Bram’s hammer.'},
+   {id:'D',kind:'house',x:29,y:9,w:5,h:4,roof:'#a8763a',link:16,name:'Quint Weavery',who:'Sela Quint',lock:{pins:'nsnsnn',speed:.6,atk:3.6,dmg:3},
+    lines:["I wove you a scarf while I waited. Silly, I know.","It's warm, and warm hands don't shake."],gift:'+4 max Grit',give:()=>{P.maxGrit+=4;P.grit+=4},after:'Sela waves at you through a window full of yarn.'},
+   {id:'E',kind:'house',x:10,y:19,w:5,h:4,roof:'#6e4b3a',link:24,name:'Reed Cooperage',who:'Tobias Reed',lock:{pins:'nnnnn',speed:.56,atk:3.8,dmg:3},
+    lines:["Hoops and staves, I'm out!","I keep spare picks for my barrel bungs. Take four. You'll need them more than the barrels."],gift:'+4 picks',give:()=>{P.picks+=4},after:'Tobias is rolling barrels down the road, whistling.'},
+   {id:'F',kind:'house',x:23,y:19,w:5,h:4,roof:'#2f4a7a',link:24,name:'Mayor’s House',who:'Mayor Odette Vale',lock:{pins:'snnsnn',speed:.64,atk:3.4,dmg:3},
+    lines:["The Warden has sealed the whole valley, not just us. The woods, the harbor, the mine.","Here is my writ. Show it at the east road and the coast guard will let you through to Saltgate. And take the town's thanks, in brass."],gift:"The mayor's writ (east road to Saltgate open), +40 brass",give:()=>{P.flags.writ=true;P.coins+=40},after:'The mayor is ringing the town bell, badly, and grinning.'}
+  ],
+  chests:[],npcs:[{id:'tam',x:16,y:17}],
+  exits:[{x:0,y:16,to:'woods',tx:38,ty:15},{x:35,y:16,to:'harbor',tx:1,ty:15,req:'writ'},{x:18,y:28,to:'mines',tx:20,ty:1,req:'lantern'}],
+  safe:[[5,23],[31,23],[26,6],[16,17]],
+  pool:n=>n<2?['rustling']:n<4?['rustling','rustling','corroder']:['rustling','corroder','ironmite']},
+ woods:{name:'Rustwood',style:'woods',w:40,h:30,seed:23,obst:240,decor:70,cap:7,
+  paths:[[1,15,39,15],[8,4,8,26],[30,4,30,26],[8,5,30,5],[8,25,30,25],[19,5,19,25]],
+  structs:[
+   {id:'W1',kind:'cage',x:12,y:2,w:3,h:3,name:'Thornbound cage',who:'Fennick',lock:{pins:'nngnn',speed:.6,atk:3.6,dmg:3},knock:'A small mossy face presses against the bars.',
+    lines:['Free! The Briar caught me napping in a hollow log.','I can’t give you brass, but I can teach you a woodfolk trick for listening to locks.'],gift:'+1 skill point',give:()=>{P.sp++},after:'Fennick is teaching a squirrel to pick a pine cone.'},
+   {id:'W2',kind:'cage',x:24,y:2,w:3,h:3,name:'Thornbound cage',who:'Moss and Sorrel',lock:{pins:'ngsnn',speed:.62,atk:3.4,dmg:3},knock:'Two woodfolk are arguing quietly inside.',
+    lines:['We were arguing about whose fault it was. It was the Briar’s.','Take our graphite. We grind it from the old mill stones.'],gift:'+2 graphite, +1 bell token',give:()=>{P.graphite+=2;P.bells++},after:'Moss and Sorrel are still arguing, happily.'},
+   {id:'W3',kind:'cage',x:12,y:21,w:3,h:3,name:'Thornbound cage',who:'Old Bramblebeard',lock:{pins:'nzngn',speed:.64,atk:3.3,dmg:3},knock:'Someone very old is humming inside.',
+    lines:['Two hundred winters, and the first time anything locked me in.','Sit. Breathe. The forest keeps the patient ones standing.'],gift:'+3 max Grit',give:()=>{P.maxGrit+=3;P.grit+=3},after:'Old Bramblebeard is asleep in the sun.'},
+   {id:'W4',kind:'cage',x:24,y:21,w:3,h:3,name:'Thornbound cage',who:'Little Pip',lock:{pins:'gnzsng',speed:.66,atk:3.2,dmg:3},knock:'A tiny voice: "Is that a lockpick? Is it? Is it?"',
+    lines:['It IS a lockpick! You’re the best!','I collected all the shiny bits the rust dropped. You can have them!'],gift:'+30 brass, +3 scrap',give:()=>{P.coins+=30;P.scrap+=3},after:'Little Pip is following a beetle very seriously.'},
+   {id:'briarGate',kind:'briar',x:1,y:11,w:5,h:4,name:'The Briar Hollow',boss:'briar',sealed:'The thorns knot tighter as you approach. Something inside is listening for the cages.',after:'The Hollow is just a quiet clearing now, full of leaves.'}
+  ],
+  chests:[{id:'cw1',x:9,y:10,pins:'nnnn',loot:{coins:25,scrap:3}},{id:'cw2',x:31,y:20,pins:'ngnn',loot:{item:'satchel'}},{id:'cw3',x:20,y:26,pins:'nngn',loot:{rakes:2,graphite:1}},{id:'cw4',x:35,y:16,pins:'nnnn',loot:{oil:2,coins:15}}],
+  npcs:[{id:'wren',x:36,y:14}],
+  exits:[{x:39,y:15,to:'town',tx:1,ty:16}],safe:[[37,15]],
+  arrive:['Rustwood. The pines grow so close that their needles have rusted together.','Four woodfolk are caged along these paths. At the west end of the road, the thorns knot into the Briar Hollow.'],
+  ready:'All four cages are open. The Briar Hollow, west along the main road, is waiting.',
+  pool:n=>n<2?['briarling','mossgear']:['briarling','mossgear','hasp']},
+ harbor:{name:'Saltgate',style:'harbor',w:40,h:30,seed:37,obst:70,decor:60,cap:7,
+  water:[[32,0,39,29]],paths:[[0,15,31,15],[10,3,10,27],[22,3,22,27],[10,4,22,4],[10,26,22,26],[31,10,37,10],[31,20,37,20],[31,10,31,20]],
+  structs:[
+   {id:'S1',kind:'lighthouse',x:34,y:5,w:3,h:5,name:'Saltgate Light',who:'Ansel Gray',lock:{pins:'nzznn',speed:.64,atk:3.3,dmg:3},knock:'The lamp at the top is dark. Someone thumps on the door.',
+    lines:['Three nights without a light. Every ship in the bay is blind.','Take these bell tokens. Ring one and anything nearby goes still for a breath.'],gift:'+2 bell tokens',give:()=>{P.bells+=2},after:'The Saltgate Light sweeps the bay again.'},
+   {id:'S2',kind:'shed',x:12,y:6,w:5,h:4,roof:'#4f5e66',link:15,name:'Marr Net Shed',who:'Rosa Marr',lock:{pins:'znsnz',speed:.66,atk:3.2,dmg:3},knock:'Someone inside is tangled in a net and swearing.',
+    lines:['Mending nets in the dark for three days. My fingers are rope.','Have some picks. I use them for knots. And oil, for the salt.'],gift:'+3 picks, +2 oil',give:()=>{P.picks+=3;P.oil+=2},after:'Rosa’s nets hang drying in the wind.'},
+   {id:'S3',kind:'shed',x:24,y:6,w:5,h:4,roof:'#5a4a3a',link:15,name:'Ferry House',who:'Ferryman Idris',lock:{pins:'nzdzn',speed:.68,atk:3.1,dmg:4},knock:'A deep voice: "Ferry’s closed. Or I am, anyway."',
+    lines:['Fifty years on the water teaches you patience. Three days in a box teaches you more.','Let me show you how a ferryman reads a drifting current. It works on drifting pins too.'],gift:'+1 skill point',give:()=>{P.sp++},after:'Idris is polishing his ferry bell.'},
+   {id:'S4',kind:'shed',x:14,y:19,w:5,h:4,roof:'#6a2f3a',link:26,name:'Customs House',who:'Clerk Beatrix Holm',lock:{pins:'dznsdz',speed:.7,atk:3,dmg:4},knock:'Papers rustle angrily behind the door.',
+    lines:['Do you know how many forms go unstamped in three days?','The harbor fund owes you a reward. Officially. Here.'],gift:'+50 brass',give:()=>{P.coins+=50},after:'Beatrix is stamping forms with enormous satisfaction.'},
+   {id:'wreck',kind:'wreck',x:33,y:16,w:5,h:4,name:'The Moored Wreck',boss:'captain',sealed:'Barnacles shift across the hull like a crowd turning to look at you.',after:'The old wreck creaks at its mooring, empty and harmless.'}
+  ],
+  chests:[{id:'ch1',x:11,y:12,pins:'nznn',loot:{coins:30,scrap:3}},{id:'ch2',x:23,y:12,pins:'nzsn',loot:{bells:2}},{id:'ch3',x:21,y:27,pins:'znzn',loot:{graphite:2,coins:20}},{id:'ch4',x:36,y:11,pins:'zznz',loot:{item:'ledger'}}],
+  npcs:[{id:'nell',x:5,y:14}],
+  exits:[{x:0,y:15,to:'town',tx:34,ty:16}],safe:[[1,15],[5,15]],
+  arrive:['Saltgate. Gulls circle ships that cannot leave. Every mooring chain has rusted solid.','Four buildings are sealed. Out on the south dock, something enormous is wearing a ship like a shell.'],
+  ready:'All of Saltgate is free. The Moored Wreck on the south dock is waiting.',
+  pool:n=>n<2?['crab','brine']:['crab','brine','wraith']},
+ mines:{name:'Ironmine Deeps',style:'mines',w:40,h:30,seed:53,obst:270,decor:50,cap:8,dark:true,
+  paths:[[20,0,20,18],[3,8,36,8],[3,18,36,18],[3,27,36,27],[4,8,4,27],[36,8,36,27],[20,25,20,27]],
+  structs:[
+   {id:'M1',kind:'gate',x:6,y:3,w:4,h:4,link:8,name:'North-west gate',who:'Jory',lock:{pins:'ntdnn',speed:.68,atk:3.2,dmg:4},knock:'A pickaxe taps on the bars: tap, tap, tap-tap.',
+    lines:['Thought I’d be down here till I turned to ore.','Take my scrap and graphite. I’m done with mining for a week.'],gift:'+4 scrap, +2 graphite',give:()=>{P.scrap+=4;P.graphite+=2},after:'Jory is sitting in the lamplight, eating everything.'},
+   {id:'M2',kind:'gate',x:30,y:3,w:4,h:4,link:8,name:'North-east gate',who:'Old Haddie',lock:{pins:'dntdn',speed:.7,atk:3,dmg:4},knock:'Someone behind the bars is singing a work song, slowly.',
+    lines:['Sixty years I’ve sung in these tunnels. The song kept me.','Sing it with me sometime. It’ll keep you too.'],gift:'+3 max Grit',give:()=>{P.maxGrit+=3;P.grit+=3},after:'Haddie’s song echoes up the rails.'},
+   {id:'M3',kind:'gate',x:8,y:22,w:4,h:4,link:27,name:'South-west gate',who:'Kip and Kess',lock:{pins:'tdsntd',speed:.72,atk:2.9,dmg:4},knock:'Two voices at once: "Are you real?" "Ask if it’s real!"',
+    lines:['You’re real! We were taking turns guessing.','Our grandmother picked locks for the guild. Here’s her trick for trap pins.'],gift:'+1 skill point',give:()=>{P.sp++},after:'Kip and Kess are racing mine carts. Kess is winning.'},
+   {id:'M4',kind:'gate',x:28,y:22,w:4,h:4,link:27,name:'South-east gate',who:'Foreman Brand',lock:{pins:'dtzdtgn',speed:.74,atk:2.8,dmg:5},knock:'A big steady voice: "Mind the trap pins, whoever you are."',
+    lines:['You picked that gate with the Engine breathing next door. Steady hands.','Take my spare rakes and the shift pay I couldn’t hand out. My Pia is up by the entrance. Tell her I’m out.'],gift:'+2 rakes, +40 brass',give:()=>{P.rakes+=2;P.coins+=40},after:'Foreman Brand is checking every gate twice.'},
+   {id:'engineHall',kind:'engine',x:17,y:20,w:7,h:5,name:'The Engine Hall',boss:'engine',sealed:'The Engine Hall pounds like a heart. Its door will not answer while the miners are still locked in.',after:'The Engine Hall is cold and quiet. Someone has hung a coat on the furnace door.'}
+  ],
+  chests:[{id:'cm1',x:5,y:12,pins:'ntnd',loot:{coins:40,scrap:4}},{id:'cm2',x:35,y:14,pins:'dntn',loot:{item:'ring'}},{id:'cm3',x:21,y:9,pins:'tdnn',loot:{picks:4,oil:2}},{id:'cm4',x:12,y:28,pins:'dtdtn',loot:{charm:'ember',coins:30}}],
+  npcs:[{id:'pia',x:21,y:2}],
+  exits:[{x:20,y:0,to:'town',tx:18,ty:27}],safe:[[20,1],[21,3]],
+  arrive:['The Ironmine Deeps. Your lantern carves a small warm room out of the dark.','Miners are trapped behind four gates. Deep in the south, the Foreman Engine is still working the shift.'],
+  ready:'All four gates are open. The Engine Hall in the deep south is waiting.',
+  pool:n=>n<2?['golem','spark']:['golem','spark','wyrm']}
+};
+const REGION_ORDER=['town','woods','harbor','mines'];
+
+/* ================= REGION BUILD ================= */
+function mkRegion(id,d){const w=d.w,h=d.h,map=[],bAt=[],cAt=[],nAt=[];
+ for(let y=0;y<h;y++){map.push([]);bAt.push([]);cAt.push([]);nAt.push([]);for(let x=0;x<w;x++){map[y].push(x===0||y===0||x===w-1||y===h-1?'T':'.');bAt[y].push(null);cAt[y].push(null);nAt[y].push(null)}}
+ const box=(x1,y1,x2,y2,c)=>{for(let y=Math.min(y1,y2);y<=Math.max(y1,y2);y++)for(let x=Math.min(x1,x2);x<=Math.max(x1,x2);x++)map[y][x]=c};
+ (d.water||[]).forEach(r=>box(r[0],r[1],r[2],r[3],'W'));
+ (d.paths||[]).forEach(r=>box(r[0],r[1],r[2],r[3],'='));
+ if(d.post)d.post(map);
+ d.structs.forEach(b=>{for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++){map[y][x]='B';bAt[y][x]=b}
+  b.dx=b.x+(b.w>>1);b.dy=b.y+b.h-1;map[b.dy][b.dx]='D';
+  if(b.link)for(let y=b.dy+1;y<b.link;y++)map[y][b.dx]='=';
+  if(b.dy+1<h)map[b.dy+1][b.dx]='='});
+ (d.chests||[]).forEach(c=>{map[c.y][c.x]='C';cAt[c.y][c.x]=c});
+ (d.npcs||[]).forEach(n=>{map[n.y][n.x]='n';nAt[n.y][n.x]=n});
+ (d.exits||[]).forEach(e=>{map[e.y][e.x]='='});
+ const rnd=rngOf(d.seed);
+ const near=(x,y)=>[[1,0],[-1,0],[0,1],[0,-1]].some(o=>{const r=map[y+o[1]];const c=r?r[x+o[0]]:undefined;return c==='='||c==='C'||c==='D'||c==='n'});
+ for(let i=0;i<d.obst;i++){const x=1+Math.floor(rnd()*(w-2)),y=1+Math.floor(rnd()*(h-2));if(map[y][x]==='.'&&!near(x,y)&&!(d.keep&&d.keep(x,y)))map[y][x]='T'}
+ for(let i=0;i<d.decor;i++){const x=1+Math.floor(rnd()*(w-2)),y=1+Math.floor(rnd()*(h-2));if(map[y][x]==='.'&&!(d.keep&&d.keep(x,y)))map[y][x]=','}
+ return Object.assign(d,{id,map,bAt,cAt,nAt})}
+const REG={};for(const id in REG_DEFS)REG[id]=mkRegion(id,REG_DEFS[id]);
+
+/* ================= STATE ================= */
+let P=null,R=REG.town,state='title',mv=null,foes=[],spawnT=0,clock=0,dlgOpen=false,bt=null;
+const HOME={x:5,y:23};
+const newPlayer=()=>({region:'town',x:5,y:23,dir:'up',grit:14,maxGrit:14,lvl:1,xp:0,sp:0,coins:15,scrap:0,picks:6,oil:2,rakes:1,graphite:1,bells:0,wrench:1,pick:'hook',
+ picksOwned:{hook:true},charms:{},items:{},skills:{},flags:{},keys:{},teeth:{town:0,woods:0,harbor:0,mines:0},freed:{},opened:{},q:{},seen:{},tut:{},visited:{town:true},stats:{cull:0,spools:0,pins:0,snaps:0,locks:0},won:false,showMap:true});
+const OBJ=['picksOwned','charms','items','skills','flags','keys','teeth','freed','opened','q','seen','tut','visited','stats'];
+function loadSave(d){const p=newPlayer();for(const k in d)if(!OBJ.includes(k))p[k]=d[k];OBJ.forEach(k=>{p[k]=Object.assign(p[k],d[k]||{})});if(!REG[p.region]){p.region='town';p.x=5;p.y=23}return p}
+const sk=id=>(P.skills[id]||0);
+const need=()=>8+8*P.lvl;
+const keyCount=()=>REGION_ORDER.filter(k=>P.keys[k]).length;
+const price=c=>Math.max(1,Math.round(c*(1-.08*sk('haggle')-(P.charms.ring?.1:0))));
+function save(){return store.set(SAVE,P)}
+
+/* ================= SCREENS ================= */
+let back='title';
+const SCREENS=['title','help','credits','menu','shop','bench','guild','journal','battle','ending'];
+function show(id){SCREENS.forEach(s=>{$(s).hidden=s!==id});$('hud').hidden=id!==null}
+function goWorld(){state='world';show(null);resize()}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{if(back==='menu'){state='menu';show('menu')}else{state='title';show('title')}});
+$('helpBtn').onclick=()=>{back='title';show('help')};
+$('credBtn').onclick=()=>{back='title';show('credits')};
+$('endCred').onclick=()=>{back='title';state='title';show('credits');refreshTitle()};
+$('mHelpBtn').onclick=()=>{back='menu';show('help')};
+let confirmNew=false;
+function refreshTitle(){$('contBtn').disabled=!store.get(SAVE);confirmNew=false;$('newBtn').textContent='New game'}
+$('newBtn').onclick=()=>{if(store.get(SAVE)&&!confirmNew){confirmNew=true;$('newBtn').textContent='Start over? Tap again';return}
+ P=newPlayer();R=REG.town;resetFoes();buildMini();save();goWorld();
+ say([{who:'The Keyhaven valley',text:'Keyhaven was a valley of open doors, until the Rust Warden climbed out of the old iron mine and into the Spire.'},
+  'In one night every lock rusted shut: six households in town, the woodfolk of Rustwood, the harbor of Saltgate, the miners of the Ironmine Deeps.',
+  {who:'A note from Master Corwin',text:'Apprentice, my picks are yours now. Each part of the valley guards a ward key. Win all four and you can open the Spire.'},
+  'Walk into doors, chests and people to use them. Walk into rust creatures to fight. Your workshop, right behind you, is where you rest, save and craft. Press J for your journal.']);};
+$('contBtn').onclick=()=>{const d=store.get(SAVE);if(!d)return;P=loadSave(d);R=REG[P.region];resetFoes();buildMini();goWorld();toast('Welcome back to '+R.name)};
+function openMenu(){if(state!=='world'||dlgOpen)return;state='menu';$('menuStats').textContent=`Level ${P.lvl} · ${P.coins} brass · ${keyCount()} of 4 ward keys`;show('menu')}
+$('menuBtn').onclick=openMenu;
+$('resumeBtn').onclick=goWorld;
+$('saveBtn').onclick=()=>{toast(save()?'Game saved':'Saving is unavailable in this browser')};
+$('quitBtn').onclick=()=>{save();state='title';show('title');refreshTitle()};
+$('walkBtn').onclick=()=>{goWorld()};
+$('mapBtn').onclick=()=>{if(P){P.showMap=!P.showMap}};
+$('jBtn').onclick=()=>{if(state==='world'&&!dlgOpen)openJournal()};
+let toastT=0;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2400)}
+
+/* ================= DIALOG ================= */
+let dq=[],dDone=null,dChoices=null;
+function say(lines,done,choices){dq=lines.slice();dDone=done||null;dChoices=choices||null;dlgOpen=true;held.length=0;padOff();$('dialog').hidden=false;nextLine()}
+function nextLine(){const box=$('dlgChoices');box.innerHTML='';
+ if(!dq.length){dlgOpen=false;$('dialog').hidden=true;const f=dDone;dDone=null;if(f)f();return}
+ const l=dq.shift(),o=typeof l==='string'?{who:'',text:l}:l;
+ $('dlgWho').textContent=o.who;$('dlgWho').style.display=o.who?'':'none';$('dlgText').textContent=o.text;
+ if(!dq.length&&dChoices){$('dlgMore').style.display='none';const cs=dChoices;dChoices=null;
+  cs.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c[0];if(!i)b.className='primary';b.onclick=ev=>{ev.stopPropagation();dDone=null;dlgOpen=false;$('dialog').hidden=true;box.innerHTML='';if(c[1])c[1]()};box.appendChild(b)});
+  setTimeout(()=>{if(box.firstChild)box.firstChild.focus()},30);
+ }else $('dlgMore').style.display=''}
+$('dialog').onclick=()=>{if(!$('dlgChoices').children.length)nextLine()};
+
+/* ================= INPUT ================= */
+const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
+function padOff(){document.querySelectorAll('#pad button').forEach(b=>b.classList.remove('on'))}
+addEventListener('keydown',e=>{const k=e.key;
+ if(dlgOpen){if(k===' '||k==='Enter'){if(!$('dlgChoices').children.length){e.preventDefault();if(!e.repeat)nextLine()}}return}
+ if(state==='battle'){
+  if(k===' '||k==='Enter'){e.preventDefault();if(!e.repeat)doSet()}
+  else if(k==='r'||k==='R')doRake();else if(k==='o'||k==='O')doOil();else if(k==='g'||k==='G')doGraphite();else if(k==='b'||k==='B')doBell();else if(k==='f'||k==='F'||k==='Escape')doFlee();
+  return}
+ if(state==='world'){
+  if(KEYS[k]){e.preventDefault();if(!e.repeat&&!held.includes(KEYS[k]))held.push(KEYS[k])}
+  else if(k==='Escape')openMenu();else if(k==='j'||k==='J')openJournal();else if(k==='m'||k==='M')P.showMap=!P.showMap;
+ }else if(['menu','shop','bench','guild','journal'].includes(state)&&k==='Escape'){if(state==='shop')save();goWorld()}});
+addEventListener('keyup',e=>{const d=KEYS[e.key];if(d){const i=held.indexOf(d);if(i>=0)held.splice(i,1)}if(state==='battle'&&e.key===' ')e.preventDefault()});
+addEventListener('blur',()=>{held.length=0;padOff()});
+document.querySelectorAll('#pad button').forEach(b=>{const d=b.dataset.d;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();if(dlgOpen)return;if(b.setPointerCapture)b.setPointerCapture(e.pointerId);if(!held.includes(d))held.push(d);b.classList.add('on')});
+ const up=()=>{const i=held.indexOf(d);if(i>=0)held.splice(i,1);b.classList.remove('on')};
+ b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up)});
+
+/* ================= WORLD ================= */
+const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const inB=(x,y)=>x>=0&&y>=0&&x<R.w&&y<R.h;
+const walk=(x,y)=>inB(x,y)&&(R.map[y][x]==='.'||R.map[y][x]===','||R.map[y][x]==='=');
+const border=(x,y)=>x===0||y===0||x===R.w-1||y===R.h-1;
+const exitAt=(x,y)=>R.exits.find(e=>e.x===x&&e.y===y);
+const safe=(x,y)=>R.safe.some(s=>Math.abs(x-s[0])+Math.abs(y-s[1])<4);
+const foeAt=(x,y)=>foes.find(f=>f.x===x&&f.y===y);
+const foeCap=()=>P.won?0:R.cap;
+function spawnFoe(){for(let i=0;i<80;i++){const x=1+Math.floor(Math.random()*(R.w-2)),y=1+Math.floor(Math.random()*(R.h-2));
+ if(walk(x,y)&&!safe(x,y)&&!foeAt(x,y)&&Math.abs(x-P.x)+Math.abs(y-P.y)>7){const p=R.pool(P.teeth[R.id]||0);foes.push({x,y,rx:x,ry:y,mv:null,cd:Math.random()*2,stun:0,type:p[Math.floor(Math.random()*p.length)]});return}}}
+function resetFoes(){foes=[];for(let i=0;i<foeCap();i++)spawnFoe()}
+function loadRegion(id,x,y,quiet){P.region=id;R=REG[id];P.x=x;P.y=y;mv=null;resetFoes();buildMini();hudKey='';
+ if(!quiet)toast(R.name);
+ if(!P.visited[id]){P.visited[id]=true;if(R.arrive)say(R.arrive.map(t=>({who:R.name,text:t})))}
+ save()}
+function tryMove(d){P.dir=d;const o=DIRS[d],tx=P.x+o[0],ty=P.y+o[1];
+ if(!inB(tx,ty))return;
+ const c=R.map[ty][tx];
+ if(c==='D'){held.length=0;padOff();interact(R.bAt[ty][tx]);return}
+ if(c==='C'){held.length=0;padOff();chestTalk(R.cAt[ty][tx]);return}
+ if(c==='n'){held.length=0;padOff();npcTalk(R.nAt[ty][tx]);return}
+ const f=foeAt(tx,ty);if(f){held.length=0;padOff();startBattle('foe',f);return}
+ const ex=exitAt(tx,ty);
+ if(ex&&ex.req&&!P.flags[ex.req]){held.length=0;padOff();
+  say(ex.req==='writ'?[{who:'Coast guard',text:'Coast road’s closed by order of the mayor. No writ, no passage.'},'The mayor is sealed inside her own house in town. Free her first.']:['The mine road drops into a darkness so thick it feels like cloth.','You will need a lantern. Folk say there is one in the heart of Rustwood, past the Briar Hollow.']);return}
+ if(walk(tx,ty)){mv={fx:P.x,fy:P.y,tx,ty,t:0};if(Math.random()<.5)sfx.step()}}
+function updateWorld(dt){
+ if(dlgOpen)return;
+ if(mv){mv.t+=dt/.14;if(mv.t>=1){P.x=mv.tx;P.y=mv.ty;mv=null;const ex=exitAt(P.x,P.y);if(ex){held.length=0;padOff();loadRegion(ex.to,ex.tx,ex.ty);return}}}
+ if(!mv&&held.length)tryMove(held[held.length-1]);
+ if(state!=='world'||dlgOpen)return;
+ spawnT+=dt;if(spawnT>7){spawnT=0;if(foes.length<foeCap())spawnFoe()}
+ for(const f of foes){
+  if(f.mv){f.mv.t+=dt/.3;if(f.mv.t>=1){f.x=f.mv.tx;f.y=f.mv.ty;f.mv=null}}
+  f.rx=f.mv?f.x+(f.mv.tx-f.x)*f.mv.t:f.x;f.ry=f.mv?f.y+(f.mv.ty-f.y)*f.mv.t:f.y;
+  if(f.stun>0){f.stun-=dt;continue}
+  f.cd-=dt;if(f.cd>0||f.mv)continue;f.cd=.6+Math.random()*1.1;
+  let ds=Object.values(DIRS);const near=Math.abs(f.x-P.x)+Math.abs(f.y-P.y)<(R.dark?6:5);
+  if(near&&Math.random()<.6){const c=[[Math.sign(P.x-f.x),0],[0,Math.sign(P.y-f.y)]].filter(v=>v[0]||v[1]);if(c.length)ds=c}
+  const o=ds[Math.floor(Math.random()*ds.length)],nx=f.x+o[0],ny=f.y+o[1];
+  const px=mv?mv.tx:P.x,py=mv?mv.ty:P.y;
+  if(nx===px&&ny===py){startBattle('foe',f);return}
+  if(walk(nx,ny)&&!border(nx,ny)&&!safe(nx,ny)&&!foeAt(nx,ny)&&!foes.some(q=>q.mv&&q.mv.tx===nx&&q.mv.ty===ny))f.mv={tx:nx,ty:ny,t:0};
+ }}
+function describeLock(pins){const c={};[...pins].forEach(t=>{if(PIN_NAMES[t])c[t]=(c[t]||0)+1});const parts=Object.keys(c).map(k=>`${c[k]} ${PIN_NAMES[k]}`);return `${pins.length} pins${parts.length?': '+parts.join(', '):''}.`}
+function isLocked(b){if(b.lock)return!P.freed[b.id];if(b.boss)return!P.keys[BOSSES[b.boss].key];if(b.kind==='tower')return!P.won;return false}
+function rest(){P.grit=P.maxGrit;const ok=save();sfx.buy();toast(ok?'Rested. Grit restored, progress saved.':'Rested. Grit restored.')}
+function interact(b){
+ if(b.kind==='home'){say([{who:'Your workshop',text:'Master Corwin’s bench, his kettle, his tools on their hooks.'}],null,[['Rest and save',rest],['Workbench',openBench],['Leave',null]]);return}
+ if(b.kind==='shop'){openShop();return}
+ if(b.kind==='guild'){openGuild();return}
+ if(b.kind==='tower'){spireDoor();return}
+ if(b.boss){bossDoor(b);return}
+ if(P.freed[b.id]){say([{who:b.who,text:b.after}]);return}
+ say([{who:b.name,text:`${b.knock||'Rust chokes the lock. Someone is knocking from inside.'} ${describeLock(b.lock.pins)}`}],null,[['Pick the lock',()=>startBattle('door',b)],['Step back',null]])}
+function bossDoor(b){const bo=BOSSES[b.boss];
+ if(P.keys[bo.key]){say([b.after]);return}
+ const n=P.teeth[R.id];
+ if(n<4){say([{who:b.name,text:b.sealed},`Free this region’s four sealed places first (${n} of 4).`]);return}
+ say([{who:b.name,text:b.sealed},`${bo.name}: ${bo.phases.length} wards.`],null,[['Face it',()=>say(bo.intro,()=>startBattle('boss',b.boss))],['Not yet',null]])}
+function spireDoor(){
+ if(P.won){say(['The Spire stands open. Wind moves through it like a long, slow breath.']);return}
+ const n=keyCount();
+ if(n<4){say([{who:"The Warden's Spire",text:`Four great wards bar the Spire. You hold ${n} of 4 ward keys.`},'Your journal shows where the missing keys are.']);return}
+ say(['The four ward keys turn in the four wards, one after another. The Spire door groans open.','At the top of the stairs, something enormous turns its keyhole toward you.'],null,[['Climb the Spire',()=>say(BOSSES.warden.intro,()=>startBattle('boss','warden'))],['Not yet',null]])}
+function chestTalk(c){if(P.opened[c.id]){say(['An empty chest, its lock hanging open.']);return}
+ say([{who:'Locked chest',text:`A rusted chest. ${describeLock(c.pins)}`}],null,[['Pick it',()=>startBattle('chest',c)],['Leave it',null]])}
+function npcTalk(n){const N=NPCS[n.id],qid=N.quest,q=qid&&QUESTS[qid],st=qid&&P.q[qid];
+ if(n.id==='tam'){const s=mainSteps().find(x=>!x.done);say([{who:'Old Tam',text:s?'I rang the town bell for fifty years. Here’s what I’d do next: '+s.text:'Every bell in the valley rings true again. Go and enjoy it.'},{who:'Old Tam',text:'And mind: the Lockwrights’ Guild, north of the crossroads, pays for odd jobs.'}]);return}
+ if(q&&!st){P.q[qid]='active';say(N.offer,()=>toast('Quest started: '+q.title));return}
+ if(q&&st==='active'&&q.done()){P.q[qid]='done';q.give();sfx.win();say(N.thanks.concat([`Quest complete: ${q.title}. ${q.reward}.`]));return}
+ if(q&&st==='active'){say(N.waiting);return}
+ say(N.idle())}
+function mainSteps(){const t=P.teeth,k=P.keys;return[
+ {text:`Free Keyhaven’s six households (${t.town} of 6) to forge the Keyhaven ward key.`,done:!!k.town},
+ {text:`Take the west road: free Rustwood’s woodfolk (${t.woods} of 4), then break the Briar Lock.`,done:!!k.woods},
+ {text:`Take the east road (needs the mayor’s writ): free Saltgate (${t.harbor} of 4), then board the Moored Wreck.`,done:!!k.harbor},
+ {text:`Take the south road (needs a lantern): free the miners (${t.mines} of 4), then stop the Foreman Engine.`,done:!!k.mines},
+ {text:'Carry all four ward keys up the north road to the Warden’s Spire.',done:P.won}]}
+
+/* ================= BATTLE ================= */
+function bandRaw(){return Math.min(.42,.2+.03*(P.wrench-1)+.012*sk('touch')+.005*(P.lvl-1))}
+function band(){return bandRaw()*(bt&&bt.fx.spray>0?.6:1)}
+function strainMax(){return 3+sk('spring')+(P.pick==='bogota'?1:0)+(P.charms.compass?1:0)}
+function setupPins(def){bt.def=def;bt.pins=[...def.pins].map(t=>({t,need:t==='s'?2:t==='z'?3:1,done:0}));bt.cur=0;bt.ph=Math.random()*.2;bt.atkT=0;bt.strain=0;bt.fx={};bt.lock=0;bt.over=false;bt.tt=0;bt.dOff=Math.random()*6}
+function tutCheck(def){const nt=[...new Set(def.pins)].filter(t=>!P.tut[t]);if(nt.length){nt.forEach(t=>{P.tut[t]=1});say(nt.map(t=>({who:'Master Corwin’s notes',text:TUT[t]})))}}
+function startBattle(kind,ref){mv=null;held.length=0;padOff();
+ let def,name,face=null,boss=null;
+ if(kind==='foe'){def=FOES[ref.type];name=def.name;face=def}
+ else if(kind==='boss'){boss=BOSSES[ref];def=boss.phases[0];name=boss.name;face=FACES[boss.face]}
+ else if(kind==='chest'){const base={town:.5,woods:.58,harbor:.62,mines:.68}[R.id];def={pins:ref.pins,speed:base,atk:5,dmg:2};name='Locked chest'}
+ else{def=ref.lock;name=ref.name}
+ bt={kind,ref,boss,phase:0,hits:0,shake:0,hurt:0,good:0,face,name};setupPins(def);
+ state='battle';show('battle');$('bName').textContent=name;
+ msg(kind==='foe'?`A ${def.name} lurches at you, its keyhole grinding. ${describeLock(def.pins)}`:kind==='boss'?`${name}. Ward 1 of ${boss.phases.length}.`:'You seat your tension wrench and slide in a pick.');
+ requestAnimationFrame(sizeLock);tutCheck(def)}
+function msg(t){$('bMsg').textContent=t}
+function pinSpeed(){const p=bt.pins[bt.cur];let s=bt.def.speed*(1+bt.cur*.03)*(1-.04*sk('steady'))*(P.pick==='half'?.92:1);if(bt.fx.slow>0)s*=.6;if(bt.fx.haste>0)s*=1.3;if(p&&p.done)s+=.05*p.done;return s}
+function pinPos(){return 1-Math.abs((bt.ph%1)*2-1)}
+function center(){const p=bt.pins[bt.cur];return p&&p.t==='d'?.5+.17*Math.sin(bt.tt*1.9+bt.dOff):.5}
+function addStrain(n){bt.strain+=n;if(bt.strain>=strainMax()){P.picks=Math.max(0,P.picks-1);bt.strain=0;P.stats.snaps++;sfx.snap();let t='Your pick snaps';if(bt.cur>0){bt.cur--;bt.pins[bt.cur].done=0;t+=' and a set pin drops'}return t+`. ${P.picks} pick${P.picks===1?'':'s'} left.`}return `Strain ${bt.strain}/${strainMax()}.`}
+function doSet(){if(!bt||bt.over||dlgOpen||bt.lock>0)return;
+ if(P.picks<=0){msg('No picks left. Rake it, or flee and craft or buy more.');sfx.miss();return}
+ const pin=bt.pins[bt.cur];if(!pin)return;
+ if(Math.abs(pinPos()-center())<=band()/2){
+  P.stats.pins++;if(pin.need>1)P.stats.spools++;pin.done++;
+  if(pin.need>1&&pin.done<pin.need&&Math.random()<.12*sk('feel'))pin.done=pin.need;
+  bt.good=.25;bt.ph=Math.random()*.2;
+  if(pin.done<pin.need){sfx.spool();msg(pin.t==='s'?'False set! The spool catches. Set it once more.':`Click. Serrated pin ${pin.done} of 3.`)}
+  else{sfx.set();bt.cur++;msg(bt.cur<bt.pins.length?`Pin ${bt.cur} set.`:'The last pin clicks home.');if(bt.cur>=bt.pins.length)roundWon()}
+ }else{
+  const trap=pin.t==='t';pin.done=0;bt.shake=.25;bt.lock=.22;
+  const t=addStrain(trap?2:1);if(!t.startsWith('Your'))sfx.miss();
+  msg((trap?'The trap pin bites! ':'Overset, the pin binds. ')+t);
+  if(trap)strike(true)}}
+function doRake(){if(!bt||bt.over||dlgOpen)return;if(P.rakes<=0){msg('You have no rakes.');return}
+ P.rakes--;const pin=bt.pins[bt.cur];pin.done=pin.need;bt.cur++;bt.ph=0;bt.good=.25;sfx.set();msg('You rake the pin up to the shear line.');if(bt.cur>=bt.pins.length)roundWon()}
+function doOil(){if(!bt||bt.over||dlgOpen)return;if(P.oil<=0){msg('Your oil flask is empty.');return}if(P.grit>=P.maxGrit){msg('Your Grit is already full.');return}
+ P.oil--;P.grit=Math.min(P.maxGrit,P.grit+6);sfx.buy();msg('A drop of oil, a steady breath. +6 Grit.')}
+function doGraphite(){if(!bt||bt.over||dlgOpen)return;if(P.graphite<=0){msg('No graphite left.');return}P.graphite--;bt.fx.slow=8;sfx.buy();msg('A puff of graphite. The pins slow down for 8 seconds.')}
+function doBell(){if(!bt||bt.over||dlgOpen)return;if(P.bells<=0){msg('No bell tokens left.');return}P.bells--;bt.fx.freeze=5;bt.atkT=0;sfx.bell();msg('The bell rings clear. Nothing strikes for 5 seconds.')}
+function doFlee(){if(!bt||bt.over||dlgOpen)return;
+ if(bt.kind==='foe'&&Math.random()>.65){msg('You stumble. No escape!');strike();return}
+ const r=bt.ref;bt.over=true;if(bt.kind==='foe'&&r)r.stun=2.5;
+ toast(bt.kind==='foe'?'You slip away':'You step back');setTimeout(()=>{bt=null;goWorld()},400)}
+function strike(fromTrap){if(!bt||bt.over)return;const d=Math.max(1,Math.round(bt.def.dmg*(1-.12*sk('brace'))));P.grit=Math.max(0,P.grit-d);bt.hurt=.4;bt.shake=.3;sfx.hit();bt.hits++;
+ let t=`${bt.kind==='door'||bt.kind==='chest'?'Rust spits from the lock':bt.name+' strikes'}! −${d} Grit.`;
+ const sp=bt.boss&&bt.boss.special;
+ if(sp&&bt.hits%2===0&&!fromTrap){
+  if(sp==='spray'){bt.fx.spray=4;t+=' Rust spray: the window narrows!'}
+  else if(sp==='thorn'){t+=' Thorns grip your wrench. '+addStrain(1)}
+  else if(sp==='tide'){bt.fx.haste=4;t+=' Riptide: the pins rise faster!'}
+  else if(sp==='steam'){bt.fx.fog=4;t+=' Steam: every pin turns to ghost!'}}
+ if(!fromTrap)msg(t);else msg($('bMsg').textContent+` −${d} Grit.`);
+ if(P.grit<=0)lose()}
+function updateBattle(dt){if(!bt||bt.over||dlgOpen)return;
+ bt.tt+=dt;bt.ph+=dt*pinSpeed();bt.lock=Math.max(0,bt.lock-dt);
+ for(const k in bt.fx)bt.fx[k]=Math.max(0,bt.fx[k]-dt);
+ if(!(bt.fx.freeze>0))bt.atkT+=dt;
+ const iv=bt.def.atk*(P.charms.brine?1.1:1);
+ if(bt.atkT>=iv){bt.atkT=0;strike()}}
+function roundWon(){
+ if(bt.boss&&bt.phase<bt.boss.phases.length-1){bt.over=true;bt.phase++;const ph=bt.phase,bo=bt.boss;sfx.win();P.grit=Math.min(P.maxGrit,P.grit+3);
+  say(bo.mids[ph-1],()=>{if(!bt)return;setupPins(bo.phases[ph]);msg(`Ward ${ph+1} of ${bo.phases.length}. You catch your breath: +3 Grit.`);tutCheck(bo.phases[ph])});return}
+ bt.over=true;sfx.win();P.stats.locks++;const k=bt.kind,r=bt.ref,bo=bt.boss;
+ setTimeout(()=>{bt=null;goWorld();
+  if(k==='foe'){const f=FOES[r.type];let c=f.coin[0]+Math.floor(Math.random()*(f.coin[1]-f.coin[0]+1));c=Math.round(c*(1+.08*sk('scav')+(P.charms.ember?.15:0)));
+   const xp=Math.round(f.xp*(P.charms.mark?1.1:1));const sc=Math.random()<.35+.2*sk('scav')?1+(Math.random()<.3?1:0):0;
+   foes=foes.filter(o=>o!==r);P.coins+=c;P.scrap+=sc;P.stats.cull++;P.seen[r.type]=(P.seen[r.type]||0)+1;P.grit=Math.min(P.maxGrit,P.grit+2*sk('wind'));
+   toast(`${f.name} unlocked · +${xp} XP · +${c} brass${sc?` · +${sc} scrap`:''}`);gainXP(xp)}
+  else if(k==='door'){P.freed[r.id]=true;P.teeth[R.id]++;P.coins+=10;r.give();const xp=12+r.lock.pins.length*3;const n=P.teeth[R.id];
+   const lines=[{who:r.who,text:r.lines[0]},{who:r.who,text:r.lines[1]},`${r.gift}. +10 brass, +${xp} XP.`,{who:'Ward tooth',text:`${r.who} presses a brass ward tooth into your hand. (${n} of ${R.id==='town'?6:4})`}];
+   if(R.id==='town'&&n===6&&!P.keys.town){P.keys.town=true;lines.push({who:'Keyhaven ward key',text:'The six teeth slide together in your palm and fuse into the Keyhaven ward key. One of four.'})}
+   if(R.id!=='town'&&n===4&&R.ready)lines.push(R.ready);
+   say(lines,()=>{gainXP(xp);save()})}
+  else if(k==='chest'){P.opened[r.id]=true;const got=applyLoot(r.loot);gainXP(6);say([{who:'Chest',text:'The lid creaks open. Inside: '+got+'.'}],()=>save())}
+  else{const xp=bo.reward();if(bo.key)P.keys[bo.key]=true;
+   if(bo.key===null){save();say(bo.win,()=>{state='ending';$('endStats').textContent=`Level ${P.lvl} · ${P.stats.locks} locks opened · ${P.stats.pins} pins set · ${P.stats.cull} creatures unlocked · ${P.stats.snaps} picks snapped`;show('ending')})}
+   else say(bo.win.concat([{who:'Ward key',text:`You hold ${keyCount()} of 4 ward keys.`}]),()=>{gainXP(xp);save()})}
+ },500)}
+function applyLoot(L){const out=[];
+ if(L.coins){P.coins+=L.coins;out.push(`${L.coins} brass`)}
+ if(L.scrap){P.scrap+=L.scrap;out.push(`${L.scrap} scrap`)}
+ ['picks','oil','rakes','graphite','bells'].forEach(k=>{if(L[k]){P[k]+=L[k];out.push(`${L[k]} ${NAMES[k]}`)}});
+ if(L.item){P.items[L.item]=true;out.push(ITEMS[L.item])}
+ if(L.charm){P.charms[L.charm]=true;out.push(`${CHARMS[L.charm].name} (${CHARMS[L.charm].desc})`)}
+ return out.join(', ')}
+function gainXP(n){if(!n)return;P.xp+=n;while(P.xp>=need()){P.xp-=need();P.lvl++;P.maxGrit+=2;P.grit=P.maxGrit;P.sp++;toast(`Level ${P.lvl}! +2 max Grit, +1 skill point`);sfx.win()}}
+function lose(){if(!bt)return;bt.over=true;setTimeout(()=>{bt=null;goWorld();
+ say(['Your Grit gives out and the world tips sideways.','You wake at your workshop bench in Keyhaven. Someone carried you home, and helped themselves to half your brass.'],()=>{loadRegion('town',HOME.x,HOME.y,true);P.dir='up';P.grit=P.maxGrit;P.coins=Math.floor(P.coins/2);if(P.picks<2)P.picks=2;save()})},600)}
+$('setBtn').addEventListener('pointerdown',e=>{e.preventDefault();doSet()});
+$('setBtn').addEventListener('click',e=>{if(e.detail===0)doSet()});
+$('rakeBtn').onclick=doRake;$('oilBtn').onclick=doOil;$('graphBtn').onclick=doGraphite;$('bellBtn').onclick=doBell;$('fleeBtn').onclick=doFlee;
+$('lockFig').addEventListener('pointerdown',e=>{e.preventDefault();doSet()});
+
+/* ================= SHOP / BENCH / GUILD / JOURNAL ================= */
+const WRENCH={1:35,2:80,3:140,4:220};
+function shopList(){const L=[
+ {n:'Lock pick',d:'Snaps after a few misses. Keep spares.',c:4,buy:()=>P.picks++,have:()=>P.picks},
+ {n:'Flask of oil',d:'Restores 6 Grit in a fight.',c:6,buy:()=>P.oil++,have:()=>P.oil},
+ {n:'Rake',d:'Sets the current pin instantly.',c:12,buy:()=>P.rakes++,have:()=>P.rakes},
+ {n:'Graphite puff',d:'Pins rise 40% slower for 8 seconds.',c:10,buy:()=>P.graphite++,have:()=>P.graphite},
+ {n:'Bell token',d:'Nothing strikes you for 5 seconds.',c:14,buy:()=>P.bells++,have:()=>P.bells}];
+ if(P.wrench<5)L.push({n:`Tension wrench, tier ${P.wrench+1}`,d:'Widens the shear window on every pin.',c:WRENCH[P.wrench],buy:()=>P.wrench++,have:()=>'tier '+P.wrench});
+ if(!P.picksOwned.half)L.push({n:'Half-diamond pick',d:'Equip it from your journal. Pins rise 8% slower.',c:60,buy:()=>{P.picksOwned.half=true},have:()=>'none',locked:!P.keys.woods,why:'Stocked once Rustwood is free'});
+ if(!P.picksOwned.bogota)L.push({n:'Bogota pick',d:'Equip it from your journal. One more miss before snapping.',c:90,buy:()=>{P.picksOwned.bogota=true},have:()=>'none',locked:!P.keys.harbor,why:'Stocked once Saltgate is free'});
+ return L}
+function renderShop(){$('shopCoins').textContent=P.coins;
+ $('shopItems').innerHTML=shopList().map((it,i)=>{const c=price(it.c);return `<div class="item${it.locked?' locked':''}"><b>${it.n}</b><span>${it.locked?it.why:it.d+' You have '+it.have()+'.'}</span><button data-i="${i}" ${it.locked||P.coins<c?'disabled':''}>${c} brass</button></div>`}).join('')}
+$('shopItems').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const it=shopList()[+b.dataset.i];if(!it)return;const c=price(it.c);if(!it.locked&&P.coins>=c){P.coins-=c;it.buy();sfx.buy();renderShop()}};
+function openShop(){state='shop';show('shop');renderShop()}
+$('shopClose').onclick=()=>{save();goWorld()};
+const RECIPES=[{n:'Lock pick',k:'picks',sc:2,c:1},{n:'Flask of oil',k:'oil',sc:2,c:3},{n:'Rake',k:'rakes',sc:4,c:0},{n:'Graphite puff',k:'graphite',sc:3,c:2},{n:'Bell token',k:'bells',sc:5,c:4}];
+function renderBench(){$('benchInfo').textContent=`You have ${P.scrap} scrap and ${P.coins} brass.`;
+ $('benchItems').innerHTML=RECIPES.map((r,i)=>`<div class="item"><b>${r.n}</b><span>${r.sc} scrap${r.c?` + ${r.c} brass`:''}. You have ${P[r.k]}.</span><button data-i="${i}" ${P.scrap<r.sc||P.coins<r.c?'disabled':''}>Craft</button></div>`).join('')}
+$('benchItems').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const r=RECIPES[+b.dataset.i];if(r&&P.scrap>=r.sc&&P.coins>=r.c){P.scrap-=r.sc;P.coins-=r.c;P[r.k]++;sfx.buy();renderBench()}};
+function openBench(){state='bench';show('bench');renderBench()}
+$('benchClose').onclick=()=>{save();goWorld()};
+const GUILDQ=['cull','spool','ring','wyrm'];
+function renderGuild(){$('guildItems').innerHTML=GUILDQ.map(id=>{const q=QUESTS[id],st=P.q[id];let btn;
+ if(!st)btn=`<button data-a="take" data-q="${id}">Accept</button>`;
+ else if(st==='done')btn='<button disabled>Done</button>';
+ else if(q.done())btn=`<button class="primary" data-a="turn" data-q="${id}">Turn in</button>`;
+ else btn=`<button disabled>${q.prog()}</button>`;
+ return `<div class="item"><b>${q.title}</b><span>${q.desc} Reward: ${q.reward}.</span>${btn}</div>`}).join('')}
+$('guildItems').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const id=b.dataset.q,q=QUESTS[id];if(!q)return;
+ if(b.dataset.a==='take'){P.q[id]='active';toast('Quest accepted: '+q.title)}else if(b.dataset.a==='turn'&&q.done()){P.q[id]='done';q.give();sfx.win();toast('Quest complete: '+q.title)}renderGuild()};
+function openGuild(){state='guild';show('guild');renderGuild()}
+$('guildClose').onclick=()=>{save();goWorld()};
+let jTab='quests';
+function openJournal(){state='journal';show('journal');renderJournal()}
+$('jTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;jTab=b.dataset.t;renderJournal()};
+$('jClose').onclick=()=>{save();goWorld()};
+function renderJournal(){document.querySelectorAll('#jTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===jTab));let h='';
+ if(jTab==='quests'){
+  h+='<h3>The Four Wards</h3><ol class="steps">'+mainSteps().map(s=>`<li class="${s.done?'done':''}">${s.text}</li>`).join('')+'</ol><h3>Side quests</h3>';
+  const ids=Object.keys(QUESTS).filter(id=>P.q[id]);
+  h+=ids.length?'<div class="items">'+ids.map(id=>{const q=QUESTS[id],st=P.q[id];return `<div class="item"><b>${q.title}</b><span>${q.desc} ${st==='done'?'Completed.':q.done()?'Ready to turn in '+(q.from==='guild'?'at the guild.':'to '+q.from+'.'):'Progress: '+q.prog()+'.'}</span></div>`}).join('')+'</div>':'<p class="small">No side quests yet. Try the Lockwrights’ Guild board, north of the crossroads in Keyhaven.</p>'}
+ else if(jTab==='skills'){h+=`<p>Skill points to spend: <b>${P.sp}</b>. You earn one each level, and some people will teach you more.</p>`;let br='';
+  SKILLS.forEach((s,i)=>{if(s.br!==br){if(br)h+='</div>';br=s.br;h+=`<h3>${br}</h3><div class="items">`}const r=sk(s.id);h+=`<div class="item"><b>${s.name} <span class="pips">${'●'.repeat(r)}${'○'.repeat(s.max-r)}</span></b><span>${s.desc}</span><button data-sk="${i}" ${r>=s.max||P.sp<1?'disabled':''}>${r>=s.max?'Mastered':'Learn'}</button></div>`});h+='</div>'}
+ else if(jTab==='gear'){h+=`<h3>Tools</h3><p>Tension wrench tier ${P.wrench}. Shear window ${Math.round(bandRaw()*100)}% of pin travel. Your pick snaps after ${strainMax()} strain.</p><div class="items">`;
+  Object.keys(PICKS).forEach(k=>{if(!P.picksOwned[k])return;h+=`<div class="item"><b>${PICKS[k].n}</b><span>${PICKS[k].d}</span><button data-pk="${k}" ${P.pick===k?'disabled':''}>${P.pick===k?'Equipped':'Equip'}</button></div>`});
+  h+='</div><h3>Charms</h3>';const cs=Object.keys(CHARMS).filter(k=>P.charms[k]);
+  h+=cs.length?'<div class="items">'+cs.map(k=>`<div class="item"><b>${CHARMS[k].name}</b><span>Always active: ${CHARMS[k].desc}.</span></div>`).join('')+'</div>':'<p class="small">No charms yet. Quests and chests hold them.</p>';
+  h+=`<h3>Pack</h3><p>Picks ${P.picks} · Oil ${P.oil} · Rakes ${P.rakes} · Graphite ${P.graphite} · Bells ${P.bells} · Scrap ${P.scrap} · Brass ${P.coins}</p>`;
+  const its=Object.keys(P.items).filter(k=>P.items[k]);if(its.length)h+=`<p>Carrying: ${its.map(k=>ITEMS[k]).join(', ')}.</p>`;
+  h+=`<h3>Record</h3><p class="small">${P.stats.locks} locks opened · ${P.stats.pins} pins set · ${P.stats.spools} spool and serrated pins · ${P.stats.cull} creatures unlocked · ${P.stats.snaps} picks snapped</p>`}
+ else if(jTab==='beasts'){h+='<div class="items">'+Object.keys(FOES).map(k=>{const f=FOES[k],n=P.seen[k]||0;return n?`<div class="item"><b>${f.name}</b><span>${f.lore} ${describeLock(f.pins)} Unlocked ${n}.</span></div>`:'<div class="item locked"><b>Unknown creature</b><span>Unlock one to learn about it.</span></div>'}).join('')+'</div>'}
+ else{h+='<div class="items">'+REGION_ORDER.map(id=>{const g=REG[id],tot=id==='town'?6:4,v=P.visited[id];return `<div class="item${v?'':' locked'}"><b>${g.name}${P.keys[id]?' · ward key won':''}</b><span>${v?`Freed ${P.teeth[id]} of ${tot}. Chests opened ${g.chests.filter(c=>P.opened[c.id]).length} of ${g.chests.length}.`:id==='woods'?'West road from Keyhaven. Not yet visited.':id==='harbor'?'East road from Keyhaven. Needs the mayor’s writ.':'South road from Keyhaven. Needs a lantern.'}</span></div>`}).join('')+`<div class="item${keyCount()<4?' locked':''}"><b>The Warden’s Spire${P.won?' · open':''}</b><span>North road from Keyhaven. Needs all four ward keys (${keyCount()} of 4).</span></div></div>`}
+ $('jBody').innerHTML=h}
+$('jBody').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.dataset.sk!==undefined){const s=SKILLS[+b.dataset.sk];if(P.sp>0&&sk(s.id)<s.max){P.sp--;P.skills[s.id]=sk(s.id)+1;if(s.learn)s.learn();sfx.buy()}}
+ if(b.dataset.pk){P.pick=b.dataset.pk;sfx.buy()}
+ renderJournal()};
+
+/* ================= DRAWING ================= */
+const cv=$('world'),ctx=cv.getContext('2d');let cw=0,ch=0,TS=40;
+function resize(){const r=$('stage').getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1);cw=r.width;ch=r.height;cv.width=Math.max(1,cw*dp);cv.height=Math.max(1,ch*dp);ctx.setTransform(dp,0,0,dp,0,0);TS=Math.max(24,Math.min(48,Math.floor(Math.min(cw/11,ch/9))))}
+const stageRO=new ResizeObserver(resize);stageRO.observe($('stage'));
+function circ(c,x,y,r){c.beginPath();c.arc(x,y,Math.max(0,r),0,Math.PI*2);c.fill()}
+function ell(c,x,y,rx,ry){c.beginPath();c.ellipse(x,y,Math.max(0,rx),Math.max(0,ry),0,0,Math.PI*2);c.fill()}
+function rr(c,x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,Math.max(0,r));else c.rect(x,y,w,h);c.fill()}
+function tri(c,a,b,d,e,f,g){c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.lineTo(f,g);c.closePath();c.fill()}
+const GROUND={town:['#3b7043','#376a3f','#2f5f37'],woods:['#2e5233','#2a4c30','#223f28'],harbor:['#d9c38f','#d2bb85','#bfa772'],mines:['#45454d','#41414a','#36363d']};
+function drawGround(x,y,sx,sy,s){const t=R.map[y][x],h=hash(x,y),st=R.style,c=ctx;
+ if(t==='W'){c.fillStyle=st==='harbor'?'#1e4d6b':'#23546c';c.fillRect(sx,sy,s+1,s+1);c.strokeStyle='rgba(150,210,235,.35)';c.lineWidth=2;const o=(clock*12+h%20)%s;c.beginPath();c.moveTo(sx+s*.15,sy+o*.6+s*.2);c.lineTo(sx+s*.55,sy+o*.6+s*.2);c.stroke();return}
+ if(t==='='){
+  if(st==='town'){c.fillStyle='#6f6656';c.fillRect(sx,sy,s+1,s+1);c.fillStyle=h%2?'#968b76':'#8d8370';for(let i=0;i<4;i++){const ox=(i%2)*s*.5+((y%2)?s*.05:0),oy=(i>>1)*s*.5;rr(c,sx+ox+s*.04,sy+oy+s*.05,s*.42,s*.4,s*.1)}return}
+  if(st==='woods'){c.fillStyle='#6a5236';c.fillRect(sx,sy,s+1,s+1);c.fillStyle='#7d6444';circ(c,sx+(h%5)*s/5+s*.1,sy+((h>>4)%5)*s/5+s*.1,s*.06);circ(c,sx+((h>>8)%5)*s/5+s*.1,sy+((h>>12)%5)*s/5+s*.1,s*.05);return}
+  if(st==='harbor'){c.fillStyle='#8a6a44';c.fillRect(sx,sy,s+1,s+1);c.strokeStyle='#6a4e30';c.lineWidth=1.5;const hz=(R.map[y][x-1]==='='||R.map[y][x+1]==='=');for(let i=1;i<3;i++){c.beginPath();if(hz){c.moveTo(sx+i*s/3,sy);c.lineTo(sx+i*s/3,sy+s)}else{c.moveTo(sx,sy+i*s/3);c.lineTo(sx+s,sy+i*s/3)}c.stroke()}return}
+  c.fillStyle='#3a3a40';c.fillRect(sx,sy,s+1,s+1);const hz=(R.map[y][x-1]==='='||R.map[y][x+1]==='='),vt=((R.map[y-1]||[])[x]==='='||(R.map[y+1]||[])[x]==='=');
+  c.fillStyle='#5a4230';if(hz&&!vt){for(let i=0;i<3;i++)c.fillRect(sx+i*s/3+s*.08,sy+s*.2,s*.12,s*.6);c.fillStyle='#9aa0aa';c.fillRect(sx,sy+s*.3,s+1,s*.06);c.fillRect(sx,sy+s*.64,s+1,s*.06)}
+  else if(vt&&!hz){for(let i=0;i<3;i++)c.fillRect(sx+s*.2,sy+i*s/3+s*.08,s*.6,s*.12);c.fillStyle='#9aa0aa';c.fillRect(sx+s*.3,sy,s*.06,s+1);c.fillRect(sx+s*.64,sy,s*.06,s+1)}
+  return}
+ const g=GROUND[st];c.fillStyle=h%5===0?g[1]:g[0];c.fillRect(sx,sy,s+1,s+1);c.fillStyle=g[2];
+ c.fillRect(sx+(h%7)*s/8,sy+(h%5)*s/6,2,s*.12);c.fillRect(sx+((h>>3)%7)*s/8,sy+((h>>5)%5)*s/6,2,s*.1);
+ if(t===','){
+  if(st==='town'){c.fillStyle=h%2?'#f0d870':'#e98aa0';circ(c,sx+s*.3,sy+s*.4,s*.06);circ(c,sx+s*.65,sy+s*.62,s*.06);c.fillStyle='#fff6d8';circ(c,sx+s*.5,sy+s*.28,s*.045)}
+  else if(st==='woods'){c.fillStyle='#e8dcc8';c.fillRect(sx+s*.46,sy+s*.5,s*.08,s*.18);c.fillStyle=h%2?'#c0392b':'#d0802e';ell(c,sx+s*.5,sy+s*.5,s*.15,s*.09);c.fillStyle='#fff';circ(c,sx+s*.46,sy+s*.47,s*.025)}
+  else if(st==='harbor'){c.fillStyle=h%2?'#f0d6c8':'#e8a890';c.beginPath();c.arc(sx+s*.5,sy+s*.6,s*.12,Math.PI,0);c.fill()}
+  else{const gl=.6+Math.sin(clock*2+h)*.3;c.fillStyle=`rgba(95,211,196,${gl})`;tri(c,sx+s*.45,sy+s*.3,sx+s*.35,sy+s*.7,sx+s*.55,sy+s*.7);tri(c,sx+s*.62,sy+s*.45,sx+s*.54,sy+s*.72,sx+s*.7,sy+s*.72)}}}
+function drawObst(sx,sy,s,h){const c=ctx,st=R.style;
+ if(st==='woods'){c.fillStyle='rgba(0,0,0,.3)';ell(c,sx+s/2,sy+s*.88,s*.36,s*.1);c.fillStyle='#3a2a1c';c.fillRect(sx+s*.44,sy+s*.62,s*.12,s*.3);
+  c.fillStyle='#173a24';tri(c,sx+s*.5,sy-s*.25,sx+s*.06,sy+s*.72,sx+s*.94,sy+s*.72);c.fillStyle='#21502f';tri(c,sx+s*.5,sy-s*.18,sx+s*.2,sy+s*.4,sx+s*.8,sy+s*.4);
+  if(h%3===0){c.fillStyle='rgba(208,96,46,.7)';c.fillRect(sx+s*.38+(h%4)*s*.06,sy+s*.3,s*.06,s*.06)}return}
+ if(st==='harbor'){c.fillStyle='rgba(0,0,0,.25)';ell(c,sx+s/2,sy+s*.82,s*.42,s*.12);c.fillStyle='#6d6a66';ell(c,sx+s*.5,sy+s*.55,s*.42,s*.32);c.fillStyle='#8f8b85';ell(c,sx+s*.4,sy+s*.45,s*.2,s*.13);return}
+ if(st==='mines'){c.fillStyle='#1c1d22';c.fillRect(sx,sy,s+1,s+1);c.fillStyle='#2c2d34';rr(c,sx+s*.06,sy+s*.06,s*.88,s*.82,s*.18);c.fillStyle='#3a3b44';rr(c,sx+s*.16,sy+s*.12,s*.5,s*.3,s*.12);if(h%7===0){c.fillStyle='#d0602e';circ(c,sx+s*.7,sy+s*.6,s*.05)}return}
+ c.fillStyle='rgba(0,0,0,.28)';ell(c,sx+s/2,sy+s*.86,s*.4,s*.12);c.fillStyle='#4a3322';c.fillRect(sx+s*.43,sy+s*.5,s*.14,s*.38);
+ c.fillStyle='#1f4a2c';circ(c,sx+s*.5,sy+s*.36,s*.44);c.fillStyle='#2c6a3c';circ(c,sx+s*.43,sy+s*.29,s*.31);c.fillStyle='#46914f';circ(c,sx+s*.36,sy+s*.2,s*.12)}
+function padlock(c,x,y,s){c.strokeStyle='#d9a441';c.lineWidth=s*.05;c.beginPath();c.arc(x,y-s*.08,s*.1,Math.PI,0);c.stroke();c.fillStyle='#c9952f';rr(c,x-s*.15,y-s*.08,s*.3,s*.24,s*.04);c.fillStyle='#3a2508';circ(c,x,y+s*.02,s*.035)}
+function smallDoor(c,dxs,dy,s,locked,seed){if(locked){c.fillStyle='#6e3219';rr(c,dxs+s*.18,dy,s*.64,s*.98,s*.08);c.fillStyle='rgba(214,108,52,.75)';for(let i=0;i<6;i++){const hh=hash(seed+i,i*3);c.fillRect(dxs+s*.22+(hh%5)*s*.1,dy+(hh%3)*s*.1,s*.05,s*(.3+(hh%4)*.12))}padlock(c,dxs+s*.5,dy+s*.5,s)}
+ else{c.fillStyle='#ffcf6b';rr(c,dxs+s*.18,dy,s*.64,s*.98,s*.08);c.fillStyle='#7a5134';c.fillRect(dxs+s*.18,dy,s*.16,s*.98);c.fillStyle='rgba(255,207,107,.22)';ell(c,dxs+s*.5,dy+s*1.25,s*.5,s*.16)}}
+function bigDoor(c,x,y,w,h,locked,s){c.fillStyle=locked?'#4a2010':'#ffcf6b';rr(c,x,y,w,h,Math.min(w,h)*.4);if(locked){c.fillStyle='rgba(208,96,46,.7)';for(let i=0;i<5;i++)c.fillRect(x+w*(.1+i*.18),y+h*.12,w*.05,h*.8);padlock(c,x+w/2,y+h*.55,s*1.2)}}
+function drawHouse(b,sx,sy,s,locked){const c=ctx,w=b.w*s,h=b.h*s,dxs=sx+(b.dx-b.x)*s,shed=b.kind==='shed';
+ c.fillStyle='rgba(0,0,0,.3)';c.fillRect(sx+s*.25,sy+h-s*.08,w-s*.1,s*.22);
+ const wallTop=sy+(b.h-2)*s;
+ c.fillStyle=shed?(locked?'#8a7050':'#b08e66'):(locked?'#b8a685':'#e4d3ae');c.fillRect(sx+s*.15,wallTop,w-s*.3,2*s-s*.05);
+ if(shed){c.strokeStyle='rgba(0,0,0,.2)';c.lineWidth=1;for(let yy=wallTop+s*.3;yy<sy+h;yy+=s*.3){c.beginPath();c.moveTo(sx+s*.15,yy);c.lineTo(sx+w-s*.15,yy);c.stroke()}}
+ c.fillStyle='rgba(0,0,0,.1)';c.fillRect(sx+s*.15,wallTop,w-s*.3,s*.2);
+ c.fillStyle=b.roof;c.beginPath();c.moveTo(sx,wallTop+s*.25);c.lineTo(sx+w,wallTop+s*.25);c.lineTo(sx+w-s*.45,sy+s*.15);c.lineTo(sx+s*.45,sy+s*.15);c.closePath();c.fill();
+ c.strokeStyle='rgba(0,0,0,.22)';c.lineWidth=2;for(let yy=sy+s*.5;yy<wallTop+s*.2;yy+=s*.38){c.beginPath();c.moveTo(sx+s*.3,yy);c.lineTo(sx+w-s*.3,yy);c.stroke()}
+ c.fillStyle='rgba(255,255,255,.12)';c.fillRect(sx+s*.45,sy+s*.15,w-s*.9,s*.12);
+ c.fillStyle='#5b4a3e';c.fillRect(sx+w-s*1.2,sy-s*.25,s*.4,s*.6);
+ if(!locked&&b.kind!=='shop'){c.fillStyle='rgba(220,220,220,.35)';const o=(clock*.6)%1;circ(c,sx+w-s+Math.sin(clock+o*6)*s*.1,sy-s*.4-o*s*.8,s*(.12+o*.12))}
+ [sx+s*.55,sx+w-s*1.35].forEach(wx=>{c.fillStyle=locked?'#2a2a30':'#ffd57a';if(shed){circ(c,wx+s*.4,wallTop+s*.85,s*.28)}else{c.fillRect(wx,wallTop+s*.55,s*.8,s*.6);c.strokeStyle='#4a3424';c.lineWidth=2;c.strokeRect(wx,wallTop+s*.55,s*.8,s*.6);
+  if(locked){c.strokeStyle='#a5532a';c.beginPath();for(let i=1;i<4;i++){c.moveTo(wx+i*s*.2,wallTop+s*.55);c.lineTo(wx+i*s*.2,wallTop+s*1.15)}c.stroke()}}});
+ smallDoor(c,dxs,sy+h-s*1.02,s,locked,b.dx*31+b.dy);
+ if(locked){c.fillStyle='rgba(208,96,46,.8)';for(let i=0;i<b.w;i++){const hh=hash(i,b.y);c.fillRect(sx+s*.3+i*s*.9,wallTop+s*.25,s*.05,s*(.2+(hh%3)*.15))}}
+ if(b.kind==='home'){c.fillStyle='#e9bb4c';circ(c,dxs+s*1.1,wallTop+s*.15,s*.12);c.fillRect(dxs+s*1.15,wallTop+s*.12,s*.4,s*.06);c.fillRect(dxs+s*1.42,wallTop+s*.12,s*.05,s*.14)}
+ if(b.kind==='shop'){c.fillStyle='#3b2a1c';c.fillRect(dxs+s*.95,wallTop+s*.05,s*.75,s*.38);c.strokeStyle='#e9bb4c';c.lineWidth=2;c.beginPath();c.moveTo(dxs+s*1.05,wallTop+s*.3);c.lineTo(dxs+s*1.5,wallTop+s*.3);c.lineTo(dxs+s*1.58,wallTop+s*.18);c.stroke()}
+ if(b.kind==='guild'){c.fillStyle='#8a2a36';c.fillRect(dxs+s*1,wallTop-s*.1,s*.5,s*.8);c.fillStyle='#e9bb4c';circ(c,dxs+s*1.25,wallTop+s*.15,s*.1);c.fillRect(dxs+s*1.22,wallTop+s*.2,s*.06,s*.35)}}
+function drawTower(b,sx,sy,s,locked){const c=ctx,w=b.w*s,h=b.h*s,dxs=sx+(b.dx-b.x)*s;
+ c.fillStyle='rgba(0,0,0,.3)';c.fillRect(sx+s*.25,sy+h-s*.08,w-s*.1,s*.22);
+ c.fillStyle='#4c505c';c.fillRect(sx+s*.3,sy+s*.3,w-s*.6,h-s*.3);c.fillStyle='#5d6270';c.fillRect(sx+s*.3,sy+s*.3,s*.5,h-s*.3);
+ c.fillStyle='#3a3d47';for(let i=0;i<7;i++)c.fillRect(sx+s*.3+i*(w-s*.6)/6.5,sy,s*.42,s*.42);
+ c.strokeStyle='rgba(0,0,0,.25)';c.lineWidth=1;for(let r=1;r<10;r++){c.beginPath();c.moveTo(sx+s*.3,sy+s*.3+r*s*.45);c.lineTo(sx+w-s*.3,sy+s*.3+r*s*.45);c.stroke()}
+ c.fillStyle=locked?`rgba(255,${(80+Math.sin(clock*3)*30)|0},40,.9)`:'#ffd57a';rr(c,sx+w/2-s*.35,sy+s*.9,s*.7,s*.9,s*.35);
+ for(let i=0;i<4;i++){c.fillStyle=P.keys[REGION_ORDER[i]]?'#e9bb4c':'#2a2c33';circ(c,sx+w/2-s*1.2+i*s*.8,sy+h-s*1.95,s*.14)}
+ bigDoor(c,dxs-s*.05,sy+h-s*1.6,s*1.1,s*1.6,locked,s*1.1)}
+function drawCage(b,sx,sy,s,locked){const c=ctx,w=b.w*s,h=b.h*s,dxs=sx+(b.dx-b.x)*s;
+ c.fillStyle='rgba(0,0,0,.3)';ell(c,sx+w/2,sy+h-s*.05,w*.5,s*.2);c.fillStyle='#3a2a1a';c.fillRect(sx+s*.15,sy+h-s*.3,w-s*.3,s*.25);
+ if(locked){const cx=sx+w/2,cy=sy+h*.58+Math.sin(clock*2+b.x)*s*.04;c.fillStyle='#6a9a4a';circ(c,cx,cy,s*.34);c.fillStyle='#9fd06a';tri(c,cx,cy-s*.55,cx-s*.14,cy-s*.28,cx+s*.14,cy-s*.28);c.fillStyle='#1a1412';circ(c,cx-s*.1,cy-s*.05,s*.04);circ(c,cx+s*.1,cy-s*.05,s*.04)}
+ c.fillStyle='#5a3e24';for(let i=0;i<=5;i++){const x=sx+s*.15+i*(w-s*.42)/5;if(!locked&&Math.abs(x+s*.06-(dxs+s*.5))<s*.45)continue;c.fillRect(x,sy+s*.35,s*.12,h-s*.6)}
+ c.fillStyle='#7a6a3a';tri(c,sx+w/2,sy-s*.2,sx-s*.1,sy+s*.5,sx+w+s*.1,sy+s*.5);c.fillStyle='#8f7e48';tri(c,sx+w/2,sy-s*.05,sx+s*.3,sy+s*.4,sx+w-s*.3,sy+s*.4);
+ if(locked){c.strokeStyle='#b8562c';c.lineWidth=3;c.beginPath();c.moveTo(dxs+s*.1,sy+h*.5);c.lineTo(dxs+s*.9,sy+h*.75);c.moveTo(dxs+s*.9,sy+h*.5);c.lineTo(dxs+s*.1,sy+h*.75);c.stroke();padlock(c,dxs+s*.5,sy+h*.68,s)}}
+function drawLighthouse(b,sx,sy,s,locked){const c=ctx,w=b.w*s,h=b.h*s,dxs=sx+(b.dx-b.x)*s;
+ c.fillStyle='#5f5b55';ell(c,sx+w/2,sy+h-s*.25,w*.62,s*.45);
+ const top=sy+s*1.1,bot=sy+h-s*.2,x0=sx+s*.45,x1=sx+w-s*.45,n=6;
+ for(let i=0;i<n;i++){c.fillStyle=i%2?'#b8402e':'#e8e2d6';c.fillRect(x0,top+(bot-top)*i/n,x1-x0,(bot-top)/n+1)}
+ c.fillStyle='#2a2c33';c.fillRect(x0-s*.15,top-s*.1,x1-x0+s*.3,s*.15);
+ c.fillStyle=locked?'#3a3a40':'#ffe08a';c.fillRect(x0+s*.1,sy+s*.35,x1-x0-s*.2,s*.65);
+ c.fillStyle='#2a2c33';tri(c,sx+w/2,sy-s*.2,x0-s*.05,sy+s*.38,x1+s*.05,sy+s*.38);
+ if(!locked){const a=clock*.8,lx=sx+w/2,ly=sy+s*.68;c.fillStyle='rgba(255,230,140,.16)';c.beginPath();c.moveTo(lx,ly);c.lineTo(lx+Math.cos(a-.18)*s*6,ly+Math.sin(a-.18)*s*6);c.lineTo(lx+Math.cos(a+.18)*s*6,ly+Math.sin(a+.18)*s*6);c.closePath();c.fill()}
+ smallDoor(c,dxs,sy+h-s*1.02,s,locked,77)}
+function drawWreck(b,sx,sy,s,locked){const c=ctx,w=b.w*s,h=b.h*s,dxs=sx+(b.dx-b.x)*s,bob=Math.sin(clock*1.2)*s*.04;
+ c.save();c.translate(0,bob);
+ c.fillStyle='#3a2416';c.fillRect(sx+w/2-s*.1,sy-s*1.4,s*.2,s*1.4+h*.35);
+ c.fillStyle=locked?'#9a8a6a':'#e8dcc0';c.beginPath();c.moveTo(sx+w/2+s*.1,sy-s*1.3);c.lineTo(sx+w/2+s*1.5,sy-s*.2);c.lineTo(sx+w/2+s*.8,sy-s*.1);c.lineTo(sx+w/2+s*.1,sy+s*.2);c.closePath();c.fill();
+ c.fillStyle='#4a3020';c.beginPath();c.moveTo(sx-s*.2,sy+h*.35);c.lineTo(sx+w+s*.2,sy+h*.35);c.lineTo(sx+w-s*.5,sy+h);c.lineTo(sx+s*.5,sy+h);c.closePath();c.fill();
+ c.strokeStyle='#2e1c12';c.lineWidth=2;for(let i=1;i<4;i++){const y=sy+h*.35+i*(h*.65)/4;c.beginPath();c.moveTo(sx+s*.15*i,y);c.lineTo(sx+w-s*.15*i,y);c.stroke()}
+ if(locked){for(let i=0;i<22;i++){const hh=hash(i,91);c.fillStyle=i%3?'#c07050':'#d9c8a0';circ(c,sx+s*.3+(hh%100)/100*(w-s*.6),sy+h*.4+((hh>>7)%100)/100*h*.55,s*.07)}}
+ bigDoor(c,dxs-s*.05,sy+h-s*1.3,s*1.1,s*1.15,locked,s);c.restore()}
+function drawGate(b,sx,sy,s,locked){const c=ctx,w=b.w*s,h=b.h*s,dxs=sx+(b.dx-b.x)*s;
+ c.fillStyle='#24252b';rr(c,sx,sy,w,h,s*.3);c.fillStyle='#30313a';rr(c,sx+s*.15,sy+s*.1,w-s*.3,h*.4,s*.25);
+ c.fillStyle='#5a3e24';c.fillRect(dxs-s*.35,sy+h-s*2,s*.2,s*2);c.fillRect(dxs+s*1.15,sy+h-s*2,s*.2,s*2);c.fillRect(dxs-s*.35,sy+h-s*2.1,s*1.7,s*.25);
+ if(locked){c.fillStyle='#120e0a';c.fillRect(dxs-s*.15,sy+h-s*1.85,s*1.3,s*1.85);c.fillStyle='#6a6e78';for(let i=0;i<5;i++)c.fillRect(dxs-s*.1+i*s*.28,sy+h-s*1.85,s*.07,s*1.85);
+  c.fillStyle='rgba(208,96,46,.75)';for(let i=0;i<5;i++)c.fillRect(dxs-s*.08+i*s*.28,sy+h-s*1.7+(i%2)*s*.3,s*.05,s*.6);padlock(c,dxs+s*.5,sy+h-s*.9,s)}
+ else{c.fillStyle='#ffcf6b';c.fillRect(dxs-s*.15,sy+h-s*1.85,s*1.3,s*1.85);c.fillStyle='rgba(255,207,107,.22)';ell(c,dxs+s*.5,sy+h+s*.2,s*.8,s*.25)}
+ c.fillStyle=locked?'#3a3020':'#ffd57a';circ(c,dxs+s*1.6,sy+h-s*1.7,s*.12)}
+function drawBriar(b,sx,sy,s,locked){const c=ctx,w=b.w*s,h=b.h*s,dxs=sx+(b.dx-b.x)*s;
+ const g=locked?['#1c3a20','#24482a','#2e5a33']:['#2e5a33','#3f7a42','#5a9a50'];
+ for(let i=0;i<16;i++){const hh=hash(i,b.x*7+3);c.fillStyle=g[i%3];circ(c,sx+(hh%100)/100*w,sy+((hh>>7)%100)/100*h*.8+s*.2,s*(.55+(hh%5)*.12))}
+ if(locked){c.strokeStyle='#8a5a2a';c.lineWidth=2;for(let i=0;i<20;i++){const hh=hash(i*3,b.y+5);const x=sx+(hh%100)/100*w,y=sy+((hh>>6)%100)/100*h;c.beginPath();c.moveTo(x,y);c.lineTo(x+s*.18,y-s*.14);c.stroke()}}
+ bigDoor(c,dxs-s*.2,sy+h-s*1.5,s*1.4,s*1.5,locked,s)}
+function drawEngine(b,sx,sy,s,locked){const c=ctx,w=b.w*s,h=b.h*s,dxs=sx+(b.dx-b.x)*s;
+ c.fillStyle='rgba(0,0,0,.35)';c.fillRect(sx+s*.2,sy+h-s*.1,w,s*.25);
+ c.fillStyle='#34373f';c.fillRect(sx,sy+s*.6,w,h-s*.6);c.fillStyle='#454953';c.fillRect(sx,sy+s*.6,w,s*.35);
+ c.fillStyle='#2a2c33';c.fillRect(sx+w-s*1.4,sy-s*.6,s*.8,s*1.4);
+ if(locked)for(let i=0;i<3;i++){const o=((clock*.5+i/3)%1);c.fillStyle=`rgba(200,200,210,${.35*(1-o)})`;circ(c,sx+w-s+Math.sin(o*5)*s*.2,sy-s*.7-o*s*1.6,s*(.2+o*.3))}
+ c.fillStyle='#6a6e78';for(let i=0;i<b.w*2;i++)circ(c,sx+s*.25+i*s*.5,sy+s*.78,s*.05);
+ [sx+s*.6,sx+w-s*1.7].forEach(x=>{c.fillStyle=locked?`rgba(255,${(90+Math.sin(clock*5)*40)|0},30,.9)`:'#5a4a3a';rr(c,x,sy+s*1.4,s*1.1,s*.8,s*.2)});
+ bigDoor(c,dxs-s*.3,sy+h-s*1.7,s*1.6,s*1.7,locked,s*1.1)}
+function drawStructure(b,sx,sy,s){const l=isLocked(b);
+ switch(b.kind){case'tower':drawTower(b,sx,sy,s,l);break;case'cage':drawCage(b,sx,sy,s,l);break;case'lighthouse':drawLighthouse(b,sx,sy,s,l);break;case'wreck':drawWreck(b,sx,sy,s,l);break;case'gate':drawGate(b,sx,sy,s,l);break;case'briar':drawBriar(b,sx,sy,s,l);break;case'engine':drawEngine(b,sx,sy,s,l);break;default:drawHouse(b,sx,sy,s,l)}}
+function drawChest(c0,sx,sy,s){const c=ctx,open=P.opened[c0.id];c.fillStyle='rgba(0,0,0,.3)';ell(c,sx+s/2,sy+s*.86,s*.38,s*.1);
+ c.fillStyle='#6a4426';rr(c,sx+s*.14,sy+s*.38,s*.72,s*.46,4);c.fillStyle='#c9952f';c.fillRect(sx+s*.14,sy+s*.5,s*.72,s*.06);c.fillRect(sx+s*.46,sy+s*.38,s*.08,s*.46);
+ if(open){c.fillStyle='#4a2e18';c.beginPath();c.moveTo(sx+s*.14,sy+s*.38);c.lineTo(sx+s*.86,sy+s*.38);c.lineTo(sx+s*.8,sy+s*.12);c.lineTo(sx+s*.2,sy+s*.12);c.closePath();c.fill()}
+ else{c.fillStyle='#7a5030';rr(c,sx+s*.14,sy+s*.26,s*.72,s*.16,4);padlock(c,sx+s*.5,sy+s*.6,s*.6);c.fillStyle='rgba(208,96,46,.6)';c.fillRect(sx+s*.22,sy+s*.62,s*.05,s*.18);
+  const gl=.25+Math.sin(clock*3+sx)*.15;c.fillStyle=`rgba(233,187,76,${gl})`;circ(c,sx+s*.8,sy+s*.2,s*.05)}}
+const PLAYER_LOOK={coat:'#7a4f2c',apron:'#b98b52',skin:'#b97a4e',hat:'top',hatC:'#262430'};
+function drawPerson(cx,cy,s,dir,moving,L){const c=ctx,b=moving?Math.abs(Math.sin(clock*16))*s*.05:0,y=cy-b;
+ c.fillStyle='rgba(0,0,0,.3)';ell(c,cx,cy+s*.38,s*.26,s*.08);
+ c.fillStyle='#2b2520';c.fillRect(cx-s*.14,y+s*.18,s*.1,s*.2);c.fillRect(cx+s*.04,y+s*.18,s*.1,s*.2);
+ c.fillStyle=L.coat;rr(c,cx-s*.22,y-s*.12,s*.44,s*.36,s*.08);c.fillStyle=L.apron;c.fillRect(cx-s*.08,y-s*.06,s*.16,s*.28);
+ if(L===PLAYER_LOOK){c.strokeStyle='#e9bb4c';c.lineWidth=Math.max(1.5,s*.035);c.beginPath();c.arc(cx+(dir==='left'?-s*.17:s*.17),y+s*.12,s*.06,0,Math.PI*2);c.stroke();
+  if(R.dark){c.fillStyle='#ffd57a';circ(c,cx+(dir==='left'?s*.2:-s*.2),y+s*.05,s*.07)}}
+ if(L.hat==='hood'){c.fillStyle=L.hatC;circ(c,cx,y-s*.25,s*.19)}
+ c.fillStyle=L.skin;circ(c,cx,y-s*.24,s*.15);
+ if(L.beard){c.fillStyle=L.beard;ell(c,cx,y-s*.13,s*.12,s*.08);c.fillRect(cx-s*.15,y-s*.36,s*.3,s*.05)}
+ if(L.hat==='top'){c.fillStyle=L.hatC;c.fillRect(cx-s*.2,y-s*.36,s*.4,s*.06);c.fillRect(cx-s*.13,y-s*.5,s*.26,s*.15);c.fillStyle='#c9952f';c.fillRect(cx-s*.13,y-s*.38,s*.26,s*.035)}
+ else if(L.hat==='cap'){c.fillStyle=L.hatC;c.fillRect(cx-s*.16,y-s*.42,s*.32,s*.09);c.fillRect(cx-s*.2,y-s*.35,s*.4,s*.04)}
+ else if(L.hat==='helmet'){c.fillStyle=L.hatC;c.beginPath();c.arc(cx,y-s*.3,s*.17,Math.PI,0);c.fill();c.fillStyle='#fff6c0';circ(c,cx,y-s*.38,s*.05)}
+ if(dir!=='up'){const ox=dir==='left'?-s*.05:dir==='right'?s*.05:0;c.fillStyle='#1a1412';circ(c,cx-s*.055+ox,y-s*.23,s*.022);circ(c,cx+s*.055+ox,y-s*.23,s*.022)}}
+function keyholeEyes(c,cx,cy,r,f){c.fillStyle='#14100c';circ(c,cx,cy+r*.06,r*.16);c.beginPath();c.moveTo(cx-r*.08,cy+r*.12);c.lineTo(cx+r*.08,cy+r*.12);c.lineTo(cx+r*.14,cy+r*.46);c.lineTo(cx-r*.14,cy+r*.46);c.closePath();c.fill();c.fillStyle=f.eye;circ(c,cx-r*.3,cy-r*.3,r*.1);circ(c,cx+r*.3,cy-r*.3,r*.1)}
+function grad(c,cx,cy,r,f){const g=c.createRadialGradient(cx-r*.3,cy-r*.3,r*.1,cx,cy,r*.9);g.addColorStop(0,f.light);g.addColorStop(1,f.body);return g}
+function drawFoe(c,cx,cy,r,f){const bob=Math.sin(clock*4+cx*.1)*r*.08;cy+=bob;const sh=f.shape;
+ c.fillStyle='rgba(0,0,0,.3)';ell(c,cx,cy+r*.95-bob,r*.8,r*.22);
+ if(sh==='hound'){c.fillStyle=f.dark;for(let i=0;i<4;i++){const lx=cx-r*.6+i*r*.38,ph=Math.sin(clock*10+i)*r*.08;c.fillRect(lx,cy+r*.2,r*.14,r*.6+ph)}
+  c.fillStyle=grad(c,cx,cy,r,f);ell(c,cx-r*.1,cy+r*.05,r*.75,r*.42);circ(c,cx+r*.55,cy-r*.3,r*.36);c.fillStyle=f.dark;tri(c,cx+r*.35,cy-r*.62,cx+r*.45,cy-r*.95,cx+r*.6,cy-r*.6);
+  c.fillStyle='#14100c';circ(c,cx-r*.15,cy,r*.12);c.fillRect(cx-r*.2,cy,r*.1,r*.3);c.fillStyle=f.eye;circ(c,cx+r*.62,cy-r*.36,r*.08);return}
+ if(sh==='wraith'){c.globalAlpha=.78;c.fillStyle=grad(c,cx,cy,r,f);c.beginPath();c.arc(cx,cy-r*.1,r*.7,Math.PI,0);for(let i=0;i<=6;i++){c.lineTo(cx+r*.7-i*r*1.4/6,cy+r*.6+(i%2?-r*.15:r*.1)+Math.sin(clock*4+i)*r*.05)}c.closePath();c.fill();keyholeEyes(c,cx,cy-r*.05,r,f);c.globalAlpha=1;return}
+ if(sh==='golem'){c.fillStyle=f.dark;c.fillRect(cx-r*1,cy-r*.2,r*.32,r*.75);c.fillRect(cx+r*.68,cy-r*.2,r*.32,r*.75);c.fillStyle=grad(c,cx,cy,r,f);rr(c,cx-r*.72,cy-r*.75,r*1.44,r*1.5,r*.2);keyholeEyes(c,cx,cy,r,f);return}
+ if(sh==='wyrm'){for(let i=2;i>=0;i--){const ox=-i*r*.55,oy=Math.sin(clock*5+i)*r*.12;c.fillStyle=i?f.dark:grad(c,cx,cy,r,f);circ(c,cx+ox+r*.3,cy+oy,r*(.62-i*.12))}keyholeEyes(c,cx+r*.3,cy,r*.62,f);return}
+ if(sh==='crab'){c.strokeStyle=f.dark;c.lineWidth=r*.1;for(let i=0;i<3;i++){c.beginPath();c.moveTo(cx-r*.5,cy+r*.1+i*r*.2);c.lineTo(cx-r*1.05,cy+r*.35+i*r*.25);c.moveTo(cx+r*.5,cy+r*.1+i*r*.2);c.lineTo(cx+r*1.05,cy+r*.35+i*r*.25);c.stroke()}
+  c.fillStyle=f.dark;const cl=Math.sin(clock*6)*r*.08;circ(c,cx-r*.95,cy-r*.4-cl,r*.28);circ(c,cx+r*.95,cy-r*.4+cl,r*.28);c.fillStyle=f.body;tri(c,cx-r*.95,cy-r*.65,cx-r*1.2,cy-r*.9,cx-r*.8,cy-r*.75)}
+ else{c.fillStyle=f.dark;for(let i=0;i<8;i++){const a=i/8*Math.PI*2+clock*.6;if(sh==='thorn'){tri(c,cx+Math.cos(a)*r*1.05,cy+Math.sin(a)*r*1.05,cx+Math.cos(a-.25)*r*.65,cy+Math.sin(a-.25)*r*.65,cx+Math.cos(a+.25)*r*.65,cy+Math.sin(a+.25)*r*.65)}else{c.save();c.translate(cx+Math.cos(a)*r*.8,cy+Math.sin(a)*r*.8);c.rotate(a);c.fillRect(-r*.15,-r*.13,r*.3,r*.26);c.restore()}}}
+ c.fillStyle=grad(c,cx,cy,r,f);circ(c,cx,cy,r*.76);keyholeEyes(c,cx,cy,r,f);
+ if(sh==='spark'){c.strokeStyle=f.light;c.lineWidth=2;for(let i=0;i<3;i++){const a=clock*7+i*2.1,d=r*(.95+.15*Math.sin(clock*13+i));c.beginPath();c.moveTo(cx+Math.cos(a)*r*.8,cy+Math.sin(a)*r*.8);c.lineTo(cx+Math.cos(a+.2)*d,cy+Math.sin(a+.2)*d);c.stroke()}}}
+let mini=null;
+function buildMini(){const m=document.createElement('canvas');m.width=R.w*3;m.height=R.h*3;const c=m.getContext('2d');
+ const base=GROUND[R.style][0],ob={town:'#1f4a2c',woods:'#173a24',harbor:'#6d6a66',mines:'#18191d'}[R.style],col={W:'#2a5a78','=':'#a89a7a',B:'#5a4a3e',D:'#5a4a3e',C:'#c9952f',n:'#f1e8d6'};
+ for(let y=0;y<R.h;y++)for(let x=0;x<R.w;x++){const t=R.map[y][x];c.fillStyle=t==='T'?ob:(col[t]||base);c.fillRect(x*3,y*3,3,3)}mini=m}
+function drawMini(){if(!mini||!P.showMap)return;const sc=cw<600?2:3,mw=R.w*sc,mh=R.h*sc,mx=cw-mw-10,my=10;
+ ctx.fillStyle='rgba(12,15,21,.75)';rr(ctx,mx-5,my-5,mw+10,mh+10,8);ctx.imageSmoothingEnabled=false;ctx.globalAlpha=.9;ctx.drawImage(mini,mx,my,mw,mh);ctx.globalAlpha=1;
+ R.structs.forEach(b=>{if(b.lock||b.boss||b.kind==='tower'){ctx.fillStyle=isLocked(b)?'#d0602e':'#5fb3a1';ctx.fillRect(mx+b.dx*sc-1,my+b.dy*sc-1,sc+2,sc+2)}});
+ R.exits.forEach(e=>{ctx.fillStyle='#e9bb4c';ctx.fillRect(mx+e.x*sc-1,my+e.y*sc-1,sc+2,sc+2)});
+ if(Math.sin(clock*6)>-.3){ctx.fillStyle='#fff';ctx.fillRect(mx+P.x*sc-1,my+P.y*sc-1,sc+2,sc+2)}
+ ctx.strokeStyle='#c9952f';ctx.lineWidth=1;ctx.strokeRect(mx-.5,my-.5,mw+1,mh+1)}
+function drawWorld(){if(!P||!cw)return;const s=TS,vw=cw/s,vh=ch/s,W=R.w,H=R.h;
+ const prx=mv?mv.fx+(mv.tx-mv.fx)*mv.t:P.x,pry=mv?mv.fy+(mv.ty-mv.fy)*mv.t:P.y;
+ const camX=vw>=W?(W-vw)/2:Math.max(0,Math.min(W-vw,prx+.5-vw/2)),camY=vh>=H?(H-vh)/2:Math.max(0,Math.min(H-vh,pry+.5-vh/2));
+ ctx.fillStyle={town:'#1b3a22',woods:'#132a18',harbor:'#1e4d6b',mines:'#0c0d10'}[R.style];ctx.fillRect(0,0,cw,ch);
+ const x0=Math.max(0,Math.floor(camX)),x1=Math.min(W-1,Math.ceil(camX+vw)),y0=Math.max(0,Math.floor(camY)-1),y1=Math.min(H-1,Math.ceil(camY+vh)+2);
+ const X=x=>Math.round((x-camX)*s),Y=y=>Math.round((y-camY)*s),g0=GROUND[R.style][0];
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const t=R.map[y][x];if(t==='B'||t==='D'||t==='T'||t==='C'||t==='n'){const under=R.style==='harbor'&&x>=32;ctx.fillStyle=under?'#1e4d6b':g0;ctx.fillRect(X(x),Y(y),s+1,s+1)}else drawGround(x,y,X(x),Y(y),s)}
+ for(let y=y0;y<=y1;y++){
+  for(let x=x0;x<=x1;x++){const t=R.map[y][x];if(t==='T')drawObst(X(x),Y(y),s,hash(x,y));else if(t==='C')drawChest(R.cAt[y][x],X(x),Y(y),s);
+   else if(t==='n'){const n=R.nAt[y][x],N=NPCS[n.id];drawPerson(X(x)+s/2,Y(y)+s*.5,s,'down',false,N.look);
+    const st=N.quest&&P.q[N.quest],mark=N.quest&&(!st?'!':(st==='active'&&QUESTS[N.quest].done())?'?':'');
+    if(mark){ctx.fillStyle=mark==='!'?'#e9bb4c':'#5fb3a1';ctx.font=`800 ${Math.round(s*.5)}px "Alegreya Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(mark,X(x)+s/2,Y(y)-s*.35+Math.sin(clock*4)*s*.05)}}}
+  for(const b of R.structs)if(b.dy===y)drawStructure(b,X(b.x),Y(b.y),s);
+  for(const f of foes)if(Math.round(f.ry)===y)drawFoe(ctx,X(f.rx)+s/2,Y(f.ry)+s*.52,s*.36,FOES[f.type]);
+  if(Math.round(pry)===y)drawPerson(X(prx)+s/2,Y(pry)+s*.5,s,P.dir,!!mv||held.length>0,PLAYER_LOOK)}
+ if(R.dark){const px=X(prx)+s/2,py=Y(pry)+s/2,rad=s*(4.6+Math.sin(clock*9)*.08);const g=ctx.createRadialGradient(px,py,s*1.1,px,py,rad);g.addColorStop(0,'rgba(5,6,10,0)');g.addColorStop(.7,'rgba(5,6,10,.7)');g.addColorStop(1,'rgba(5,6,10,.95)');ctx.fillStyle=g;ctx.fillRect(0,0,cw,ch)}
+ ctx.font=`700 ${Math.max(12,Math.round(s*.32))}px "Alegreya Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const b of R.structs){if(Math.abs(P.x-b.dx)<=3&&P.y-b.dy>=0&&P.y-b.dy<=4){const l=isLocked(b),tx=X(b.dx)+s/2,ty=Y(b.dy)-s*.35-(b.h>=5?s*1.2:0),lab=b.name+(l&&b.lock?' · locked':'');const tw=ctx.measureText(lab).width+16;
+  ctx.fillStyle='rgba(18,22,31,.88)';rr(ctx,tx-tw/2,ty-s*.25,tw,s*.5,8);ctx.fillStyle=l?'#f0a070':'#f1e8d6';ctx.fillText(lab,tx,ty+1)}}
+ for(const e of R.exits){if(Math.abs(P.x-e.x)+Math.abs(P.y-e.y)<=3){const lab='To '+REG[e.to].name+(e.req&&!P.flags[e.req]?' · blocked':'');const tx=Math.max(60,Math.min(cw-60,X(e.x)+s/2)),ty=Math.max(20,Math.min(ch-20,Y(e.y)-s*.4));const tw=ctx.measureText(lab).width+16;ctx.fillStyle='rgba(18,22,31,.88)';rr(ctx,tx-tw/2,ty-s*.25,tw,s*.5,8);ctx.fillStyle='#e9bb4c';ctx.fillText(lab,tx,ty+1)}}
+ drawMini()}
+
+/* ================= LOCK DRAWING ================= */
+const lc=$('lockCv'),lx=lc.getContext('2d'),fc=$('foeCv').getContext('2d');let LW=0,LH=0;
+function sizeLock(){const r=$('lockFig').getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1);LW=r.width;LH=r.height;lc.width=Math.max(1,LW*dp);lc.height=Math.max(1,LH*dp);lx.setTransform(dp,0,0,dp,0,0)}
+const lockRO=new ResizeObserver(sizeLock);lockRO.observe($('lockFig'));
+function drawLock(dt){if(!bt||!LW)return;const c=lx,n=bt.pins.length;c.save();c.clearRect(0,0,LW,LH);
+ if(bt.shake>0){bt.shake-=dt;c.translate((Math.random()-.5)*8,(Math.random()-.5)*6)}
+ const bg=c.createLinearGradient(0,0,0,LH);bg.addColorStop(0,'#1d2330');bg.addColorStop(1,'#10131a');c.fillStyle=bg;c.fillRect(-10,-10,LW+20,LH+20);
+ const x0=LW*.05,bw=LW*.9,top=LH*.12,bot=LH*.9,sh=LH*.5,trav=LH*.3,colW=bw/n;
+ c.fillStyle='#8a6420';rr(c,x0,top,bw,sh-top,14);c.fillStyle='#a87a26';rr(c,x0,top,bw,(sh-top)*.25,14);
+ const pg=c.createLinearGradient(0,sh,0,bot);pg.addColorStop(0,'#e3b04a');pg.addColorStop(1,'#8a6018');c.fillStyle=pg;rr(c,x0,sh,bw,bot-sh,Math.min(40,(bot-sh)/2.2));
+ const bnd=band()*trav,pp=pinPos(),cen=center();
+ c.strokeStyle='#ffe7a3';c.lineWidth=2;c.setLineDash([8,6]);c.beginPath();c.moveTo(x0,sh);c.lineTo(x0+bw,sh);c.stroke();c.setLineDash([]);
+ const kl=LH*.19,dl=LH*.14,pw=Math.min(colW*.42,44);let curX=0,curTop=0;
+ for(let i=0;i<n;i++){const pin=bt.pins[i],cx=x0+colW*(i+.5),isCur=i===bt.cur,set=i<bt.cur;
+  c.fillStyle='#120e08';rr(c,cx-pw*.62,top+8,pw*1.24,bot-top-LH*.1,pw*.3);
+  if(isCur&&!bt.over){const yc=sh+trav/2-cen*trav;c.fillStyle=bt.fx.spray>0?'rgba(208,96,46,.55)':'rgba(95,179,161,.5)';c.fillRect(cx-pw*.78,yc-bnd/2,pw*1.56,bnd);c.strokeStyle='rgba(180,255,230,.6)';c.lineWidth=1;c.strokeRect(cx-pw*.78,yc-bnd/2,pw*1.56,bnd)}
+  const kt=set?sh+2:isCur?sh+trav/2-pp*trav:sh+trav/2;if(isCur){curX=cx;curTop=kt}
+  const ghost=(pin.t==='g'||bt.fx.fog>0)&&!set;c.globalAlpha=ghost?(isCur?Math.max(.07,1-Math.abs(pp-cen)*3.2):.12):1;
+  const dTop=set?sh-2-dl:kt-dl;
+  c.strokeStyle='#9aa3b5';c.lineWidth=2;c.beginPath();const sTop=top+12;for(let k=0;k<=8;k++){c.lineTo(cx+(k%2?pw*.35:-pw*.35),sTop+(dTop-sTop)*k/8)}c.stroke();
+  const dc={n:'#c8ced9',g:'#c8ced9',s:'#c8ced9',z:'#c8ced9',t:'#c0392b',d:'#8fb0e0'}[pin.t];
+  c.fillStyle=pin.need>1&&pin.done>0?'#5fb3a1':dc;
+  if(pin.t==='s'){c.beginPath();c.moveTo(cx-pw/2,dTop);c.lineTo(cx+pw/2,dTop);c.lineTo(cx+pw*.2,dTop+dl/2);c.lineTo(cx+pw/2,dTop+dl);c.lineTo(cx-pw/2,dTop+dl);c.lineTo(cx-pw*.2,dTop+dl/2);c.closePath();c.fill()}
+  else if(pin.t==='z'){c.beginPath();c.moveTo(cx-pw/2,dTop);c.lineTo(cx+pw/2,dTop);for(let k=1;k<=6;k++)c.lineTo(cx+pw/2-(k%2?pw*.14:0),dTop+dl*k/6);c.lineTo(cx-pw/2,dTop+dl);for(let k=5;k>=1;k--)c.lineTo(cx-pw/2+(k%2?pw*.14:0),dTop+dl*k/6);c.closePath();c.fill()}
+  else{rr(c,cx-pw/2,dTop,pw,dl,4);if(pin.t==='t'){c.fillStyle='#fff';c.font=`800 ${Math.round(pw*.5)}px "Alegreya Sans",sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('!',cx,dTop+dl/2)}
+   if(pin.t==='d'){c.strokeStyle='#1a2a44';c.lineWidth=2;c.beginPath();c.moveTo(cx-pw*.2,dTop+dl*.4);c.lineTo(cx,dTop+dl*.2);c.lineTo(cx+pw*.2,dTop+dl*.4);c.moveTo(cx-pw*.2,dTop+dl*.6);c.lineTo(cx,dTop+dl*.8);c.lineTo(cx+pw*.2,dTop+dl*.6);c.stroke()}}
+  c.fillStyle=set?'#5fb3a1':'#e9bb4c';c.beginPath();c.moveTo(cx-pw/2,kt);c.lineTo(cx+pw/2,kt);c.lineTo(cx+pw/2,kt+kl*.8);c.lineTo(cx,kt+kl);c.lineTo(cx-pw/2,kt+kl*.8);c.closePath();c.fill();
+  c.fillStyle='rgba(255,255,255,.35)';c.fillRect(cx-pw/2+3,kt+3,pw*.18,kl*.6);c.globalAlpha=1;
+  if(pin.need>1)for(let k=0;k<pin.need;k++){c.fillStyle=set||k<pin.done?'#5fb3a1':'#3a4256';circ(c,cx-(pin.need-1)*5+k*10,top-6,3.5)}}
+ if(!bt.over&&curX){const py=curTop+kl+4;c.strokeStyle='#d7dde8';c.lineWidth=5;c.lineCap='round';c.beginPath();c.moveTo(-10,bot-LH*.03);c.lineTo(curX-pw*.6,py+6);c.quadraticCurveTo(curX,py+8,curX,py);c.stroke()}
+ c.font='700 14px "Alegreya Sans",sans-serif';c.textBaseline='top';c.textAlign='left';c.fillStyle='#f1e8d6';
+ c.fillText(bt.boss?`Ward ${bt.phase+1} of ${bt.boss.phases.length} · ${bt.cur} of ${n} set`:`${bt.cur} of ${n} set`,10,6);
+ const sm=strainMax();c.textAlign='right';c.fillStyle='#b9ae98';c.fillText('Strain',LW-14-sm*16,6);for(let i=0;i<sm;i++){c.fillStyle=i<bt.strain?'#d0602e':'#3a4256';circ(c,LW-14-(sm-1-i)*16,14,6)}
+ const fx=[];if(bt.fx.slow>0)fx.push(`Graphite ${bt.fx.slow.toFixed(0)}s`);if(bt.fx.freeze>0)fx.push(`Bell ${bt.fx.freeze.toFixed(0)}s`);if(bt.fx.spray>0)fx.push('Rust spray');if(bt.fx.haste>0)fx.push('Riptide');if(bt.fx.fog>0)fx.push('Steam');
+ if(fx.length){c.textAlign='left';c.textBaseline='bottom';c.fillStyle='#e9bb4c';c.fillText(fx.join(' · '),10,LH-6)}
+ if(bt.hurt>0){bt.hurt-=dt;c.fillStyle=`rgba(208,60,30,${Math.max(0,bt.hurt*.6)})`;c.fillRect(-10,-10,LW+20,LH+20)}
+ if(bt.good>0){bt.good-=dt;c.fillStyle=`rgba(95,179,161,${Math.max(0,bt.good)})`;c.fillRect(-10,-10,LW+20,LH+20)}
+ c.restore();
+ fc.clearRect(0,0,112,112);if(bt.face)drawFoe(fc,56,54,38,bt.face);else{fc.fillStyle=bt.kind==='chest'?'#6a4426':'#6e3219';rr(fc,24,14,64,88,8);padlock(fc,56,58,110)}
+ const iv=bt.def.atk*(P.charms.brine?1.1:1);
+ $('bAtk').style.width=Math.min(100,bt.atkT/iv*100)+'%';$('bAtkTxt').textContent=bt.fx.freeze>0?'Stilled by the bell':`Strikes in ${Math.max(0,iv-bt.atkT).toFixed(1)}s · ${Math.max(1,Math.round(bt.def.dmg*(1-.12*sk('brace'))))} damage`;
+ $('bGrit').textContent=`${P.grit}/${P.maxGrit}`;$('bGritBar').style.width=P.grit/P.maxGrit*100+'%';
+ $('bTools').textContent=`Picks ${P.picks} · ${PICKS[P.pick].n}`;
+ $('rakeBtn').textContent=`Rake ${P.rakes}`;$('oilBtn').textContent=`Oil ${P.oil}`;$('graphBtn').textContent=`Graphite ${P.graphite}`;$('bellBtn').textContent=`Bell ${P.bells}`;
+ $('setBtn').disabled=P.picks<=0}
+
+/* ================= HUD + LOOP ================= */
+let hudKey='';
+function hud(){if(!P)return;const k=[R.id,P.grit,P.maxGrit,P.lvl,P.xp,P.coins,P.scrap,P.picks,keyCount(),P.sp].join();if(k===hudKey)return;hudKey=k;
+ $('hRegion').textContent=R.name;$('hGrit').textContent=`${P.grit}/${P.maxGrit}`;$('hGritBar').style.width=P.grit/P.maxGrit*100+'%';$('hLvl').textContent=P.lvl+(P.sp?` (+${P.sp})`:'');$('hXpBar').style.width=Math.min(100,P.xp/need()*100)+'%';
+ $('hCoins').textContent=P.coins;$('hScrap').textContent=P.scrap;$('hPicks').textContent=P.picks;$('hKeys').textContent=`${keyCount()}/4`}
+let last=performance.now();
+function frame(ts){const dt=Math.min(.05,Math.max(0,(ts-last)/1000));last=ts;clock+=dt;
+ try{if(state==='world')updateWorld(dt);if(state==='battle'){updateBattle(dt);drawLock(dt)}else if(P)drawWorld();hud()}catch(err){console.error(err)}
+ requestAnimationFrame(frame)}
+refreshTitle();resize();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

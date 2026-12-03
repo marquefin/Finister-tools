@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hoopstave: Cooper's Reckoning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, sturdy, workshop folk-tale; a game housed in a cooper's bench
+   IDEA: the game behaves like a cask head, every screen a barrel lid bound in iron hoops
+   PICTURE: SVG cooper and rot-creatures facing off; a winding road of barrel stations
+   COLOUR and TYPE: oak brown dominant, iron black support, hot copper accent; Alegreya SC titles + Alegreya Sans
+   LAYOUT: one housing up to 980px; stats strip, picture, then controls; stacks on phones */
+:root{color-scheme:dark;--oak:#5a3720;--oak2:#7a4c2b;--deep:#22150c;--iron:#1d1f22;--ink:#f6ead8;--dim:#cdb79a;--cu:#e9873f;--good:#9cc46a;--bad:#e0563f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#6b4225 0%,#2a190d 70%) fixed,#2a190d;color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:"Alegreya SC",Georgia,serif;margin:0;line-height:1.05;text-wrap:balance}
+.wrap{max-width:980px;margin:0 auto;padding:16px max(3vw,10px) 32px}
+.house{background:repeating-linear-gradient(90deg,var(--oak) 0 58px,var(--oak2) 58px 62px,var(--oak) 62px 120px);border:6px solid var(--iron);border-radius:22px;box-shadow:0 0 0 3px #3a3d42 inset,0 18px 40px #0008;padding:clamp(12px,2.5vw,24px);position:relative}
+.house::before,.house::after{content:"";position:absolute;left:-6px;right:-6px;height:10px;background:linear-gradient(#45494f,#1d1f22);border-radius:4px}
+.house::before{top:18%}.house::after{bottom:18%}
+.panel{position:relative;z-index:1;background:#22150ce6;border:2px solid #0006;border-radius:14px;padding:clamp(12px,2vw,20px)}
+.stats{display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:500;font-size:15px;margin-bottom:12px;color:var(--dim)}
+.stats b{color:var(--ink)}
+.meter{height:14px;background:#000a;border-radius:7px;overflow:hidden;border:1px solid #0008}
+.meter i{display:block;height:100%;background:var(--good);transition:width .3s}
+.meter.f i{background:var(--bad)}
+button{font:700 16px "Alegreya Sans",sans-serif;min-height:46px;padding:8px 16px;border-radius:12px;border:2px solid #0008;background:linear-gradient(#f0a060,#c96a2b);color:#2a130a;cursor:pointer;box-shadow:0 3px 0 #6a3412}
+button:hover{filter:brightness(1.08)}button:active{transform:translateY(2px);box-shadow:0 1px 0 #6a3412}
+button:focus-visible,.stn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+button.alt{background:linear-gradient(#5a5f66,#33373c);color:var(--ink);box-shadow:0 3px 0 #111}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.menu{text-align:center;padding:24px 8px}
+.menu h1{font-size:clamp(40px,8vw,64px);color:var(--cu);text-shadow:0 3px 0 #000}
+.menu .sub{font-family:"Alegreya SC",serif;font-size:22px;color:var(--ink);margin:6px 0 4px}
+.menu p{color:var(--dim);max-width:56ch;margin:10px auto}
+.menu .row{justify-content:center;margin-top:16px}
+.hero svg{width:min(420px,100%);height:auto;display:block;margin:8px auto}
+.road svg{width:100%;height:auto;display:block}
+.stn{cursor:pointer;outline:none}.stn.lock{cursor:not-allowed;opacity:.4}
+.stn text{font:700 14px "Alegreya Sans",sans-serif;fill:var(--ink)}
+.rinfo h2{font-size:32px;color:var(--cu)}
+.rinfo p{color:var(--dim);margin:6px 0 12px;max-width:65ch}
+.arena{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end;background:linear-gradient(#3a2414,#1a0f08);border-radius:12px;padding:12px;min-height:240px;margin-top:12px}
+.fighter{text-align:center}
+.fighter svg{width:min(190px,100%);height:auto}
+.fighter h3{font-size:20px;margin:4px 0}
+.intent{font-size:14px;color:var(--cu);min-height:21px}
+.hit{animation:shake .35s}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+@media (prefers-reduced-motion:reduce){.hit{animation:none}.meter i{transition:none}}
+.bar{position:relative;height:38px;margin:14px 0;border-radius:19px;background:linear-gradient(90deg,#4a2b17 0 30%,#8a5a2e 30% 45%,#e9873f 45% 55%,#8a5a2e 55% 70%,#4a2b17 70%);border:4px solid #1d1f22;opacity:.35}
+.bar.on{opacity:1}
+.mark{position:absolute;top:-8px;bottom:-8px;width:8px;margin-left:-4px;background:#fff;border-radius:4px;box-shadow:0 0 0 2px #000;left:0}
+.log{font-size:15px;color:var(--dim);min-height:68px;margin-top:10px}
+.log div:first-child{color:var(--ink)}
+.acts button{flex:1 1 130px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:12px 0}
+.card{background:#0004;border-radius:12px;padding:12px;border:1px solid #0006}
+.card h3{font-size:19px;color:var(--cu)}.card p{margin:4px 0 10px;color:var(--dim);font-size:15px}
+.credits{text-align:center}.credits h2{font-size:34px;color:var(--cu);margin:10px 0}.credits h3{font-size:20px;margin-top:14px}
+.credits li{list-style:none;margin:3px 0}.credits ul{padding:0}
+.modal{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:9;padding:16px}
+.modal.on{display:grid}
+.modal .panel{max-width:440px;width:100%;text-align:center;border:4px solid var(--iron)}
+.modal h2{font-size:30px;color:var(--cu);margin-bottom:8px}
+small{font-size:13px;color:var(--dim)}
+@media(max-width:600px){.arena{min-height:200px}.fighter h3{font-size:17px}.rinfo h2{font-size:26px}}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="house"><div class="panel" id="app"></div></div>
+<p style="text-align:center"><small>A Finister Global Trust game · progress saves in this browser</small></p></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="panel"><h2 id="mt"></h2><p id="mb"></p><div class="row" style="justify-content:center" id="mr"></div></div></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const KEY='hoopstave-save-v1';
+const HAM=[{n:'Ash mallet',a:0,c:0},{n:'Iron driver',a:3,c:40},{n:'Copper-bound maul',a:6,c:110},{n:'Heartoak hammer',a:10,c:240}];
+const REG=[
+ {n:'Hollowbarrel',b:'Your home cooperage. Mildew has crept into the cask cellar and the old casks groan.',foes:['mite','grub'],boss:'bung',need:3},
+ {n:'Brinedock',b:'Herring barrels leak brine across the quay, and something sideways scuttles in the spill.',foes:['grub','crab'],boss:'tide',need:3},
+ {n:'Millford',b:'Flour casks are splitting at the seams. Weevils swarm the granary loft.',foes:['weevil','crab'],boss:'chaff',need:4},
+ {n:'Cellarmoor',b:'The wine vaults have gone sour under a fog that seeps through every stave.',foes:['wraith','weevil'],boss:'warden',need:4},
+ {n:'Sourstone Keep',b:'Here the Sour Vintner ferments the rot itself. Bind his vats and the valley is whole.',foes:['wraith','knight'],boss:'vintner',need:2}];
+const FOE={
+ mite:{n:'Mildew Mite',hp:22,a:5,x:9,c:6,col:'#7d9a52',e:2},
+ grub:{n:'Wormwood Grub',hp:30,a:6,x:12,c:8,col:'#c9b07a',e:2},
+ bung:{n:'Bung Goblin',hp:64,a:8,x:32,c:30,col:'#8a5a3b',e:2,boss:1},
+ crab:{n:'Brine Crab',hp:40,a:8,x:15,c:10,col:'#c4573a',e:2},
+ tide:{n:'The Leaking Tide',hp:95,a:10,x:48,c:45,col:'#3f7f8f',e:3,boss:1},
+ weevil:{n:'Granary Weevil',hp:48,a:10,x:18,c:12,col:'#6b5641',e:2},
+ chaff:{n:'Chaff Lord',hp:125,a:12,x:62,c:60,col:'#d9b648',e:2,boss:1},
+ wraith:{n:'Seep Wraith',hp:58,a:13,x:23,c:15,col:'#7a6f9b',e:2,drain:1},
+ warden:{n:'Vault Warden',hp:160,a:15,x:85,c:80,col:'#7a2f48',e:1,boss:1,drain:1},
+ knight:{n:'Vinegar Knight',hp:74,a:16,x:30,c:20,col:'#9b3f2f',e:2},
+ vintner:{n:'The Sour Vintner',hp:230,a:18,x:150,c:0,col:'#5a2438',e:3,boss:1,drain:1}};
+const fresh=()=>({lvl:1,xp:0,hp:40,mhp:40,atk:7,def:1,grit:1,mgrit:3,coins:10,pitch:2,ham:0,bands:0,reg:0,open:0,wins:[0,0,0,0,0],boss:[0,0,0,0,0],done:0});
+let S=null,B=null,busy=false,sweep=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v.lvl==='number'?v:null}catch(e){return null}};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const need=()=>20*S.lvl;
+const atk=()=>S.atk+HAM[S.ham].a;
+const def=()=>S.def+S.bands;
+
+function modal(t,b,btns){$('#mt').textContent=t;$('#mb').textContent=b;const r=$('#mr');r.innerHTML='';
+ btns.forEach(([l,f,c])=>{const x=document.createElement('button');x.textContent=l;if(c)x.className=c;x.onclick=()=>{$('#modal').classList.remove('on');f&&f()};r.appendChild(x)});
+ $('#modal').classList.add('on');r.firstChild&&r.firstChild.focus()}
+
+const cooperSVG=()=>`<svg viewBox="0 0 160 170" role="img" aria-label="The cooper"><ellipse cx="80" cy="160" rx="62" ry="8" fill="#0006"/>
+<rect x="56" y="64" width="48" height="66" rx="12" fill="#3b5a7a"/><path d="M60 78h40v52H60z" fill="#c9a26b"/><path d="M60 78h40v8H60z" fill="#a8824f"/>
+<circle cx="80" cy="44" r="22" fill="#8d5a3b"/><path d="M58 40q22-26 44 0q-6-14-22-14t-22 14z" fill="#2b1a10"/><circle cx="72" cy="46" r="2.6" fill="#1a0f08"/><circle cx="88" cy="46" r="2.6" fill="#1a0f08"/><path d="M73 56q7 5 14 0" stroke="#1a0f08" stroke-width="2.4" fill="none"/>
+<rect x="60" y="128" width="14" height="28" rx="5" fill="#2b2f35"/><rect x="86" y="128" width="14" height="28" rx="5" fill="#2b2f35"/>
+<g transform="rotate(-35 118 80)"><rect x="112" y="62" width="9" height="56" rx="3" fill="#a3743f"/><rect x="100" y="52" width="34" height="18" rx="4" fill="#5e636a"/><rect x="100" y="52" width="34" height="5" rx="2" fill="#9aa0a8"/></g>
+<rect x="104" y="80" width="20" height="12" rx="6" fill="#8d5a3b"/></svg>`;
+function foeSVG(f){const ey=f.e===1?[[60,58]]:f.e===3?[[44,62],[60,52],[76,62]]:[[48,60],[72,60]];
+ const eyes=ey.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8" fill="#f8f0c8"/><circle cx="${x+1}" cy="${y+1}" r="3.6" fill="#1a0f08"/>`).join('');
+ const crown=f.boss?`<path d="M34 34l8 14 9-18 9 18 9-18 9 18 8-14v20H34z" fill="#e9873f" stroke="#1a0f08" stroke-width="2"/>`:'';
+ const legs=[24,44,76,96].map(x=>`<path d="M${x} 96l${x<60?-8:8} 14" stroke="${f.col}" stroke-width="7" stroke-linecap="round"/>`).join('');
+ return `<svg viewBox="0 0 120 124" role="img" aria-label="${f.n}"><ellipse cx="60" cy="114" rx="44" ry="7" fill="#0006"/>${legs}
+<path d="M14 100Q10 46 60 40Q110 46 106 100Z" fill="${f.col}"/><path d="M24 94Q22 60 58 50" stroke="#fff3" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path d="M14 100Q60 112 106 100" stroke="#0004" stroke-width="6" fill="none"/>${crown}${eyes}<path d="M44 82l6 6 5-6 5 6 5-6 5 6 6-6" stroke="#1a0f08" stroke-width="3" fill="none" stroke-linejoin="round"/></svg>`}
+const barrel=(x,y,s,fill)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="34" rx="26" ry="5" fill="#0006"/><path d="M-20-30Q-28 0-20 30H20Q28 0 20-30Z" fill="${fill}"/><path d="M-8-30Q-12 0-8 30M8-30Q12 0 8 30" stroke="#0003" stroke-width="2" fill="none"/><path d="M-24-14H24M-24 14H24" stroke="#2b2f35" stroke-width="5"/><ellipse cx="0" cy="-30" rx="20" ry="5" fill="#a87543"/></g>`;
+
+function stats(){const hp=Math.max(0,Math.ceil(S.hp));return `<div class="stats"><span>Level <b>${S.lvl}</b></span><span>Vigor <b>${hp}/${S.mhp}</b></span><span>XP <b>${S.xp}/${need()}</b></span><span>Coins <b>${S.coins}</b></span><span>Pitch pots <b>${S.pitch}</b></span><span>Hammer <b>${HAM[S.ham].n}</b></span><span>Hoop bands <b>${S.bands}</b></span></div>
+<div class="meter" title="Vigor"><i style="width:${hp/S.mhp*100}%"></i></div>`}
+
+function menu(){$('#app').dataset.from='menu';const has=load();
+ $('#app').innerHTML=`<div class="menu"><h1>Hoopstave</h1><div class="sub">The Cooper's Reckoning</div>
+ <div class="hero"><svg viewBox="0 0 420 170" aria-hidden="true">${barrel(80,100,1.5,'#8a5a2e')}${barrel(210,92,1.9,'#a0683a')}${barrel(340,100,1.5,'#7a4c2b')}<path d="M0 150H420" stroke="#0005" stroke-width="4"/></svg></div>
+ <p>The rot has come to Oakvale. Casks split, brine leaks and wine turns to vinegar. You are the last cooper who still remembers how to bind a barrel true. Drive your hoops, mend five towns and face the Sour Vintner.</p>
+ <div class="row">${has?'<button id="cont">Continue</button>':''}<button id="new">${has?'New game':'Begin'}</button><button class="alt" id="how">How to play</button><button class="alt" id="cred">Credits</button></div></div>`;
+ has&&($('#cont').onclick=()=>{S=has;map()});
+ $('#new').onclick=()=>{const go=()=>{S=fresh();save();modal('Hollowbarrel','Old Master Tamsin hands you her ash mallet. "Bind them tight, and the rot can\'t get in." Clear three rot creatures here to draw out whatever is nesting in the cellar.',[['To the road',map]])};
+  has?modal('Start over?','Your saved cooper will be replaced.',[['Start over',go],['Keep my save',null,'alt']]):go()};
+ $('#how').onclick=how;$('#cred').onclick=credits}
+
+function how(){modal('How to play','Strike: a marker sweeps across the hoop. Tap "Drive the hoop" (or press Space) when it crosses the copper centre for a perfect blow. Char costs 2 grit and always lands hard. Bind braces you, cutting the next blow by 60% and giving a grit. Pitch pots restore vigor. Watch the foe\'s intent line and bind before a heavy blow. Win fights to draw out each town\'s boss; beat it to open the next town.',[['Got it',null]])}
+
+function credits(){$('#app').innerHTML=`<div class="credits"><h2>Hoopstave: The Cooper's Reckoning</h2><p>A Finister Global Trust game</p>
+ <h3>Created by</h3><ul><li>Marque Treyvaughn Finister</li></ul>
+ <h3>Finister Global Trust</h3><ul>${['Billy Earl Bell Junior','Gretta Janeen Marshall','Vandre Lequan Pendergrass',"Mar'Kayla Jataun Wheat-Finister",'Alonzo James Coleman Junior'].map(n=>`<li>${n}</li>`).join('')}</ul>
+ <p><small>Veteran-owned · built with Claude</small></p><button id="back">Back</button></div>`;
+ $('#back').onclick=()=>$('#app').dataset.from==='map'?map():menu()}
+
+function map(){$('#app').dataset.from='map';const r=REG[S.reg],w=S.wins[S.reg],bossReady=w>=r.need,bossDone=S.boss[S.reg];
+ const pts=[[60,120],[200,60],[340,130],[480,60],[620,110]];
+ const road=`M${pts.map(p=>p.join(' ')).join(' L')}`;
+ const st=pts.map(([x,y],i)=>`<g class="stn${i>S.open?' lock':''}" data-i="${i}" tabindex="${i>S.open?-1:0}" role="button" aria-label="${REG[i].n}${i>S.open?' (locked)':''}">${barrel(x,y,i===S.reg?1.05:.8,S.boss[i]?'#b9874f':i===S.reg?'#e9873f':'#7a4c2b')}<text x="${x}" y="${y+52}" text-anchor="middle">${REG[i].n}</text></g>`).join('');
+ $('#app').innerHTML=`${stats()}<div class="road"><svg viewBox="0 0 680 190"><path d="${road}" stroke="#c9a26b" stroke-width="10" fill="none" stroke-dasharray="2 16" stroke-linecap="round"/>${st}</svg></div>
+ <div class="rinfo"><h2>${r.n}</h2><p>${r.b}</p><p><b>${bossDone?'Mended.':`Rot creatures bound: ${Math.min(w,r.need)} of ${r.need}`}</b>${bossDone?' The road onward is open.':bossReady?` The ${FOE[r.boss].n} stirs.`:''}</p>
+ <div class="row"><button id="ex">Hunt the rot</button>${bossReady&&!bossDone?`<button id="bo">Face ${FOE[r.boss].n}</button>`:''}<button class="alt" id="rest">Rest${S.reg?' (5c)':' (free)'}</button><button class="alt" id="shop">Tinker's cart</button><button class="alt" id="m">Menu</button></div></div>`;
+ document.querySelectorAll('.stn').forEach(g=>{const go=()=>{const i=+g.dataset.i;if(i<=S.open){S.reg=i;save();map()}};g.onclick=go;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
+ $('#ex').onclick=()=>{const k=r.foes[Math.random()<.5?0:1];fight(k,false)};
+ $('#bo')&&($('#bo').onclick=()=>fight(r.boss,true));
+ $('#rest').onclick=()=>{const c=S.reg?5:0;if(S.hp>=S.mhp)return modal('Rested','You are already at full vigor.',[['OK',null]]);if(S.coins<c)return modal('No coin','The innkeeper wants 5 coins.',[['OK',null]]);S.coins-=c;S.hp=S.mhp;save();map()};
+ $('#shop').onclick=shop;$('#m').onclick=menu}
+
+function shop(){const nh=HAM[S.ham+1],bc=30*(S.bands+1);
+ const items=[
+  {t:'Pitch pot',d:'Seals wounds: restores 45% vigor in a fight or on the road.',c:12,ok:true,buy:()=>S.pitch++},
+  {t:'Iron hoop band',d:`Worn on the forearm. +1 defense (${S.bands}/5).`,c:bc,ok:S.bands<5,buy:()=>S.bands++},
+  {t:nh?nh.n:'Hammers',d:nh?`+${nh.a} attack over your bare arm.`:'You carry the finest hammer in Oakvale.',c:nh?nh.c:0,ok:!!nh,buy:()=>S.ham++}];
+ $('#app').innerHTML=`${stats()}<div class="rinfo" style="margin-top:12px"><h2>Tinker's cart</h2><p>Old Pell trades from a cart lashed with copper. "Coin for iron, cooper."</p></div>
+ <div class="grid">${items.map((it,i)=>`<div class="card"><h3>${it.t}</h3><p>${it.d}</p><button data-i="${i}" ${!it.ok||S.coins<it.c?'disabled':''}>${it.ok?`Buy · ${it.c}c`:'Sold out'}</button></div>`).join('')}</div>
+ <div class="row"><button class="alt" id="usep" ${S.pitch&&S.hp<S.mhp?'':'disabled'}>Use a pitch pot now</button><button class="alt" id="back">Back to the road</button></div>`;
+ document.querySelectorAll('.card button').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];if(S.coins>=it.c&&it.ok){S.coins-=it.c;it.buy();save();shop()}});
+ $('#usep').onclick=()=>{S.pitch--;S.hp=Math.min(S.mhp,S.hp+S.mhp*.45);save();shop()};$('#back').onclick=map}
+
+function fight(k,boss){const f=FOE[k];B={k,f,boss,hp:f.hp,next:null,guard:false,log:[boss?`The ${f.n} rises from the dregs!`:`A ${f.n} oozes out of a split cask!`]};S.grit=1;pickIntent();drawFight()}
+function pickIntent(){const r=Math.random();B.next=r<.25?'heavy':(B.f.drain&&r<.42)?'drain':'bite'}
+const intentText=()=>({bite:'Next: a gnawing bite',heavy:'Next: winding up a HEAVY blow. Bind!',drain:'Next: drinking the rot to heal'})[B.next];
+function drawFight(){const f=B.f;
+ $('#app').innerHTML=`${stats()}<div class="arena"><div class="fighter" id="pl">${cooperSVG()}<h3>You</h3><div class="intent">Grit ${'●'.repeat(S.grit)}${'○'.repeat(S.mgrit-S.grit)}${B.guard?' · braced':''}</div></div>
+ <div class="fighter" id="fo">${foeSVG(f)}<h3>${f.n}</h3><div class="meter f"><i style="width:${Math.max(0,B.hp)/f.hp*100}%"></i></div><div class="intent">${intentText()}</div></div></div>
+ <div class="bar" id="bar" aria-hidden="true"><div class="mark" id="mark"></div></div>
+ <div class="row acts" id="acts"><button id="st">Strike</button><button id="ch" ${S.grit<2?'disabled':''}>Char · 2 grit</button><button class="alt" id="bi">Bind</button><button class="alt" id="pi" ${S.pitch&&S.hp<S.mhp?'':'disabled'}>Pitch pot (${S.pitch})</button></div>
+ <div class="log" aria-live="polite">${B.log.slice(-3).reverse().map(l=>`<div>${l}</div>`).join('')}</div>`;
+ $('#st').onclick=startStrike;$('#ch').onclick=()=>act('char');$('#bi').onclick=()=>act('bind');$('#pi').onclick=()=>act('pitch')}
+
+function startStrike(){if(busy)return;busy=true;$('#bar').classList.add('on');
+ $('#acts').innerHTML='<button id="drv" style="flex:1 1 100%">Drive the hoop!</button>';$('#drv').onclick=stopStrike;$('#drv').focus();
+ const spd=.85+S.reg*.18+(B.boss?.15:0),t0=performance.now();sweep={pos:0,raf:0};
+ const f=now=>{if(!sweep)return;const p=((now-t0)/1000*spd)%2;sweep.pos=p<1?p:2-p;const m=$('#mark');if(m)m.style.left=sweep.pos*100+'%';sweep.raf=requestAnimationFrame(f)};
+ sweep.raf=requestAnimationFrame(f)}
+function stopStrike(){if(!sweep)return;cancelAnimationFrame(sweep.raf);const d=Math.abs(sweep.pos-.5);sweep=null;
+ const [m,msg]=d<=.05?[2,'Perfect hoop!']:d<=.2?[1.2,'Solid blow.']:[.6,'Glancing blow.'];busy=false;act('strike',m,msg)}
+
+function act(kind,mult,msg){if(busy)return;busy=true;
+ if(kind==='strike'){const dmg=Math.round(atk()*mult*rnd(.9,1.1));B.hp-=dmg;B.log.push(`${msg} The hoop bites for ${dmg}.`);S.grit=Math.min(S.mgrit,S.grit+1)}
+ else if(kind==='char'){if(S.grit<2){busy=false;return}S.grit-=2;const dmg=Math.round(atk()*1.8*rnd(.95,1.05));B.hp-=dmg;B.log.push(`You char the staves with a hot iron: ${dmg} damage.`)}
+ else if(kind==='bind'){B.guard=true;S.grit=Math.min(S.mgrit,S.grit+1);B.log.push('You brace behind a bound cask.')}
+ else if(kind==='pitch'){if(!S.pitch){busy=false;return}S.pitch--;const h=Math.round(S.mhp*.45);S.hp=Math.min(S.mhp,S.hp+h);B.log.push(`Hot pitch seals your wounds: +${h} vigor.`)}
+ drawFight();if(kind==='strike'||kind==='char'){const fo=$('#fo');fo&&fo.classList.add('hit')}
+ if(B.hp<=0){setTimeout(win,500);return}
+ setTimeout(foeTurn,650)}
+
+function foeTurn(){const f=B.f;let dmg=0;
+ if(B.next==='drain'){const h=Math.round(f.hp*.12);B.hp=Math.min(f.hp,B.hp+h);dmg=Math.round(f.a*.6*rnd(.9,1.1));B.log.push(`The ${f.n} drinks the rot (+${h}) and lashes you.`)}
+ else{dmg=Math.round(f.a*(B.next==='heavy'?1.8:1)*rnd(.85,1.15));B.log.push(B.next==='heavy'?`The ${f.n} slams down hard!`:`The ${f.n} bites.`)}
+ dmg=Math.max(1,dmg-def());if(B.guard){dmg=Math.max(1,Math.round(dmg*.4));B.log[B.log.length-1]+=' Your binding holds.'}
+ S.hp-=dmg;B.log[B.log.length-1]+=` You take ${dmg}.`;B.guard=false;pickIntent();busy=false;drawFight();const pl=$('#pl');pl&&pl.classList.add('hit');
+ if(S.hp<=0){busy=true;setTimeout(lose,500)}}
+
+function win(){const f=B.f,i=S.reg;busy=false;S.xp+=f.x;S.coins+=f.c;const drop=Math.random()<.2;if(drop)S.pitch++;
+ let ups=0;while(S.xp>=need()){S.xp-=need();S.lvl++;S.mhp+=8;S.atk+=2;if(S.lvl%2===0)S.def++;S.hp=S.mhp;ups++}
+ let body=`+${f.x} XP, +${f.c} coins${drop?', and a pitch pot from the wreckage':''}.${ups?` You reached level ${S.lvl}: more vigor, a stronger arm, fully rested.`:''}`;
+ if(B.boss){S.boss[i]=1;if(i===4){S.done=1;save();return modal('The valley is whole',`The Sour Vintner's last vat bursts into clean water, and every cask in Oakvale rings true when you knock on it. ${body}`,[['Credits',credits],['Keep wandering',map,'alt']])}
+  S.open=Math.max(S.open,i+1);body+=` ${REG[i].n} is mended. The road to ${REG[i+1].n} is open.`}
+ else S.wins[i]++;
+ save();modal(B.boss?`${f.n} defeated!`:'Rot bound!',body,[['Onward',map]])}
+
+function lose(){busy=false;const lost=Math.floor(S.coins/2);S.coins-=lost;S.hp=S.mhp;S.reg=0;save();
+ modal('You fall',`Master Tamsin drags you home to Hollowbarrel and patches you up. You dropped ${lost} coins on the road.`,[['Back on your feet',map]])}
+
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&sweep){e.preventDefault();stopStrike()}});
+menu();
+}
+</script>
+</body>
+</html>

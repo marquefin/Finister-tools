@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tumbleford: The Locksmith's Promise</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Alegreya+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a warm storybook adventure, brave and a little mischievous
+   IDEA: an old locksmith's brass key-ring and lock-plate; every panel is engraved brass on verdigris iron
+   PICTURE: the living world on canvas (Tumbleford, Rustwood, Deadbolt Keep) and big hand-drawn foes
+   COLOUR and TYPE: deep verdigris teal ground, polished brass, one sharp rust accent; IM Fell English SC titles, Alegreya Sans text
+   LAYOUT: game screen on top, chunky brass touch controls below; one column on every width */
+:root{color-scheme:dark;--bg:#0b2427;--iron:#123a3f;--brass:#d9ad3c;--brass2:#8c6a1c;--ink:#f3e9cc;--mute:#a7c1b7;--rust:#d6602c;--verd:#62b59c}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(120% 80% at 50% 0%,#14454a 0%,var(--bg) 60%) var(--bg);color:var(--ink);font:16px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#app{height:100%;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:580px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+#frame{position:relative;flex:none;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 0 3px var(--brass2),0 0 0 6px #2a2110,0 14px 40px rgba(0,0,0,.55)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ov{position:absolute;inset:0;display:none}
+.ov.on{display:flex}
+h1,h2,h3{font-family:"IM Fell English SC",Georgia,serif;font-weight:400;margin:0;line-height:1.05;text-wrap:balance}
+button{font:700 16px "Alegreya Sans",system-ui,sans-serif;color:#2a1c05;background:linear-gradient(#f0cf6a,#c9962b);border:0;border-radius:10px;min-height:44px;padding:8px 14px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.5),0 2px 0 #3a2a08;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.25)}
+button:disabled{filter:grayscale(.8) brightness(.6);cursor:default}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--brass2)}
+#title{flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:linear-gradient(rgba(5,20,22,.2),rgba(5,20,22,.85) 72%);padding:16px}
+#title .crest{font-size:14px;color:var(--brass)}
+#title h1{font-size:clamp(38px,11vw,58px);color:var(--brass);text-shadow:0 3px 0 #2a1c05,0 0 24px rgba(217,173,60,.35)}
+#title h2{font-size:clamp(17px,4.6vw,22px);color:var(--ink);margin-bottom:6px}
+#title .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(320px,100%)}
+#panel{position:absolute;inset:0;display:none;flex-direction:column;background:rgba(8,28,31,.97);padding:16px 18px;overflow:auto;text-align:left;gap:10px}
+#panel.on{display:flex}
+#panel h3{font-size:26px;color:var(--brass)}
+#panel p,.sheetp{margin:0;font-size:15px}
+.verse{font-style:italic;color:var(--mute);border-left:3px solid var(--brass2);padding-left:10px}
+#panel ul{margin:0;padding-left:18px;font-size:15px}
+#panel li{margin-bottom:4px}
+#hud{position:absolute;left:8px;right:8px;top:8px;display:none;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+#hud.on{display:flex}
+.chip{background:rgba(8,28,31,.84);border:1px solid var(--brass2);border-radius:9px;padding:4px 9px;font-size:13px;line-height:1.3}
+.chip b{color:var(--brass);font-family:"IM Fell English SC",serif;font-weight:400;font-size:16px}
+#obj{max-width:55%;text-align:right;color:var(--mute)}
+#dlg{left:8px;right:8px;bottom:8px;top:auto;flex-direction:column;gap:6px;background:linear-gradient(#173f44,#0e2c30);border:2px solid var(--brass);border-radius:12px;padding:10px 14px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);min-height:32%;cursor:pointer}
+#dlgWho{font-family:"IM Fell English SC",serif;color:var(--brass);font-size:19px}
+#dlgText{font-size:16px;min-height:3em}
+#dlgChoices{display:flex;gap:8px;flex-wrap:wrap}
+#dlgMore{position:absolute;right:12px;bottom:6px;color:var(--brass);font-size:13px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+#sheet{flex-direction:column;background:rgba(8,28,31,.97);padding:14px 16px;overflow:auto;gap:10px}
+#sheet h3{font-size:26px;color:var(--brass)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(217,173,60,.18)}
+.row .t{font-weight:700}.row .d,.mute{font-size:14px;color:var(--mute)}
+.row button{flex:none}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stat{background:var(--iron);border-radius:8px;padding:6px 8px;font-size:13px;color:var(--mute)}
+.stat b{display:block;color:var(--ink);font-size:17px;white-space:nowrap}
+.sheetbtns{display:flex;gap:8px;flex-wrap:wrap}
+#ctrl{width:100%;min-height:178px;touch-action:none}
+#pad{display:flex;justify-content:space-between;align-items:center;gap:12px;height:178px}
+#dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,56px);gap:2px}
+#dpad button{padding:0;border-radius:12px;font-size:22px;background:linear-gradient(#24585e,#163f44);color:var(--brass);box-shadow:inset 0 -3px 0 rgba(0,0,0,.35),0 2px 0 #071a1c}
+#dpad .hub{border-radius:50%;margin:10px;background:radial-gradient(circle,#2a2110 0 30%,#163f44 34%)}
+#ab{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;gap:10px 12px;align-items:center}
+#ab .round{width:78px;height:78px;border-radius:50%;font-size:24px;font-family:"IM Fell English SC",serif;font-weight:400;padding:0;line-height:1}
+#ab .round small{display:block;font:700 11px "Alegreya Sans",sans-serif;opacity:.8}
+#bB{width:62px!important;height:62px!important;background:linear-gradient(#3c6d72,#1d474c);color:var(--ink)}
+#bA{grid-row:1/3;grid-column:2}
+#acts{display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;height:178px;align-content:center}
+#acts.on{display:grid}
+#acts button{min-height:52px;line-height:1.1;padding:6px 8px}
+#acts button small{display:block;font-size:12px;font-weight:700;opacity:.75}
+#acts .big{grid-column:1/-1;min-height:120px;font-size:28px;font-family:"IM Fell English SC",serif;font-weight:400}
+#toast{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:rgba(8,28,31,.92);border:2px solid var(--brass);border-radius:12px;padding:10px 18px;font-family:"IM Fell English SC",serif;font-size:22px;color:var(--brass);display:none;text-align:center;pointer-events:none;white-space:nowrap}
+#toast.on{display:block}
+@media (prefers-reduced-motion:reduce){#dlgMore{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="frame">
+    <canvas id="cv" width="480" height="432" aria-label="Game screen"></canvas>
+    <div id="hud"><div class="chip" id="hudL"></div><div class="chip" id="obj"></div></div>
+    <div id="toast"></div>
+    <div class="ov" id="dlg" role="dialog" aria-live="polite">
+      <div id="dlgWho"></div><div id="dlgText"></div><div id="dlgChoices"></div><div id="dlgMore">tap ▸</div>
+    </div>
+    <div class="ov" id="sheet"></div>
+    <div class="ov on" id="title">
+      <div class="crest">A Finister Global Trust Game</div>
+      <h1>Tumbleford</h1>
+      <h2>The Locksmith's Promise</h2>
+      <div class="btns">
+        <button id="tNew">New Game</button>
+        <button id="tCont">Continue</button>
+        <button class="ghost" id="tHow">How to Play</button>
+        <button class="ghost" id="tCred">Credits</button>
+      </div>
+      <div id="panel"></div>
+    </div>
+  </div>
+  <div id="ctrl">
+    <div id="pad">
+      <div id="dpad">
+        <span></span><button data-d="0" aria-label="Up">▲</button><span></span>
+        <button data-d="3" aria-label="Left">◀</button><span class="hub"></span><button data-d="1" aria-label="Right">▶</button>
+        <span></span><button data-d="2" aria-label="Down">▼</button><span></span>
+      </div>
+      <div id="ab">
+        <button class="round" id="bB" aria-label="Menu">B<small>Menu</small></button>
+        <button class="round" id="bA" aria-label="Act">A<small>Act</small></button>
+      </div>
+    </div>
+    <div id="acts"></div>
+  </div>
+</div>
+<script>
+{
+const TILE=48,VW=10,VH=9,CW=480,CH=432;
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- WORLD ---------- */
+const MAPS={
+ town:{name:'Tumbleford',enc:{},rows:[
+ "####################",
+ "#TT.hhh..hhh..hhh.T#",
+ "#T..h1h..h2h..h3h..#",
+ "#..................#",
+ "#.hhhh.......hhhh..#",
+ "#.hShh.......hIhh..#",
+ "#..................#",
+ "#~~~...............#",
+ "#~~~~.....w........#",
+ "#~~~...............>",
+ "#..................>",
+ "#TT...........TT...#",
+ "#TTT.........TTTT..#",
+ "#TTTTT.....TTTTTT..#",
+ "####################"]},
+ wood:{name:'Rustwood',enc:{',':0.11},rows:[
+ "TTTTTTTTTTTKKTTTTTTTTTTT",
+ "TT,,,,,TTT,..,TT,,,,,,TT",
+ "T,,,,,,,TT,..,T,,,,,C,,T",
+ "T,,TT,,,,,,..,,,,,TT,,,T",
+ "T,,TT,,,,,,..,,,,,,,,,,T",
+ "T,,,,,,~~~,..,,TTT,,,,,T",
+ "T,,,,,~~~~,..,,,,,,,,,,T",
+ "T,TT,,,~~,,..,,,,,,,TT,T",
+ "T,TT,,,,,,,......,,,TT,T",
+ "<.............,,,,,,,,,T",
+ "<..........,,,,,,TT,,,,T",
+ "T,,,,TT,,,,,,,,,,TT,,,,T",
+ "T,,,,TT,,,,,,,,,,,,,,,,T",
+ "T,,,,,,,,,TT,,,,,C,,,,,T",
+ "TTTTTTTTTTTTTTTTTTTTTTTT"]},
+ keep:{name:'Deadbolt Keep',enc:{':':0.14,'.':0.04},rows:[
+ "##################",
+ "#####...A....#####",
+ "#####........#####",
+ "#####...B....#####",
+ "###::::...::::####",
+ "###:##:...:##:####",
+ "###:##:...:##:####",
+ "###::::...::::::##",
+ "#####::...::##::##",
+ "#####::...::##::##",
+ "#::::::...::::::##",
+ "#:##::.....::##:C#",
+ "#:##::.....::##..#",
+ "#::::::...::::::.#",
+ "########vv########",
+ "##################"]}
+};
+const SOLID=new Set('#Th~123SIwKAC');
+for(const id in MAPS){const m=MAPS[id];m.g=m.rows.map(r=>r.replace(/B/g,'.').split(''));m.w=m.g[0].length;m.h=m.g.length;}
+const at=(m,x,y)=>(y<0||x<0||y>=m.h||x>=m.w)?'#':m.g[y][x];
+
+/* ---------- STATE ---------- */
+const SAVE_KEY='tumbleford-save-v1';
+let P,F,mode='title',sound=true;
+function fresh(){
+ P={lvl:1,xp:0,hp:40,maxhp:40,fo:3,maxfo:3,atk:6,def:1,gold:15,inv:{oil:2,tonic:0},eq:{},map:'town',x:9,y:7,dir:2};
+ F={freed:{},chests:{},keepKey:false,bossDown:false,met:{},wins:0};
+}
+fresh();
+const need=l=>10+l*l*7;
+const ATK=()=>P.atk+(P.eq.steel?3:0)+(P.eq.brass?5:0);
+const DEF=()=>P.def+(P.eq.apron?2:0);
+let pl={px:0,py:0,fx:0,fy:0,tx:0,ty:0,t:0,moving:false,grace:4};
+function placePlayer(){pl.px=P.x*TILE;pl.py=P.y*TILE;pl.moving=false;}
+
+/* ---------- AUDIO ---------- */
+let AC=null;
+function snd(f,d=.09,type='square',v=.05,slide=0){if(!sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);}catch(e){}}
+const seq=(fs,gap,d,type,v)=>fs.forEach((f,i)=>setTimeout(()=>snd(f,d,type,v),i*gap));
+const sfx={step:()=>snd(140,.03,'triangle',.02),talk:()=>snd(520,.04,'square',.02),click:()=>snd(880,.06,'square',.05),perfect:()=>seq([1320,1760],60,.09,'square',.05),miss:()=>snd(160,.18,'sawtooth',.05,90),hit:()=>snd(220,.12,'square',.06,110),heal:()=>snd(500,.25,'sine',.06,900),win:()=>seq([523,659,784,1046],110,.16,'square',.05),lvl:()=>seq([392,523,659,784,1046],90,.14,'triangle',.07),door:()=>seq([300,600],80,.08,'square',.05),enc:()=>seq([880,660,880,660],70,.07,'square',.05)};
+
+/* ---------- SAVE ---------- */
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,P,F}));return true}catch(e){return false}}
+function hasSave(){try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false}}
+function load(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(!d||!d.P)return false;fresh();Object.assign(P,d.P);P.inv=Object.assign({oil:0,tonic:0},d.P.inv);P.eq=d.P.eq||{};Object.assign(F,d.F);return true}catch(e){return false}}
+
+/* ---------- PEOPLE ---------- */
+const NPCS={
+ town:[
+  {id:'mayor',x:8,y:6,name:'Mayor Hesper',o:{body:'#6b3f7d',hair:'#ddd6c4',skin:'#c99772',hat:'#2b1d33'},talk:mayorTalk},
+  {id:'gran',x:6,y:10,name:'Gran Oakes',o:{body:'#7a8a4a',hair:'#efefe6',skin:'#8a5a3c'},talk:()=>say('Gran Oakes',F.bossDown?["Listen to that — every latch in the valley singing. Ambrose always said you had the hands for it."]:["A lock is only a promise made of iron, child.","Deadbolt forgot that a promise is kept for someone. Remember who you're opening doors for."])},
+  {id:'tobin',x:15,y:8,name:'Tobin',o:{body:'#c2542c',hair:'#3b2412',skin:'#a8714a',small:true},talk:()=>say('Tobin',["Ambrose taught me the trick! When you pick a lock, a brass marker slides along the lock plate.","Tap A, or the big SET PIN button, while it's inside the gold notch. Hit the bright middle line for a PERFECT pin and extra damage!","Miss and the pin drops. Set them all for a clean open."])},
+  {id:'bram',x:17,y:11,name:'Bram the Smith',o:{body:'#4a4a52',hair:'#1a1a1a',skin:'#6e4a32',beard:true},talk:()=>say('Bram the Smith',["Steel picks bite deeper than those bent wires of yours. Mother Pell sells my work at the shop, the door with the key sign.","Once you have steel, buy my brass rake set. Worth every shilling."])}
+ ],
+ wood:[
+  {id:'quill',x:7,y:10,name:'Hermit Quill',o:{body:'#3e5f4a',hair:'#bfc7b0',skin:'#b07d56',hat:'#29402f'},talk:()=>say('Hermit Quill',["Rust things breed in the tall grass. Keep to the dirt path when you're weary.","The keep gate is north, up the old road. Deadbolt can SEIZE your hands. Your notch will shrink for one pick, so Brace and wait it out if you need to.","And mind the chests in the brush. Ambrose hid supplies out here years ago."])}
+ ],
+ keep:[]
+};
+const DOORS={
+ '1':{foe:'lock1',who:'The Ashdown Twins',free:["We're out! We're out! The latch screamed all night!","Take these, Mama's oil flasks. Both of them!"],after:["We're drawing a map of the keep for you. Well... a picture of it. It has a dragon in it."],reward:()=>{P.inv.oil+=2;return'Received 2 Oil Flasks.'}},
+ '2':{foe:'lock2',who:'Old Cobb the Miller',free:["Fresh air at last. That lock held like a grudge.","Here, 25 shillings. Don't argue with a miller."],after:["The keep's floors are rusted through in patches. That's where the iron things nest."],reward:()=>{P.gold+=25;return'Received 25 shillings.'}},
+ '3':{foe:'lock3',who:'Healer Liora',free:["Bless your quick hands, Wren.","Hold still. A little healer's blessing. You'll carry more strength from now on."],after:["Your heart is steadier than any lock. Go, the Mayor is waiting for you."],reward:()=>{P.maxhp+=8;P.hp=P.maxhp;P.inv.tonic+=1;return"Max HP +8 and a Tinker's Tonic."}}
+};
+const CHESTS={'wood:20,2':{t:'2 Oil Flasks',f:()=>P.inv.oil+=2},'wood:17,13':{t:'30 shillings',f:()=>P.gold+=30},'keep:16,11':{t:"2 Tinker's Tonics",f:()=>P.inv.tonic+=2}};
+const freedCount=()=>Object.keys(F.freed).length;
+function objective(){
+ if(F.bossDown)return'Tumbleford is open. Explore freely.';
+ if(freedCount()<3)return`Free the seized homes on the north lane (${freedCount()}/3)`;
+ if(!F.keepKey)return'Report to Mayor Hesper';
+ return"Reach Deadbolt Keep: Rustwood's north gate";
+}
+function mayorTalk(){
+ if(F.bossDown)return say('Mayor Hesper',["The bells are ringing in every tower. Tumbleford will remember the apprentice who kept a promise."]);
+ if(!F.met.mayor){F.met.mayor=1;return say('Mayor Hesper',["Wren! Thank the hinges you're here.","Three nights ago Lord Deadbolt woke in the old keep and spoke the Seizing. Every lock in Tumbleford rusted shut, with folk still inside.","Your master Ambrose marched off to stop him. He never came back.","Free the three seized homes on the north lane. When their families are safe, I'll give you what Ambrose left in my keeping."]);}
+ const left=3-freedCount();
+ if(left>0)return say('Mayor Hesper',[`${left} home${left>1?'s':''} still seized. Look for the doors with rusted padlocks on the north lane.`,"If you get hurt, rest at the Inn. It's the door with the moon sign."]);
+ if(!F.keepKey){F.keepKey=true;save();return say('Mayor Hesper',["You did it. Every family on the lane is breathing free air.","Ambrose left this with me. The Keep Key. He said: \"Give it to Wren when Wren is ready.\"","You're ready.","[Received the Keep Key.]","The gate is north through Rustwood, past the lake. Rest first. Buy oil. Come home."],()=>toast('Keep Key obtained'));}
+ say('Mayor Hesper',["The Keep Key opens the iron gate at Rustwood's north end. Rest at the Inn before you go."]);
+}
+
+/* ---------- FOES ---------- */
+const FOES={
+ mite:{name:'Rust Mite',hp:18,atk:5,xp:7,gold:4,speed:1.5,kind:'mite'},
+ hinge:{name:'Jammed Hinge',hp:28,atk:7,xp:12,gold:7,speed:1.8,kind:'hinge'},
+ ward:{name:'Iron Ward',hp:46,atk:11,xp:22,gold:12,speed:2.2,kind:'ward'},
+ bolt:{name:'Clockwork Bolt',hp:38,atk:13,xp:20,gold:11,speed:2.5,kind:'bolt'},
+ lock1:{name:'Seized Padlock',hp:30,atk:4,xp:16,gold:6,speed:1.4,kind:'lock',noflee:1},
+ lock2:{name:'Seized Mortise Lock',hp:44,atk:6,xp:22,gold:8,speed:1.8,kind:'lock',noflee:1,tint:'#9a8a6a'},
+ lock3:{name:'Seized Lever Lock',hp:58,atk:8,xp:28,gold:10,speed:2.1,kind:'lock',noflee:1,tint:'#7a8f96'},
+ boss:{name:'Lord Deadbolt',hp:180,atk:14,xp:0,gold:0,speed:2.4,kind:'deadbolt',noflee:1,boss:1}
+};
+const ENC={wood:()=>Math.random()<.6?'mite':'hinge',keep:()=>Math.random()<.5?'ward':'bolt'};
+
+/* ---------- DIALOG ---------- */
+let D=null;
+function say(who,lines,done){dialog(lines.map(t=>({who,t})),done)}
+function dialog(q,done){D={q,i:0,shown:0,done,choiceIdx:0};mode='dialog';held=-1;$('dlg').classList.add('on');showLine();}
+function showLine(){const l=D.q[D.i];$('dlgWho').textContent=l.who||'';$('dlgText').textContent='';D.shown=0;D.choiceIdx=0;$('dlgChoices').innerHTML='';$('dlgMore').style.display='none';sfx.talk();}
+function lineDone(){const l=D.q[D.i];$('dlgText').textContent=l.t;D.shown=l.t.length;if(l.choices){const box=$('dlgChoices');if(box.children.length)return;l.choices.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.label;if(i>0)b.className='ghost';b.onclick=e=>{e.stopPropagation();pickChoice(i)};box.appendChild(b)});}else $('dlgMore').style.display='block';}
+function pickChoice(i){if(!D)return;const c=D.q[D.i].choices[i];closeDialog(false);sfx.click();c&&c.fn&&c.fn();}
+function closeDialog(runDone=true){const d=D;D=null;$('dlg').classList.remove('on');if(mode==='dialog')mode='map';if(runDone&&d&&d.done)d.done();}
+function advance(){if(!D)return;const l=D.q[D.i];if(D.shown<l.t.length){lineDone();return}if(l.choices){pickChoice(D.choiceIdx||0);return}D.i++;if(D.i>=D.q.length)closeDialog();else showLine();}
+$('dlg').addEventListener('click',()=>advance());
+function ask(who,t,yes,no,yl='Yes',nl='Not yet'){dialog([{who,t,choices:[{label:yl,fn:yes},{label:nl,fn:no}]}])}
+let toastT=0;function toast(t){$('toast').textContent=t;$('toast').classList.add('on');toastT=1.8}
+
+/* ---------- MAP LOGIC ---------- */
+const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+let held=-1;
+function npcAt(mapId,x,y){if(mapId==='keep'&&!F.bossDown&&x===8&&y===3)return{boss:1};return(NPCS[mapId]||[]).find(n=>n.x===x&&n.y===y)}
+function tryMove(d){
+ P.dir=d;const m=MAPS[P.map],[dx,dy]=DIRS[d],nx=P.x+dx,ny=P.y+dy,ch=at(m,nx,ny);
+ if(npcAt(P.map,nx,ny))return;
+ if(ch==='K'){held=-1;gate();return}
+ if(SOLID.has(ch))return;
+ P.x=nx;P.y=ny;pl.fx=pl.px;pl.fy=pl.py;pl.tx=nx*TILE;pl.ty=ny*TILE;pl.t=0;pl.moving=true;
+}
+function arrive(){
+ pl.moving=false;sfx.step();const m=MAPS[P.map],ch=at(m,P.x,P.y);
+ if(P.map==='town'&&ch==='>')return travel('wood',1,P.y);
+ if(P.map==='wood'&&ch==='<')return travel('town',18,P.y);
+ if(P.map==='keep'&&ch==='v')return travel('wood',11,1);
+ const r=m.enc[ch]||0;
+ if(pl.grace>0){pl.grace--;return}
+ if(r&&Math.random()<r){held=-1;sfx.enc();startBattle(ENC[P.map]())}
+}
+let fade=0,fadeCb=null;
+function travel(map,x,y){fade=0.0001;fadeCb=()=>{P.map=map;P.x=x;P.y=y;placePlayer();pl.grace=4;save();toast(MAPS[map].name)};}
+function gate(){
+ if(!F.keepKey)return say('',["An iron gate, its keyhole shaped like a crown. It won't budge without the Keep Key."]);
+ ask('',"The Keep Key turns with a heavy clunk. Deadbolt Keep lies beyond. Enter?",()=>{sfx.door();travel('keep',8,13)},()=>{},'Enter','Not yet');
+}
+function interact(){
+ const [dx,dy]=DIRS[P.dir],x=P.x+dx,y=P.y+dy,m=MAPS[P.map],ch=at(m,x,y),n=npcAt(P.map,x,y);
+ if(n&&n.boss)return bossIntro();
+ if(n){n.talk();return}
+ if(DOORS[ch]&&P.map==='town'){const d=DOORS[ch];if(F.freed[ch])return say(d.who,d.after);
+  return ask('',"The door is seized with rust. Someone is knocking weakly from inside. Pick the lock?",()=>startBattle(d.foe,{onWin:()=>{F.freed[ch]=1;sfx.door();const r=d.reward();save();dialog([...d.free.map(t=>({who:d.who,t})),{who:'',t:`[${r}]`}])}}),()=>{},'Pick it','Not yet');}
+ if(ch==='S')return openShop();
+ if(ch==='I')return ask('Innkeeper Dorrit','A warm bed and a hot supper, 5 shillings. Rest and record your journey?',()=>{if(P.gold<5){rest();return say('Innkeeper Dorrit',["Ah, you're short. This night's on the house then, apprentice.","[HP and Focus restored. Journey saved.]"])}P.gold-=5;rest();say('Innkeeper Dorrit',["Sleep well, Wren.","[HP and Focus restored. Journey saved.]"])},()=>{},'Rest (5 sh)','Leave');
+ if(ch==='w')return say('',["The town well. Its bucket chain is rusted to the crank. Someday someone should fix that."]);
+ if(ch==='K')return gate();
+ if(ch==='C'){const k=`${P.map}:${x},${y}`;if(F.chests[k])return say('',["The chest is empty."]);const c=CHESTS[k];if(!c)return;
+  F.chests[k]=1;c.f();sfx.door();save();return say('',[`A tidy chest stamped with Ambrose's mark. Inside: ${c.t}.`]);}
+ if(ch==='A')return say('Master Ambrose',[F.bossDown?"Lead the way home, Wren.":"Wren...? Is that you? Careful, he's right there!"]);
+}
+function rest(){P.hp=P.maxhp;P.fo=P.maxfo;sfx.heal();save();}
+function bossIntro(){
+ dialog([
+  {who:'Lord Deadbolt',t:"Another little key-turner. Your Ambrose hangs in my cage like a rusted bell."},
+  {who:'Lord Deadbolt',t:"Every door in this valley stays shut. Forever. Locks were made to keep things OUT."},
+  {who:'Wren',t:"My master made a promise: no door stays shut to someone who needs through."},
+  {who:'Wren',t:"I keep his promises now.",choices:[{label:'Face him',fn:()=>startBattle('boss',{onWin:bossWon})},{label:'Step back',fn:()=>{}}]}
+ ]);
+}
+function bossWon(){
+ F.bossDown=true;save();
+ dialog([
+  {who:'',t:"Lord Deadbolt's iron splits along a thousand seams and crumbles into soft red dust."},
+  {who:'',t:"Far below in the valley, every lock in Tumbleford clicks open at once."},
+  {who:'Master Ambrose',t:"Wren. You came. You actually came."},
+  {who:'Master Ambrose',t:"I taught you how locks work. I never had to teach you why they open. You knew that part already."},
+  {who:'Master Ambrose',t:"Let's go home, apprentice. Mind the stairs."}
+ ],()=>showEnding());
+}
+
+/* ---------- BATTLE ---------- */
+let B=null,parts=[];
+function startBattle(id,opts={}){
+ const d=FOES[id];held=-1;
+ B={id,e:Object.assign({},d,{max:d.hp}),opts,log:`${d.boss?'':'A '}${d.name} ${d.kind==='lock'?'blocks the way!':'appears!'}`,phase:'menu',pick:null,brace:false,seized:false,turn:0,shake:0,flash:0,pshake:0,intro:1};
+ mode='battle';parts=[];$('hud').classList.remove('on');renderActs();
+}
+function renderActs(){
+ const a=$('acts'),on=mode==='battle'&&B;$('pad').style.display=on?'none':'flex';a.classList.toggle('on',!!on);if(!on)return;
+ const ph=B.phase;let h='';
+ if(ph==='menu'){
+  const can=f=>P.fo>=f;
+  h=`<button data-a="pick">Pick<small>3 pins</small></button>
+  <button data-a="rake" ${P.lvl>=3&&can(2)?'':'disabled'}>Rake<small>${P.lvl>=3?'5 pins · 2 Focus':'Learn at Lv 3'}</small></button>
+  <button data-a="skel" ${P.lvl>=5&&can(5)?'':'disabled'}>Skeleton Key<small>${P.lvl>=5?'1 pin · 5 Focus':'Learn at Lv 5'}</small></button>
+  <button data-a="oil" ${P.inv.oil?'':'disabled'}>Oil Flask<small>+30 HP · ${P.inv.oil} left</small></button>
+  <button data-a="tonic" ${P.inv.tonic?'':'disabled'}>Tonic<small>+15 HP, Focus · ${P.inv.tonic}</small></button>
+  <button data-a="brace" class="ghost">Brace<small>Halve hit, +1 Focus</small></button>
+  <button data-a="flee" class="ghost" style="grid-column:1/-1;min-height:44px">${B.e.noflee?"Can't flee":'Flee'}</button>`;
+ }else if(ph==='pick')h=`<button data-a="tap" class="big">Set Pin</button>`;
+ else if(ph==='won'||ph==='lost')h=`<button data-a="done" class="big">Continue</button>`;
+ else h=`<button class="big ghost" disabled>…</button>`;
+ a.innerHTML=h;
+}
+$('acts').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;e.preventDefault();act(b.dataset.a)});
+const later=[];function wait(ms,fn){later.push({t:ms/1000,fn})}
+function act(a){
+ if(!B)return;
+ if(a==='tap')return tapPin();
+ if(a==='done')return endBattle();
+ if(B.phase!=='menu')return;
+ if(a==='rake'&&(P.lvl<3||P.fo<2))return;if(a==='skel'&&(P.lvl<5||P.fo<5))return;
+ if((a==='oil'&&!P.inv.oil)||(a==='tonic'&&!P.inv.tonic))return;
+ sfx.click();
+ if(a==='pick')return beginPick('pick');
+ if(a==='rake'){P.fo-=2;return beginPick('rake')}
+ if(a==='skel'){P.fo-=5;return beginPick('skel')}
+ if(a==='oil'){P.inv.oil--;const h=Math.min(30,P.maxhp-P.hp);P.hp+=h;sfx.heal();B.log=`You oil your stiff joints. +${h} HP.`;return toEnemy()}
+ if(a==='tonic'){P.inv.tonic--;const h=Math.min(15,P.maxhp-P.hp);P.hp+=h;P.fo=P.maxfo;sfx.heal();B.log=`Tinker's Tonic! +${h} HP and Focus restored.`;return toEnemy()}
+ if(a==='brace'){B.brace=true;P.fo=Math.min(P.maxfo,P.fo+1);B.log='You set your tension wrench and brace.';return toEnemy()}
+ if(a==='flee'){if(B.e.noflee){B.log=B.e.boss?"There's no running from this.":"Someone's trapped behind it. You won't leave.";renderActs();return}
+  if(Math.random()<.65){B.log='You slip away into the brush.';B.phase='fled';renderActs();wait(600,()=>endBattle(true));return}
+  B.log='You stumble. No escape!';return toEnemy()}
+}
+function toEnemy(){B.phase='wait';renderActs();wait(750,enemyTurn)}
+function zone(w){const c=w/2+Math.random()*(1-w);return{lo:c-w/2,hi:c+w/2}}
+function beginPick(kind){
+ const e=B.e;let n=3,w=clamp(.25-(e.speed-1.4)*.05,.13,.25),sp=e.speed;
+ if(kind==='rake'){n=5;w*=.85;sp*=1.2}
+ if(kind==='skel'){n=1;w*=.7;sp*=1.1}
+ if(B.seized){w*=.55;B.seized=false}
+ B.pick={kind,n,w,sp,ph:Math.random()*2,z:zone(w),res:[]};B.phase='pick';
+ B.log=kind==='skel'?'The skeleton key slides in. One perfect turn...':kind==='rake'?'You rake the pins. Fast now!':'You slide in your pick...';
+ renderActs();
+}
+const mpos=ph=>{const f=((ph%2)+2)%2;return f<1?f:2-f};
+function tapPin(){
+ if(!B||B.phase!=='pick')return;const p=B.pick,m=mpos(p.ph),c=(p.z.lo+p.z.hi)/2;
+ const hit=m>=p.z.lo&&m<=p.z.hi,perf=hit&&Math.abs(m-c)<(p.z.hi-p.z.lo)*.2;
+ p.res.push(perf?2:hit?1:0);
+ if(perf){sfx.perfect();burst(40+m*400,384,'#ffe08a',10)}else if(hit){sfx.click();burst(40+m*400,384,'#d9ad3c',6)}else sfx.miss();
+ if(p.res.length>=p.n){resolvePick();return}
+ p.z=zone(p.w);p.ph+=.35;
+}
+function resolvePick(){
+ const p=B.pick,a=ATK();let dmg=0,hits=0,perf=0;
+ for(const r of p.res){if(!r)continue;hits++;if(r===2)perf++;
+  const mult=p.kind==='rake'?.62:p.kind==='skel'?3.3:1;dmg+=Math.round(a*mult*(r===2?1.6:1))+rnd(0,2);}
+ B.phase='wait';renderActs();
+ if(!hits){B.log=p.kind==='skel'?'The key slips. Nothing turns.':'Every pin drops. The lock rattles with laughter.';return wait(500,enemyTurn)}
+ B.e.hp=Math.max(0,B.e.hp-dmg);B.shake=.35;B.flash=.15;sfx.hit();burst(240,170,'#d6602c',18);
+ B.log=`${hits}/${p.n} pins set${perf?` (${perf} perfect)`:''}! ${dmg} damage.`;
+ if(B.e.hp<=0)return wait(650,win);
+ wait(800,enemyTurn);
+}
+function enemyTurn(){
+ if(!B)return;B.turn++;const e=B.e;let dmg,msg;
+ if(e.boss&&B.turn%3===0){B.seized=true;dmg=Math.max(1,6-Math.floor(DEF()/2));msg='Lord Deadbolt roars "SEIZE!" Your fingers stiffen. Your next notch will be narrow.'}
+ else{const atk=e.atk+(e.boss&&e.hp<e.max/2?5:0);dmg=Math.max(1,atk+rnd(-1,2)-DEF());
+  const verbs={mite:'gnaws your boot',hinge:'snaps shut on your hand',lock:'spits its spring at you',ward:'swings an iron fist',bolt:'drills straight at you',deadbolt:e.hp<e.max/2?'whips a burning chain':'slams down his shackle'};
+  msg=`${e.name} ${verbs[e.kind]}!`;}
+ if(B.brace){dmg=Math.ceil(dmg/2);msg+=' You brace!';B.brace=false}
+ P.hp=Math.max(0,P.hp-dmg);B.pshake=.3;sfx.hit();
+ B.log=`${msg} −${dmg} HP.`;
+ if(e.boss&&e.hp<e.max/2&&!B.enraged){B.enraged=1;B.log+=' His keyhole eye burns red!'}
+ if(P.hp<=0){B.phase='lost';B.log='Your vision goes dark...';renderActs();return}
+ P.fo=Math.min(P.maxfo,P.fo+1);B.phase='menu';renderActs();
+}
+function win(){
+ if(!B)return;const e=B.e;F.wins++;P.xp+=e.xp;P.gold+=e.gold;sfx.win();
+ let m=e.boss?'Lord Deadbolt shudders and cracks...':`${e.name} ${e.kind==='lock'?'clicks open!':'falls apart!'}`;
+ if(e.xp)m+=` +${e.xp} XP, +${e.gold} shillings.`;
+ const lv=[];while(P.xp>=need(P.lvl)){P.xp-=need(P.lvl);P.lvl++;P.maxhp+=10;P.hp=P.maxhp;P.atk+=2;P.maxfo++;P.fo=P.maxfo;if(P.lvl%2)P.def++;
+  lv.push(`Level ${P.lvl}!`+(P.lvl===3?' Learned Rake.':P.lvl===5?' Learned Skeleton Key.':''))}
+ if(lv.length){setTimeout(sfx.lvl,450);m+=' '+lv.join(' ')}
+ B.log=m;B.phase='won';renderActs();
+}
+function endBattle(fled){
+ const b=B;if(!b)return;B=null;later.length=0;mode='map';pl.grace=3;renderActs();$('hud').classList.add('on');
+ if(b.phase==='lost'){P.map='town';P.x=14;P.y=6;P.dir=2;placePlayer();P.hp=P.maxhp;P.fo=P.maxfo;P.gold=Math.floor(P.gold/2);save();
+  return say('Innkeeper Dorrit',["Easy now. Gran Oakes found you on the road and carried you here herself.","You lost some shillings on the way. The bed's on the house. Try again when you're ready."]);}
+ if(!fled&&b.phase==='won'&&b.opts.onWin)b.opts.onWin();else save();
+}
+function burst(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*260,vy:-Math.random()*220-40,l:.6+Math.random()*.4,c})}
+
+/* ---------- SHEETS ---------- */
+function openSheet(html){if(mode!=='title')mode='sheet';held=-1;$('sheet').innerHTML=html;$('sheet').classList.add('on');}
+function closeSheet(){$('sheet').classList.remove('on');if(mode==='sheet')mode='map';}
+function openMenu(){
+ const st=[['Level',P.lvl],['HP',`${P.hp}/${P.maxhp}`],['Focus',`${P.fo}/${P.maxfo}`],['Attack',ATK()],['Defense',DEF()],['Shillings',P.gold]];
+ const eq=[P.eq.steel&&'Steel Picks',P.eq.brass&&'Brass Rake Set',P.eq.apron&&'Oxhide Apron',F.keepKey&&'Keep Key'].filter(Boolean);
+ openSheet(`<h3>Wren's Satchel</h3>
+ <div class="stats">${st.map(s=>`<div class="stat">${s[0]}<b>${s[1]}</b></div>`).join('')}</div>
+ <div class="mute">XP ${P.xp} of ${need(P.lvl)} to the next level</div>
+ <div class="row"><div><div class="t">Quest</div><div class="d">${objective()}</div></div></div>
+ <div class="row"><div><div class="t">Oil Flask ×${P.inv.oil}</div><div class="d">Restores 30 HP</div></div><button data-m="oil" ${P.inv.oil&&P.hp<P.maxhp?'':'disabled'}>Use</button></div>
+ <div class="row"><div><div class="t">Tinker's Tonic ×${P.inv.tonic}</div><div class="d">Restores 15 HP and all Focus</div></div><button data-m="tonic" ${P.inv.tonic?'':'disabled'}>Use</button></div>
+ <div class="row"><div><div class="t">Gear</div><div class="d">${eq.length?eq.join(' · '):'Bent wire picks'}</div></div></div>
+ <div class="sheetbtns"><button data-m="close">Back to game</button><button data-m="save" class="ghost">Save</button><button data-m="snd" class="ghost">Sound: ${sound?'On':'Off'}</button><button data-m="title" class="ghost">Title screen</button></div>`);
+}
+const SHOP=[
+ {id:'oil',name:'Oil Flask',d:'Restores 30 HP.',cost:8,inv:1},
+ {id:'tonic',name:"Tinker's Tonic",d:'Restores 15 HP and all Focus.',cost:18,inv:1},
+ {id:'steel',name:'Steel Picks',d:"+3 Attack. From Bram's forge.",cost:40},
+ {id:'apron',name:'Oxhide Apron',d:'+2 Defense.',cost:35},
+ {id:'brass',name:'Brass Rake Set',d:'+5 Attack. Needs Steel Picks.',cost:95,req:'steel'}
+];
+function openShop(){
+ openSheet(`<h3>Mother Pell's Keys &amp; Sundries</h3><div class="mute">"Every apprentice needs good tools, dear." You have <b style="color:var(--brass)">${P.gold}</b> shillings.</div>
+ ${SHOP.map(s=>{const owned=!s.inv&&P.eq[s.id],lock=s.req&&!P.eq[s.req];return`<div class="row"><div><div class="t">${s.name}${s.inv?` <span class="mute">×${P.inv[s.id]}</span>`:''}</div><div class="d">${s.d}</div></div><button data-buy="${s.id}" ${owned||lock||P.gold<s.cost?'disabled':''}>${owned?'Owned':s.cost+' sh'}</button></div>`}).join('')}
+ <div class="sheetbtns"><button data-m="close">Leave shop</button></div>`);
+}
+$('sheet').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;sfx.click();
+ const m=b.dataset.m,buy=b.dataset.buy;
+ if(buy){const s=SHOP.find(x=>x.id===buy);if(!s||P.gold<s.cost)return;P.gold-=s.cost;if(s.inv)P.inv[s.id]++;else P.eq[s.id]=1;save();openShop();return}
+ if(m==='close')return closeSheet();
+ if(m==='oil'){if(!P.inv.oil)return;P.inv.oil--;P.hp=Math.min(P.maxhp,P.hp+30);sfx.heal();return openMenu()}
+ if(m==='tonic'){if(!P.inv.tonic)return;P.inv.tonic--;P.hp=Math.min(P.maxhp,P.hp+15);P.fo=P.maxfo;sfx.heal();return openMenu()}
+ if(m==='save'){const ok=save();openMenu();toast(ok?'Journey saved':'Saving is unavailable here');return}
+ if(m==='snd'){sound=!sound;return openMenu()}
+ if(m==='title'){save();closeSheet();return showTitle()}
+ if(m==='endtitle'){closeSheet();return showTitle()}
+ if(m==='roam'){closeSheet();mode='map';$('hud').classList.add('on');return}
+});
+const CREDITS=`<p><b>Tumbleford: The Locksmith's Promise</b><br>A Finister Global Trust Game</p>
+<p>Created by <b>Marque Treyvaughn Finister</b></p>
+<p><b>Finister Global Trust</b><br>Billy Earl Bell Junior · Gretta Janeen Marshall · Vandre Lequan Pendergrass · Mar'Kayla Jataun Wheat-Finister · Alonzo James Coleman Junior</p>
+<p class="verse">"And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work." 2 Corinthians 9:8 (KJV)</p>
+<p class="mute">Design, art and code built with Claude.</p>`;
+function showEnding(){
+ mode='sheet';$('hud').classList.remove('on');
+ openSheet(`<h3>Tumbleford Is Open</h3><p class="sheetp">Doors swing wide from the north lane to the mill. Ambrose takes his old stool by the forge, and the town hangs a new sign over the shop: <b>Tumbler &amp; Apprentice, Locksmiths</b>.</p>
+ <p class="sheetp mute">Final level ${P.lvl} · ${F.wins} locks and foes overcome</p>${CREDITS.replace(/<p>/g,'<p class="sheetp">')}
+ <div class="sheetbtns"><button data-m="roam">Keep exploring</button><button data-m="endtitle" class="ghost">Title screen</button></div>`);
+}
+
+/* ---------- TITLE ---------- */
+function showTitle(){mode='title';B=null;later.length=0;$('title').classList.add('on');$('panel').classList.remove('on');$('hud').classList.remove('on');$('tCont').disabled=!hasSave();renderActs();}
+function startGame(){$('title').classList.remove('on');mode='map';placePlayer();$('hud').classList.add('on');renderActs();toast(MAPS[P.map].name);}
+$('tNew').onclick=()=>{sfx.click();fresh();placePlayer();startGame();save();
+ say('',["Tumbleford: a valley town of a thousand locks. You are Wren, apprentice to Master Ambrose Tumbler, the finest locksmith in the valley.","Three nights ago, every lock in town rusted shut. Ambrose went to the old keep to set things right, and never returned.","Mayor Hesper is waiting in the square. Move with the arrows, talk and act with A, open your satchel with B."]);};
+$('tCont').onclick=()=>{sfx.click();if(load())startGame();else{$('tCont').disabled=true}};
+function panel(h){$('panel').innerHTML=h+'<div><button id="pBack">Back</button></div>';$('panel').classList.add('on');$('pBack').onclick=()=>{sfx.click();$('panel').classList.remove('on')}}
+$('tHow').onclick=()=>{sfx.click();panel(`<h3>How to Play</h3><ul>
+<li>Move with the arrow pad, arrow keys or WASD. Hold to keep walking.</li>
+<li><b>A</b> (or Space, Enter) talks, opens doors and chests, and advances text.</li>
+<li><b>B</b> (or Esc, M) opens your satchel: stats, items, quest and saving.</li>
+<li>In battle, <b>Pick</b> brings up the lock plate. A brass marker slides back and forth. Tap <b>Set Pin</b> (or A, or the screen) while it's in the gold notch. The bright centre line is a <b>Perfect</b> pin for extra damage.</li>
+<li><b>Rake</b> (Lv 3) sets 5 quick pins. <b>Skeleton Key</b> (Lv 5) is one narrow, devastating turn. Both cost Focus, which refills a little each turn.</li>
+<li>Rest at the Inn to heal and save. Lose a fight and you wake at the Inn with half your shillings.</li></ul>`)};
+$('tCred').onclick=()=>{sfx.click();panel(`<h3>Credits</h3>${CREDITS}`)};
+
+/* ---------- INPUT ---------- */
+function pressA(){
+ if(mode==='dialog')return advance();
+ if(mode==='map'&&!pl.moving&&!fade)return interact();
+ if(mode==='battle'&&B){if(B.phase==='pick')return tapPin();if(B.phase==='won'||B.phase==='lost')return endBattle()}
+}
+function pressB(){
+ if(mode==='map'&&!fade){sfx.click();return openMenu()}
+ if(mode==='sheet'&&!$('sheet').querySelector('[data-m="roam"]'))return closeSheet();
+ if(mode==='dialog'&&D&&D.q[D.i].choices&&D.shown>=D.q[D.i].t.length)return pickChoice(D.q[D.i].choices.length-1);
+}
+const KEYD={ArrowUp:0,KeyW:0,ArrowRight:1,KeyD:1,ArrowDown:2,KeyS:2,ArrowLeft:3,KeyA:3};
+addEventListener('keydown',e=>{
+ if(mode==='title')return;
+ if(e.code in KEYD){e.preventDefault();
+  if(mode==='dialog'&&D&&D.q[D.i].choices){if(e.repeat)return;const n=D.q[D.i].choices.length;D.choiceIdx=(D.choiceIdx+(KEYD[e.code]%3===0?n-1:1))%n;const bs=$('dlgChoices').children;if(bs[D.choiceIdx])bs[D.choiceIdx].focus();return}
+  if(mode==='map')held=KEYD[e.code];return}
+ if(e.repeat)return;
+ if(e.code==='Space'||e.code==='Enter'||e.code==='KeyZ'){if(mode==='sheet')return;e.preventDefault();pressA()}
+ if(e.code==='Escape'||e.code==='KeyX'||e.code==='KeyM'){e.preventDefault();pressB()}
+ if(mode==='battle'&&B&&B.phase==='menu'){const k={Digit1:'pick',Digit2:'rake',Digit3:'skel',Digit4:'oil',Digit5:'tonic',Digit6:'brace',Digit7:'flee'}[e.code];if(k)act(k)}
+});
+addEventListener('keyup',e=>{if(e.code in KEYD&&held===KEYD[e.code])held=-1});
+addEventListener('blur',()=>held=-1);
+$('dpad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();if(mode==='dialog')return;held=+b.dataset.d;try{b.setPointerCapture(e.pointerId)}catch(_){}});
+for(const ev of['pointerup','pointercancel','lostpointercapture'])$('dpad').addEventListener(ev,()=>held=-1);
+$('bA').addEventListener('pointerdown',e=>{e.preventDefault();pressA()});
+$('bB').addEventListener('pointerdown',e=>{e.preventDefault();pressB()});
+cv.addEventListener('pointerdown',()=>{if(mode==='battle')pressA()});
+
+/* ---------- DRAW HELPERS ---------- */
+function hsh(x,y){let h=(x*374761393+y*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295}
+function R(c,x,y,w,h){cx.fillStyle=c;cx.fillRect(x,y,w,h)}
+function E(c,x,y,rx,ry){cx.fillStyle=c;cx.beginPath();cx.ellipse(x,y,Math.max(0,rx),Math.max(0,ry),0,0,Math.PI*2);cx.fill()}
+function RR(c,x,y,w,h,r){cx.fillStyle=c;cx.beginPath();if(cx.roundRect)cx.roundRect(x,y,Math.max(0,w),h,Math.min(r,Math.max(0,w)/2));else cx.rect(x,y,w,h);cx.fill()}
+const PAL={town:{g:'#8d806a',g2:'#7a6e5a',g3:'#a39780'},wood:{g:'#7a5b3c',g2:'#6a4d32',g3:'#8c6a48'},keep:{g:'#4b4f5a',g2:'#3f434d',g3:'#5a5f6b'}};
+function ground(mapId,x,y,sx,sy){
+ const p=PAL[mapId],v=hsh(x,y);R(p.g,sx,sy,TILE,TILE);
+ if(mapId==='town'){for(let i=0;i<4;i++){const ox=(i%2)*24,oy=Math.floor(i/2)*24;RR(hsh(x*3+i,y)>.5?p.g3:p.g2,sx+ox+2,sy+oy+2,20,20,5)}}
+ else if(mapId==='wood'){if(v>.6)E(p.g2,sx+12+v*20,sy+30,6,3);if(v<.2)E(p.g3,sx+30,sy+14,4,2)}
+ else{R(p.g2,sx,sy+23,TILE,2);R(p.g2,sx+(y%2?10:34),sy,2,23);R(p.g2,sx+(y%2?34:10),sy+25,2,23)}
+}
+function grass(x,y,sx,sy,t){R('#2f6a4e',sx,sy,TILE,TILE);cx.lineWidth=3;for(let i=0;i<6;i++){const v=hsh(x*7+i,y*3),bx=sx+4+v*40,by=sy+6+((i*13)%30),sw=Math.sin(t*2+x+i)*2;cx.strokeStyle=i%2?'#4b9470':'#3c8261';cx.beginPath();cx.moveTo(bx,by+10);cx.lineTo(bx+sw,by);cx.stroke()}}
+function tree(mapId,x,y,sx,sy){
+ if(mapId==='wood')R('#2f6a4e',sx,sy,TILE,TILE);else ground(mapId,x,y,sx,sy);
+ const v=hsh(x,y),rust=mapId==='wood'&&v>.72;E('rgba(0,0,0,.25)',sx+24,sy+42,18,6);R('#4a3020',sx+20,sy+28,8,16);
+ E(rust?'#6b3a22':'#1d4a3a',sx+24,sy+22,22,20);E(rust?'#9a4f28':'#2c6b53',sx+21,sy+18,17,15);E(rust?'#c46b35':'#4f9a7a',sx+16,sy+12,7,5);
+}
+function water(sx,sy,x,y,t){R('#1d5a74',sx,sy,TILE,TILE);cx.strokeStyle='rgba(180,230,240,.45)';cx.lineWidth=2;for(let i=0;i<2;i++){const yy=sy+14+i*20+Math.sin(t*1.5+x+i)*2;cx.beginPath();cx.moveTo(sx+6+i*8,yy);cx.quadraticCurveTo(sx+18+i*8,yy-4,sx+30+i*8,yy);cx.stroke()}}
+function house(m,x,y,sx,sy,ch){
+ const below=at(m,x,y+1),isRoof=ch==='h'&&'h123SI'.includes(below);
+ if(isRoof){R('#6e3226',sx,sy,TILE,TILE);for(let r=0;r<4;r++){R(r%2?'#7f3b2c':'#8c4433',sx,sy+r*12,TILE,10);for(let k=0;k<4;k++)R('rgba(0,0,0,.18)',sx+k*12+(r%2?6:0),sy+r*12,2,10)}if(at(m,x,y-1)!=='h')R('#4a1f17',sx,sy,TILE,4);return}
+ R('#d8c49a',sx,sy,TILE,TILE);R('#6a4428',sx,sy,TILE,5);R('#6a4428',sx,sy+40,TILE,8);R('#6a4428',sx,sy,5,TILE);R('#6a4428',sx+43,sy,5,TILE);
+ if(ch==='h'){R('#26414a',sx+14,sy+12,20,16);R('#f0d77e',sx+16,sy+14,7,5);R('#6a4428',sx+23,sy+12,2,16);return}
+ R('#3a2414',sx+10,sy+6,28,42);R(ch==='S'?'#6a4a2a':ch==='I'?'#4a5a6a':'#5a3a22',sx+12,sy+8,24,40);R('#d9ad3c',sx+30,sy+28,3,3);
+ if('123'.includes(ch)){if(!F.freed[ch]){cx.strokeStyle='#b4512a';cx.lineWidth=4;cx.beginPath();cx.arc(sx+24,sy+26,6,Math.PI,0);cx.stroke();RR('#c4622e',sx+16,sy+26,16,13,3);R('#3a1a0a',sx+23,sy+30,2,5);R('rgba(150,50,15,.6)',sx+12,sy+40,24,3)}else R('#2a1408',sx+12,sy+8,8,40)}
+ if(ch==='S'){RR('#d9ad3c',sx+14,sy-1,20,10,3);R('#2a1c05',sx+17,sy+3,9,2);E('#2a1c05',sx+28,sy+4,3,3)}
+ if(ch==='I'){RR('#d9ad3c',sx+14,sy-1,20,10,3);E('#2a1c05',sx+23,sy+4,4,4);E('#d9ad3c',sx+25,sy+3,4,4)}
+}
+function drawTile(mapId,ch,x,y,sx,sy,t){
+ const m=MAPS[mapId];
+ if(ch==='#'){if(mapId==='keep'){R('#22262f',sx,sy,TILE,TILE);R('#2e333e',sx+2,sy+2,20,20);R('#2b2f39',sx+26,sy+2,20,20);R('#2b2f39',sx+2,sy+26,20,20);R('#2e333e',sx+26,sy+26,20,20);if(at(m,x,y+1)!=='#')R('#15181e',sx,sy+40,TILE,8)}else{R('#3c5a3e',sx,sy,TILE,TILE);E('#2f4a31',sx+14,sy+14,14,12);E('#4a6e4b',sx+32,sy+30,14,12)}return}
+ if(ch==='T')return tree(mapId,x,y,sx,sy);
+ if(ch==='~')return water(sx,sy,x,y,t);
+ if(ch===',')return grass(x,y,sx,sy,t);
+ if('h123SI'.includes(ch))return house(m,x,y,sx,sy,ch);
+ if(ch===':'){R('#5b4538',sx,sy,TILE,TILE);for(let i=0;i<5;i++){const v=hsh(x*5+i,y);E(v>.5?'#a4512a':'#7a3a20',sx+6+v*36,sy+6+hsh(x,y*5+i)*36,3+v*3,2+v*2)}cx.strokeStyle='#2e221b';cx.lineWidth=2;cx.beginPath();cx.moveTo(sx+8,sy+10);cx.lineTo(sx+22,sy+24);cx.lineTo(sx+18,sy+40);cx.stroke();return}
+ ground(mapId,x,y,sx,sy);
+ if(ch==='w'){E('rgba(0,0,0,.25)',sx+24,sy+38,20,7);E('#6d6a62',sx+24,sy+28,19,14);E('#1d3d4a',sx+24,sy+26,13,8);R('#5a3a22',sx+6,sy+4,4,26);R('#5a3a22',sx+38,sy+4,4,26);R('#6a4428',sx+4,sy+2,40,5);R('#8a3b1e',sx+22,sy+7,4,12)}
+ if(ch==='K'){R('#2c3038',sx,sy,TILE,TILE);for(let i=0;i<5;i++)R(F.keepKey?'#5a5f6b':'#41464f',sx+4+i*9,sy+2,4,46);R('#41464f',sx,sy+14,TILE,4);R('#41464f',sx,sy+32,TILE,4);if(x===11){E('#d9ad3c',sx+44,sy+24,5,5);R('#d9ad3c',sx+42,sy+24,4,8)}}
+ if(ch==='C'){const o=F.chests[`${mapId}:${x},${y}`];E('rgba(0,0,0,.25)',sx+24,sy+40,18,5);RR('#6a4428',sx+8,sy+18,32,22,3);R('#8a5a32',sx+10,sy+20,28,6);R('#d9ad3c',sx+8,sy+26,32,3);if(o)R('#2a1408',sx+10,sy+14,28,6);else{RR('#7a4e2c',sx+8,sy+12,32,10,4);R('#d9ad3c',sx+22,sy+24,4,6)}}
+ if(ch==='v'){for(let i=0;i<4;i++)R(i%2?'#2a2d34':'#383c45',sx,sy+i*12,TILE,12)}
+ if(ch==='A'){R('#1a1c22',sx,sy,TILE,TILE);drawPerson(sx,sy-2,{body:'#5a4030',hair:'#e8e4da',skin:'#b4825a',beard:true,apron:1},2,t,false);if(!F.bossDown){for(let i=0;i<5;i++)R('#7a7f8a',sx+3+i*10,sy,3,TILE);R('#7a7f8a',sx,sy,TILE,3);R('#7a7f8a',sx,sy+44,TILE,3)}}
+ if((ch==='>'||ch==='<')&&((t*2|0)%2)){cx.fillStyle='rgba(255,230,140,.55)';const dir=ch==='>'?1:-1;cx.beginPath();cx.moveTo(sx+24+dir*12,sy+24);cx.lineTo(sx+24-dir*4,sy+14);cx.lineTo(sx+24-dir*4,sy+34);cx.fill()}
+}
+function drawPerson(sx,sy,o,dir,t,moving){
+ const s=o.small?.85:1,b=moving?-Math.abs(Math.sin(t*14))*3:0,st=moving?Math.sin(t*14)*3:0;
+ cx.save();cx.translate(sx+24,sy+44);cx.scale(s,s);cx.translate(-24,-44);
+ E('rgba(0,0,0,.28)',24,43,13,5);cx.translate(0,b);
+ R('#2b2018',16,34,6,Math.max(4,9+st));R('#2b2018',26,34,6,Math.max(4,9-st));
+ RR(o.body,13,20,22,17,5);
+ if(o.apron){R('#7a4e2a',16,26,16,12);E('#d9ad3c',29,30,2,2)}
+ R(o.skin,11,24,4,8);R(o.skin,33,24,4,8);
+ RR(o.skin,15,6,18,16,6);
+ R(o.hair,15,4,18,dir===0?16:6);if(dir===1)R(o.hair,15,4,6,12);if(dir===3)R(o.hair,27,4,6,12);
+ if(o.hat){RR(o.hat,12,1,24,6,3);R(o.hat,16,-5,16,7)}
+ if(o.beard&&dir!==0)RR(o.hair,17,16,14,8,4);
+ if(dir===2){R('#1a1208',19,13,3,3);R('#1a1208',26,13,3,3)}
+ if(dir===1)R('#1a1208',28,13,3,3);if(dir===3)R('#1a1208',17,13,3,3);
+ cx.restore();
+}
+const WREN={body:'#2f6d8a',hair:'#2a1a12',skin:'#a8714a',apron:1};
+
+/* ---------- RENDER ---------- */
+let titleT=0;
+function renderMap(t,mapId,px,py,showPlayer){
+ const m=MAPS[mapId];
+ const camx=clamp(px-(VW*TILE)/2+TILE/2,0,m.w*TILE-CW),camy=clamp(py-(VH*TILE)/2+TILE/2,0,m.h*TILE-CH);
+ const x0=Math.floor(camx/TILE),y0=Math.floor(camy/TILE);
+ for(let y=y0;y<=y0+VH;y++)for(let x=x0;x<=x0+VW;x++){if(y>=m.h||x>=m.w)continue;drawTile(mapId,m.g[y][x],x,y,Math.round(x*TILE-camx),Math.round(y*TILE-camy),t)}
+ const ents=(NPCS[mapId]||[]).map(n=>({y:n.y*TILE,d:()=>drawPerson(n.x*TILE-camx,n.y*TILE-camy,n.o,2,t,false)}));
+ if(mapId==='keep'&&!F.bossDown)ents.push({y:3*TILE,d:()=>miniBoss(8*TILE-camx,3*TILE-camy,t)});
+ if(showPlayer)ents.push({y:py,d:()=>drawPerson(px-camx,py-camy,WREN,P.dir,t,pl.moving)});
+ ents.sort((a,b)=>a.y-b.y).forEach(e=>e.d());
+ if(mapId==='keep'){const cxp=px-camx+24,cyp=py-camy+24,g=cx.createRadialGradient(cxp,cyp,60,cxp,cyp,320);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(5,0,0,.62)');cx.fillStyle=g;cx.fillRect(0,0,CW,CH)}
+ if(mapId==='wood'){cx.fillStyle='rgba(40,14,0,.08)';cx.fillRect(0,0,CW,CH)}
+}
+function miniBoss(sx,sy,t){E('rgba(0,0,0,.35)',sx+24,sy+44,22,6);cx.save();cx.translate(sx+24,sy+24+Math.sin(t*2)*2);cx.scale(.34,.34);drawDeadbolt(t,false);cx.restore()}
+function drawFoe(k,t,e){
+ if(k==='mite'){const l=Math.sin(t*12)*4;cx.strokeStyle='#4a2410';cx.lineWidth=5;for(let i=-1;i<=1;i++){cx.beginPath();cx.moveTo(-20,i*12);cx.lineTo(-52,i*16+l*(i||1));cx.moveTo(20,i*12);cx.lineTo(52,i*16-l*(i||1));cx.stroke()}
+  E('#8a3a18',0,4,46,34);E('#c4622e',-4,-2,40,28);R('#6a2a10',-2,-28,4,56);E('#e8904e',-16,-12,9,6);E('#6a2a10',0,-30,20,13);E('#ffe066',-8,-32,4,4);E('#ffe066',8,-32,4,4);
+  cx.strokeStyle='#6a2a10';cx.lineWidth=3;cx.beginPath();cx.moveTo(-6,-40);cx.quadraticCurveTo(-18,-60,-26,-58);cx.moveTo(6,-40);cx.quadraticCurveTo(18,-60,26,-58);cx.stroke()}
+ if(k==='hinge'){const f=Math.sin(t*4)*.3+.3;for(const s of[-1,1]){cx.save();cx.rotate(s*f);RR('#7c8088',s>0?6:-66,-50,60,100,6);R('#5a5e66',s>0?12:-60,-44,48,88);for(const yy of[-30,0,30])E('#3a3d44',s*36,yy,5,5);R('#a8572a',s>0?40:-58,10,18,20);cx.restore()}
+  RR('#9aa0aa',-14,-62,28,124,12);R('#6a6e76',-14,-20,28,4);R('#6a6e76',-14,18,28,4);E('#222',0,-4,9,9);E('#ff6a3a',0,-4,4,4);E('#c4622e',0,-64,10,6)}
+ if(k==='lock'){const c=e.tint||'#c9962b';cx.strokeStyle='#5a5e66';cx.lineWidth=16;cx.beginPath();cx.arc(0,-24,36,Math.PI,0);cx.stroke();cx.strokeStyle='#7c8088';cx.lineWidth=6;cx.beginPath();cx.arc(0,-24,36,Math.PI,0);cx.stroke();
+  RR('#4a3410',-56,-28,112,96,16);RR(c,-52,-26,104,90,14);RR('rgba(255,255,255,.18)',-44,-20,88,14,7);E('#b4512a',-30,30,16,12);E('#9a3f1e',34,4,12,16);E('#2a1408',0,18,10,10);R('#2a1408',-4,18,8,24);
+  cx.strokeStyle='#2a1408';cx.lineWidth=5;cx.beginPath();cx.moveTo(-34,-6);cx.lineTo(-14,2);cx.moveTo(34,-6);cx.lineTo(14,2);cx.stroke();E('#fff3c4',-22,6,6,5);E('#fff3c4',22,6,6,5);E('#2a1408',-21,7,3,3);E('#2a1408',21,7,3,3)}
+ if(k==='ward'){const sw=Math.sin(t*2)*6,g=(Math.sin(t*3)+1)/2;RR('#3e434d',-62,-10+sw,26,60,8);RR('#3e434d',36,-10-sw,26,60,8);RR('#4e535e',-40,-20,80,80,10);R('#2e323a',-40,20,80,6);E('#7a7f8a',-30,-10,4,4);E('#7a7f8a',30,-10,4,4);
+  RR('#5a5f6b',-30,-70,60,50,10);R('#14161a',-24,-56,48,16);R(`rgba(98,181,156,${.5+g*.5})`,-20,-52,40,8);E('#a8572a',22,40,10,8);RR('#2e323a',-30,60,24,20,4);RR('#2e323a',6,60,24,20,4)}
+ if(k==='bolt'){cx.save();cx.rotate(t*2);cx.fillStyle='#8a8f9a';for(let i=0;i<10;i++){cx.save();cx.rotate(i*Math.PI/5);cx.fillRect(-9,-62,18,18);cx.restore()}E('#8a8f9a',0,0,50,50);E('#6a6e78',0,0,38,38);cx.restore();
+  RR('#b4bac4',-16,-84,32,40,4);for(let i=0;i<4;i++)R('#6a6e78',-16,-80+i*9,32,3);E('#1a1c20',0,0,16,16);E('#ff4a2a',0,0,7,7);E('#ffd0c0',-2,-2,2,2)}
+ if(k==='deadbolt')drawDeadbolt(t,e&&e.hp<e.max/2);
+}
+function drawDeadbolt(t,rage){
+ cx.strokeStyle='#4a4f5a';cx.lineWidth=7;for(const s of[-1,1]){cx.beginPath();cx.moveTo(s*70,20);for(let i=1;i<=6;i++)cx.lineTo(s*(70+i*10),20+i*14+Math.sin(t*3+i)*4);cx.stroke()}
+ cx.strokeStyle='#2e323a';cx.lineWidth=26;cx.beginPath();cx.arc(0,-40,54,Math.PI,0);cx.stroke();cx.strokeStyle='#5a5f6b';cx.lineWidth=8;cx.beginPath();cx.arc(0,-40,54,Math.PI,0);cx.stroke();
+ RR('#14161a',-84,-46,168,140,22);RR('#2c3038',-78,-42,156,130,20);RR('rgba(255,255,255,.08)',-68,-34,136,16,8);
+ cx.fillStyle='#d9ad3c';for(let i=0;i<7;i++){const xx=-60+i*20;cx.beginPath();cx.moveTo(xx-8,-46);cx.lineTo(xx,-70-(i%2)*12);cx.lineTo(xx+8,-46);cx.fill()}
+ E('#8a3a1a',-50,60,20,14);E('#a4512a',56,30,14,20);E('#6a2a10',40,70,18,10);
+ const look=Math.sin(t*.9)*10;E('#050505',0,18,26,26);R('#050505',-8,18,16,46);
+ if(rage)E('rgba(255,60,20,.25)',look,14,22,22);E(rage?'#ff3a1a':'#d6602c',look,14,12,12);E('#ffe0a0',look-3,11,4,4);
+}
+const BG={town:['#3d5a4a','#16302c'],wood:['#3a5a3c','#1b2e1e'],keep:['#3a1e1a','#0a0808']};
+const SERIF='"IM Fell English SC", Georgia, serif',SANS='"Alegreya Sans", system-ui, sans-serif';
+function renderBattle(t,dt){
+ const b=B,e=b.e,[c1,c2]=BG[P.map]||BG.town;
+ const g=cx.createLinearGradient(0,0,0,CH);g.addColorStop(0,c1);g.addColorStop(1,c2);cx.fillStyle=g;cx.fillRect(0,0,CW,CH);
+ for(let i=0;i<8;i++){cx.fillStyle='rgba(255,230,160,.06)';cx.beginPath();cx.arc((i*97+t*8)%CW,60+((i*53)%120),2+i%3,0,7);cx.fill()}
+ E('rgba(0,0,0,.35)',240,252,130,22);
+ const sh=b.shake>0?Math.sin(t*80)*8*b.shake/.35:0,bob=Math.sin(t*2.4)*4;
+ cx.save();cx.globalAlpha=1-b.intro;cx.translate(240+sh,168+bob);const sc=e.boss?1.05:1.15;cx.scale(sc,sc);drawFoe(e.kind,t,e);cx.restore();
+ if(b.flash>0){cx.fillStyle=`rgba(255,240,200,${b.flash*3})`;cx.fillRect(0,0,CW,CH)}
+ RR('rgba(8,28,31,.86)',12,10,456,38,9);cx.fillStyle='#f3e9cc';cx.font=`20px ${SERIF}`;cx.textBaseline='middle';cx.fillText(e.name,24,30);
+ RR('#2a1408',262,23,194,14,7);RR(e.hp/e.max>.3?'#d6602c':'#ff3a1a',262,23,194*(e.hp/e.max),14,7);
+ const pw=b.pshake>0?Math.sin(t*90)*6:0;
+ RR('rgba(8,28,31,.9)',12+pw,264,456,56,10);cx.fillStyle='#d9ad3c';cx.font=`18px ${SERIF}`;cx.fillText(`Wren · Lv ${P.lvl}`,24+pw,282);
+ if(b.seized){cx.fillStyle='#ff6a3a';cx.font=`700 13px ${SANS}`;cx.fillText('SEIZED',396+pw,282)}else if(b.brace){cx.fillStyle='#62b59c';cx.font=`700 13px ${SANS}`;cx.fillText('BRACED',396+pw,282)}
+ cx.font=`700 13px ${SANS}`;cx.fillStyle='#a7c1b7';cx.fillText(`HP ${P.hp}/${P.maxhp}`,24+pw,305);cx.fillText('Focus',268+pw,305);
+ RR('#14161a',112+pw,300,140,10,5);RR(P.hp/P.maxhp>.3?'#62b59c':'#ff6a3a',112+pw,300,140*P.hp/P.maxhp,10,5);
+ for(let i=0;i<P.maxfo;i++)E(i<P.fo?'#d9ad3c':'#2e323a',316+pw+i*13,305,5,5);
+ cx.font=`16px ${SANS}`;cx.fillStyle='#f3e9cc';wrap(b.log,24,340,432,20);
+ if(b.phase==='pick'){const p=b.pick;p.ph+=dt*p.sp;const X=40,W=400,Y=394;
+  RR('#4a3410',X-10,Y-14,W+20,40,10);RR('#c9962b',X-6,Y-10,W+12,32,8);RR('#2a1c05',X,Y-4,W,20,5);
+  R('#f0cf6a',X+p.z.lo*W,Y-4,(p.z.hi-p.z.lo)*W,20);const c=(p.z.lo+p.z.hi)/2;R('#fff8d8',X+c*W-2,Y-4,4,20);
+  const m=mpos(p.ph);cx.fillStyle='#f3e9cc';cx.beginPath();cx.moveTo(X+m*W,Y-2);cx.lineTo(X+m*W-8,Y-16);cx.lineTo(X+m*W+8,Y-16);cx.fill();R('#fff',X+m*W-1,Y-4,2,20);
+  for(let i=0;i<p.n;i++){const r=p.res[i],xx=240+(i-(p.n-1)/2)*24;E(r===undefined?'#2e323a':r?'#d9ad3c':'#8a2a1a',xx,Y-32,7,7);if(r===2)E('#fff8d8',xx,Y-32,3,3);if(i===p.res.length){cx.strokeStyle='#f3e9cc';cx.lineWidth=2;cx.beginPath();cx.arc(xx,Y-32,10,0,7);cx.stroke()}}}
+ for(const q of parts){cx.globalAlpha=Math.max(0,Math.min(1,q.l));R(q.c,q.x-3,q.y-3,6,6)}cx.globalAlpha=1;
+}
+function wrap(s,x,y,w,lh){let line='';for(const wd of s.split(' ')){const tst=line?line+' '+wd:wd;if(cx.measureText(tst).width>w&&line){cx.fillText(line,x,y);line=wd;y+=lh}else line=tst}cx.fillText(line,x,y)}
+
+/* ---------- LOOP ---------- */
+let lastT=performance.now();
+function update(dt){
+ if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('on')}
+ if(mode==='dialog'&&D){const l=D.q[D.i];if(D.shown<l.t.length){D.shown=Math.min(l.t.length,D.shown+dt*60);$('dlgText').textContent=l.t.slice(0,Math.floor(D.shown));if(D.shown>=l.t.length)lineDone()}}
+ if(fade){fade+=dt*3;if(fade>=1&&fadeCb){const f=fadeCb;fadeCb=null;f()}if(fade>=2)fade=0}
+ if(mode==='map'&&!fade){
+  if(pl.moving){pl.t+=dt/.15;const k=Math.min(1,pl.t);pl.px=pl.fx+(pl.tx-pl.fx)*k;pl.py=pl.fy+(pl.ty-pl.fy)*k;if(k>=1){pl.px=pl.tx;pl.py=pl.ty;arrive()}}
+  if(!pl.moving&&held>=0&&mode==='map'&&!fade)tryMove(held);
+ }
+ if(mode!=='title'){const no=objective();if($('obj').textContent!==no)$('obj').textContent=no;
+  const hl=`<b>${MAPS[P.map].name}</b><br>HP ${P.hp}/${P.maxhp} · ${P.gold} sh`;if($('hudL').innerHTML!==hl)$('hudL').innerHTML=hl}
+ if(B){B.shake=Math.max(0,B.shake-dt);B.flash=Math.max(0,B.flash-dt);B.pshake=Math.max(0,B.pshake-dt);if(B.intro)B.intro=Math.max(0,B.intro-dt*2.5)}
+ for(let i=later.length-1;i>=0;i--){const w=later[i];if(!w)continue;w.t-=dt;if(w.t<=0){later.splice(i,1);w.fn()}}
+ for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=500*dt;q.l-=dt*1.4}if(parts.length)parts=parts.filter(q=>q.l>0);
+}
+function render(t,dt){
+ cx.clearRect(0,0,CW,CH);
+ if(mode==='battle'&&B)renderBattle(t,dt);
+ else if(mode==='title'){titleT+=dt;const m=MAPS.town,px=(Math.sin(titleT*.15)*.5+.5)*(m.w*TILE-CW)+CW/2-24;renderMap(t,'town',px,4*TILE,false)}
+ else renderMap(t,P.map,pl.px,pl.py,true);
+ if(fade){cx.fillStyle=`rgba(0,0,0,${fade<1?fade:Math.max(0,2-fade)})`;cx.fillRect(0,0,CW,CH)}
+}
+function loop(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;try{update(dt);render(now/1000,dt)}catch(err){console.error(err)}requestAnimationFrame(loop)}
+
+/* ---------- LAYOUT ---------- */
+function fit(){const app=$('app'),aw=app.clientWidth-20,ch=$('ctrl').offsetHeight||178,avail=innerHeight-ch-40;const w=Math.round(Math.max(260,Math.min(aw,avail*10/9)));$('frame').style.width=w+'px';$('frame').style.height=Math.round(w*.9)+'px'}
+addEventListener('resize',fit);fit();
+showTitle();placePlayer();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
