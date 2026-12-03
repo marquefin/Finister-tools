@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite153 Engines</title>
+<style>
+  @font-face {
+    font-family: 'Local-fallback';
+  }
+  :root {
+    --bg: #12161a;
+    --panel: #1a2028;
+    --panel-raised: #202834;
+    --line: #2b3440;
+    --line-bright: #3a4756;
+    --text: #e6ebf0;
+    --text-dim: #8a97a6;
+    --text-faint: #5b6875;
+    --amber: #f0a840;
+    --amber-dim: #7a5a2a;
+    --cyan: #59c9c0;
+    --red: #e0644a;
+    --mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+    --sans: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-attachment: fixed;
+    background-color: var(--bg);
+    background-position: -1px -1px;
+  }
+  a { color: inherit; }
+
+  /* ===== Header ===== */
+  header {
+    padding: 40px 32px 28px;
+    max-width: 1180px;
+    margin: 0 auto;
+    border-bottom: 1px solid var(--line);
+  }
+  .plate {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .plate h1 {
+    font-family: var(--sans);
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0 0 6px;
+  }
+  .plate h1 .num {
+    color: var(--amber);
+    font-family: var(--mono);
+    font-weight: 500;
+  }
+  .plate p {
+    margin: 0;
+    color: var(--text-dim);
+    font-size: 15px;
+    max-width: 52ch;
+    line-height: 1.55;
+  }
+  .rack-id {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-faint);
+    text-align: right;
+    line-height: 1.8;
+    white-space: nowrap;
+    padding-top: 4px;
+  }
+  .rack-id .ok { color: var(--cyan); }
+
+  /* ===== Tab strip ===== */
+  nav.tabs {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: thin;
+  }
+  nav.tabs button {
+    appearance: none;
+    background: transparent;
+    border: none;
+    border-right: 1px solid var(--line);
+    color: var(--text-faint);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    padding: 15px 20px;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+    position: relative;
+    transition: color .15s ease, background .15s ease;
+  }
+  nav.tabs button .idx { color: var(--text-faint); margin-right: 8px; }
+  nav.tabs button:hover { color: var(--text); background: var(--panel); }
+  nav.tabs button.active {
+    color: var(--amber);
+    background: var(--panel);
+  }
+  nav.tabs button.active .idx { color: var(--amber); }
+  nav.tabs button.active::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: -1px;
+    height: 2px;
+    background: var(--amber);
+  }
+
+  /* ===== Main layout ===== */
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 32px;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; animation: rise .25s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px);} to {opacity:1; transform:none;} }
+
+  .panel-head { margin-bottom: 24px; }
+  .panel-head .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--amber);
+    letter-spacing: 0.06em;
+  }
+  .panel-head h2 {
+    font-size: 24px;
+    margin: 6px 0 10px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .panel-head p {
+    color: var(--text-dim);
+    font-size: 14.5px;
+    line-height: 1.6;
+    max-width: 74ch;
+    margin: 0;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .card-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    letter-spacing: 0.05em;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .inputs { padding: 18px 16px 20px; display: flex; flex-direction: column; gap: 16px; }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    margin-bottom: 7px;
+  }
+  .field label .val { font-family: var(--mono); color: var(--amber); }
+  .field input[type=range] {
+    width: 100%;
+    accent-color: var(--amber);
+    height: 4px;
+  }
+  .field input[type=number] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--line-bright);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: 3px;
+  }
+  .field input[type=number]:focus, .field input[type=range]:focus {
+    outline: 1.5px solid var(--amber);
+    outline-offset: 1px;
+  }
+  .field .unit { color: var(--text-faint); font-weight: 400; }
+
+  .readouts {
+    padding: 18px 20px 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+  }
+  .readout {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 14px 16px;
+    background: var(--panel-raised);
+  }
+  .readout .lbl {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-faint);
+    letter-spacing: 0.04em;
+    margin-bottom: 8px;
+  }
+  .readout .figure {
+    font-family: var(--mono);
+    font-size: 26px;
+    font-weight: 500;
+    color: var(--cyan);
+    line-height: 1;
+  }
+  .readout .figure .u { font-size: 14px; color: var(--text-faint); margin-left: 4px; }
+  .readout.warn .figure { color: var(--amber); }
+
+  .bar-wrap {
+    padding: 4px 20px 20px;
+  }
+  .bar-track {
+    position: relative;
+    height: 30px;
+    background: var(--panel-raised);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: linear-gradient(90deg, var(--cyan), var(--amber));
+    transition: width .2s ease;
+  }
+  .bar-marks {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-faint);
+    margin-top: 6px;
+  }
+
+  .code-wrap {
+    margin-top: 18px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .code-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--panel-raised);
+    border-bottom: 1px solid var(--line);
+  }
+  .code-head span {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+  .copy-btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: transparent;
+    border: 1px solid var(--line-bright);
+    color: var(--text-dim);
+    padding: 5px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .copy-btn:hover { border-color: var(--amber); color: var(--amber); }
+  .copy-btn.copied { border-color: var(--cyan); color: var(--cyan); }
+  pre {
+    margin: 0;
+    padding: 16px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: #cfd8e0;
+    max-height: 340px;
+    overflow-y: auto;
+  }
+  pre .c1 { color: var(--text-faint); }
+  pre .kw { color: var(--amber); }
+  pre .st { color: var(--cyan); }
+
+  footer {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 20px 32px 48px;
+    color: var(--text-faint);
+    font-family: var(--mono);
+    font-size: 11px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  ::selection { background: var(--amber-dim); color: #fff; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="plate">
+    <div>
+      <h1><span class="num">153</span> Engines</h1>
+      <p>Five sizing and pacing compilers for memory, storage and network subsystems that fail silently until the wrong constant kills a process. Enter your topology, read the derived thresholds, ship the config.</p>
+    </div>
+    <div class="rack-id">
+      RACK 153 / 5 UNITS<br>
+      STATUS <span class="ok">● NOMINAL</span><br>
+      FINISTER GLOBAL TRUST
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs"></nav>
+
+<main id="panels"></main>
+
+<footer>
+  <span>Suite153 Engines — infra sizing / config compiler toolkit</span>
+  <span>All computation runs locally in your browser. No topology data leaves this page.</span>
+</footer>
+
+<script>
+// ---------------------------------------------------------------------------
+// Engine definitions: id, tab label, description, inputs, compute fn, codegen
+// ---------------------------------------------------------------------------
+const ENGINES = [
+
+{
+  id: 'polars',
+  short: 'Polars Spill Sizer',
+  tag: 'DATA / 01',
+  title: 'Polars Lazy Streaming Memory Spill Sizer',
+  desc: 'Out-of-core group-by and join pipelines spill hash-partition state to disk once memory pressure crosses a threshold. Set that threshold and the per-thread chunk size too low and you thrash the NVMe; too high and the OOM killer wins the race first.',
+  fields: [
+    { id: 'ramMb', label: 'System RAM', unit: 'MB', min: 4096, max: 786432, step: 1024, val: 131072 },
+    { id: 'threads', label: 'Streaming threads', unit: '', min: 1, max: 128, step: 1, val: 16 },
+    { id: 'rowWidth', label: 'Est. row width', unit: 'bytes', min: 16, max: 8192, step: 8, val: 256 },
+    { id: 'maxPct', label: 'Max memory budget', unit: '%', min: 30, max: 90, step: 1, val: 65 },
+  ],
+  compute(v) {
+    const allocatedRamMb = Math.floor(v.ramMb * (v.maxPct / 100));
+    const perThreadBytes = (allocatedRamMb * 1024 * 1024) / v.threads;
+    const chunkRows = Math.max(10000, Math.min(250000, Math.floor(perThreadBytes / (v.rowWidth * 4))));
+    return {
+      readouts: [
+        { label: 'STREAMING BUDGET', value: allocatedRamMb.toLocaleString(), unit: 'MB' },
+        { label: 'CHUNK SIZE', value: chunkRows.toLocaleString(), unit: 'ROWS' },
+        { label: 'PER-THREAD ALLOC', value: (perThreadBytes / 1024 / 1024).toFixed(1), unit: 'MB' },
+      ],
+      bar: { pct: v.maxPct, leftLabel: `0 MB`, rightLabel: `${v.ramMb.toLocaleString()} MB system RAM`, markLabel: `${allocatedRamMb.toLocaleString()} MB budget` },
+      code: (v, r) => `<span class="c1"># --- Polars Out-of-Core Streaming Configuration ---
+# System RAM: ${v.ramMb}MB | Streaming Budget: ${r.readouts[0].value}MB (${v.maxPct}%)</span>
+<span class="kw">import</span> os
+<span class="kw">import</span> polars <span class="kw">as</span> pl
+
+os.environ[<span class="st">"POLARS_STREAMING_CHUNK_SIZE"</span>] = <span class="st">"${r.readouts[1].value.replace(/,/g,'')}"</span>
+os.environ[<span class="st">"POLARS_MAX_THREADS"</span>] = <span class="st">"${v.threads}"</span>
+os.environ[<span class="st">"POLARS_TEMP_DIR"</span>] = <span class="st">"/mnt/fast_nvme/polars_spill"</span>
+
+<span class="kw">def</span> run_streaming_pipeline(input_parquet_pattern: str, output_path: str):
+    q = (
+        pl.scan_parquet(input_parquet_pattern)
+        .group_by(<span class="st">"customer_id"</span>)
+        .agg([
+            pl.col(<span class="st">"transaction_amount"</span>).sum().alias(<span class="st">"total_spend"</span>),
+            pl.col(<span class="st">"transaction_id"</span>).count().alias(<span class="st">"tx_count"</span>)
+        ])
+    )
+    q.sink_parquet(output_path, maintain_order=<span class="kw">False</span>)`,
+    };
+  },
+},
+
+{
+  id: 'cgroup',
+  short: 'cgroup v2 Pacer',
+  tag: 'KERNEL / 02',
+  title: 'Linux cgroup v2 Memory High Watermark Pacer',
+  desc: 'memory.max alone means the kernel OOM-kills on breach. memory.high triggers reclamation earlier — but set it too close to memory.max and a burst write outruns reclaim before eviction anyway. This derives the gap.',
+  fields: [
+    { id: 'memMax', label: 'memory.max', unit: 'MB', min: 128, max: 65536, step: 64, val: 4096 },
+    { id: 'peakRate', label: 'Peak alloc rate', unit: 'MB/s', min: 1, max: 4096, step: 1, val: 320 },
+  ],
+  compute(v) {
+    const headroomMb = Math.max(256, Math.ceil(v.peakRate * 2.5));
+    const memoryHighMb = Math.max(128, v.memMax - headroomMb);
+    const memoryLowMb = Math.floor(memoryHighMb * 0.75);
+    return {
+      readouts: [
+        { label: 'MEMORY.HIGH', value: memoryHighMb.toLocaleString(), unit: 'MB' },
+        { label: 'MEMORY.LOW', value: memoryLowMb.toLocaleString(), unit: 'MB' },
+        { label: 'HEADROOM', value: headroomMb.toLocaleString(), unit: 'MB', warn: headroomMb < 256 * 1.1 },
+      ],
+      bar: { pct: (memoryHighMb / v.memMax) * 100, leftLabel: '0 MB', rightLabel: `${v.memMax.toLocaleString()} MB (memory.max)`, markLabel: `${memoryHighMb.toLocaleString()} MB (memory.high)` },
+      code: (v, r) => `<span class="c1"># --- systemd Slice Configuration (cgroup v2) ---
+# Hard Limit: ${v.memMax}MB | High Throttling Watermark: ${r.readouts[0].value}MB</span>
+[Scope]
+MemoryAccounting=yes
+MemoryLow=${r.readouts[1].value.replace(/,/g,'')}M
+MemoryHigh=${r.readouts[0].value.replace(/,/g,'')}M
+MemoryMax=${v.memMax}M
+
+<span class="c1"># Verification:
+# cat /sys/fs/cgroup/system.slice/your_service.service/memory.high
+# cat /sys/fs/cgroup/system.slice/your_service.service/memory.events</span>`,
+    };
+  },
+},
+
+{
+  id: 'sqpoll',
+  short: 'io_uring SQPOLL Sizer',
+  tag: 'KERNEL / 03',
+  title: 'io_uring SQPOLL Affinity & NUMA Sizer',
+  desc: 'A kernel-side polling thread avoids per-I/O syscalls, but only if it is pinned beside the submitting core on the same NUMA node — cross-socket ring pointer traffic erases the win, and a miscalibrated idle timeout burns a full core doing nothing.',
+  fields: [
+    { id: 'appCore', label: 'App worker core', unit: '', min: 0, max: 127, step: 1, val: 4 },
+    { id: 'numaNode', label: 'NUMA node', unit: '', min: 0, max: 7, step: 1, val: 0 },
+    { id: 'idleMs', label: 'SQ thread idle', unit: 'ms', min: 1, max: 1000, step: 1, val: 10 },
+  ],
+  compute(v) {
+    const sqpollCore = v.appCore + 1;
+    return {
+      readouts: [
+        { label: 'SQPOLL CORE', value: sqpollCore, unit: '' },
+        { label: 'NUMA NODE', value: v.numaNode, unit: '' },
+        { label: 'IDLE TIMEOUT', value: v.idleMs, unit: 'ms' },
+      ],
+      bar: null,
+      code: (v, r) => `<span class="c1">// Linux io_uring SQPOLL NUMA-Pinned Ring Initialization
+// App Worker Core: ${v.appCore} | Dedicated SQPOLL Core: ${sqpollCore} (NUMA Node ${v.numaNode})</span>
+<span class="kw">#define</span> _GNU_SOURCE
+<span class="kw">#include</span> <span class="st">&lt;liburing.h&gt;</span>
+<span class="kw">#include</span> <span class="st">&lt;sched.h&gt;</span>
+<span class="kw">#include</span> <span class="st">&lt;stdio.h&gt;</span>
+
+<span class="kw">int</span> init_numa_sqpoll_ring(<span class="kw">struct</span> io_uring *ring, <span class="kw">unsigned</span> entries) {
+    <span class="kw">struct</span> io_uring_params params = {0};
+
+    params.flags = IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF;
+    params.sq_thread_cpu = ${sqpollCore};
+    params.sq_thread_idle = ${v.idleMs};
+
+    <span class="kw">int</span> ret = io_uring_queue_init_params(entries, ring, &params);
+    <span class="kw">if</span> (ret < 0) {
+        fprintf(stderr, <span class="st">"Failed to initialize SQPOLL ring: %d\\n"</span>, ret);
+        <span class="kw">return</span> ret;
+    }
+    <span class="kw">return</span> 0;
+}
+
+<span class="c1">// Isolate the SQPOLL core from normal OS scheduling:
+// sudo tuna --cpus=${sqpollCore} --isolate</span>`,
+    };
+  },
+},
+
+{
+  id: 'clickhouse',
+  short: 'ClickHouse SMT Pacer',
+  tag: 'STORAGE / 04',
+  title: 'ClickHouse SharedMergeTree S3 Compaction Pacer',
+  desc: 'Stateless replicas sharing one object-store catalog will race each other into competing merge proposals if compaction pacing ignores metadata round-trip time — the result is abort storms and duplicate parts sitting in S3.',
+  fields: [
+    { id: 'replicas', label: 'Active replicas', unit: '', min: 1, max: 64, step: 1, val: 6 },
+    { id: 'rtt', label: 'S3 metadata RTT (P99)', unit: 'ms', min: 5, max: 2000, step: 5, val: 85 },
+  ],
+  compute(v) {
+    const sleepMs = Math.max(100, Math.min(5000, Math.ceil(v.rtt * 2.5)));
+    const maxQueue = Math.max(16, Math.floor(256 / v.replicas));
+    return {
+      readouts: [
+        { label: 'MERGE SELECT SLEEP', value: sleepMs.toLocaleString(), unit: 'ms' },
+        { label: 'MAX MUTATION QUEUE', value: maxQueue, unit: 'parts' },
+      ],
+      bar: null,
+      code: (v, r) => `<span class="c1">&lt;!-- ClickHouse Cloud SharedMergeTree Compaction Pacing --&gt;
+&lt;!-- Replicas: ${v.replicas} | S3 Metadata RTT: ${v.rtt}ms --&gt;</span>
+&lt;clickhouse&gt;
+  &lt;merge_tree&gt;
+    &lt;merge_selecting_sleep_ms&gt;${sleepMs}&lt;/merge_selecting_sleep_ms&gt;
+    &lt;max_replicated_mutations_in_queue&gt;${maxQueue}&lt;/max_replicated_mutations_in_queue&gt;
+    &lt;number_of_mutations_to_delay&gt;50&lt;/number_of_mutations_to_delay&gt;
+    &lt;max_parts_to_merge_at_once&gt;30&lt;/max_parts_to_merge_at_once&gt;
+  &lt;/merge_tree&gt;
+&lt;/clickhouse&gt;
+
+<span class="c1">-- Verification: inspect active merges and mutation aborts
+SELECT table, elapsed, progress, num_parts, result_part_name
+FROM system.replicated_merges
+WHERE is_mutation = 0;</span>`,
+    };
+  },
+},
+
+{
+  id: 'envoy',
+  short: 'Envoy Wasm Sharder',
+  tag: 'NETWORK / 05',
+  title: 'Envoy Proxy-WASM Shared-Data Memory Governor',
+  desc: 'Every worker thread hitting the same shared-data key for rate-limit counters serializes on one spinlock. Sharding the key by thread affinity trades a little consistency for the collision-free write path a busy gateway needs.',
+  fields: [
+    { id: 'workers', label: 'Envoy worker threads', unit: '', min: 1, max: 64, step: 1, val: 8 },
+    { id: 'keys', label: 'Distinct rate-limit keys', unit: '', min: 1, max: 100000, step: 1, val: 500 },
+  ],
+  compute(v) {
+    const shardCount = Math.pow(2, Math.ceil(Math.log2(v.workers * 2)));
+    return {
+      readouts: [
+        { label: 'SHARD COUNT', value: shardCount, unit: '' },
+        { label: 'KEYS × SHARDS', value: (shardCount * v.keys).toLocaleString(), unit: 'entries' },
+      ],
+      bar: null,
+      code: (v, r) => `<span class="c1">// Proxy-WASM Sharded Key-Value Cache
+// Shards: ${shardCount} across ${v.workers} worker threads</span>
+<span class="kw">use</span> proxy_wasm::traits::*;
+<span class="kw">use</span> proxy_wasm::types::*;
+
+<span class="kw">pub fn</span> get_sharded_key(base_key: &str, thread_id: u32) -> String {
+    <span class="kw">let</span> shard = thread_id % ${shardCount};
+    format!(<span class="st">"{}:shard_{}"</span>, base_key, shard)
+}
+
+<span class="kw">pub fn</span> update_rate_limit_counter(base_key: &str, thread_id: u32) -> Result&lt;bool, Action&gt; {
+    <span class="kw">let</span> sharded_key = get_sharded_key(base_key, thread_id);
+    <span class="kw">match</span> proxy_wasm::hostcalls::get_shared_data(&sharded_key) {
+        Ok((Some(bytes), Some(cas))) => {
+            <span class="kw">let</span> count = u64::from_le_bytes(bytes.try_into().unwrap_or([0; 8])) + 1;
+            proxy_wasm::hostcalls::set_shared_data(&sharded_key, Some(&count.to_le_bytes()), Some(cas))
+                .map(|_| <span class="kw">true</span>)
+                .map_err(|_| Action::Continue)
+        }
+        _ => {
+            <span class="kw">let</span> initial: u64 = 1;
+            proxy_wasm::hostcalls::set_shared_data(&sharded_key, Some(&initial.to_le_bytes()), None)
+                .map(|_| <span class="kw">true</span>)
+                .map_err(|_| Action::Continue)
+        }
+    }
+}`,
+    };
+  },
+},
+
+];
+
+window.FinisterEngine153 = Object.freeze({ fields(id) {
+  const eng = ENGINES.find(e => e.id === id); if (!eng) throw new Error('Unknown engine ' + id);
+  return eng.fields.map(f => ({ id: f.id, min: f.min, max: f.max, step: f.step, val: f.val }));
+}, run(id, v) {
+  const eng = ENGINES.find(e => e.id === id); if (!eng) throw new Error('Unknown engine ' + id);
+  const vals = Object.assign({}, v);
+  const r = eng.compute(vals);
+  const pre = document.createElement('pre'); pre.innerHTML = r.code(vals, r);
+  return { readouts: r.readouts.map(x => ({ label: x.label, value: `${x.value}`, unit: x.unit, warn: !!x.warn })),
+    bar: r.bar ? { pct: r.bar.pct } : null, code: pre.textContent };
+} });
+
+// ---------------------------------------------------------------------------
+// Render
+// ---------------------------------------------------------------------------
+const tabsEl = document.getElementById('tabs');
+const panelsEl = document.getElementById('panels');
+const state = {};
+
+ENGINES.forEach((eng, i) => {
+  state[eng.id] = {};
+  eng.fields.forEach(f => state[eng.id][f.id] = f.val);
+
+  const btn = document.createElement('button');
+  btn.className = 'tab-btn' + (i === 0 ? ' active' : '');
+  btn.innerHTML = `<span class="idx">${String(i+1).padStart(2,'0')}</span>${eng.short}`;
+  btn.onclick = () => selectPanel(eng.id);
+  btn.dataset.id = eng.id;
+  tabsEl.appendChild(btn);
+
+  const panel = document.createElement('section');
+  panel.className = 'panel' + (i === 0 ? ' active' : '');
+  panel.id = 'panel-' + eng.id;
+  panel.innerHTML = `
+    <div class="panel-head">
+      <div class="tag">${eng.tag}</div>
+      <h2>${eng.title}</h2>
+      <p>${eng.desc}</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">INPUT TOPOLOGY</div>
+        <div class="inputs">
+          ${eng.fields.map(f => `
+            <div class="field">
+              <label for="${eng.id}-${f.id}">${f.label} <span class="val" id="${eng.id}-${f.id}-val">${f.val}</span></label>
+              <input type="range" id="${eng.id}-${f.id}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.val}">
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="card-title">DERIVED THRESHOLDS</div>
+          <div class="readouts" id="${eng.id}-readouts"></div>
+          <div class="bar-wrap" id="${eng.id}-barwrap"></div>
+        </div>
+        <div class="code-wrap">
+          <div class="code-head">
+            <span>GENERATED OUTPUT</span>
+            <button class="copy-btn" data-target="${eng.id}-code">COPY</button>
+          </div>
+          <pre id="${eng.id}-code"></pre>
+        </div>
+      </div>
+    </div>
+  `;
+  panelsEl.appendChild(panel);
+
+  eng.fields.forEach(f => {
+    const input = panel.querySelector(`#${eng.id}-${f.id}`);
+    input.addEventListener('input', () => {
+      state[eng.id][f.id] = Number(input.value);
+      panel.querySelector(`#${eng.id}-${f.id}-val`).textContent =
+        Number(input.value).toLocaleString() + (f.unit ? ' ' + f.unit : '');
+      renderEngine(eng);
+    });
+    // initialize label formatting
+    panel.querySelector(`#${eng.id}-${f.id}-val`).textContent =
+      Number(f.val).toLocaleString() + (f.unit ? ' ' + f.unit : '');
+  });
+
+  renderEngine(eng);
+});
+
+function renderEngine(eng) {
+  const v = state[eng.id];
+  const r = eng.compute(v);
+  const readoutsEl = document.getElementById(eng.id + '-readouts');
+  readoutsEl.innerHTML = r.readouts.map(ro => `
+    <div class="readout${ro.warn ? ' warn' : ''}">
+      <div class="lbl">${ro.label}</div>
+      <div class="figure">${ro.value}<span class="u">${ro.unit}</span></div>
+    </div>
+  `).join('');
+
+  const barWrap = document.getElementById(eng.id + '-barwrap');
+  if (r.bar) {
+    barWrap.innerHTML = `
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, r.bar.pct)}%"></div></div>
+      <div class="bar-marks"><span>${r.bar.leftLabel}</span><span>${r.bar.markLabel}</span><span>${r.bar.rightLabel}</span></div>
+    `;
+  } else {
+    barWrap.innerHTML = '';
+  }
+
+  document.getElementById(eng.id + '-code').innerHTML = r.code(v, r);
+}
+
+function selectPanel(id) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + id));
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.classList.contains('copy-btn')) {
+    const target = document.getElementById(e.target.dataset.target);
+    const text = target.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      e.target.textContent = 'COPIED';
+      e.target.classList.add('copied');
+      setTimeout(() => { e.target.textContent = 'COPY'; e.target.classList.remove('copied'); }, 1400);
+    }).catch(() => {
+      e.target.textContent = 'FAILED';
+      setTimeout(() => { e.target.textContent = 'COPY'; }, 1400);
+    });
+  }
+});
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 153,
+ "setName": "Suite153 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-153-suite153-engines-8bxe4z/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite153.polars-streaming-chunk-sizer",
+   "name": "Polars Lazy Streaming Memory Spill Sizer",
+   "version": "1.0.0",
+   "set": 153,
+   "setName": "Suite153 Engines",
+   "description": "Takes the streaming budget as the max-memory percentage of system RAM, rounded down; each thread's share as that budget in bytes over the thread count; and the chunk size as that share over 4 times the row width, rounded down, held between 10,000 and 250,000 rows. Writes Python that imports polars and then sets POLARS_STREAMING_CHUNK_SIZE to the chunk size, POLARS_MAX_THREADS to the thread count and POLARS_TEMP_DIR to /mnt/fast_nvme/polars_spill, and runs a lazy scan_parquet, group_by, agg and sink_parquet. The budget is only written in a comment; nothing passes it to Polars. Polars documents that POLARS_MAX_THREADS must be set before Polars is imported (its thread pool reads it once), and the code sets it after import polars. Polars' own Config.set_streaming_chunk_size writes POLARS_STREAMING_CHUNK_SIZE in Polars 1.30 but POLARS_IDEAL_MORSEL_SIZE in 2.2, the current release. The per-thread figure is the page's value to one decimal place. Figures come back as numbers, read with the browser's own locale; in a browser whose locale groups digits with something other than commas, the page also writes that grouping into the chunk-size setting (for example \"250.000\").",
+   "specs": [
+    "Polars environment variables POLARS_MAX_THREADS, POLARS_STREAMING_CHUNK_SIZE",
+    "Polars LazyFrame scan_parquet, group_by, sink_parquet"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ramMb": {
+      "type": "number",
+      "default": 131072,
+      "description": "System RAM in MB. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 4096 and 786432 and moved to the nearest step of 1024 counted from 4096 (halfway goes up). inputsUsed gives the value used."
+     },
+     "threads": {
+      "type": "number",
+      "default": 16,
+      "description": "Streaming threads. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 1 and 128 and moved to the nearest whole number (halfway goes up). inputsUsed gives the value used."
+     },
+     "rowWidthBytes": {
+      "type": "number",
+      "default": 256,
+      "description": "Estimated row width in bytes. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 16 and 8192 and moved to the nearest step of 8 counted from 16 (halfway goes up). inputsUsed gives the value used."
+     },
+     "maxMemoryPercent": {
+      "type": "number",
+      "default": 65,
+      "description": "Maximum memory budget in percent of RAM. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 30 and 90 and moved to the nearest whole number (halfway goes up). inputsUsed gives the value used."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "ramMb": {
+        "type": "number"
+       },
+       "threads": {
+        "type": "number"
+       },
+       "rowWidthBytes": {
+        "type": "number"
+       },
+       "maxMemoryPercent": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "ramMb",
+       "threads",
+       "rowWidthBytes",
+       "maxMemoryPercent"
+      ],
+      "additionalProperties": false
+     },
+     "streamingBudgetMb": {
+      "type": "number"
+     },
+     "chunkRows": {
+      "type": "number"
+     },
+     "perThreadAllocMb": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "inputsUsed",
+     "streamingBudgetMb",
+     "chunkRows",
+     "perThreadAllocMb",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "ramMb": 131072,
+     "threads": 16,
+     "rowWidthBytes": 256,
+     "maxMemoryPercent": 65
+    },
+    "output": {
+     "ok": true,
+     "inputsUsed": {
+      "ramMb": 131072,
+      "threads": 16,
+      "rowWidthBytes": 256,
+      "maxMemoryPercent": 65
+     },
+     "streamingBudgetMb": 85196,
+     "chunkRows": 250000,
+     "perThreadAllocMb": 5324.8,
+     "code": "# --- Polars Out-of-Core Streaming Configuration ---\n# System RAM: 131072MB | Streaming Budget: 85,196MB (65%)\nimport os\nimport polars as pl\n\nos.environ[\"POLARS_STREAMING_CHUNK_SIZE\"] = \"250000\"\nos.environ[\"POLARS_MAX_THREADS\"] = \"16\"\nos.environ[\"POLARS_TEMP_DIR\"] = \"/mnt/fast_nvme/polars_spill\"\n\ndef run_streaming_pipeline(input_parquet_pattern: str, output_path: str):\n    q = (\n        pl.scan_parquet(input_parquet_pattern)\n        .group_by(\"customer_id\")\n        .agg([\n            pl.col(\"transaction_amount\").sum().alias(\"total_spend\"),\n            pl.col(\"transaction_id\").count().alias(\"tx_count\")\n        ])\n    )\n    q.sink_parquet(output_path, maintain_order=False)"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite153.cgroup-v2-memory-high-pacer",
+   "name": "Linux cgroup v2 Memory High Watermark Pacer",
+   "version": "1.0.0",
+   "set": 153,
+   "setName": "Suite153 Engines",
+   "description": "Takes the headroom as 2.5 seconds of the peak allocation rate, rounded up, at least 256 MB; memory.high as memory.max less the headroom, at least 128 MB; and memory.low as 75% of memory.high, rounded down. memoryHighPercentOfMax is memory.high as a share of memory.max (the page's bar). headroomWarning is the page's amber mark, shown when the headroom is under 281.6 MB (a peak rate of 112 MB/s or less). Writes systemd lines MemoryAccounting=yes, MemoryLow, MemoryHigh and MemoryMax under a [Scope] section, with a comment calling it a slice configuration and cat commands for a service's memory.high and memory.events. systemd does not read a [Scope] section from a unit file: systemd-analyze verify (systemd 255) reports \"Unknown section 'Scope'. Ignoring.\" for it in a .service or a .slice file, so the limits are not applied there (scope units are only made at run time). Under [Slice] or [Service] the same lines are accepted. memory.high is never below 128 MB, so whenever memory.max is at most the headroom plus 128 MB it is 128 MB, and at a memory.max of 128 MB it equals memory.max. Figures come back as numbers, read with the browser's own locale; in a browser whose locale groups digits with something other than commas, the page also writes that grouping into MemoryLow and MemoryHigh.",
+   "specs": [
+    "systemd.resource-control(5): MemoryAccounting, MemoryLow, MemoryHigh, MemoryMax",
+    "Linux cgroup v2 memory.high, memory.low, memory.max, memory.events"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "memoryMaxMb": {
+      "type": "number",
+      "default": 4096,
+      "description": "memory.max in MB. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 128 and 65536 and moved to the nearest step of 64 counted from 128 (halfway goes up). inputsUsed gives the value used."
+     },
+     "peakAllocMbPerSec": {
+      "type": "number",
+      "default": 320,
+      "description": "Peak allocation rate in MB/s. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 1 and 4096 and moved to the nearest whole number (halfway goes up). inputsUsed gives the value used."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "memoryMaxMb": {
+        "type": "number"
+       },
+       "peakAllocMbPerSec": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "memoryMaxMb",
+       "peakAllocMbPerSec"
+      ],
+      "additionalProperties": false
+     },
+     "memoryHighMb": {
+      "type": "number"
+     },
+     "memoryLowMb": {
+      "type": "number"
+     },
+     "headroomMb": {
+      "type": "number"
+     },
+     "headroomWarning": {
+      "type": "boolean"
+     },
+     "memoryHighPercentOfMax": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "inputsUsed",
+     "memoryHighMb",
+     "memoryLowMb",
+     "headroomMb",
+     "headroomWarning",
+     "memoryHighPercentOfMax",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "memoryMaxMb": 4096,
+     "peakAllocMbPerSec": 320
+    },
+    "output": {
+     "ok": true,
+     "inputsUsed": {
+      "memoryMaxMb": 4096,
+      "peakAllocMbPerSec": 320
+     },
+     "memoryHighMb": 3296,
+     "memoryLowMb": 2472,
+     "headroomMb": 800,
+     "headroomWarning": false,
+     "memoryHighPercentOfMax": 80.46875,
+     "code": "# --- systemd Slice Configuration (cgroup v2) ---\n# Hard Limit: 4096MB | High Throttling Watermark: 3,296MB\n[Scope]\nMemoryAccounting=yes\nMemoryLow=2472M\nMemoryHigh=3296M\nMemoryMax=4096M\n\n# Verification:\n# cat /sys/fs/cgroup/system.slice/your_service.service/memory.high\n# cat /sys/fs/cgroup/system.slice/your_service.service/memory.events"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite153.io-uring-sqpoll-affinity-sizer",
+   "name": "io_uring SQPOLL Affinity and NUMA Sizer",
+   "version": "1.0.0",
+   "set": 153,
+   "setName": "Suite153 Engines",
+   "description": "Takes the SQPOLL core as the app worker core plus 1. The NUMA node is only written in a comment and the readout; nothing checks that the core is on that node. Writes C that sets IORING_SETUP_SQPOLL and IORING_SETUP_SQ_AFF, sq_thread_cpu to that core and sq_thread_idle to the idle time (io_uring takes it in milliseconds), calls liburing's io_uring_queue_init_params, and a tuna command to isolate the core. The code does not compile as shown: the page writes &params into HTML, where &para is read as the pilcrow sign, so the call shows \"¶ms\" and gcc 13 stops with \"stray '\\302' in program\". With &params put back it builds against the Linux io_uring header, and the kernel refuses the ring with -22 (EINVAL) when the SQPOLL core is not an online CPU, so an app core on the machine's last CPU fails (seen on a 4-CPU Linux 6.18 machine, where SQPOLL cores 4 and up fail and 1 and 3 work).",
+   "specs": [
+    "Linux io_uring_setup(2): IORING_SETUP_SQPOLL, IORING_SETUP_SQ_AFF, sq_thread_cpu, sq_thread_idle",
+    "liburing io_uring_queue_init_params",
+    "tuna --isolate"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "appCore": {
+      "type": "number",
+      "default": 4,
+      "description": "App worker core number. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 0 and 127 and moved to the nearest whole number (halfway goes up). inputsUsed gives the value used."
+     },
+     "numaNode": {
+      "type": "number",
+      "default": 0,
+      "description": "NUMA node (comment and readout only). Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 0 and 7 and moved to the nearest whole number (halfway goes up). inputsUsed gives the value used."
+     },
+     "sqThreadIdleMs": {
+      "type": "number",
+      "default": 10,
+      "description": "SQ thread idle time in ms. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 1 and 1000 and moved to the nearest whole number (halfway goes up). inputsUsed gives the value used."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "appCore": {
+        "type": "number"
+       },
+       "numaNode": {
+        "type": "number"
+       },
+       "sqThreadIdleMs": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "appCore",
+       "numaNode",
+       "sqThreadIdleMs"
+      ],
+      "additionalProperties": false
+     },
+     "sqpollCore": {
+      "type": "number"
+     },
+     "numaNode": {
+      "type": "number"
+     },
+     "sqThreadIdleMs": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "inputsUsed",
+     "sqpollCore",
+     "numaNode",
+     "sqThreadIdleMs",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "appCore": 4,
+     "numaNode": 0,
+     "sqThreadIdleMs": 10
+    },
+    "output": {
+     "ok": true,
+     "inputsUsed": {
+      "appCore": 4,
+      "numaNode": 0,
+      "sqThreadIdleMs": 10
+     },
+     "sqpollCore": 5,
+     "numaNode": 0,
+     "sqThreadIdleMs": 10,
+     "code": "// Linux io_uring SQPOLL NUMA-Pinned Ring Initialization\n// App Worker Core: 4 | Dedicated SQPOLL Core: 5 (NUMA Node 0)\n#define _GNU_SOURCE\n#include <liburing.h>\n#include <sched.h>\n#include <stdio.h>\n\nint init_numa_sqpoll_ring(struct io_uring *ring, unsigned entries) {\n    struct io_uring_params params = {0};\n\n    params.flags = IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF;\n    params.sq_thread_cpu = 5;\n    params.sq_thread_idle = 10;\n\n    int ret = io_uring_queue_init_params(entries, ring, ¶ms);\n    if (ret < 0) {\n        fprintf(stderr, \"Failed to initialize SQPOLL ring: %d\\n\", ret);\n        return ret;\n    }\n    return 0;\n}\n\n// Isolate the SQPOLL core from normal OS scheduling:\n// sudo tuna --cpus=5 --isolate"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite153.clickhouse-merge-pacing-sizer",
+   "name": "ClickHouse SharedMergeTree S3 Compaction Pacer",
+   "version": "1.0.0",
+   "set": 153,
+   "setName": "Suite153 Engines",
+   "description": "Takes merge_selecting_sleep_ms as 2.5 times the S3 metadata round trip, rounded up, held between 100 and 5,000 ms, and max_replicated_mutations_in_queue as 256 over the replica count, rounded down, at least 16. Writes a <clickhouse><merge_tree> config block with those two, number_of_mutations_to_delay 50 and max_parts_to_merge_at_once 30, then a SQL query. ClickHouse's defaults (MergeTreeSettings in its current source) are 5,000 ms, 8, 500 and 100. So the sleep is never above the default and only makes merge selection retry sooner (ClickHouse notes that lower values mean many more ZooKeeper requests in large clusters); the queue is at least twice the default; mutations are slowed once 50 are unfinished instead of 500; and a merge takes at most 30 parts instead of 100. The query reads system.replicated_merges, which ClickHouse does not have (system.merges has those columns), so it fails; its comment says it inspects mutation aborts, but WHERE is_mutation = 0 leaves mutations out.",
+   "specs": [
+    "ClickHouse MergeTree settings: merge_selecting_sleep_ms, max_replicated_mutations_in_queue, number_of_mutations_to_delay, max_parts_to_merge_at_once",
+    "ClickHouse system.merges"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "replicas": {
+      "type": "number",
+      "default": 6,
+      "description": "Active replicas. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 1 and 64 and moved to the nearest whole number (halfway goes up). inputsUsed gives the value used."
+     },
+     "s3MetadataRttP99Ms": {
+      "type": "number",
+      "default": 85,
+      "description": "S3 metadata round trip (P99) in ms. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 5 and 2000 and moved to the nearest step of 5 counted from 5 (halfway goes up). inputsUsed gives the value used."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "replicas": {
+        "type": "number"
+       },
+       "s3MetadataRttP99Ms": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "replicas",
+       "s3MetadataRttP99Ms"
+      ],
+      "additionalProperties": false
+     },
+     "mergeSelectingSleepMs": {
+      "type": "number"
+     },
+     "maxReplicatedMutationsInQueue": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "inputsUsed",
+     "mergeSelectingSleepMs",
+     "maxReplicatedMutationsInQueue",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "replicas": 6,
+     "s3MetadataRttP99Ms": 85
+    },
+    "output": {
+     "ok": true,
+     "inputsUsed": {
+      "replicas": 6,
+      "s3MetadataRttP99Ms": 85
+     },
+     "mergeSelectingSleepMs": 213,
+     "maxReplicatedMutationsInQueue": 42,
+     "code": "\u003c!-- ClickHouse Cloud SharedMergeTree Compaction Pacing -->\n\u003c!-- Replicas: 6 | S3 Metadata RTT: 85ms -->\n<clickhouse>\n  <merge_tree>\n    <merge_selecting_sleep_ms>213<\/merge_selecting_sleep_ms>\n    <max_replicated_mutations_in_queue>42<\/max_replicated_mutations_in_queue>\n    <number_of_mutations_to_delay>50<\/number_of_mutations_to_delay>\n    <max_parts_to_merge_at_once>30<\/max_parts_to_merge_at_once>\n  <\/merge_tree>\n<\/clickhouse>\n\n-- Verification: inspect active merges and mutation aborts\nSELECT table, elapsed, progress, num_parts, result_part_name\nFROM system.replicated_merges\nWHERE is_mutation = 0;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite153.envoy-wasm-shared-data-sharder",
+   "name": "Envoy Proxy-WASM Shared-Data Memory Governor",
+   "version": "1.0.0",
+   "set": 153,
+   "setName": "Suite153 Engines",
+   "description": "Takes the shard count as the smallest power of two at or above twice the worker thread count (2 to 128), and the key-shard entries as the shard count times the rate-limit key count. Writes Rust for proxy-wasm: a key function that appends \":shard_\" and the thread id modulo the shard count, and a counter that reads the shard's value with get_shared_data and writes it back plus 1 with set_shared_data, passing the CAS token it read. Built against stand-ins with proxy-wasm 0.2.5's get_shared_data and set_shared_data signatures, it compiles with rustc 1.97 (one warning: the traits import is unused). When another worker writes the key between the read and the write, the CAS check fails and the function returns Err(Action::Continue) without retrying, so that increment is lost. A key that does not exist yet is written as 1 with no CAS token, so two workers starting the same shard at once both write 1. The entry count is read with the browser's own locale.",
+   "specs": [
+    "Proxy-Wasm Rust SDK hostcalls get_shared_data, set_shared_data (CAS)",
+    "Envoy Wasm shared data"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "workerThreads": {
+      "type": "number",
+      "default": 8,
+      "description": "Envoy worker threads. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 1 and 64 and moved to the nearest whole number (halfway goes up). inputsUsed gives the value used."
+     },
+     "rateLimitKeys": {
+      "type": "number",
+      "default": 500,
+      "description": "Distinct rate-limit keys. Omitted or null uses the page's starting value. Any finite number is set on the page's slider as a browser holds it: kept between 1 and 100000 and moved to the nearest whole number (halfway goes up). inputsUsed gives the value used."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "workerThreads": {
+        "type": "number"
+       },
+       "rateLimitKeys": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "workerThreads",
+       "rateLimitKeys"
+      ],
+      "additionalProperties": false
+     },
+     "shardCount": {
+      "type": "number"
+     },
+     "keyShardEntries": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "inputsUsed",
+     "shardCount",
+     "keyShardEntries",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "workerThreads": 8,
+     "rateLimitKeys": 500
+    },
+    "output": {
+     "ok": true,
+     "inputsUsed": {
+      "workerThreads": 8,
+      "rateLimitKeys": 500
+     },
+     "shardCount": 16,
+     "keyShardEntries": 8000,
+     "code": "// Proxy-WASM Sharded Key-Value Cache\n// Shards: 16 across 8 worker threads\nuse proxy_wasm::traits::*;\nuse proxy_wasm::types::*;\n\npub fn get_sharded_key(base_key: &str, thread_id: u32) -> String {\n    let shard = thread_id % 16;\n    format!(\"{}:shard_{}\", base_key, shard)\n}\n\npub fn update_rate_limit_counter(base_key: &str, thread_id: u32) -> Result<bool, Action> {\n    let sharded_key = get_sharded_key(base_key, thread_id);\n    match proxy_wasm::hostcalls::get_shared_data(&sharded_key) {\n        Ok((Some(bytes), Some(cas))) => {\n            let count = u64::from_le_bytes(bytes.try_into().unwrap_or([0; 8])) + 1;\n            proxy_wasm::hostcalls::set_shared_data(&sharded_key, Some(&count.to_le_bytes()), Some(cas))\n                .map(|_| true)\n                .map_err(|_| Action::Continue)\n        }\n        _ => {\n            let initial: u64 = 1;\n            proxy_wasm::hostcalls::set_shared_data(&sharded_key, Some(&initial.to_le_bytes()), None)\n                .map(|_| true)\n                .map_err(|_| Action::Continue)\n        }\n    }\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite153: the page's five engines (polars, cgroup, sqpoll, clickhouse and envoy in its ENGINES list) each read range
+  // sliders: on every input the page stores Number(slider.value) and reruns compute(), which gives the readouts and the code
+  // block's HTML. window.FinisterEngine153.run(id, values) runs the same compute() and code template against a plain record
+  // and returns the readouts as the page shows them and the code as the page's code block shows it. Each tool sets the
+  // values as the sliders would hold them: a browser keeps a range slider's value between its min and max and moves it to
+  // the nearest step counted from min (halfway goes up). Figures the page formats with toLocaleString are read back with the
+  // browser's own locale; exact values are read from the code where it prints them, and checked against the figures.
+  var EN = root.FinisterEngine153;
+  if (!EN || typeof EN.run !== 'function' || typeof EN.fields !== 'function') throw new Error('Suite153 engines did not load.');
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function match(re, s) { var m = re.exec(s); if (!m) throw bad(); return m; }
+  function num(x) { var v = Number(x); if (x === '' || !isFinite(v)) throw bad(); return v === 0 ? 0 : v; }
+  function same(a, b) { if (a !== b) throw bad(); }
+  var LOC = null;
+  function locNum(s) {   // a number the page writes with toLocaleString(), read with the separators and digits of this browser's locale
+    if (!LOC) { var nf = new Intl.NumberFormat(), dig = {}, k; for (k = 0; k < 10; k++) dig[nf.format(k)] = String(k);
+      LOC = { dig: dig, dec: '.', grp: ',' };
+      nf.formatToParts(12345.5).forEach(function (p) { if (p.type === 'decimal') LOC.dec = p.value; if (p.type === 'group') LOC.grp = p.value; }); }
+    var out = '', chars = Array.from(String(s).trim());
+    for (var c = 0; c < chars.length; c++) { var ch = chars[c];
+      if (/[0-9]/.test(ch)) out += ch; else if (LOC.dig[ch] !== undefined) out += LOC.dig[ch];
+      else if (ch === LOC.dec) out += '.'; else if (ch === '-' || ch === '−') out += '-';
+      else if (ch === LOC.grp || /[\s  ‎‏؜']/.test(ch)) continue;
+      else throw bad(); }
+    if (out === '' || out === '-') throw bad();
+    return num(out);
+  }
+  function slider(i, key, f) {   // omitted or null: the page's starting value; a number is set on the slider as a browser would hold it
+    if (i[key] === undefined || i[key] === null) return f.val;
+    var v = typed(i, key, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + key + '" must be a finite number.');
+    if (v < f.min) v = f.min; if (v > f.max) v = f.max;
+    var d = v - f.min, rem = d % f.step, base = d - rem, s = f.min + (rem * 2 >= f.step ? base + f.step : base);
+    if (s > f.max) s -= f.step;
+    return s === 0 ? 0 : s;
+  }
+  function run(id, i, keys) {   // keys: page field id -> tool input name
+    var F; try { F = EN.fields(id); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var vals = {}, used = {};
+    F.forEach(function (f) { if (!keys[f.id]) throw bad(); var s = slider(i, keys[f.id], f); vals[f.id] = s; used[keys[f.id]] = s; });
+    var R; try { R = EN.run(id, vals); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (!R || !Array.isArray(R.readouts) || typeof R.code !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    var all = R.readouts.map(function (x) { return x.value; }).concat([R.code, R.bar ? String(R.bar.pct) : '']);
+    if (/Infinity|NaN/.test(all.join('|'))) throw E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.');
+    return { R: R, ro: R.readouts, code: R.code, used: used };
+  }
+
+  reg('fgt.suite153.polars-streaming-chunk-sizer', function (i) {
+    var X = run('polars', i, { ramMb: 'ramMb', threads: 'threads', rowWidth: 'rowWidthBytes', maxPct: 'maxMemoryPercent' }), c = X.code, u = X.used;
+    var budget = locNum(X.ro[0].value), rows = locNum(X.ro[1].value), per = num(X.ro[2].value);
+    same(match(/^os\.environ\["POLARS_STREAMING_CHUNK_SIZE"\] = "(.*)"$/m, c)[1], X.ro[1].value.replace(/,/g, ''));
+    same(match(/^os\.environ\["POLARS_MAX_THREADS"\] = "(\S+)"$/m, c)[1], String(u.threads));
+    same(match(/^# System RAM: (\S+)MB \| Streaming Budget: (.*)MB \((\S+)%\)$/m, c).slice(1).join('|'), [String(u.ramMb), X.ro[0].value, String(u.maxMemoryPercent)].join('|'));
+    return { inputsUsed: u, streamingBudgetMb: budget, chunkRows: rows, perThreadAllocMb: per, code: c };
+  });
+
+  reg('fgt.suite153.cgroup-v2-memory-high-pacer', function (i) {
+    var X = run('cgroup', i, { memMax: 'memoryMaxMb', peakRate: 'peakAllocMbPerSec' }), c = X.code, u = X.used;
+    var high = locNum(X.ro[0].value), low = locNum(X.ro[1].value), head = locNum(X.ro[2].value);
+    if (!X.R.bar) throw bad();
+    same(match(/^MemoryHigh=(.*)M$/m, c)[1], X.ro[0].value.replace(/,/g, '')); same(match(/^MemoryLow=(.*)M$/m, c)[1], X.ro[1].value.replace(/,/g, ''));
+    same(match(/^MemoryMax=(\S+)M$/m, c)[1], String(u.memoryMaxMb));
+    return { inputsUsed: u, memoryHighMb: high, memoryLowMb: low, headroomMb: head, headroomWarning: X.ro[2].warn === true, memoryHighPercentOfMax: num(X.R.bar.pct), code: c };
+  });
+
+  reg('fgt.suite153.io-uring-sqpoll-affinity-sizer', function (i) {
+    var X = run('sqpoll', i, { appCore: 'appCore', numaNode: 'numaNode', idleMs: 'sqThreadIdleMs' }), c = X.code, u = X.used;
+    var core = num(match(/^    params\.sq_thread_cpu = (\S+);$/m, c)[1]);
+    same(X.ro[0].value, String(core)); same(match(/^\/\/ sudo tuna --cpus=(\S+) --isolate$/m, c)[1], String(core));
+    same(match(/^    params\.sq_thread_idle = (\S+);$/m, c)[1], String(u.sqThreadIdleMs)); same(X.ro[2].value, String(u.sqThreadIdleMs)); same(X.ro[1].value, String(u.numaNode));
+    return { inputsUsed: u, sqpollCore: core, numaNode: u.numaNode, sqThreadIdleMs: u.sqThreadIdleMs, code: c };
+  });
+
+  reg('fgt.suite153.clickhouse-merge-pacing-sizer', function (i) {
+    var X = run('clickhouse', i, { replicas: 'replicas', rtt: 's3MetadataRttP99Ms' }), c = X.code, u = X.used;
+    var sleep = num(match(/^    <merge_selecting_sleep_ms>(\S+)<\/merge_selecting_sleep_ms>$/m, c)[1]), q = num(match(/^    <max_replicated_mutations_in_queue>(\S+)<\/max_replicated_mutations_in_queue>$/m, c)[1]);
+    same(locNum(X.ro[0].value), sleep); same(X.ro[1].value, String(q));
+    return { inputsUsed: u, mergeSelectingSleepMs: sleep, maxReplicatedMutationsInQueue: q, code: c };
+  });
+
+  reg('fgt.suite153.envoy-wasm-shared-data-sharder', function (i) {
+    var X = run('envoy', i, { workers: 'workerThreads', keys: 'rateLimitKeys' }), c = X.code, u = X.used;
+    var shards = num(match(/^    let shard = thread_id % (\S+);$/m, c)[1]);
+    same(X.ro[0].value, String(shards)); same(match(/^\/\/ Shards: (\S+) across (\S+) worker threads$/m, c).slice(1).join('|'), shards + '|' + u.workerThreads);
+    return { inputsUsed: u, shardCount: shards, keyShardEntries: locNum(X.ro[1].value), code: c };
+  });
+
+})();
+</script>
+</body>
+</html>
