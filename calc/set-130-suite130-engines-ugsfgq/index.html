@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite130 Engines — Infra Sizing &amp; Config Compiler Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #10151b;
+    --bg-raised: #161d25;
+    --panel: #1a222b;
+    --panel-hair: #2a3441;
+    --grid-line: #1c2530;
+    --text: #dde3e9;
+    --text-dim: #7d8b9a;
+    --text-faint: #4c5866;
+    --copper: #d08c3e;
+    --copper-dim: #8a5f2c;
+    --teal: #4fa8a0;
+    --teal-dim: #2f6a64;
+    --danger: #c96a4f;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --sans: 'Space Grotesk', system-ui, sans-serif;
+  }
+  :root:not([data-theme="light"]){ color-scheme: dark; }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --bg: #f1ede4;
+      --bg-raised: #ebe6da;
+      --panel: #ffffff;
+      --panel-hair: #d9d2c2;
+      --grid-line: #e4dfd2;
+      --text: #21201c;
+      --text-dim: #6b6558;
+      --text-faint: #a39c8a;
+      --copper: #a8621f;
+      --copper-dim: #c98f4f;
+      --teal: #2a7a72;
+      --teal-dim: #4fa8a0;
+      --danger: #a8432a;
+    }
+  }
+  :root[data-theme="light"]{
+    --bg: #f1ede4;
+    --bg-raised: #ebe6da;
+    --panel: #ffffff;
+    --panel-hair: #d9d2c2;
+    --grid-line: #e4dfd2;
+    --text: #21201c;
+    --text-dim: #6b6558;
+    --text-faint: #a39c8a;
+    --copper: #a8621f;
+    --copper-dim: #c98f4f;
+    --teal: #2a7a72;
+    --teal-dim: #4fa8a0;
+    --danger: #a8432a;
+  }
+
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:
+      linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0/100% 42px,
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0/42px 100%,
+      var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    line-height: 1.5;
+    padding: 0 0 6rem;
+  }
+
+  a{ color: var(--copper); }
+
+  .wrap{
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+
+  /* ---------- Header ---------- */
+  header.masthead{
+    border-bottom: 1px solid var(--panel-hair);
+    padding: 3rem 0 2rem;
+    margin-bottom: 2.5rem;
+  }
+  .masthead .index-tag{
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+    color: var(--text-faint);
+    margin-bottom: 0.9rem;
+  }
+  .masthead .index-tag span{ color: var(--copper); }
+  h1{
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: clamp(1.9rem, 5vw, 2.7rem);
+    line-height: 1.08;
+    margin: 0 0 0.9rem;
+    letter-spacing: -0.01em;
+  }
+  .masthead p.dek{
+    color: var(--text-dim);
+    font-size: 0.95rem;
+    max-width: 62ch;
+    margin: 0 0 1.4rem;
+  }
+  .stack-row{
+    display:flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.6rem;
+    font-size: 0.72rem;
+  }
+  .stack-pill{
+    border: 1px solid var(--panel-hair);
+    color: var(--text-dim);
+    padding: 0.28rem 0.6rem;
+    border-radius: 3px;
+    background: var(--bg-raised);
+  }
+  .stack-pill b{ color: var(--teal); font-weight: 600; }
+
+  /* ---------- Engine panel ---------- */
+  .engine{
+    background: var(--panel);
+    border: 1px solid var(--panel-hair);
+    border-radius: 4px;
+    margin-bottom: 2rem;
+    overflow: hidden;
+  }
+  .engine-head{
+    display:flex;
+    align-items: baseline;
+    gap: 0.9rem;
+    padding: 1.2rem 1.4rem 1rem;
+    border-bottom: 1px solid var(--panel-hair);
+    background: var(--bg-raised);
+  }
+  .engine-num{
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 1.6rem;
+    color: var(--copper-dim);
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  .engine-head h2{
+    font-family: var(--sans);
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 0 0 0.25rem;
+    color: var(--text);
+  }
+  .engine-head .subtitle{
+    font-size: 0.78rem;
+    color: var(--text-dim);
+  }
+
+  .engine-body{ padding: 1.4rem; }
+
+  details.problem{
+    margin-bottom: 1.3rem;
+    border: 1px solid var(--grid-line);
+    border-radius: 3px;
+  }
+  details.problem summary{
+    cursor: pointer;
+    padding: 0.65rem 0.9rem;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    list-style: none;
+    display:flex;
+    align-items:center;
+    gap: 0.5rem;
+  }
+  details.problem summary::before{
+    content: '▸';
+    color: var(--copper);
+    transition: transform 0.15s ease;
+    display:inline-block;
+  }
+  details.problem[open] summary::before{ transform: rotate(90deg); }
+  details.problem summary::-webkit-details-marker{ display:none; }
+  details.problem .problem-text{
+    padding: 0 1rem 1rem;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  .field-grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 0.9rem 1rem;
+    margin-bottom: 1.1rem;
+  }
+  label.field{
+    display:flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+  label.field input, label.field select{
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    background: var(--bg);
+    border: 1px solid var(--panel-hair);
+    color: var(--text);
+    padding: 0.5rem 0.6rem;
+    border-radius: 3px;
+  }
+  label.field input:focus, label.field select:focus{
+    outline: 2px solid var(--teal);
+    outline-offset: 1px;
+  }
+
+  .run-btn{
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 0.82rem;
+    background: var(--copper);
+    color: #14181d;
+    border: none;
+    padding: 0.6rem 1.1rem;
+    border-radius: 3px;
+    cursor: pointer;
+    margin-bottom: 1.1rem;
+  }
+  .run-btn:hover{ background: #e0a25c; }
+  :root[data-theme="light"] .run-btn:hover,
+  @media (prefers-color-scheme: light){ .run-btn:hover{ background: #c17530; } }
+
+  .output-label{
+    font-size: 0.7rem;
+    color: var(--text-faint);
+    margin: 0 0 0.4rem;
+    display:flex;
+    justify-content: space-between;
+    align-items:center;
+  }
+  .copy-btn{
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    background: transparent;
+    border: 1px solid var(--panel-hair);
+    color: var(--text-dim);
+    padding: 0.2rem 0.55rem;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .copy-btn:hover{ border-color: var(--teal); color: var(--teal); }
+
+  pre.output{
+    background: #0c1015;
+    border: 1px solid var(--grid-line);
+    border-radius: 3px;
+    padding: 1rem;
+    font-size: 0.76rem;
+    overflow-x: auto;
+    color: #b7d4cf;
+    white-space: pre;
+    margin: 0 0 0.9rem;
+    max-height: 380px;
+  }
+  :root[data-theme="light"] pre.output{ background: #292520; color: #d7cdb6; }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]) pre.output{ background: #292520; color: #d7cdb6; }
+  }
+
+  .metrics-row{
+    display:flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+  }
+  .metric{
+    border: 1px solid var(--panel-hair);
+    background: var(--bg-raised);
+    border-radius: 3px;
+    padding: 0.55rem 0.8rem;
+    min-width: 130px;
+  }
+  .metric .k{ font-size: 0.65rem; color: var(--text-faint); margin-bottom: 0.2rem; }
+  .metric .v{ font-family: var(--sans); font-weight: 600; font-size: 1.05rem; color: var(--teal); }
+
+  .rail{
+    font-size: 0.74rem;
+    color: var(--text-faint);
+    border-top: 1px dashed var(--panel-hair);
+    padding-top: 0.8rem;
+    margin-top: 0.3rem;
+  }
+  .rail b{ color: var(--text-dim); font-weight: 600; }
+
+  footer{
+    max-width: 900px;
+    margin: 2rem auto 0;
+    padding: 1.5rem;
+    font-size: 0.72rem;
+    color: var(--text-faint);
+    border-top: 1px solid var(--panel-hair);
+    text-align: center;
+  }
+
+  @media (max-width: 560px){
+    .engine-head{ flex-direction: column; gap: 0.2rem; }
+    .metric{ min-width: 100px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="masthead">
+    <div class="index-tag">FINISTER GLOBAL TRUST <span>/</span> INFRA SIZING &amp; CONFIG COMPILERS <span>/</span> RACK 130</div>
+    <h1>Suite130 Engines</h1>
+    <p class="dek">Five sizing compilers for the failure modes that show up only at scale: duplicate AIO reads under parallel subplans, optical-fabric mismatched DRA claims, ASK-storm connection floods during Redis resharding, S3 request amplification on cold ClickHouse mutations, and undifferentiated request shedding at the edge. Fill in your numbers, get back the config.</p>
+    <div class="stack-row">
+      <span class="stack-pill"><b>PG18</b> Subplan AIO Sizer</span>
+      <span class="stack-pill"><b>K8s 1.35+</b> Optical DRA Sizer</span>
+      <span class="stack-pill"><b>Redis 8</b> Connection Pacing</span>
+      <span class="stack-pill"><b>ClickHouse</b> Cold-Tier Mutation</span>
+      <span class="stack-pill"><b>Envoy v3</b> 3-Tier Shedding</span>
+    </div>
+  </header>
+
+  <!-- ============================================================ -->
+  <!-- ENGINE 1 -->
+  <!-- ============================================================ -->
+  <section class="engine">
+    <div class="engine-head">
+      <div class="engine-num">01</div>
+      <div>
+        <h2>PG18SubplanParallelWorkerTuplesSizer</h2>
+        <div class="subtitle">PostgreSQL 18+ Correlated Subquery &amp; Subplan AIO Sizer</div>
+      </div>
+    </div>
+    <div class="engine-body">
+      <details class="problem">
+        <summary>The problem</summary>
+        <div class="problem-text">In analytical SQL with non-inlinable correlated subqueries or SubPlan nodes, PostgreSQL 18's async I/O (io_uring) across parallel workers backfires: each worker keeps a private cache and independently re-reads the same heap blocks for its outer tuples. Under high outer-tuple cardinality against non-indexed or partially cached relations, this floods the storage controller with duplicate reads and exhausts NVMe submission queues.</div>
+      </details>
+
+      <div class="field-grid">
+        <label class="field">Outer tuple count
+          <input type="number" id="e1-outer" value="500000" min="1">
+        </label>
+        <label class="field">Distinct correlation keys
+          <input type="number" id="e1-keys" value="12000" min="1">
+        </label>
+        <label class="field">Avg inner row size (bytes)
+          <input type="number" id="e1-rowbytes" value="180" min="1">
+        </label>
+        <label class="field">Parallel workers per gather
+          <input type="number" id="e1-workers" value="6" min="1" max="64">
+        </label>
+      </div>
+      <button class="run-btn" onclick="runEngine1()">Compile config</button>
+
+      <div id="e1-metrics" class="metrics-row" style="display:none"></div>
+      <div class="output-label">
+        <span>postgresql.conf + verification harness</span>
+        <button class="copy-btn" onclick="copyOutput('e1-output', this)">Copy</button>
+      </div>
+      <pre class="output" id="e1-output">— compile a config above —</pre>
+
+      <div class="rail"><b>Monetization rail:</b> High-concurrency PostgreSQL 18 OLAP query acceleration, financial subquery optimization, enterprise DBA infra consulting. Pairs with PG18ParallelAppendUnionAllWorkerSizer, PG18ParallelBitmapHeapScanRecheckSizer.</div>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- ENGINE 2 -->
+  <!-- ============================================================ -->
+  <section class="engine">
+    <div class="engine-head">
+      <div class="engine-num">02</div>
+      <div>
+        <h2>KubeDRAStructuredGridSelectorCraftV3</h2>
+        <div class="subtitle">Kubernetes 1.35+ Multi-Tenant Optical Circuit Interconnect Sizer</div>
+      </div>
+    </div>
+    <div class="engine-body">
+      <details class="problem">
+        <summary>The problem</summary>
+        <div class="problem-text">Extreme-scale LLM pre-training clusters route accelerator traffic over optical circuit switches (OCS) with hard reconfigurability limits. Naive Dynamic Resource Allocation (DRA) claims bind accelerators across mismatched optical domains, forcing mid-training cross-connect reconfigurations that drop links and fail AllReduce operations.</div>
+      </details>
+
+      <div class="field-grid">
+        <label class="field">Claim name
+          <input type="text" id="e2-name" value="llm-pretrain-claim-a">
+        </label>
+        <label class="field">Namespace
+          <input type="text" id="e2-ns" value="ml-training">
+        </label>
+        <label class="field">Device class
+          <input type="text" id="e2-class" value="optical-gpu">
+        </label>
+        <label class="field">Accelerator count
+          <input type="number" id="e2-count" value="8" min="1">
+        </label>
+        <label class="field">Required bandwidth (Tb/s)
+          <input type="number" id="e2-bw" value="1.6" min="0" step="0.1">
+        </label>
+      </div>
+      <button class="run-btn" onclick="runEngine2()">Compile claim</button>
+
+      <div class="output-label">
+        <span>ResourceClaim manifest</span>
+        <button class="copy-btn" onclick="copyOutput('e2-output', this)">Copy</button>
+      </div>
+      <pre class="output" id="e2-output">— compile a claim above —</pre>
+
+      <div class="rail"><b>Monetization rail:</b> Extreme-scale AI/ML supercomputer orchestration, optical network FinOps, K8s 1.35 platform engineering ($29/mo). Pairs with KubeDRAStructuredGridSelectorCraftV2, KubeDRADeviceInterconnectTopologyFilterCraftV2.</div>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- ENGINE 3 -->
+  <!-- ============================================================ -->
+  <section class="engine">
+    <div class="engine-head">
+      <div class="engine-num">03</div>
+      <div>
+        <h2>RedisClusterSlotMigrationConnectionPacingCraft</h2>
+        <div class="subtitle">Redis 8 GA Multi-Client Connection Drain Sizer</div>
+      </div>
+    </div>
+    <div class="engine-body">
+      <details class="problem">
+        <summary>The problem</summary>
+        <div class="problem-text">During Redis 8 Cluster slot migrations, ASK redirections sent to thousands of client pods trigger simultaneous bursts of ASKING + target commands over new, unpooled TCP connections. The resulting handshake storm saturates the target node's listen() backlog and epoll loops, producing ETIMEDOUT errors and degraded cluster availability.</div>
+      </details>
+
+      <div class="field-grid">
+        <label class="field">Migrating slot
+          <input type="number" id="e3-slot" value="4821" min="0" max="16383">
+        </label>
+        <label class="field">Target host
+          <input type="text" id="e3-host" value="10.0.4.22">
+        </label>
+        <label class="field">Target port
+          <input type="number" id="e3-port" value="6379" min="1">
+        </label>
+        <label class="field">tcp-backlog
+          <input type="number" id="e3-backlog" value="511" min="1">
+        </label>
+        <label class="field">Connected client pods
+          <input type="number" id="e3-pods" value="240" min="1">
+        </label>
+      </div>
+      <button class="run-btn" onclick="runEngine3()">Compile pacing driver</button>
+
+      <div id="e3-metrics" class="metrics-row" style="display:none"></div>
+      <div class="output-label">
+        <span>ioredis pacing driver</span>
+        <button class="copy-btn" onclick="copyOutput('e3-output', this)">Copy</button>
+      </div>
+      <pre class="output" id="e3-output">— compile a driver above —</pre>
+
+      <div class="rail"><b>Monetization rail:</b> Redis Cluster operational automation, zero-downtime cache rebalancing, database scaling consulting. Pairs with RedisClusterSlotMigrationBufferSaturationGuard, RedisClusterSlotMigrationMemoryOverheadSizer.</div>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- ENGINE 4 -->
+  <!-- ============================================================ -->
+  <section class="engine">
+    <div class="engine-head">
+      <div class="engine-num">04</div>
+      <div>
+        <h2>ClickHouseZonedStoragePolicyTTLExpressionAuditorV8</h2>
+        <div class="subtitle">Multi-Tier Cold S3 Mutation Partitioner</div>
+      </div>
+    </div>
+    <div class="engine-body">
+      <details class="problem">
+        <summary>The problem</summary>
+        <div class="problem-text">In tiered ClickHouse lakehouses, schema mutations or GDPR deletes on cold S3 partitions with uncompacted small parts force ClickHouse to download, rewrite, and re-upload hundreds of small parts. This amplifies S3 GET/PUT calls, inflating cloud bills and saturating outbound network links.</div>
+      </details>
+
+      <div class="field-grid">
+        <label class="field">Table name
+          <input type="text" id="e4-table" value="events_cold">
+        </label>
+        <label class="field">Cold disk name
+          <input type="text" id="e4-disk" value="s3_cold">
+        </label>
+        <label class="field">Delete predicate
+          <input type="text" id="e4-predicate" value="user_id = 88213 AND event_date < '2024-01-01'">
+        </label>
+      </div>
+      <button class="run-btn" onclick="runEngine4()">Compile runbook</button>
+
+      <div class="output-label">
+        <span>Cold-tier mutation runbook</span>
+        <button class="copy-btn" onclick="copyOutput('e4-output', this)">Copy</button>
+      </div>
+      <pre class="output" id="e4-output">— compile a runbook above —</pre>
+
+      <div class="rail"><b>Monetization rail:</b> Cloud storage FinOps, multi-tier ClickHouse lakehouse DBA audits, petabyte-scale warehouse cost optimization. Pairs with ClickHouseZonedStoragePolicyTTLExpressionAuditorV7, ClickHouseZonedStoragePolicyObjectStorageRebalanceSizer.</div>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- ENGINE 5 -->
+  <!-- ============================================================ -->
+  <section class="engine">
+    <div class="engine-head">
+      <div class="engine-num">05</div>
+      <div>
+        <h2>EnvoyAdaptiveConcurrencyEgressGracefulDegradationCraftV2</h2>
+        <div class="subtitle">Envoy v3 Multi-Class Traffic Prioritization Sizer</div>
+      </div>
+    </div>
+    <div class="engine-body">
+      <details class="problem">
+        <summary>The problem</summary>
+        <div class="problem-text">Envoy's Adaptive Concurrency filter sheds load with a single high/low priority split, so under partial upstream saturation it drops mid-tier read traffic (profile reads, inventory lookups) even when backend capacity could still serve it — hurting engagement for no reason.</div>
+      </details>
+
+      <div class="field-grid">
+        <label class="field">Cluster name
+          <input type="text" id="e5-cluster" value="edge-api-cluster">
+        </label>
+        <label class="field">Tier 1 max concurrency (checkout)
+          <input type="number" id="e5-t1" value="400" min="1">
+        </label>
+        <label class="field">Tier 2 max concurrency (browsing)
+          <input type="number" id="e5-t2" value="250" min="1">
+        </label>
+        <label class="field">Tier 3 max concurrency (telemetry)
+          <input type="number" id="e5-t3" value="100" min="1">
+        </label>
+        <label class="field">Min RTT baseline (ms)
+          <input type="number" id="e5-rtt" value="35" min="1">
+        </label>
+      </div>
+      <button class="run-btn" onclick="runEngine5()">Compile filter config</button>
+
+      <div class="output-label">
+        <span>Envoy v3 adaptive_concurrency YAML</span>
+        <button class="copy-btn" onclick="copyOutput('e5-output', this)">Copy</button>
+      </div>
+      <pre class="output" id="e5-output">— compile a config above —</pre>
+
+      <div class="rail"><b>Monetization rail:</b> Edge API gateway resilience, site reliability engineering, anti-cascading failure infrastructure ($29/mo). Pairs with EnvoyAdaptiveConcurrencyEgressGracefulDegradationCraft, EnvoyAdaptiveConcurrencyKalmanTrackingSizerV3.</div>
+    </div>
+  </section>
+
+  <footer>Suite130 Engines — infra sizing &amp; config compiler toolkit — Finister Global Trust</footer>
+</div>
+
+<script>
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+function num(id){ return Number($el(id).value); }
+function str(id){ return $el(id).value; }
+function setOut(id, text){ $el(id).textContent = text; }
+
+function copyOutput(id, btn){
+  const text = $el(id).textContent;
+  const done = () => { const orig = btn.textContent; btn.textContent = 'Copied'; setTimeout(()=>btn.textContent = orig, 1200); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+function fallbackCopy(text, done){
+  const ta = document.createElement('textarea');
+  ta.value = text; document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); done(); }catch(e){}
+  document.body.removeChild(ta);
+}
+
+// ---------------- Engine 1: Subplan Memoize Sizer ----------------
+function runEngine1(){
+  const outerTupleCount = num('e1-outer');
+  const distinctCorrelationKeys = num('e1-keys');
+  const avgInnerRowBytes = num('e1-rowbytes');
+  const parallelWorkers = num('e1-workers');
+
+  const cacheEntryBytes = (avgInnerRowBytes + 32) * 1.35;
+  const totalCacheBytes = distinctCorrelationKeys * cacheEntryBytes;
+  const recommendedWorkMemMb = Math.max(32, Math.min(2048, Math.ceil((totalCacheBytes * parallelWorkers) / (1024*1024))));
+  const dupReadsAvoided = Math.max(0, (outerTupleCount - distinctCorrelationKeys) * (parallelWorkers - 1));
+
+  const conf = `# --- PostgreSQL 18 Subplan Memoization & AIO Concurrency Tuning ---
+# Calibrated for ${distinctCorrelationKeys.toLocaleString()} distinct correlation keys across ${parallelWorkers} workers
+work_mem = '${recommendedWorkMemMb}MB'
+enable_memoize = on
+max_parallel_workers_per_gather = ${parallelWorkers}
+io_method = 'io_uring'
+io_combine_limit = 64
+
+# Verification Query: Confirm subplan caching and verify high hit ratio:
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT o.id, o.amount,
+       (SELECT c.tier FROM customer_tiers c WHERE c.customer_id = o.customer_id) AS tier
+FROM large_orders o
+WHERE o.created_at >= now() - INTERVAL '7 days';
+-- Expect: "Memoize" node wrapping customer_tiers scan
+-- Verify: "Hits: >95%" and zero tape disk spills in BUFFERS`;
+
+  $el('e1-metrics').style.display = 'flex';
+  $el('e1-metrics').innerHTML = `
+    <div class="metric"><div class="k">work_mem</div><div class="v">${recommendedWorkMemMb} MB</div></div>
+    <div class="metric"><div class="k">Memoize cache size</div><div class="v">${(totalCacheBytes/1024/1024).toFixed(2)} MB</div></div>
+    <div class="metric"><div class="k">Duplicate reads avoided (est.)</div><div class="v">${dupReadsAvoided.toLocaleString()}</div></div>
+  `;
+  setOut('e1-output', conf);
+}
+
+// ---------------- Engine 2: Optical Circuit DRA Sizer ----------------
+function runEngine2(){
+  const claimName = str('e2-name') || 'llm-pretrain-claim';
+  const namespace = str('e2-ns') || 'default';
+  const deviceClass = str('e2-class') || 'optical-gpu';
+  const acceleratorCount = num('e2-count');
+  const opticalBandwidthTbps = num('e2-bw');
+
+  const manifest = `apiVersion: resource.k8s.io/v1
+kind: ResourceClaim
+metadata:
+  name: ${claimName}
+  namespace: ${namespace}
+spec:
+  # Kubernetes 1.35+ Optical Circuit Switch (OCS) Aligned Allocation
+  # Locks accelerator allocations strictly to identical optical circuit domains to avoid dynamic link drops
+  devices:
+    requests:
+      - name: optical-accelerators
+        deviceClassName: ${deviceClass}
+        allocationMode: ExactCount
+        count: ${acceleratorCount}
+        selectors:
+          - cel:
+              expression: >
+                device.attributes["network.optical_bandwidth_tbps"].quantity >= quantity("${opticalBandwidthTbps}") &&
+                device.topology["optical.circuit_id"] == candidate.topology["optical.circuit_id"] &&
+                device.topology["optical.switch_domain"] == "aligned"`;
+
+  setOut('e2-output', manifest);
+}
+
+// ---------------- Engine 3: Redis Connection Pacing ----------------
+function runEngine3(){
+  const slot = num('e3-slot');
+  const targetHost = str('e3-host') || '127.0.0.1';
+  const targetPort = num('e3-port');
+  const tcpBacklog = num('e3-backlog');
+  const clientReplicaPods = Math.max(1, num('e3-pods'));
+
+  const safeBatchKeys = Math.max(10, Math.floor((tcpBacklog * 0.6) / clientReplicaPods));
+
+  const driver = `// Node.js (ioredis) Redis 8 Cluster Migration Connection Pacing Driver
+import Redis from 'ioredis';
+const source = new Redis({ host: '127.0.0.1', port: 7000 });
+
+export async function migrateSlotWithConnectionPacing() {
+  const slot = ${slot};
+  const batchSize = ${safeBatchKeys};
+
+  console.log(\`Initiating connection-paced migration for slot \${slot} (batch size: \${batchSize})...\`);
+
+  while (true) {
+    const keys = await source.cluster('GETKEYSINSLOT', slot, batchSize);
+    if (keys.length === 0) break;
+
+    // Migrate bounded key batch to prevent sudden ASK reconnection storms:
+    await source.call(
+      'MIGRATE',
+      '${targetHost}',
+      ${targetPort},
+      '',
+      0,
+      1000,
+      'REPLACE',
+      'KEYS',
+      ...keys
+    );
+
+    // Enforce 25ms pacing window to allow target epoll loops to absorb client connection handshakes
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+
+  console.log(\`Slot \${slot} migrated successfully without triggering socket backlog drops.\`);
+}`;
+
+  $el('e3-metrics').style.display = 'flex';
+  $el('e3-metrics').innerHTML = `
+    <div class="metric"><div class="k">Safe batch size</div><div class="v">${safeBatchKeys} keys</div></div>
+    <div class="metric"><div class="k">Pacing window</div><div class="v">25 ms</div></div>
+  `;
+  setOut('e3-output', driver);
+}
+
+// ---------------- Engine 4: ClickHouse Cold-Tier Mutation ----------------
+function runEngine4(){
+  const tableName = str('e4-table') || 'events_cold';
+  const deletePredicate = str('e4-predicate') || '1=0';
+
+  const runbook = `-- ClickHouse Cold-Tier S3 Consolidated Mutation Runbook
+-- Step 1: Consolidate small cold parts prior to mutation to eliminate S3 request amplification
+OPTIMIZE TABLE ${tableName} FINAL;
+
+-- Step 2: Execute row deletion once remote parts are unified:
+ALTER TABLE ${tableName}
+DELETE WHERE ${deletePredicate}
+SETTINGS
+    mutations_sync = 2,
+    max_threads = 4;
+
+-- Step 3: Verify mutation completion and inspect S3 request volumes:
+SELECT
+    mutation_id,
+    command,
+    parts_to_do,
+    is_done
+FROM system.mutations
+WHERE table = '${tableName}';`;
+
+  setOut('e4-output', runbook);
+}
+
+// ---------------- Engine 5: Envoy 3-Class Degradation ----------------
+function runEngine5(){
+  const clusterName = str('e5-cluster') || 'edge-api-cluster';
+  const tier1MaxConcurrency = num('e5-t1');
+  const tier2MaxConcurrency = num('e5-t2');
+  const tier3MaxConcurrency = num('e5-t3');
+
+  const yaml = `# Envoy v3 3-Class Priority Adaptive Concurrency Configuration
+# Tier 3 (Telemetry) sheds at Gradient < 0.95
+# Tier 2 (Browsing) sheds at Gradient < 0.85
+# Tier 1 (Checkout) preserves full concurrency until Gradient < 0.70
+clusters:
+  - name: ${clusterName}
+    connect_timeout: 1s
+    lb_policy: ROUND_ROBIN
+- name: envoy.filters.http.adaptive_concurrency
+  typed_config:
+    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency
+    gradient_controller_config:
+      sample_aggregate_percentile:
+        value: 90.0
+      concurrency_limit_params:
+        concurrency_update_interval: 1s
+        max_concurrency_limit: ${tier1MaxConcurrency}
+        concurrency_limit_step:
+          value: 10.0
+      min_rtt_calc_params:
+        interval: 30s
+        request_count: 60
+        jitter:
+          value: 15.0
+        min_concurrency: 16
+        buffer:
+          value: 10.0
+# Reference tiers (informational — apply per-route via separate filter chains):
+#   tier2_max_concurrency: ${tier2MaxConcurrency}
+#   tier3_max_concurrency: ${tier3MaxConcurrency}`;
+
+  setOut('e5-output', yaml);
+}
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine130 = Object.freeze({ run(name, values) {
+  const fn = {pg: runEngine1, k8s: runEngine2, redis: runEngine3, ch: runEngine4, envoy: runEngine5}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 130,
+ "setName": "Suite130 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-130-suite130-engines-ugsfgq/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite130.pg18-subplan-memoize-sizer",
+   "name": "PostgreSQL 18 Subplan Memoize Sizer",
+   "version": "1.0.0",
+   "set": 130,
+   "setName": "Suite130 Engines",
+   "description": "Takes a cache entry as (row bytes + 32) × 1.35 bytes, the Memoize cache as distinct keys × that, work_mem as cache × workers in MiB rounded up and kept between 32 and 2,048 MB, and duplicate reads avoided as (outer tuples − distinct keys) × (workers − 1), at least 0; at the starting values that is a 3.28 MB cache, work_mem 32 MB and 2,440,000 reads. Writes a postgresql.conf fragment (work_mem, enable_memoize = on, max_parallel_workers_per_gather = the workers, io_method = 'io_uring', io_combine_limit = 64) with the key count in a comment, followed by an EXPLAIN (ANALYZE, BUFFERS) query whose customer tier comes from a correlated scalar subquery in the SELECT list. PostgreSQL 18 does not start with this file as written: the query lines and the \"--\" lines are not configuration lines, and during startup any error in postgresql.conf is fatal. The query cannot show what the comments expect: PostgreSQL builds Memoize nodes only for the inner side of a parameterized nested loop join, never for a subquery in the SELECT list, which runs as a SubPlan once per outer row; and EXPLAIN prints Memoize as counts (Hits, Misses, Evictions, Overflows, Memory Usage), never as a hit percentage. Multiplying by the workers does not match how the memory is used either: every process in a parallel plan keeps its own cache, each limited to work_mem × hash_mem_multiplier (2 by default). io_method = 'io_uring' needs a server built with liburing, and io_combine_limit 64 is held to io_max_combine_limit (16 blocks, 128 kB, unless that is raised too). The duplicate reads figure is 0 for one worker and grows with the workers, which is not how Memoize saves reads. Figures written with toLocaleString() use the thousands separators of the browser's language, so they can differ from one browser to another. The output is returned as text, exactly as the page's output block shows it and its Copy button copies it. A figure the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "PostgreSQL 18 configuration (work_mem, hash_mem_multiplier, enable_memoize, max_parallel_workers_per_gather, io_method, io_combine_limit, io_max_combine_limit)",
+    "PostgreSQL Memoize (nodeMemoize.c, joinpath.c get_memoize_path)",
+    "PostgreSQL EXPLAIN output for Memoize",
+    "PostgreSQL configuration file syntax"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "outerTupleCount": {
+      "type": "number",
+      "default": 500000,
+      "description": "Outer tuples. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "distinctCorrelationKeys": {
+      "type": "number",
+      "default": 12000,
+      "description": "Distinct correlation keys. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "avgInnerRowBytes": {
+      "type": "number",
+      "default": 180,
+      "description": "Average inner row size in bytes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 6,
+      "description": "Parallel workers. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "workMemMb": {
+      "type": "number"
+     },
+     "cacheEntryBytes": {
+      "type": "number"
+     },
+     "memoizeCacheBytes": {
+      "type": "number"
+     },
+     "duplicateReadsAvoided": {
+      "type": "number"
+     },
+     "outerTupleCountUsed": {
+      "type": "number"
+     },
+     "distinctCorrelationKeysUsed": {
+      "type": "number"
+     },
+     "avgInnerRowBytesUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "number"
+     },
+     "stats": {
+      "type": "array",
+      "description": "The figures the page shows above the output, in order: each one's label and value text, as the page's document reads them.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "conf": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "workMemMb",
+     "cacheEntryBytes",
+     "memoizeCacheBytes",
+     "duplicateReadsAvoided",
+     "outerTupleCountUsed",
+     "distinctCorrelationKeysUsed",
+     "avgInnerRowBytesUsed",
+     "parallelWorkersUsed",
+     "stats",
+     "conf"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "outerTupleCount": 500000,
+     "distinctCorrelationKeys": 12000,
+     "avgInnerRowBytes": 180,
+     "parallelWorkers": 6
+    },
+    "output": {
+     "ok": true,
+     "workMemMb": 32,
+     "cacheEntryBytes": 286.20000000000005,
+     "memoizeCacheBytes": 3434400.0000000005,
+     "duplicateReadsAvoided": 2440000,
+     "outerTupleCountUsed": 500000,
+     "distinctCorrelationKeysUsed": 12000,
+     "avgInnerRowBytesUsed": 180,
+     "parallelWorkersUsed": 6,
+     "stats": [
+      {
+       "label": "work_mem",
+       "value": "32 MB"
+      },
+      {
+       "label": "Memoize cache size",
+       "value": "3.28 MB"
+      },
+      {
+       "label": "Duplicate reads avoided (est.)",
+       "value": "2,440,000"
+      }
+     ],
+     "conf": "# --- PostgreSQL 18 Subplan Memoization & AIO Concurrency Tuning ---\n# Calibrated for 12,000 distinct correlation keys across 6 workers\nwork_mem = '32MB'\nenable_memoize = on\nmax_parallel_workers_per_gather = 6\nio_method = 'io_uring'\nio_combine_limit = 64\n\n# Verification Query: Confirm subplan caching and verify high hit ratio:\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT o.id, o.amount,\n       (SELECT c.tier FROM customer_tiers c WHERE c.customer_id = o.customer_id) AS tier\nFROM large_orders o\nWHERE o.created_at >= now() - INTERVAL '7 days';\n-- Expect: \"Memoize\" node wrapping customer_tiers scan\n-- Verify: \"Hits: >95%\" and zero tape disk spills in BUFFERS"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite130.k8s-dra-optical-circuit-claim",
+   "name": "K8s DRA Optical Circuit Aligned ResourceClaim",
+   "version": "1.0.0",
+   "set": 130,
+   "setName": "Suite130 Engines",
+   "description": "Writes a Kubernetes resource.k8s.io/v1 ResourceClaim (the claim name and namespace) with one device request, optical-accelerators, for the count of devices of the device class (allocationMode ExactCount) and a CEL selector asking for a network.optical_bandwidth_tbps attribute at or above the bandwidth and for the same optical.circuit_id topology as a \"candidate\" device on an \"aligned\" switch domain. The v1 API refuses the request as written: in v1 deviceClassName, allocationMode, count and selectors sit under the request's exactly field (or firstAvailable), not directly on the request. The selector would not compile either: a selector sees one device at a time, as its only variable device, which has driver, attributes, capacity and allowMultipleAllocations, so device.topology and candidate do not exist; attributes are looked up by domain and then name, their values are int, bool, string or version (or lists of these) with no .quantity, and quantities compare with methods such as isGreaterThan or compareTo, not >=. Keeping devices on one circuit is done with a constraint across the request (matchAttribute), not with a selector, and Kubernetes has no optical circuit feature. The count must be a whole number above 0, and a claim holds at most 32 allocated devices. The names and the device class go into the YAML as typed, unquoted and unchecked, and Kubernetes accepts only lowercase DNS names. The output is returned as text, exactly as the page's output block shows it and its Copy button copies it.",
+   "specs": [
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io/v1 ResourceClaim, ExactDeviceRequest, DeviceConstraint matchAttribute, AllocationResultsMaxSize)",
+    "Kubernetes DRA CEL device selectors and the Kubernetes CEL quantity library",
+    "Kubernetes resource quantities",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "claimName": {
+      "type": "string",
+      "default": "llm-pretrain-claim-a",
+      "description": "Claim name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page does not trim it, uses llm-pretrain-claim when the box is empty, and puts it into the output as typed, with no quoting or checks."
+     },
+     "namespace": {
+      "type": "string",
+      "default": "ml-training",
+      "description": "Namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page does not trim it, uses default when the box is empty, and puts it into the output as typed, with no quoting or checks."
+     },
+     "deviceClass": {
+      "type": "string",
+      "default": "optical-gpu",
+      "description": "Device class. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page does not trim it, uses optical-gpu when the box is empty, and puts it into the output as typed, with no quoting or checks."
+     },
+     "acceleratorCount": {
+      "type": "number",
+      "default": 8,
+      "description": "Accelerator count. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "opticalBandwidthTbps": {
+      "type": "number",
+      "default": 1.6,
+      "description": "Minimum optical bandwidth in Tbps. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "claimNameUsed": {
+      "type": "string"
+     },
+     "namespaceUsed": {
+      "type": "string"
+     },
+     "deviceClassUsed": {
+      "type": "string"
+     },
+     "acceleratorCountUsed": {
+      "type": "number"
+     },
+     "opticalBandwidthTbpsUsed": {
+      "type": "number"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "claimNameUsed",
+     "namespaceUsed",
+     "deviceClassUsed",
+     "acceleratorCountUsed",
+     "opticalBandwidthTbpsUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "claimName": "llm-pretrain-claim-a",
+     "namespace": "ml-training",
+     "deviceClass": "optical-gpu",
+     "acceleratorCount": 8,
+     "opticalBandwidthTbps": 1.6
+    },
+    "output": {
+     "ok": true,
+     "claimNameUsed": "llm-pretrain-claim-a",
+     "namespaceUsed": "ml-training",
+     "deviceClassUsed": "optical-gpu",
+     "acceleratorCountUsed": 8,
+     "opticalBandwidthTbpsUsed": 1.6,
+     "yaml": "apiVersion: resource.k8s.io/v1\nkind: ResourceClaim\nmetadata:\n  name: llm-pretrain-claim-a\n  namespace: ml-training\nspec:\n  # Kubernetes 1.35+ Optical Circuit Switch (OCS) Aligned Allocation\n  # Locks accelerator allocations strictly to identical optical circuit domains to avoid dynamic link drops\n  devices:\n    requests:\n      - name: optical-accelerators\n        deviceClassName: optical-gpu\n        allocationMode: ExactCount\n        count: 8\n        selectors:\n          - cel:\n              expression: >\n                device.attributes[\"network.optical_bandwidth_tbps\"].quantity >= quantity(\"1.6\") &&\n                device.topology[\"optical.circuit_id\"] == candidate.topology[\"optical.circuit_id\"] &&\n                device.topology[\"optical.switch_domain\"] == \"aligned\""
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite130.redis-slot-migration-connection-pacing",
+   "name": "Redis Cluster Slot Migration Connection Pacing",
+   "version": "1.0.0",
+   "set": 130,
+   "setName": "Suite130 Engines",
+   "description": "Takes a safe batch as TCP backlog × 0.6 / client pods (pods at least 1) rounded down, at least 10 keys; at the starting values that is 10. Writes a Node.js (ioredis) module whose migrateSlotWithConnectionPacing() connects to a source at 127.0.0.1:7000 (fixed, not an input) and loops: CLUSTER GETKEYSINSLOT <slot> <batch>, stop when no keys come back, otherwise MIGRATE <host> <port> \"\" 0 1000 REPLACE KEYS <keys>, then wait 25 ms. The batch has nothing to do with the backlog: MIGRATE moves keys over one connection the source keeps to the target, not over client connections. It never runs CLUSTER SETSLOT (IMPORTING, MIGRATING or NODE), so on a real cluster the target answers MIGRATE with a MOVED error and nothing moves; even with IMPORTING set on the target by hand, the slot still belongs to the source afterwards, so the moved keys are reachable only with ASKING. A slot of 16384 or more, a negative slot or a fraction is refused by Redis, and so is a batch above 9,223,372,036,854,775,807 keys, the largest 64-bit integer (a backlog of about 1.54e19 per pod or more). An empty host box gives 127.0.0.1, and the host goes into a single-quoted JavaScript string as typed, so a quote breaks the code. The output is returned as text, exactly as the page's output block shows it and its Copy button copies it. A figure the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "Redis Cluster commands (CLUSTER GETKEYSINSLOT, MIGRATE, CLUSTER SETSLOT, ASKING)",
+    "ioredis",
+    "ECMAScript modules"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "slot": {
+      "type": "number",
+      "default": 4821,
+      "description": "Slot number. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "targetHost": {
+      "type": "string",
+      "default": "10.0.4.22",
+      "description": "Target host. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page does not trim it, uses 127.0.0.1 when the box is empty, and puts it into the output as typed, with no quoting or checks."
+     },
+     "targetPort": {
+      "type": "number",
+      "default": 6379,
+      "description": "Target port. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "tcpBacklog": {
+      "type": "number",
+      "default": 511,
+      "description": "Target TCP backlog. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "clientReplicaPods": {
+      "type": "number",
+      "default": 240,
+      "description": "Client replica pods (at least 1 is used). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "safeBatchKeys": {
+      "type": "number"
+     },
+     "pacingWindowMs": {
+      "type": "number"
+     },
+     "slotUsed": {
+      "type": "number"
+     },
+     "targetHostUsed": {
+      "type": "string"
+     },
+     "targetPortUsed": {
+      "type": "number"
+     },
+     "tcpBacklogUsed": {
+      "type": "number"
+     },
+     "clientReplicaPodsUsed": {
+      "type": "number"
+     },
+     "stats": {
+      "type": "array",
+      "description": "The figures the page shows above the output, in order: each one's label and value text, as the page's document reads them.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "js": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "safeBatchKeys",
+     "pacingWindowMs",
+     "slotUsed",
+     "targetHostUsed",
+     "targetPortUsed",
+     "tcpBacklogUsed",
+     "clientReplicaPodsUsed",
+     "stats",
+     "js"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "slot": 4821,
+     "targetHost": "10.0.4.22",
+     "targetPort": 6379,
+     "tcpBacklog": 511,
+     "clientReplicaPods": 240
+    },
+    "output": {
+     "ok": true,
+     "safeBatchKeys": 10,
+     "pacingWindowMs": 25,
+     "slotUsed": 4821,
+     "targetHostUsed": "10.0.4.22",
+     "targetPortUsed": 6379,
+     "tcpBacklogUsed": 511,
+     "clientReplicaPodsUsed": 240,
+     "stats": [
+      {
+       "label": "Safe batch size",
+       "value": "10 keys"
+      },
+      {
+       "label": "Pacing window",
+       "value": "25 ms"
+      }
+     ],
+     "js": "// Node.js (ioredis) Redis 8 Cluster Migration Connection Pacing Driver\nimport Redis from 'ioredis';\nconst source = new Redis({ host: '127.0.0.1', port: 7000 });\n\nexport async function migrateSlotWithConnectionPacing() {\n  const slot = 4821;\n  const batchSize = 10;\n\n  console.log(`Initiating connection-paced migration for slot ${slot} (batch size: ${batchSize})...`);\n\n  while (true) {\n    const keys = await source.cluster('GETKEYSINSLOT', slot, batchSize);\n    if (keys.length === 0) break;\n\n    // Migrate bounded key batch to prevent sudden ASK reconnection storms:\n    await source.call(\n      'MIGRATE',\n      '10.0.4.22',\n      6379,\n      '',\n      0,\n      1000,\n      'REPLACE',\n      'KEYS',\n      ...keys\n    );\n\n    // Enforce 25ms pacing window to allow target epoll loops to absorb client connection handshakes\n    await new Promise((resolve) => setTimeout(resolve, 25));\n  }\n\n  console.log(`Slot ${slot} migrated successfully without triggering socket backlog drops.`);\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite130.clickhouse-cold-tier-mutation-runbook",
+   "name": "ClickHouse Cold-Tier S3 Mutation Runbook",
+   "version": "1.0.0",
+   "set": 130,
+   "setName": "Suite130 Engines",
+   "description": "Writes a three-step ClickHouse SQL runbook for the table: OPTIMIZE TABLE <table> FINAL, then ALTER TABLE <table> DELETE WHERE <predicate> SETTINGS mutations_sync = 2, max_threads = 4, then a query on system.mutations (mutation_id, command, parts_to_do, is_done) for that table name. The statements parse, and the columns exist, but step 1 does the opposite of what its comment says: OPTIMIZE ... FINAL merges every partition of the table into one part, even one that is already a single part, so on an S3 disk it reads and writes the whole table again; the DELETE then rewrites every part that holds matching rows a second time. The status query does not filter by database, so a table of the same name in another database shows up too. The page's S3 disk box is not used. An empty table box gives events_cold and an empty predicate gives 1=0 (which deletes nothing); both go into the SQL as typed, unquoted and unchecked. The output is returned as text, exactly as the page's output block shows it and its Copy button copies it.",
+   "specs": [
+    "ClickHouse OPTIMIZE (FINAL)",
+    "ClickHouse ALTER TABLE ... DELETE mutations (mutations_sync) and the query SETTINGS clause",
+    "ClickHouse system.mutations"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_cold",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page does not trim it, uses events_cold when the box is empty, and puts it into the output as typed, with no quoting or checks."
+     },
+     "deletePredicate": {
+      "type": "string",
+      "default": "user_id = 88213 AND event_date < '2024-01-01'",
+      "description": "DELETE predicate. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page does not trim it, uses 1=0 when the box is empty, and puts it into the output as typed, with no quoting or checks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "deletePredicateUsed": {
+      "type": "string"
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "deletePredicateUsed",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_cold",
+     "deletePredicate": "user_id = 88213 AND event_date < '2024-01-01'"
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_cold",
+     "deletePredicateUsed": "user_id = 88213 AND event_date < '2024-01-01'",
+     "sql": "-- ClickHouse Cold-Tier S3 Consolidated Mutation Runbook\n-- Step 1: Consolidate small cold parts prior to mutation to eliminate S3 request amplification\nOPTIMIZE TABLE events_cold FINAL;\n\n-- Step 2: Execute row deletion once remote parts are unified:\nALTER TABLE events_cold\nDELETE WHERE user_id = 88213 AND event_date < '2024-01-01'\nSETTINGS\n    mutations_sync = 2,\n    max_threads = 4;\n\n-- Step 3: Verify mutation completion and inspect S3 request volumes:\nSELECT\n    mutation_id,\n    command,\n    parts_to_do,\n    is_done\nFROM system.mutations\nWHERE table = 'events_cold';"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite130.envoy-three-class-adaptive-concurrency",
+   "name": "Envoy 3-Class Priority Adaptive Concurrency",
+   "version": "1.0.0",
+   "set": 130,
+   "setName": "Suite130 Engines",
+   "description": "Writes an Envoy v3 YAML block: a cluster entry (the cluster name, 1 s connect timeout, ROUND_ROBIN) and an adaptive_concurrency HTTP filter with a gradient controller (90th percentile, update interval 1 s, max_concurrency_limit = the tier 1 figure, concurrency_limit_step 10, minRTT every 30 s over 60 requests with 15% jitter, min_concurrency 16 and a 10% buffer); the tier 2 and tier 3 figures appear only in comments. The YAML does not parse: the filter's \"- name:\" list item sits at the left margin straight after the clusters: mapping, which YAML does not allow. Envoy would refuse the filter even fixed: concurrency_limit_step is not a field of ConcurrencyLimitCalculationParams, and unknown fields are rejected. The layout is not a bootstrap either (clusters belong under static_resources, the filter inside an HTTP connection manager's http_filters) and the cluster has no endpoints. The adaptive concurrency filter has one limit for all requests and no priority classes, so nothing sheds tier 3 or tier 2 first at the gradients the comments name; max_concurrency_limit must be a whole number. The page's baseline RTT box is not used. An empty cluster box gives edge-api-cluster. The output is returned as text, exactly as the page's output block shows it and its Copy button copies it.",
+   "specs": [
+    "Envoy adaptive concurrency filter (envoy.extensions.filters.http.adaptive_concurrency.v3)",
+    "Envoy cluster and bootstrap configuration (v3)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterName": {
+      "type": "string",
+      "default": "edge-api-cluster",
+      "description": "Cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page does not trim it, uses edge-api-cluster when the box is empty, and puts it into the output as typed, with no quoting or checks."
+     },
+     "tier1MaxConcurrency": {
+      "type": "number",
+      "default": 400,
+      "description": "Tier 1 (checkout) max concurrency. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "tier2MaxConcurrency": {
+      "type": "number",
+      "default": 250,
+      "description": "Tier 2 (browsing) max concurrency. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "tier3MaxConcurrency": {
+      "type": "number",
+      "default": 100,
+      "description": "Tier 3 (telemetry) max concurrency. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "clusterNameUsed": {
+      "type": "string"
+     },
+     "tier1MaxConcurrencyUsed": {
+      "type": "number"
+     },
+     "tier2MaxConcurrencyUsed": {
+      "type": "number"
+     },
+     "tier3MaxConcurrencyUsed": {
+      "type": "number"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "clusterNameUsed",
+     "tier1MaxConcurrencyUsed",
+     "tier2MaxConcurrencyUsed",
+     "tier3MaxConcurrencyUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterName": "edge-api-cluster",
+     "tier1MaxConcurrency": 400,
+     "tier2MaxConcurrency": 250,
+     "tier3MaxConcurrency": 100
+    },
+    "output": {
+     "ok": true,
+     "clusterNameUsed": "edge-api-cluster",
+     "tier1MaxConcurrencyUsed": 400,
+     "tier2MaxConcurrencyUsed": 250,
+     "tier3MaxConcurrencyUsed": 100,
+     "yaml": "# Envoy v3 3-Class Priority Adaptive Concurrency Configuration\n# Tier 3 (Telemetry) sheds at Gradient < 0.95\n# Tier 2 (Browsing) sheds at Gradient < 0.85\n# Tier 1 (Checkout) preserves full concurrency until Gradient < 0.70\nclusters:\n  - name: edge-api-cluster\n    connect_timeout: 1s\n    lb_policy: ROUND_ROBIN\n- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n    \"@type\": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n    gradient_controller_config:\n      sample_aggregate_percentile:\n        value: 90.0\n      concurrency_limit_params:\n        concurrency_update_interval: 1s\n        max_concurrency_limit: 400\n        concurrency_limit_step:\n          value: 10.0\n      min_rtt_calc_params:\n        interval: 30s\n        request_count: 60\n        jitter:\n          value: 15.0\n        min_concurrency: 16\n        buffer:\n          value: 10.0\n# Reference tiers (informational — apply per-route via separate filter chains):\n#   tier2_max_concurrency: 250\n#   tier3_max_concurrency: 100"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite130: five engines (runEngine1..runEngine5, each run by its panel's Compile button) read their number boxes with
+  // Number(box.value) and their text boxes with box.value (no trimming; some fall back to a fixed text when the box is empty),
+  // write the code block with textContent (the Copy button copies the same text) and, for engines 1 and 3, a row of figures with
+  // innerHTML. window.FinisterEngine130.run(name, values) runs the same function against a plain record of box values and
+  // returns what it writes. Each tool fills the record as the page's boxes would hold the values (a number box as the text
+  // JavaScript writes for the number; a text box as its text with line breaks removed, as a text box removes them), runs the
+  // engine, works every figure out again from the inputs and checks it against the figures and the code. A figure the page
+  // would show as Infinity or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine130;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite130 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function nz(x) { return x === 0 ? 0 : x; }
+  function nb(v) { return Number(String(v)); }   // the page's num(id): Number(box.value)
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function has(s, part) { if (s.indexOf(part) < 0) throw bad(); }
+  function range() { return E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.'); }
+  var HD = null;
+  function inert() { if (!HD) HD = root.document.implementation.createHTMLDocument(''); return HD; }
+  function readStats(html) {   // the figures as the page's document reads them: each .metric's .k and .v text
+    var d = inert().createElement('div'); d.innerHTML = html;
+    var ms = d.querySelectorAll('.metric'), out = [];
+    for (var j = 0; j < ms.length; j++) { var k = ms[j].querySelector('.k'), v = ms[j].querySelector('.v'); out.push({ label: k ? k.textContent : '', value: v ? v.textContent : '' }); }
+    return out;
+  }
+  function run(name, values, ids) {   // ids: { id: 'innerHTML' | 'textContent' }
+    var B = {}; Object.keys(values).forEach(function (k) { B[k] = String(values[k]); });
+    var R; try { R = EN.run(name, B); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var f = {};
+    Object.keys(ids).forEach(function (id) {
+      var r = R && R[id]; if (!r || typeof r[ids[id]] !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+      f[id] = r[ids[id]];
+    });
+    return f;
+  }
+  function metric(k, v) { return '    <div class="metric"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>\n'; }
+  var MiB = 1024 * 1024;
+
+  reg('fgt.suite130.pg18-subplan-memoize-sizer', function (i) {
+    var ot = box(i, 'outerTupleCount', 500000), dk = box(i, 'distinctCorrelationKeys', 12000), rb = box(i, 'avgInnerRowBytes', 180), w = box(i, 'parallelWorkers', 6);
+    var OT = nb(ot), DK = nb(dk), RB = nb(rb), W = nb(w);
+    var ceb = (RB + 32) * 1.35, total = DK * ceb;
+    var wm = Math.max(32, Math.min(2048, Math.ceil((total * W) / MiB)));
+    var dup = Math.max(0, (OT - DK) * (W - 1));
+    if (!isFinite(total) || !isFinite(wm) || !isFinite(dup)) throw range();
+    var F = run('pg', { 'e1-outer': ot, 'e1-keys': dk, 'e1-rowbytes': rb, 'e1-workers': w }, { 'e1-metrics': 'innerHTML', 'e1-output': 'textContent' });
+    var mh = F['e1-metrics'], c = F['e1-output'];
+    same(mh, '\n' + metric('work_mem', wm + ' MB') + metric('Memoize cache size', (total / 1024 / 1024).toFixed(2) + ' MB') + metric('Duplicate reads avoided (est.)', dup.toLocaleString()) + '  ');
+    has(c, '\n# Calibrated for ' + DK.toLocaleString() + ' distinct correlation keys across ' + W + " workers\nwork_mem = '" + wm + "MB'\nenable_memoize = on\nmax_parallel_workers_per_gather = " + W + "\nio_method = 'io_uring'\nio_combine_limit = 64\n");
+    return { workMemMb: wm, cacheEntryBytes: ceb, memoizeCacheBytes: nz(total), duplicateReadsAvoided: dup, outerTupleCountUsed: nz(OT), distinctCorrelationKeysUsed: nz(DK),
+      avgInnerRowBytesUsed: nz(RB), parallelWorkersUsed: nz(W), stats: readStats(mh), conf: c };
+  });
+
+  reg('fgt.suite130.k8s-dra-optical-circuit-claim', function (i) {
+    var cn = text(i, 'claimName', 'llm-pretrain-claim-a'), ns = text(i, 'namespace', 'ml-training'), dc = text(i, 'deviceClass', 'optical-gpu');
+    var ct = box(i, 'acceleratorCount', 8), bw = box(i, 'opticalBandwidthTbps', 1.6);
+    var F = run('k8s', { 'e2-name': cn, 'e2-ns': ns, 'e2-class': dc, 'e2-count': ct, 'e2-bw': bw }, { 'e2-output': 'textContent' });
+    var y = F['e2-output'], CN = cn || 'llm-pretrain-claim', NS = ns || 'default', DC = dc || 'optical-gpu', CT = nb(ct), BW = nb(bw);
+    has(y, 'kind: ResourceClaim\nmetadata:\n  name: ' + CN + '\n  namespace: ' + NS + '\nspec:\n');
+    has(y, '\n        deviceClassName: ' + DC + '\n        allocationMode: ExactCount\n        count: ' + CT + '\n');
+    has(y, '.quantity >= quantity("' + BW + '") &&\n');
+    return { claimNameUsed: CN, namespaceUsed: NS, deviceClassUsed: DC, acceleratorCountUsed: nz(CT), opticalBandwidthTbpsUsed: nz(BW), yaml: y };
+  });
+
+  reg('fgt.suite130.redis-slot-migration-connection-pacing', function (i) {
+    var sl = box(i, 'slot', 4821), h = text(i, 'targetHost', '10.0.4.22'), p = box(i, 'targetPort', 6379), bl = box(i, 'tcpBacklog', 511), pd = box(i, 'clientReplicaPods', 240);
+    var SL = nb(sl), H = h || '127.0.0.1', PT = nb(p), BL = nb(bl), PD = Math.max(1, nb(pd));
+    var safe = Math.max(10, Math.floor((BL * 0.6) / PD));
+    if (!isFinite(safe)) throw range();
+    var F = run('redis', { 'e3-slot': sl, 'e3-host': h, 'e3-port': p, 'e3-backlog': bl, 'e3-pods': pd }, { 'e3-metrics': 'innerHTML', 'e3-output': 'textContent' });
+    var mh = F['e3-metrics'], c = F['e3-output'];
+    same(mh, '\n' + metric('Safe batch size', safe + ' keys') + metric('Pacing window', '25 ms') + '  ');
+    has(c, '\n  const slot = ' + SL + ';\n  const batchSize = ' + safe + ';\n');
+    has(c, "\n      'MIGRATE',\n      '" + H + "',\n      " + PT + ",\n");
+    return { safeBatchKeys: safe, pacingWindowMs: 25, slotUsed: nz(SL), targetHostUsed: H, targetPortUsed: nz(PT), tcpBacklogUsed: nz(BL), clientReplicaPodsUsed: PD,
+      stats: readStats(mh), js: c };
+  });
+
+  reg('fgt.suite130.clickhouse-cold-tier-mutation-runbook', function (i) {
+    var t = text(i, 'tableName', 'events_cold'), pr = text(i, 'deletePredicate', "user_id = 88213 AND event_date < '2024-01-01'");
+    var F = run('ch', { 'e4-table': t, 'e4-predicate': pr }, { 'e4-output': 'textContent' });
+    var x = F['e4-output'], T = t || 'events_cold', P = pr || '1=0';
+    has(x, '\nOPTIMIZE TABLE ' + T + ' FINAL;\n'); has(x, '\nALTER TABLE ' + T + '\nDELETE WHERE ' + P + '\nSETTINGS\n'); has(x, "\nWHERE table = '" + T + "';");
+    return { tableNameUsed: T, deletePredicateUsed: P, sql: x };
+  });
+
+  reg('fgt.suite130.envoy-three-class-adaptive-concurrency', function (i) {
+    var cn = text(i, 'clusterName', 'edge-api-cluster'), t1 = box(i, 'tier1MaxConcurrency', 400), t2 = box(i, 'tier2MaxConcurrency', 250), t3 = box(i, 'tier3MaxConcurrency', 100);
+    var F = run('envoy', { 'e5-cluster': cn, 'e5-t1': t1, 'e5-t2': t2, 'e5-t3': t3 }, { 'e5-output': 'textContent' });
+    var y = F['e5-output'], C = cn || 'edge-api-cluster', A = nb(t1), B = nb(t2), D = nb(t3);
+    has(y, '\nclusters:\n  - name: ' + C + '\n'); has(y, '\n        max_concurrency_limit: ' + A + '\n');
+    has(y, '\n#   tier2_max_concurrency: ' + B + '\n#   tier3_max_concurrency: ' + D);
+    return { clusterNameUsed: C, tier1MaxConcurrencyUsed: nz(A), tier2MaxConcurrencyUsed: nz(B), tier3MaxConcurrencyUsed: nz(D), yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

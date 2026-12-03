@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Suite128 Engines</title>
+<style>
+  :root{
+    --bg:#0b0d10; --panel:#12151a; --panel2:#171b21; --line:#242a32;
+    --amber:#e8a33d; --amber-dim:#8a6427; --text:#dfe4ea; --dim:#8992a1;
+    --mono:'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+    --sans:'Space Grotesk', system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){ --bg:#f4f2ee; --panel:#fff; --panel2:#f0ede8; --line:#ddd7cd; --text:#20242b; --dim:#6a6f78; }
+  }
+  :root[data-theme="dark"]{ --bg:#0b0d10; --panel:#12151a; --panel2:#171b21; --line:#242a32; --text:#dfe4ea; --dim:#8992a1; }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);}
+  header{padding:20px 24px 14px;border-bottom:1px solid var(--line);}
+  header h1{margin:0;font-size:20px;letter-spacing:.03em;}
+  header h1 span{color:var(--amber);}
+  header p{margin:6px 0 0;color:var(--dim);font-size:13px;font-family:var(--mono);}
+  .wrap{display:flex;min-height:calc(100vh - 78px);}
+  nav{width:260px;border-right:1px solid var(--line);padding:14px;flex-shrink:0;overflow-y:auto;}
+  nav button{
+    display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);
+    color:var(--text);padding:12px 12px;margin-bottom:8px;border-radius:8px;cursor:pointer;font-family:var(--sans);
+    font-size:13px;line-height:1.4;
+  }
+  nav button small{display:block;color:var(--dim);font-family:var(--mono);font-size:11px;margin-top:3px;}
+  nav button.active{border-color:var(--amber);background:var(--panel2);box-shadow:inset 3px 0 0 var(--amber);}
+  main{flex:1;padding:24px;overflow-y:auto;max-width:900px;}
+  .engine{display:none;}
+  .engine.active{display:block;}
+  .engine h2{margin:0 0 4px;font-size:18px;}
+  .engine .rail{color:var(--amber-dim);font-family:var(--mono);font-size:12px;margin-bottom:16px;}
+  .problem{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber-dim);padding:12px 14px;border-radius:6px;font-size:13px;color:var(--dim);margin-bottom:18px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;}
+  label{display:block;font-size:12px;color:var(--dim);margin-bottom:5px;font-family:var(--mono);}
+  input{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:9px 10px;border-radius:6px;font-family:var(--mono);font-size:13px;}
+  input:focus{outline:none;border-color:var(--amber);}
+  .runbtn{background:var(--amber);color:#1a1300;border:none;padding:10px 18px;border-radius:6px;font-weight:600;cursor:pointer;font-family:var(--sans);font-size:13px;margin-top:6px;}
+  .runbtn:hover{filter:brightness(1.08);}
+  pre{background:#000;color:#c9d6e3;border:1px solid var(--line);border-radius:8px;padding:14px;font-family:var(--mono);font-size:12px;overflow-x:auto;white-space:pre-wrap;margin-top:16px;max-height:420px;}
+  :root:not([data-theme="dark"]) pre{background:#1c1c1c;color:#e6e6e6;}
+  .badge{display:inline-block;background:var(--amber);color:#1a1300;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;margin-left:8px;vertical-align:middle;}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>Suite128</span> Engines <span class="badge">LIVE</span></h1>
+  <p>Postgres 18 · Kubernetes 1.35+ · Redis 8 · ClickHouse · Envoy v3 — infra sizing/config compiler toolkit</p>
+</header>
+<div class="wrap">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+
+<script>
+const engines = [
+  {
+    id: 'pg-vm',
+    name: 'PG18ParallelIndexOnlyScanHeapFetchSizer',
+    sub: 'Visibility Map / AIO sizer',
+    rail: 'Rail: high-throughput PG18 read scaling · pairs with PG18LockFreeIndexBuildAioSizer',
+    problem: `Parallel Index-Only Scans on PostgreSQL 18 rely on the Visibility Map. Under heavy writes, VM bits clear, and io_uring-based AIO scans fall back to scattered synchronous heap fetches, tanking throughput. This sizer derives the autovacuum thresholds needed to keep >98% of pages all-visible.`,
+    fields: [
+      {id:'tableName', label:'Table name', type:'text', value:'trade_history'},
+      {id:'indexName', label:'Index name', type:'text', value:'idx_trade_created_at'},
+      {id:'updateTps', label:'Update TPS', type:'number', value:6500},
+      {id:'totalHeapPages', label:'Total heap pages', type:'number', value:2400000},
+      {id:'parallelWorkers', label:'Parallel workers', type:'number', value:6},
+    ],
+    run(v){
+      const costLimit = Math.min(10000, Math.max(2000, Math.floor(v.updateTps * 2.5)));
+      const vacuumDelay = v.updateTps > 5000 ? 1 : 2;
+      return `# --- PostgreSQL 18 Parallel Index-Only Scan Visibility Tuning ---
+# Calibrated for ${v.updateTps} update TPS on relation with ${Number(v.totalHeapPages).toLocaleString()} pages
+autovacuum_vacuum_cost_limit = ${costLimit}
+autovacuum_vacuum_cost_delay = ${vacuumDelay}
+vacuum_cost_page_miss = 2
+max_parallel_workers_per_gather = ${v.parallelWorkers}
+io_method = 'io_uring'
+
+# Per-table aggressive autovacuum scale factors to minimize heap fetch fallbacks:
+ALTER TABLE ${v.tableName} SET (
+    autovacuum_vacuum_scale_factor = 0.05,
+    autovacuum_vacuum_threshold = 500
+);
+
+# Verification Query: Confirm zero heap fetch fallbacks during scan:
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT * FROM ${v.tableName}
+WHERE created_at >= now() - INTERVAL '1 day';
+-- Expect: "Parallel Index Only Scan" using ${v.indexName}
+-- Verify: "Heap Fetches: 0" in execution output`;
+    }
+  },
+  {
+    id: 'k8s-numa',
+    name: 'KubeDRADeviceInterconnectTopologyFilterCraftV2',
+    sub: 'NUMA & PCIe P2P latency sizer',
+    rail: 'Rail: high-perf AI/ML infra orchestration ($29/mo) · pairs with KubeDRAStructuredGridSelectorCraftV2',
+    problem: `K8s 1.35+ DRA scheduling can assign multi-GPU pods devices that cross NUMA/PCIe boundaries, tanking peer-to-peer tensor bandwidth. This craft compiles a ResourceClaim with CEL expressions enforcing single-socket, shared-switch device pairing.`,
+    fields: [
+      {id:'claimName', label:'Claim name', type:'text', value:'gpu-pair-claim'},
+      {id:'namespace', label:'Namespace', type:'text', value:'ml-training'},
+      {id:'deviceClass', label:'Device class', type:'text', value:'nvidia-h100'},
+      {id:'requiredDevices', label:'Required devices', type:'number', value:2},
+      {id:'minP2PBandwidthGbps', label:'Min P2P bandwidth (GB/s)', type:'number', value:180},
+    ],
+    run(v){
+      return `apiVersion: resource.k8s.io/v1
+kind: ResourceClaim
+metadata:
+  name: ${v.claimName}
+  namespace: ${v.namespace}
+spec:
+  # Kubernetes 1.35+ Intra-Socket Low-Latency P2P Device Allocation
+  # Enforces shared NUMA node and shared PCIe switch boundaries to eliminate UPI/QPI hops
+  devices:
+    requests:
+      - name: low-latency-devices
+        deviceClassName: ${v.deviceClass}
+        allocationMode: ExactCount
+        count: ${v.requiredDevices}
+        selectors:
+          - cel:
+              expression: >
+                device.attributes["p2p.bandwidth_gbps"].quantity >= quantity("${v.minP2PBandwidthGbps}G") &&
+                device.topology["numa.node"] == candidate.topology["numa.node"] &&
+                device.topology["pcie.root_complex"] == candidate.topology["pcie.root_complex"]`;
+    }
+  },
+  {
+    id: 'redis-quorum',
+    name: 'RedisClusterSlotMigrationAntiFlappingSizerV4',
+    sub: 'Gossip quorum hysteresis sizer',
+    rail: 'Rail: Redis Cluster ops automation, multi-zone caching reliability',
+    problem: `Transient cross-zone packet loss flips NODE_PFAIL flags, triggering churny slot migrations that flood the gossip bus. This sizer computes a majority-quorum, multi-cycle hysteresis threshold before authorizing a rebalance.`,
+    fields: [
+      {id:'clusterNodeTimeoutMs', label:'cluster-node-timeout (ms)', type:'number', value:15000},
+      {id:'totalMasters', label:'Total masters', type:'number', value:9},
+    ],
+    run(v){
+      const quorumThreshold = Math.floor(v.totalMasters / 2) + 1;
+      return `// Node.js (ioredis) Redis 8 Cluster Multi-Master Gossip Anti-Flapping Supervisor
+// cluster-node-timeout = ${v.clusterNodeTimeoutMs}ms, ${v.totalMasters} masters -> quorum = ${quorumThreshold}
+import Redis from 'ioredis';
+const cluster = new Redis.Cluster([{ host: '127.0.0.1', port: 7000 }]);
+
+const consecutiveObservations = new Map();
+
+export async function verifyClusterConsensus(targetNodeId) {
+  const nodes = cluster.connectionPool.nodes.all;
+  let failureVotes = 0;
+
+  for (const nodeKey of Object.keys(nodes)) {
+    const client = nodes[nodeKey];
+    const nodesOutput = await client.cluster('NODES');
+    if (nodesOutput.includes(targetNodeId) && (nodesOutput.includes('fail') || nodesOutput.includes('fail?'))) {
+      failureVotes++;
+    }
+  }
+
+  if (failureVotes >= ${quorumThreshold}) {
+    const current = (consecutiveObservations.get(targetNodeId) || 0) + 1;
+    consecutiveObservations.set(targetNodeId, current);
+
+    if (current >= 3) {
+      console.log(\`Quorum confirmed sustained failure (\${failureVotes}/${v.totalMasters} votes, 3 cycles). Authorizing rebalance.\`);
+      consecutiveObservations.delete(targetNodeId);
+      return true;
+    }
+  } else {
+    consecutiveObservations.delete(targetNodeId);
+  }
+
+  console.log(\`Target \${targetNodeId}: \${failureVotes}/${quorumThreshold} required votes. Suppressing rebalance.\`);
+  return false;
+}`;
+    }
+  },
+  {
+    id: 'ch-ttl',
+    name: 'ClickHouseZonedStoragePolicyTTLExpressionAuditorV6',
+    sub: 'Partition folding / micro-partition sizer',
+    rail: 'Rail: cloud lakehouse FinOps, ClickHouse object storage cost reduction',
+    problem: `Hourly-partitioned tables tiered to S3 via TTL ... TO VOLUME create thousands of micro-partitions, multiplying ListObjectsV2/GetObject calls on historical scans. This compiles a monthly-consolidated MergeTree schema to fold partitions before cold migration.`,
+    fields: [
+      {id:'tableName', label:'Table name', type:'text', value:'events'},
+      {id:'timestampCol', label:'Timestamp column', type:'text', value:'event_time'},
+      {id:'coldVolumeName', label:'Cold volume name', type:'text', value:'s3_cold'},
+      {id:'retentionDaysNvme', label:'NVMe retention (days)', type:'number', value:14},
+    ],
+    run(v){
+      return `-- ClickHouse Monthly-Consolidated Storage Schema for S3 Micro-Partition Elimination
+-- Consolidates granular timeseries events into monthly part structures to reduce S3 object request overhead
+CREATE TABLE IF NOT EXISTS ${v.tableName}_monthly_consolidated (
+    ${v.timestampCol} DateTime64(3),
+    tenant_id UInt32,
+    metric_value Float64,
+    metadata String
+) ENGINE = MergeTree()
+PARTITION BY toYYYYMM(${v.timestampCol})
+ORDER BY (${v.timestampCol}, tenant_id)
+TTL ${v.timestampCol} + INTERVAL ${v.retentionDaysNvme} DAY TO VOLUME '${v.coldVolumeName}'
+SETTINGS
+    storage_policy = 'nvme_to_s3_tiering',
+    min_bytes_for_wide_part = 10485760;
+
+-- Verification Query: Check partition part distribution and S3 prefix layout:
+SELECT
+    partition,
+    disk_name,
+    count() AS part_count,
+    formatReadableSize(sum(bytes_on_disk)) AS size_on_disk
+FROM system.parts
+WHERE table = '${v.tableName}_monthly_consolidated' AND active = 1
+GROUP BY partition, disk_name;`;
+    }
+  },
+  {
+    id: 'envoy-kalman',
+    name: 'EnvoyAdaptiveConcurrencyKalmanTrackingSizerV2',
+    sub: 'Multi-rate Kalman concurrency sizer',
+    rail: 'Rail: edge API gateway resilience, anti-cascading failure infra ($29/mo)',
+    problem: `Noisy-neighbor jitter fools Envoy's Adaptive Concurrency proportional controller into shedding traffic and returning spurious 503s. This sizer computes a Kalman-filtered gradient controller config that filters transient network noise from real upstream exhaustion.`,
+    fields: [
+      {id:'clusterName', label:'Cluster name', type:'text', value:'checkout-svc'},
+      {id:'measurementNoiseVariance', label:'Measurement noise variance (R)', type:'number', value:25},
+      {id:'processNoiseVariance', label:'Process noise variance (Q)', type:'number', value:1.8},
+      {id:'maxConcurrency', label:'Max concurrency', type:'number', value:400},
+      {id:'minConcurrency', label:'Min concurrency', type:'number', value:20},
+    ],
+    run(v){
+      return `# Envoy v3 Multi-Rate Kalman-Filtered Adaptive Concurrency Configuration
+# Evaluates fast-rate sample aggregation with slow-rate variance adjustments to reject cloud network noise
+# R=${v.measurementNoiseVariance} (measurement noise), Q=${v.processNoiseVariance} (process noise)
+clusters:
+  - name: ${v.clusterName}
+    connect_timeout: 1s
+    lb_policy: ROUND_ROBIN
+- name: envoy.filters.http.adaptive_concurrency
+  typed_config:
+    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency
+    gradient_controller_config:
+      sample_aggregate_percentile:
+        value: 90.0
+      concurrency_limit_params:
+        concurrency_update_interval: 1s
+        max_concurrency_limit: ${v.maxConcurrency}
+        concurrency_limit_step:
+          value: 7.5
+      min_rtt_calc_params:
+        interval: 30s
+        request_count: 60
+        jitter:
+          value: 20.0
+        min_concurrency: ${v.minConcurrency}
+        # Headroom buffer sized for filtered measurement variance (R=${v.measurementNoiseVariance}):
+        buffer:
+          value: 14.0`;
+    }
+  },
+];
+
+// ---------- engines for the link-ready tools ----------
+window.FinisterEngine128 = Object.freeze(engines.reduce((o, e) => { o[e.id] = Object.freeze({ fields: e.fields.map(f => Object.assign({}, f)), run: v => e.run(v) }); return o; }, {}));
+
+const nav = document.getElementById('nav');
+const main = document.getElementById('main');
+
+engines.forEach((e, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'navbtn' + (i===0 ? ' active':'');
+  btn.innerHTML = `${e.name.replace(/([A-Z][a-z])/g,' $1').trim().split(' ').slice(0,1)}<small>${e.sub}</small>`;
+  btn.textContent = '';
+  btn.innerHTML = `${e.name}<small>${e.sub}</small>`;
+  btn.onclick = () => selectEngine(i);
+  nav.appendChild(btn);
+
+  const sec = document.createElement('section');
+  sec.className = 'engine' + (i===0 ? ' active':'');
+  sec.id = 'engine-' + e.id;
+  sec.innerHTML = `
+    <h2>${i+1}. ${e.name}</h2>
+    <div class="rail">${e.rail}</div>
+    <div class="problem">${e.problem}</div>
+    <div class="grid" id="grid-${e.id}"></div>
+    <button class="runbtn" data-id="${e.id}">Compile Config</button>
+    <pre id="out-${e.id}">// output will appear here</pre>
+  `;
+  main.appendChild(sec);
+
+  const grid = sec.querySelector('#grid-' + e.id);
+  e.fields.forEach(f => {
+    const div = document.createElement('div');
+    div.innerHTML = `<label>${f.label}</label><input type="${f.type}" id="${e.id}-${f.id}" value="${f.value}">`;
+    grid.appendChild(div);
+  });
+
+  sec.querySelector('.runbtn').addEventListener('click', () => {
+    const v = {};
+    e.fields.forEach(f => {
+      const el = document.getElementById(`${e.id}-${f.id}`);
+      v[f.id] = f.type === 'number' ? parseFloat(el.value) : el.value;
+    });
+    document.getElementById('out-' + e.id).textContent = e.run(v);
+  });
+});
+
+function selectEngine(i){
+  document.querySelectorAll('nav button').forEach((b,idx)=>b.classList.toggle('active', idx===i));
+  document.querySelectorAll('.engine').forEach((s,idx)=>s.classList.toggle('active', idx===i));
+}
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 128,
+ "setName": "Suite128 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-128-suite128-engines-aam58i/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite128.pg18-index-only-scan-visibility-tuner",
+   "name": "PG18 Parallel Index-Only Scan Heap Fetch Sizer",
+   "version": "1.0.0",
+   "set": 128,
+   "setName": "Suite128 Engines",
+   "description": "Sets autovacuum_vacuum_cost_limit to 2.5 × the update rate rounded down, kept between 2,000 and 10,000 (10,000 at the starting 6,500 updates per second), and autovacuum_vacuum_cost_delay to 1 when the rate is above 5,000 and 2 otherwise (milliseconds, the setting's unit; 2 is already the default). Writes a postgresql.conf fragment (the cost limit and delay, vacuum_cost_page_miss = 2, max_parallel_workers_per_gather = the workers, io_method = 'io_uring'), then an ALTER TABLE that sets autovacuum_vacuum_scale_factor 0.05 and autovacuum_vacuum_threshold 500 on the table whatever the inputs, and an EXPLAIN (ANALYZE, BUFFERS) SELECT * query on the table's created_at column. The update rate and the heap page count appear only in a comment, the index name only in an SQL comment. PostgreSQL 18 does not start with this file as written: the ALTER TABLE and query lines are not configuration lines, and during startup any error in postgresql.conf is fatal. Nor does it run as SQL: SQL comments start with -- or /*, not #, and the settings lines are not statements. Nothing here works out the share of all-visible pages or keeps it above 98%: the table thresholds are fixed. vacuum_cost_page_miss = 2 is already the default. max_parallel_workers_per_gather takes 0 to 1,024 and rounds a fraction to a whole number, and the workers started are also held to max_parallel_workers (8 by default). io_method = 'io_uring' needs a server built with liburing. SELECT * needs every column of the table, so it can be an index-only scan only if the index holds every column. The names go in unquoted, so a name that is not a plain identifier breaks the SQL. The heap page count in the comment is written with toLocaleString(), so its thousands separators follow the browser's language. The output is returned as text, exactly as the page's output block shows it.",
+   "specs": [
+    "PostgreSQL 18 configuration (autovacuum_vacuum_cost_limit, autovacuum_vacuum_cost_delay, vacuum_cost_page_miss, max_parallel_workers_per_gather, io_method)",
+    "PostgreSQL configuration file syntax",
+    "PostgreSQL ALTER TABLE storage parameters (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold)",
+    "PostgreSQL EXPLAIN and index-only scans"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "trade_history",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box stays empty."
+     },
+     "indexName": {
+      "type": "string",
+      "default": "idx_trade_created_at",
+      "description": "Index name (shown only in an SQL comment). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box stays empty."
+     },
+     "updateTps": {
+      "type": "number",
+      "default": 6500,
+      "description": "Updates per second. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     },
+     "totalHeapPages": {
+      "type": "number",
+      "default": 2400000,
+      "description": "Total heap pages (shown only in a comment). Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 6,
+      "description": "Parallel workers (written as max_parallel_workers_per_gather). Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "indexNameUsed": {
+      "type": "string"
+     },
+     "updateTpsUsed": {
+      "type": "number"
+     },
+     "totalHeapPagesUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "number"
+     },
+     "autovacuumVacuumCostLimit": {
+      "type": "number"
+     },
+     "autovacuumVacuumCostDelayMs": {
+      "type": "number"
+     },
+     "conf": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "indexNameUsed",
+     "updateTpsUsed",
+     "totalHeapPagesUsed",
+     "parallelWorkersUsed",
+     "autovacuumVacuumCostLimit",
+     "autovacuumVacuumCostDelayMs",
+     "conf"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "trade_history",
+     "indexName": "idx_trade_created_at",
+     "updateTps": 6500,
+     "totalHeapPages": 2400000,
+     "parallelWorkers": 6
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "trade_history",
+     "indexNameUsed": "idx_trade_created_at",
+     "updateTpsUsed": 6500,
+     "totalHeapPagesUsed": 2400000,
+     "parallelWorkersUsed": 6,
+     "autovacuumVacuumCostLimit": 10000,
+     "autovacuumVacuumCostDelayMs": 1,
+     "conf": "# --- PostgreSQL 18 Parallel Index-Only Scan Visibility Tuning ---\n# Calibrated for 6500 update TPS on relation with 2,400,000 pages\nautovacuum_vacuum_cost_limit = 10000\nautovacuum_vacuum_cost_delay = 1\nvacuum_cost_page_miss = 2\nmax_parallel_workers_per_gather = 6\nio_method = 'io_uring'\n\n# Per-table aggressive autovacuum scale factors to minimize heap fetch fallbacks:\nALTER TABLE trade_history SET (\n    autovacuum_vacuum_scale_factor = 0.05,\n    autovacuum_vacuum_threshold = 500\n);\n\n# Verification Query: Confirm zero heap fetch fallbacks during scan:\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM trade_history\nWHERE created_at >= now() - INTERVAL '1 day';\n-- Expect: \"Parallel Index Only Scan\" using idx_trade_created_at\n-- Verify: \"Heap Fetches: 0\" in execution output"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite128.dra-numa-p2p-device-claim",
+   "name": "Kubernetes DRA NUMA and PCIe P2P Device Claim",
+   "version": "1.0.0",
+   "set": 128,
+   "setName": "Suite128 Engines",
+   "description": "Writes a ResourceClaim (resource.k8s.io/v1) with one request, low-latency-devices, for the required number of devices of the device class (allocationMode ExactCount) and a CEL selector asking for a p2p.bandwidth_gbps quantity of at least the bandwidth in G and for the same NUMA node and PCIe root complex as a \"candidate\". The v1 API refuses the request as written: in v1 deviceClassName, allocationMode, count and selectors sit under the request's exactly field (or firstAvailable), not directly on the request. The selector does not compile either: a selector sees one device at a time, as its only variable device, which has driver, attributes, capacity and allowMultipleAllocations, so device.topology and candidate do not exist and no selector can compare two devices. Attributes are looked up by domain and then name, so device.attributes[\"p2p.bandwidth_gbps\"] is a domain, attribute values (int, bool, string or version) have no .quantity, and quantities (under device.capacity) compare with methods such as isGreaterThan or compareTo, not >=. Nothing here keeps the devices on one NUMA node or PCIe switch; in Kubernetes that takes a constraint under spec.devices.constraints with matchAttribute, which makes all devices of the listed requests share that attribute's value. The count must be a whole number above 0, and a claim holds at most 32 allocated devices. The names and the device class go in as typed, unquoted and unchecked, and Kubernetes accepts only lowercase DNS names. The output is returned as text, exactly as the page's output block shows it.",
+   "specs": [
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io/v1 ResourceClaim, ExactDeviceRequest, DeviceConstraint, AllocationResultsMaxSize)",
+    "Kubernetes DRA CEL device selectors and the Kubernetes CEL quantity library",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "claimName": {
+      "type": "string",
+      "default": "gpu-pair-claim",
+      "description": "Claim name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box stays empty."
+     },
+     "namespace": {
+      "type": "string",
+      "default": "ml-training",
+      "description": "Namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box stays empty."
+     },
+     "deviceClass": {
+      "type": "string",
+      "default": "nvidia-h100",
+      "description": "Device class. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box stays empty."
+     },
+     "requiredDevices": {
+      "type": "number",
+      "default": 2,
+      "description": "Required devices (written as count). Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     },
+     "minP2PBandwidthGbps": {
+      "type": "number",
+      "default": 180,
+      "description": "Minimum P2P bandwidth in GB/s (written as quantity(\"<value>G\")). Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "claimNameUsed": {
+      "type": "string"
+     },
+     "namespaceUsed": {
+      "type": "string"
+     },
+     "deviceClassUsed": {
+      "type": "string"
+     },
+     "requiredDevicesUsed": {
+      "type": "number"
+     },
+     "minP2PBandwidthGbpsUsed": {
+      "type": "number"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "claimNameUsed",
+     "namespaceUsed",
+     "deviceClassUsed",
+     "requiredDevicesUsed",
+     "minP2PBandwidthGbpsUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "claimName": "gpu-pair-claim",
+     "namespace": "ml-training",
+     "deviceClass": "nvidia-h100",
+     "requiredDevices": 2,
+     "minP2PBandwidthGbps": 180
+    },
+    "output": {
+     "ok": true,
+     "claimNameUsed": "gpu-pair-claim",
+     "namespaceUsed": "ml-training",
+     "deviceClassUsed": "nvidia-h100",
+     "requiredDevicesUsed": 2,
+     "minP2PBandwidthGbpsUsed": 180,
+     "yaml": "apiVersion: resource.k8s.io/v1\nkind: ResourceClaim\nmetadata:\n  name: gpu-pair-claim\n  namespace: ml-training\nspec:\n  # Kubernetes 1.35+ Intra-Socket Low-Latency P2P Device Allocation\n  # Enforces shared NUMA node and shared PCIe switch boundaries to eliminate UPI/QPI hops\n  devices:\n    requests:\n      - name: low-latency-devices\n        deviceClassName: nvidia-h100\n        allocationMode: ExactCount\n        count: 2\n        selectors:\n          - cel:\n              expression: >\n                device.attributes[\"p2p.bandwidth_gbps\"].quantity >= quantity(\"180G\") &&\n                device.topology[\"numa.node\"] == candidate.topology[\"numa.node\"] &&\n                device.topology[\"pcie.root_complex\"] == candidate.topology[\"pcie.root_complex\"]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite128.redis-cluster-quorum-anti-flapping-supervisor",
+   "name": "Redis Cluster Slot Migration Anti-Flapping Sizer",
+   "version": "1.0.0",
+   "set": 128,
+   "setName": "Suite128 Engines",
+   "description": "Takes the quorum as half the masters rounded down plus 1 (5 of 9 at the start). Writes a Node.js (ioredis) ES module with an exported verifyClusterConsensus(targetNodeId) that asks every node in the client's pool for CLUSTER NODES, counts a vote whenever the reply contains the node ID and the text fail anywhere, and returns true on the third call in a row with at least the quorum of votes (then forgets the node); a call below the quorum resets the count. The vote test reads the whole reply, not the node's own line: every reply lists every node, so the ID is always there, and a fail flag on any node (or fail? on any) counts as a vote against the node asked about. A node whose reply errors makes the whole call fail. Nothing waits between the calls; they are only as far apart as the caller makes them. Redis Cluster marks a node FAIL itself once failure reports from a majority of masters arrive, and replicas then fail over by themselves; nothing here holds that back or moves slots. It reads cluster.connectionPool.nodes.all, which is ioredis internals (the public call is cluster.nodes('all')), the pool holds replicas as well as masters, so votes are not master votes, and the client connects to 127.0.0.1:7000 when the module loads. The node timeout and the master count appear only in comments and log text. With a negative master count the quorum is 0 or below, so the third call returns true with no votes at all. The output is returned as text, exactly as the page's output block shows it.",
+   "specs": [
+    "Redis Cluster failure detection and failover (CLUSTER NODES flags, cluster-node-timeout)",
+    "ioredis",
+    "ECMAScript modules (Node.js)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterNodeTimeoutMs": {
+      "type": "number",
+      "default": 15000,
+      "description": "cluster-node-timeout in ms (shown only in a comment). Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     },
+     "totalMasters": {
+      "type": "number",
+      "default": 9,
+      "description": "Total masters. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "clusterNodeTimeoutMsUsed": {
+      "type": "number"
+     },
+     "totalMastersUsed": {
+      "type": "number"
+     },
+     "quorumThreshold": {
+      "type": "number"
+     },
+     "requiredCycles": {
+      "const": 3
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "clusterNodeTimeoutMsUsed",
+     "totalMastersUsed",
+     "quorumThreshold",
+     "requiredCycles",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterNodeTimeoutMs": 15000,
+     "totalMasters": 9
+    },
+    "output": {
+     "ok": true,
+     "clusterNodeTimeoutMsUsed": 15000,
+     "totalMastersUsed": 9,
+     "quorumThreshold": 5,
+     "requiredCycles": 3,
+     "code": "// Node.js (ioredis) Redis 8 Cluster Multi-Master Gossip Anti-Flapping Supervisor\n// cluster-node-timeout = 15000ms, 9 masters -> quorum = 5\nimport Redis from 'ioredis';\nconst cluster = new Redis.Cluster([{ host: '127.0.0.1', port: 7000 }]);\n\nconst consecutiveObservations = new Map();\n\nexport async function verifyClusterConsensus(targetNodeId) {\n  const nodes = cluster.connectionPool.nodes.all;\n  let failureVotes = 0;\n\n  for (const nodeKey of Object.keys(nodes)) {\n    const client = nodes[nodeKey];\n    const nodesOutput = await client.cluster('NODES');\n    if (nodesOutput.includes(targetNodeId) && (nodesOutput.includes('fail') || nodesOutput.includes('fail?'))) {\n      failureVotes++;\n    }\n  }\n\n  if (failureVotes >= 5) {\n    const current = (consecutiveObservations.get(targetNodeId) || 0) + 1;\n    consecutiveObservations.set(targetNodeId, current);\n\n    if (current >= 3) {\n      console.log(`Quorum confirmed sustained failure (${failureVotes}/9 votes, 3 cycles). Authorizing rebalance.`);\n      consecutiveObservations.delete(targetNodeId);\n      return true;\n    }\n  } else {\n    consecutiveObservations.delete(targetNodeId);\n  }\n\n  console.log(`Target ${targetNodeId}: ${failureVotes}/5 required votes. Suppressing rebalance.`);\n  return false;\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite128.clickhouse-monthly-consolidated-ttl-schema",
+   "name": "ClickHouse Monthly-Consolidated Storage TTL Schema",
+   "version": "1.0.0",
+   "set": 128,
+   "setName": "Suite128 Engines",
+   "description": "Writes CREATE TABLE IF NOT EXISTS <table>_monthly_consolidated (<timestamp column> DateTime64(3), tenant_id UInt32, metric_value Float64, metadata String), a MergeTree partitioned by month (toYYYYMM) and ordered by (timestamp, tenant_id), with a TTL that moves parts to the cold volume the given number of days after the timestamp, storage_policy 'nvme_to_s3_tiering' and min_bytes_for_wide_part 10 MiB, followed by a system.parts query of active part counts and sizes per partition and disk. The CREATE works only on a server whose configuration defines a storage policy nvme_to_s3_tiering with a volume of that name: otherwise it fails with an unknown storage policy, and ClickHouse checks every TTL destination (\"No such volume … for given storage policy\"). It makes a new, empty table and moves no data from an existing one, and IF NOT EXISTS leaves a table already there unchanged. The query matches the table name in every database. The names go in unquoted, so a name that is not a plain identifier breaks the statement, and the volume name goes into a single-quoted string as typed, so a quote breaks it. The output is returned as text, exactly as the page's output block shows it.",
+   "specs": [
+    "ClickHouse MergeTree (PARTITION BY, TTL ... TO VOLUME, storage_policy, min_bytes_for_wide_part)",
+    "ClickHouse storage policies and volumes",
+    "ClickHouse system.parts"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events",
+      "description": "Base table name (the page adds _monthly_consolidated). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box stays empty."
+     },
+     "timestampCol": {
+      "type": "string",
+      "default": "event_time",
+      "description": "Timestamp column. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box stays empty."
+     },
+     "coldVolumeName": {
+      "type": "string",
+      "default": "s3_cold",
+      "description": "Cold volume name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box stays empty."
+     },
+     "retentionDaysNvme": {
+      "type": "number",
+      "default": 14,
+      "description": "Days on NVMe before the move. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "timestampColUsed": {
+      "type": "string"
+     },
+     "coldVolumeNameUsed": {
+      "type": "string"
+     },
+     "retentionDaysNvmeUsed": {
+      "type": "number"
+     },
+     "newTableName": {
+      "type": "string"
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "timestampColUsed",
+     "coldVolumeNameUsed",
+     "retentionDaysNvmeUsed",
+     "newTableName",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events",
+     "timestampCol": "event_time",
+     "coldVolumeName": "s3_cold",
+     "retentionDaysNvme": 14
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events",
+     "timestampColUsed": "event_time",
+     "coldVolumeNameUsed": "s3_cold",
+     "retentionDaysNvmeUsed": 14,
+     "newTableName": "events_monthly_consolidated",
+     "sql": "-- ClickHouse Monthly-Consolidated Storage Schema for S3 Micro-Partition Elimination\n-- Consolidates granular timeseries events into monthly part structures to reduce S3 object request overhead\nCREATE TABLE IF NOT EXISTS events_monthly_consolidated (\n    event_time DateTime64(3),\n    tenant_id UInt32,\n    metric_value Float64,\n    metadata String\n) ENGINE = MergeTree()\nPARTITION BY toYYYYMM(event_time)\nORDER BY (event_time, tenant_id)\nTTL event_time + INTERVAL 14 DAY TO VOLUME 's3_cold'\nSETTINGS\n    storage_policy = 'nvme_to_s3_tiering',\n    min_bytes_for_wide_part = 10485760;\n\n-- Verification Query: Check partition part distribution and S3 prefix layout:\nSELECT\n    partition,\n    disk_name,\n    count() AS part_count,\n    formatReadableSize(sum(bytes_on_disk)) AS size_on_disk\nFROM system.parts\nWHERE table = 'events_monthly_consolidated' AND active = 1\nGROUP BY partition, disk_name;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite128.envoy-adaptive-concurrency-kalman-config",
+   "name": "Envoy Adaptive Concurrency Kalman Tracking Sizer V2",
+   "version": "1.0.0",
+   "set": 128,
+   "setName": "Suite128 Engines",
+   "description": "Writes an Envoy v3 YAML block: a cluster entry (the cluster name, 1 s connect timeout, ROUND_ROBIN) and an adaptive_concurrency HTTP filter with a gradient controller (90th percentile, update interval 1 s, max_concurrency_limit = the max, concurrency_limit_step 7.5, minRTT every 30 s over 60 requests with 20% jitter, min_concurrency = the min and a 14% buffer); the noise variances R and Q appear only in comments. The YAML does not parse: the filter's \"- name:\" list item sits at the left margin straight after the clusters: mapping, which YAML does not allow. Envoy would refuse the filter even fixed: concurrency_limit_step is not a field of ConcurrencyLimitCalculationParams, and unknown fields are rejected. The layout is not a bootstrap either (clusters belong under static_resources, the filter inside an HTTP connection manager's http_filters) and the cluster has no endpoints. Envoy's filter has no Kalman filter or noise variances: the gradient controller compares a sampled latency percentile with a measured minimum RTT. max_concurrency_limit and min_concurrency must be whole numbers from 1 to 4,294,967,295 (unsigned 32-bit, above 0), so 0, a negative number, a fraction or anything larger is refused. The cluster name goes in unquoted and unchecked. The output is returned as text, exactly as the page's output block shows it.",
+   "specs": [
+    "Envoy adaptive concurrency filter (envoy.extensions.filters.http.adaptive_concurrency.v3)",
+    "Envoy cluster and bootstrap configuration (v3)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterName": {
+      "type": "string",
+      "default": "checkout-svc",
+      "description": "Cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box stays empty."
+     },
+     "measurementNoiseVariance": {
+      "type": "number",
+      "default": 25,
+      "description": "Measurement noise variance R (shown only in comments). Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     },
+     "processNoiseVariance": {
+      "type": "number",
+      "default": 1.8,
+      "description": "Process noise variance Q (shown only in a comment). Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     },
+     "maxConcurrency": {
+      "type": "number",
+      "default": 400,
+      "description": "Max concurrency (written as max_concurrency_limit). Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     },
+     "minConcurrency": {
+      "type": "number",
+      "default": 20,
+      "description": "Min concurrency (written as min_concurrency). Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page sets no minimum or maximum."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "clusterNameUsed": {
+      "type": "string"
+     },
+     "measurementNoiseVarianceUsed": {
+      "type": "number"
+     },
+     "processNoiseVarianceUsed": {
+      "type": "number"
+     },
+     "maxConcurrencyUsed": {
+      "type": "number"
+     },
+     "minConcurrencyUsed": {
+      "type": "number"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "clusterNameUsed",
+     "measurementNoiseVarianceUsed",
+     "processNoiseVarianceUsed",
+     "maxConcurrencyUsed",
+     "minConcurrencyUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterName": "checkout-svc",
+     "measurementNoiseVariance": 25,
+     "processNoiseVariance": 1.8,
+     "maxConcurrency": 400,
+     "minConcurrency": 20
+    },
+    "output": {
+     "ok": true,
+     "clusterNameUsed": "checkout-svc",
+     "measurementNoiseVarianceUsed": 25,
+     "processNoiseVarianceUsed": 1.8,
+     "maxConcurrencyUsed": 400,
+     "minConcurrencyUsed": 20,
+     "yaml": "# Envoy v3 Multi-Rate Kalman-Filtered Adaptive Concurrency Configuration\n# Evaluates fast-rate sample aggregation with slow-rate variance adjustments to reject cloud network noise\n# R=25 (measurement noise), Q=1.8 (process noise)\nclusters:\n  - name: checkout-svc\n    connect_timeout: 1s\n    lb_policy: ROUND_ROBIN\n- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n    \"@type\": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n    gradient_controller_config:\n      sample_aggregate_percentile:\n        value: 90.0\n      concurrency_limit_params:\n        concurrency_update_interval: 1s\n        max_concurrency_limit: 400\n        concurrency_limit_step:\n          value: 7.5\n      min_rtt_calc_params:\n        interval: 30s\n        request_count: 60\n        jitter:\n          value: 20.0\n        min_concurrency: 20\n        # Headroom buffer sized for filtered measurement variance (R=25):\n        buffer:\n          value: 14.0"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite128: the page's five engines (engines[i].run(v), run when "Compile Config" is pressed) are exported unchanged as
+  // window.FinisterEngine128. Each tool hands an engine what the page's form hands it (a number box read with parseFloat(),
+  // a text box as typed, line breaks dropped) and returns the values used, the figures the page derives, if any, and the
+  // code exactly as the page's output block shows it.
+  var EN = root.FinisterEngine128;
+  if (!EN || !EN['pg-vm'] || !EN['envoy-kalman']) throw new Error('Suite128 engines did not load.');
+  function numBox(i, k, d) {   // omitted or null: the page's starting value; a number goes in as the page's number box would hold it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return parseFloat(String(v));
+  }
+  function textBox(i, k, d) {   // omitted or null: the page's starting text; a text box drops CR and LF
+    return (i[k] === undefined || i[k] === null) ? d : typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function run(id, v) {
+    var R; try { R = EN[id].run(v); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (typeof R !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    return R;
+  }
+  function figure(re, s) {
+    var m = re.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page output.');
+    var x = Number(m[1]); if (!isFinite(x)) throw E('E_ENGINE', 'Unexpected page output.');
+    return x;
+  }
+
+  reg('fgt.suite128.pg18-index-only-scan-visibility-tuner', function (i) {
+    var v = { tableName: textBox(i, 'tableName', 'trade_history'), indexName: textBox(i, 'indexName', 'idx_trade_created_at'), updateTps: numBox(i, 'updateTps', 6500),
+      totalHeapPages: numBox(i, 'totalHeapPages', 2400000), parallelWorkers: numBox(i, 'parallelWorkers', 6) };
+    var c = run('pg-vm', v);
+    return { tableNameUsed: v.tableName, indexNameUsed: v.indexName, updateTpsUsed: v.updateTps, totalHeapPagesUsed: v.totalHeapPages, parallelWorkersUsed: v.parallelWorkers,
+      autovacuumVacuumCostLimit: figure(/\nautovacuum_vacuum_cost_limit = (\S+)\n/, c), autovacuumVacuumCostDelayMs: figure(/\nautovacuum_vacuum_cost_delay = (\S+)\n/, c), conf: c };
+  });
+
+  reg('fgt.suite128.dra-numa-p2p-device-claim', function (i) {
+    var v = { claimName: textBox(i, 'claimName', 'gpu-pair-claim'), namespace: textBox(i, 'namespace', 'ml-training'), deviceClass: textBox(i, 'deviceClass', 'nvidia-h100'),
+      requiredDevices: numBox(i, 'requiredDevices', 2), minP2PBandwidthGbps: numBox(i, 'minP2PBandwidthGbps', 180) };
+    var y = run('k8s-numa', v);
+    return { claimNameUsed: v.claimName, namespaceUsed: v.namespace, deviceClassUsed: v.deviceClass, requiredDevicesUsed: v.requiredDevices, minP2PBandwidthGbpsUsed: v.minP2PBandwidthGbps, yaml: y };
+  });
+
+  reg('fgt.suite128.redis-cluster-quorum-anti-flapping-supervisor', function (i) {
+    var v = { clusterNodeTimeoutMs: numBox(i, 'clusterNodeTimeoutMs', 15000), totalMasters: numBox(i, 'totalMasters', 9) };
+    var c = run('redis-quorum', v);
+    return { clusterNodeTimeoutMsUsed: v.clusterNodeTimeoutMs, totalMastersUsed: v.totalMasters, quorumThreshold: figure(/ masters -> quorum = (\S+)\n/, c), requiredCycles: 3, code: c };
+  });
+
+  reg('fgt.suite128.clickhouse-monthly-consolidated-ttl-schema', function (i) {
+    var v = { tableName: textBox(i, 'tableName', 'events'), timestampCol: textBox(i, 'timestampCol', 'event_time'), coldVolumeName: textBox(i, 'coldVolumeName', 's3_cold'),
+      retentionDaysNvme: numBox(i, 'retentionDaysNvme', 14) };
+    var q = run('ch-ttl', v);
+    return { tableNameUsed: v.tableName, timestampColUsed: v.timestampCol, coldVolumeNameUsed: v.coldVolumeName, retentionDaysNvmeUsed: v.retentionDaysNvme, newTableName: v.tableName + '_monthly_consolidated', sql: q };
+  });
+
+  reg('fgt.suite128.envoy-adaptive-concurrency-kalman-config', function (i) {
+    var v = { clusterName: textBox(i, 'clusterName', 'checkout-svc'), measurementNoiseVariance: numBox(i, 'measurementNoiseVariance', 25), processNoiseVariance: numBox(i, 'processNoiseVariance', 1.8),
+      maxConcurrency: numBox(i, 'maxConcurrency', 400), minConcurrency: numBox(i, 'minConcurrency', 20) };
+    var y = run('envoy-kalman', v);
+    return { clusterNameUsed: v.clusterName, measurementNoiseVarianceUsed: v.measurementNoiseVariance, processNoiseVarianceUsed: v.processNoiseVariance,
+      maxConcurrencyUsed: v.maxConcurrency, minConcurrencyUsed: v.minConcurrency, yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

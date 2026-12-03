@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regulator — Infra Sizing &amp; Config Compiler Suite</title>
+<style>
+  :root{
+    --bg:#0B141C;
+    --panel:#101D28;
+    --panel-line:#1C3140;
+    --grid:#152531;
+    --ink:#DCE6EC;
+    --ink-dim:#7C93A3;
+    --amber:#E8A33D;
+    --amber-dim:#8A6321;
+    --cyan:#4FD1C5;
+    --danger:#E8664A;
+    --mono:'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    line-height:1.5;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size:28px 28px;
+    background-attachment:fixed;
+  }
+
+  a{color:var(--cyan);}
+
+  .wrap{max-width:1080px;margin:0 auto;padding:48px 24px 96px;}
+
+  header.hero{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    padding-bottom:40px;
+    border-bottom:1px solid var(--panel-line);
+    margin-bottom:44px;
+  }
+  .dial{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.04em;
+    color:var(--ink-dim);
+  }
+  .dial .lamp{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--amber);
+    box-shadow:0 0 8px 2px rgba(232,163,61,.55);
+  }
+  h1.title{
+    font-family:var(--sans);
+    font-weight:700;
+    font-size:clamp(34px, 5vw, 52px);
+    line-height:1.05;
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  h1.title em{
+    font-style:normal;
+    color:var(--amber);
+  }
+  .sub{
+    max-width:640px;
+    color:var(--ink-dim);
+    font-size:16px;
+  }
+
+  .toc{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:1px;
+    background:var(--panel-line);
+    border:1px solid var(--panel-line);
+    margin-top:8px;
+  }
+  .toc a{
+    background:var(--panel);
+    color:var(--ink-dim);
+    text-decoration:none;
+    font-family:var(--mono);
+    font-size:11px;
+    padding:10px 8px;
+    text-align:center;
+    transition:color .15s, background .15s;
+  }
+  .toc a:hover{color:var(--amber); background:#132430;}
+
+  @media (max-width:760px){
+    .toc{grid-template-columns:repeat(2,1fr);}
+  }
+
+  section.tool{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:2px;
+    margin-bottom:28px;
+    overflow:hidden;
+  }
+  .tool-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    gap:16px;
+    padding:22px 26px;
+    border-bottom:1px solid var(--panel-line);
+    flex-wrap:wrap;
+  }
+  .tool-head .idx{
+    font-family:var(--mono);
+    color:var(--amber-dim);
+    font-size:13px;
+    margin-right:10px;
+  }
+  .tool-head h2{
+    margin:0;
+    font-size:20px;
+    font-weight:600;
+    display:inline;
+  }
+  .tool-head .system-tag{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--ink-dim);
+    border:1px solid var(--panel-line);
+    padding:4px 9px;
+    border-radius:2px;
+    white-space:nowrap;
+  }
+  .tool-body{
+    padding:24px 26px 26px;
+  }
+  .problem{
+    color:var(--ink-dim);
+    font-size:14px;
+    max-width:760px;
+    margin:0 0 22px;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:26px;
+  }
+  @media (max-width:720px){
+    .grid{grid-template-columns:1fr;}
+  }
+
+  .field{margin-bottom:16px;}
+  .field label{
+    display:block;
+    font-size:12px;
+    color:var(--ink-dim);
+    margin-bottom:6px;
+    font-family:var(--mono);
+  }
+  .field input, .field select{
+    width:100%;
+    background:#0B141C;
+    border:1px solid var(--panel-line);
+    color:var(--ink);
+    padding:10px 12px;
+    font-family:var(--mono);
+    font-size:14px;
+    border-radius:2px;
+  }
+  .field input:focus, .field select:focus{
+    outline:none;
+    border-color:var(--amber-dim);
+  }
+
+  .readout{
+    background:#0B141C;
+    border:1px solid var(--panel-line);
+    border-radius:2px;
+    padding:16px 18px;
+    margin-bottom:16px;
+  }
+  .readout .metric{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding:6px 0;
+    border-bottom:1px dashed var(--grid);
+    font-family:var(--mono);
+    font-size:13px;
+  }
+  .readout .metric:last-child{border-bottom:none;}
+  .readout .metric .k{color:var(--ink-dim);}
+  .readout .metric .v{color:var(--cyan); font-weight:600;}
+  .readout .metric .v.warn{color:var(--danger);}
+
+  pre.output{
+    background:#070D13;
+    border:1px solid var(--panel-line);
+    border-radius:2px;
+    padding:16px 18px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    line-height:1.55;
+    color:#B9E6DF;
+    overflow-x:auto;
+    white-space:pre;
+    margin:0;
+    max-height:360px;
+  }
+  .output-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:8px;
+  }
+  .output-head span{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--ink-dim);
+  }
+  button.copy{
+    background:transparent;
+    border:1px solid var(--panel-line);
+    color:var(--ink-dim);
+    font-family:var(--mono);
+    font-size:11px;
+    padding:5px 10px;
+    border-radius:2px;
+    cursor:pointer;
+    transition:border-color .15s, color .15s;
+  }
+  button.copy:hover{border-color:var(--amber-dim); color:var(--amber);}
+  button.copy.copied{border-color:var(--cyan); color:var(--cyan);}
+
+  .rail{
+    margin-top:20px;
+    padding-top:16px;
+    border-top:1px solid var(--panel-line);
+    font-size:12px;
+    color:var(--ink-dim);
+  }
+  .rail b{color:var(--ink);}
+  .rail .pairs{font-family:var(--mono); color:var(--ink-dim); display:block; margin-top:4px; font-size:11.5px;}
+
+  footer{
+    margin-top:60px;
+    padding-top:24px;
+    border-top:1px solid var(--panel-line);
+    color:var(--ink-dim);
+    font-size:12px;
+    font-family:var(--mono);
+  }
+
+  .full{grid-column:1 / -1;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="dial"><span class="lamp"></span> FINISTER GLOBAL TRUST — SUITE 131 · LIVE CALIBRATION</div>
+    <h1 class="title">Reg<em>u</em>lator</h1>
+    <p class="sub">Five infra sizing and config compilers for the moments where a system starts fighting itself — I/O rings oversubscribing, RDMA fabrics oscillating, vector re-rank blowing its budget, mark caches drowning in cold marks, and edge RBAC leaving parameterized paths too wide open. Set your numbers, copy the output, ship it.</p>
+    <nav class="toc">
+      <a href="#tool-1">01 · PG18 Ring Splitter</a>
+      <a href="#tool-2">02 · RoCEv2 Recovery Guard</a>
+      <a href="#tool-3">03 · Redis Re-Rank Watchdog</a>
+      <a href="#tool-4">04 · CH TTL Mark Sizer</a>
+      <a href="#tool-5">05 · Envoy SPIFFE Path Guard</a>
+    </nav>
+  </header>
+
+  <!-- ============ TOOL 1 ============ -->
+  <section class="tool" id="tool-1">
+    <div class="tool-head">
+      <div><span class="idx">01</span><h2>AIO Worker TID Ring Partitioner</h2></div>
+      <div class="system-tag">PostgreSQL 18 · Direct I/O</div>
+    </div>
+    <div class="tool-body">
+      <p class="problem">With <code>io_direct = 'data'</code> on, parallel Bitmap Heap Scan workers each spin up their own async read-ahead ring. Without a shared submission quota, dense page clusters make workers oversubscribe the NVMe queue depth — the controller serializes completions and parallel execution stalls behind single-process speed.</p>
+      <div class="grid">
+        <div>
+          <div class="field">
+            <label for="p1-size">Relation size (GB)</label>
+            <input type="number" id="p1-size" value="420" min="1">
+          </div>
+          <div class="field">
+            <label for="p1-workers">max_parallel_workers_per_gather</label>
+            <input type="number" id="p1-workers" value="4" min="1" max="8">
+          </div>
+          <div class="field">
+            <label for="p1-queues">Total NVMe submission queues</label>
+            <input type="number" id="p1-queues" value="32" min="1">
+          </div>
+          <div class="field">
+            <label for="p1-buffers">shared_buffers (MB)</label>
+            <input type="number" id="p1-buffers" value="8192" min="1">
+          </div>
+          <div class="readout" id="p1-readout"></div>
+        </div>
+        <div>
+          <div class="output-head">
+            <span>session directives + pg_stat_io audit</span>
+            <button class="copy" data-target="p1-out">copy</button>
+          </div>
+          <pre class="output" id="p1-out"></pre>
+        </div>
+      </div>
+      <div class="rail"><b>Monetization rail:</b> high-concurrency OLTP/OLAP tuning, PostgreSQL 18 direct I/O optimization, bare-metal NVMe audits.
+        <span class="pairs">pairs with → PrefetchPacer · BitmapHeapScanRingSizer</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TOOL 2 ============ -->
+  <section class="tool" id="tool-2">
+    <div class="tool-head">
+      <div><span class="idx">02</span><h2>DRA RoCEv2 Congestion Recovery Timeout Guard</h2></div>
+      <div class="system-tag">Kubernetes 1.36+ · DRA / CEL</div>
+    </div>
+    <div class="tool-body">
+      <p class="problem">RDMA NICs throttle on Congestion Notification Packets, then ramp back up on a recovery timer. Recover too fast and the fabric oscillates back into congestion; too slow and distributed all-reduce stalls at throttled bandwidth. DRA device claims need hard bounds on that timer before they're ever scheduled.</p>
+      <div class="grid">
+        <div>
+          <div class="field">
+            <label for="p2-name">Policy name</label>
+            <input type="text" id="p2-name" value="rocev2-recovery-timeout-guard">
+          </div>
+          <div class="field">
+            <label for="p2-driver">RDMA NIC driver identifier</label>
+            <input type="text" id="p2-driver" value="mlx5_core">
+          </div>
+          <div class="field">
+            <label for="p2-linerate">Line rate</label>
+            <select id="p2-linerate">
+              <option value="400">400 Gbps</option>
+              <option value="800" selected>800 Gbps</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="p2-min">Min recovery time (µs)</label>
+            <input type="number" id="p2-min" value="10" min="1">
+          </div>
+          <div class="field">
+            <label for="p2-max">Max recovery time (µs)</label>
+            <input type="number" id="p2-max" value="500" min="1">
+          </div>
+          <div class="readout" id="p2-readout"></div>
+        </div>
+        <div>
+          <div class="output-head">
+            <span>ValidatingAdmissionPolicy + Binding</span>
+            <button class="copy" data-target="p2-out">copy</button>
+          </div>
+          <pre class="output" id="p2-out"></pre>
+        </div>
+      </div>
+      <div class="rail"><b>Monetization rail:</b> distributed AI training fabric resilience, RDMA cloud network governance, K8s 1.36 platform engineering — $29/mo.
+        <span class="pairs">pairs with → CongestionIsolationGuard · CongestionThresholdGuard</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TOOL 3 ============ -->
+  <section class="tool" id="tool-3">
+    <div class="tool-head">
+      <div><span class="idx">03</span><h2>Vector Re-Ranking Execution Watchdog</h2></div>
+      <div class="system-tag">Redis 8 · VECTOR.SEARCH / RERANK</div>
+    </div>
+    <div class="tool-body">
+      <p class="problem">Two-tier vector search does cheap quantized HNSW exploration, then precise Float32 re-ranking on the candidate shortlist. Under query spikes or wide multimodal candidate pools, re-ranking runs long and blocks Redis's single-threaded event loop past your timeout budget.</p>
+      <div class="grid">
+        <div>
+          <div class="field">
+            <label for="p3-key">Index key</label>
+            <input type="text" id="p3-key" value="idx:products:v1">
+          </div>
+          <div class="field">
+            <label for="p3-dims">Embedding dimensions</label>
+            <input type="number" id="p3-dims" value="1536" min="8">
+          </div>
+          <div class="field">
+            <label for="p3-budget">Max re-rank budget (ms)</label>
+            <input type="number" id="p3-budget" value="1.5" step="0.1" min="0.1">
+          </div>
+          <div class="field">
+            <label for="p3-topk">Target top-K</label>
+            <input type="number" id="p3-topk" value="10" min="1">
+          </div>
+          <div class="readout" id="p3-readout"></div>
+        </div>
+        <div>
+          <div class="output-head">
+            <span>Node.js (@redis/client) watchdog runner</span>
+            <button class="copy" data-target="p3-out">copy</button>
+          </div>
+          <pre class="output" id="p3-out"></pre>
+        </div>
+      </div>
+      <div class="rail"><b>Monetization rail:</b> real-time GenAI search latency governance, vector cache event-loop protection, Redis 8 memory FinOps.
+        <span class="pairs">pairs with → ResidualRefineBudgetSizer · ResidualVarianceSizer</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TOOL 4 ============ -->
+  <section class="tool" id="tool-4">
+    <div class="tool-head">
+      <div><span class="idx">04</span><h2>Partition Lifecycle Mark Reclamation Sizer</h2></div>
+      <div class="system-tag">ClickHouse · MergeTree TTL</div>
+    </div>
+    <div class="tool-body">
+      <p class="problem">Secondary skip indexes on partitions that have already rolled off to cold storage keep their marks resident in the mark cache, crowding out marks that active ingestion tiers actually need. Reclaim them on a schedule, not by accident.</p>
+      <div class="grid">
+        <div>
+          <div class="field">
+            <label for="p4-table">Table name</label>
+            <input type="text" id="p4-table" value="events_raw">
+          </div>
+          <div class="field">
+            <label for="p4-index">Skip index name</label>
+            <input type="text" id="p4-index" value="minmax_idx">
+          </div>
+          <div class="field">
+            <label for="p4-retention">Hot retention window (months)</label>
+            <input type="number" id="p4-retention" value="3" min="1">
+          </div>
+          <div class="readout" id="p4-readout"></div>
+        </div>
+        <div>
+          <div class="output-head">
+            <span>DDL + mark cache diagnostic</span>
+            <button class="copy" data-target="p4-out">copy</button>
+          </div>
+          <pre class="output" id="p4-out"></pre>
+        </div>
+      </div>
+      <div class="rail"><b>Monetization rail:</b> petabyte-scale observability lakehouse optimization, ClickHouse storage FinOps, columnar DBA consulting.
+        <span class="pairs">pairs with → PartitionBoundarySizer · CompactionDecaySizer</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TOOL 5 ============ -->
+  <section class="tool" id="tool-5">
+    <div class="tool-head">
+      <div><span class="idx">05</span><h2>Dynamic CEL URI Path Template Validator</h2></div>
+      <div class="system-tag">Envoy v3 · JWT / RBAC / SPIFFE</div>
+    </div>
+    <div class="tool-body">
+      <p class="problem">Edge gateways bind identity and route matching separately, so parameterized paths like <code>/orders/{order_id}/cancel</code> often get authorized far more broadly than intended. Bind the SPIFFE identity to the exact path template, at the data plane, with no extra hop.</p>
+      <div class="grid">
+        <div>
+          <div class="field">
+            <label for="p5-sa">Service account</label>
+            <input type="text" id="p5-sa" value="order-service">
+          </div>
+          <div class="field">
+            <label for="p5-ns">Namespace</label>
+            <input type="text" id="p5-ns" value="billing">
+          </div>
+          <div class="field">
+            <label for="p5-path">Path pattern (regex)</label>
+            <input type="text" id="p5-path" value="^/api/v1/orders/[a-zA-Z0-9_-]+/cancel$">
+          </div>
+          <div class="readout" id="p5-readout"></div>
+        </div>
+        <div>
+          <div class="output-head">
+            <span>Envoy RBAC + JWT filter config</span>
+            <button class="copy" data-target="p5-out">copy</button>
+          </div>
+          <pre class="output" id="p5-out"></pre>
+        </div>
+      </div>
+      <div class="rail"><b>Monetization rail:</b> zero-trust edge API gateway compliance, K8s service mesh policy enforcement, cloud-native DevSecOps hardening — $29/mo.
+        <span class="pairs">pairs with → ActionVerbMatcher · RoleBindingGuard</span>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Regulator · Suite 131 Engines — Finister Global Trust · finister.app
+  </footer>
+
+</div>
+
+<script>
+(function(){
+
+  function fmt(n, d){ return Number(n).toLocaleString(undefined, {maximumFractionDigits: d===undefined?2:d}); }
+  function clamp(n,min,max){ return Math.max(min, Math.min(max, n)); }
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+  function on(id, evt, fn){ $el(id).addEventListener(evt, fn); }
+  function val(id){ return $el(id).value; }
+  function num(id){ return parseFloat($el(id).value) || 0; }
+
+  // ---------- TOOL 1: PG18 Ring Splitter ----------
+  function calc1(){
+    var sizeGb = num('p1-size');
+    var workersRaw = num('p1-workers');
+    var queues = num('p1-queues');
+    var buffers = num('p1-buffers');
+
+    var safeWorkers = clamp(Math.round(workersRaw), 1, 8);
+    var quota = clamp(Math.floor(queues / (safeWorkers * 2.5)), 2, 32);
+    var oversubscribed = (queues / safeWorkers) < 2.5;
+
+    var readout = $el('p1-readout');
+    readout.innerHTML =
+      '<div class="metric"><span class="k">safe worker count</span><span class="v">'+safeWorkers+'</span></div>'+
+      '<div class="metric"><span class="k">per-worker ring quota</span><span class="v">'+quota+' submissions</span></div>'+
+      '<div class="metric"><span class="k">ring contention risk</span><span class="v '+(oversubscribed?'warn':'')+'">'+(oversubscribed?'OVERSUBSCRIBED — lower workers or add queues':'within bounds')+'</span></div>';
+
+    var sql =
+'-- PostgreSQL 18 Asynchronous Worker Ring Partitioning Calibration\n'+
+'-- Relation: '+fmt(sizeGb,0)+' GB | shared_buffers: '+fmt(buffers,0)+' MB\n'+
+'-- Workers: '+safeWorkers+' | Per-Worker Submission Quota: '+quota+'\n'+
+"SET io_direct = 'data';\n"+
+'SET max_parallel_workers_per_gather = '+safeWorkers+';\n'+
+'SET effective_io_concurrency = '+quota+';\n\n'+
+'-- Diagnostic: inspect worker asynchronous submission completions\n'+
+'SELECT\n'+
+'    backend_type,\n'+
+'    context,\n'+
+'    reads,\n'+
+'    extended_reads,\n'+
+'    conversions\n'+
+'FROM pg_stat_io\n'+
+"WHERE io_context = 'normal' AND io_object = 'relation';";
+
+    $el('p1-out').textContent = sql;
+  }
+  ['p1-size','p1-workers','p1-queues','p1-buffers'].forEach(function(id){ on(id,'input',calc1); });
+
+  // ---------- TOOL 2: RoCEv2 Recovery Guard ----------
+  function calc2(){
+    var name = val('p2-name').trim() || 'rocev2-recovery-timeout-guard';
+    var driver = val('p2-driver').trim() || 'mlx5_core';
+    var rate = val('p2-linerate');
+    var min = num('p2-min');
+    var max = num('p2-max');
+    var invalid = min >= max;
+
+    var readout = $el('p2-readout');
+    readout.innerHTML =
+      '<div class="metric"><span class="k">line rate</span><span class="v">'+rate+' Gbps</span></div>'+
+      '<div class="metric"><span class="k">recovery window</span><span class="v '+(invalid?'warn':'')+'">'+(invalid?'INVALID — min must be < max':min+'µs – '+max+'µs')+'</span></div>'+
+      '<div class="metric"><span class="k">enforcement</span><span class="v">deny on violation</span></div>';
+
+    var yaml =
+'# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 Rate Recovery Timeout Guard\n'+
+'# Line rate: '+rate+' Gbps — prevents claims from binding devices with unstable CNP recovery timers\n'+
+'apiVersion: admissionregistration.k8s.io/v1\n'+
+'kind: ValidatingAdmissionPolicy\n'+
+'metadata:\n'+
+'  name: '+name+'\n'+
+'spec:\n'+
+'  failurePolicy: Fail\n'+
+'  matchConstraints:\n'+
+'    resourceRules:\n'+
+'      - apiGroups: ["resource.k8s.io"]\n'+
+'        apiVersions: ["v1beta1"]\n'+
+'        operations: ["CREATE", "UPDATE"]\n'+
+'        resources: ["resourceclaims"]\n'+
+'  validations:\n'+
+'    - expression: >\n'+
+'        !has(object.spec.devices) ||\n'+
+'        object.spec.devices.requests.all(r,\n'+
+"          device.driver != '"+driver+"' ||\n"+
+'          (has(r.selectors) &&\n'+
+'           r.selectors.exists(s,\n'+
+'             has(s.cel) &&\n'+
+'             s.cel.expression.contains("device.attributes.cnpRecoveryTimeUs >= '+min+'") &&\n'+
+'             s.cel.expression.contains("device.attributes.cnpRecoveryTimeUs <= '+max+'")\n'+
+'           ))\n'+
+'        )\n'+
+'      message: "DRA network claims targeting '+driver+' must enforce cnpRecoveryTimeUs between '+min+'us and '+max+'us."\n'+
+'---\n'+
+'apiVersion: admissionregistration.k8s.io/v1\n'+
+'kind: ValidatingAdmissionPolicyBinding\n'+
+'metadata:\n'+
+'  name: '+name+'-binding\n'+
+'spec:\n'+
+'  policyName: '+name+'\n'+
+'  validationActions: [Deny]';
+
+    $el('p2-out').textContent = yaml;
+  }
+  ['p2-name','p2-driver','p2-linerate','p2-min','p2-max'].forEach(function(id){ on(id,'input',calc2); on(id,'change',calc2); });
+
+  // ---------- TOOL 3: Redis Re-Rank Watchdog ----------
+  function calc3(){
+    var key = val('p3-key').trim() || 'idx:default';
+    var dims = num('p3-dims');
+    var budget = num('p3-budget');
+    var topk = Math.max(1, Math.round(num('p3-topk')));
+
+    var costPerCandidateMs = (dims / 1536) * 0.0006;
+    var rawCap = costPerCandidateMs > 0 ? Math.floor(budget / costPerCandidateMs) : 512;
+    var safeCap = clamp(rawCap, 8, 512);
+    var boundedPoolExample = Math.min(safeCap, Math.ceil(topk * 2.0));
+
+    var readout = $el('p3-readout');
+    readout.innerHTML =
+      '<div class="metric"><span class="k">cost / candidate</span><span class="v">'+costPerCandidateMs.toFixed(5)+' ms</span></div>'+
+      '<div class="metric"><span class="k">candidate cap</span><span class="v">'+safeCap+'</span></div>'+
+      '<div class="metric"><span class="k">bounded pool @ top-'+topk+'</span><span class="v">'+boundedPoolExample+'</span></div>';
+
+    var js =
+'// Node.js (@redis/client) Re-Ranking Watchdog Runner\n'+
+"import { createClient } from 'redis';\n"+
+"const client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });\n"+
+'await client.connect();\n\n'+
+'export async function searchWithTimeoutGuard(queryVec, topK = '+topk+') {\n'+
+'  const boundedPool = Math.min('+safeCap+', Math.ceil(topK * 2.0));\n\n'+
+"  const candidates = await client.sendCommand([\n"+
+"    'VECTOR.SEARCH', '"+key+"',\n"+
+"    'K', String(boundedPool),\n"+
+"    'EF_RUNTIME', '128',\n"+
+"    'QUERY_VECTOR', queryVec\n"+
+'  ]);\n\n'+
+'  const ids = candidates.map(c => c.id);\n'+
+'  return await client.sendCommand([\n'+
+"    'VECTOR.RERANK', '"+key+"',\n"+
+"    'CANDIDATES', JSON.stringify(ids),\n"+
+"    'TOP_K', String(topK),\n"+
+"    'TIMEOUT_MS', '"+budget+"',\n"+
+"    'QUERY_VECTOR', queryVec\n"+
+'  ]);\n'+
+'}';
+
+    $el('p3-out').textContent = js;
+  }
+  ['p3-key','p3-dims','p3-budget','p3-topk'].forEach(function(id){ on(id,'input',calc3); });
+
+  // ---------- TOOL 4: ClickHouse TTL Sizer ----------
+  function calc4(){
+    var table = val('p4-table').trim() || 'events_raw';
+    var index = val('p4-index').trim() || 'minmax_idx';
+    var months = Math.max(1, Math.round(num('p4-retention')));
+
+    var readout = $el('p4-readout');
+    readout.innerHTML =
+      '<div class="metric"><span class="k">hot retention</span><span class="v">'+months+' month'+(months===1?'':'s')+'</span></div>'+
+      '<div class="metric"><span class="k">index reclaimed after</span><span class="v">event_date + '+months+' mo</span></div>';
+
+    var ddl =
+'-- ClickHouse Secondary Skip Index TTL Lifecycle Reclamation\n'+
+'-- Reclaims mark cache RAM by clearing skipping index marks on cold historical partitions\n'+
+'ALTER TABLE '+table+'\n'+
+'MODIFY TTL event_date + INTERVAL '+months+' MONTH\n'+
+'DROP INDEX IF EXISTS '+index+';\n\n'+
+'-- Diagnostic: inspect mark cache utilization across hot vs cold partitions\n'+
+'SELECT\n'+
+'    partition,\n'+
+'    count() AS parts_count,\n'+
+'    formatReadableSize(sum(marks_bytes)) AS mark_cache_bytes\n'+
+'FROM system.parts\n'+
+"WHERE table = '"+table+"' AND active = 1\n"+
+'GROUP BY partition\n'+
+'ORDER BY partition DESC\n'+
+'LIMIT 10;';
+
+    $el('p4-out').textContent = ddl;
+  }
+  ['p4-table','p4-index','p4-retention'].forEach(function(id){ on(id,'input',calc4); });
+
+  // ---------- TOOL 5: Envoy SPIFFE Path Guard ----------
+  function calc5(){
+    var sa = val('p5-sa').trim() || 'service';
+    var ns = val('p5-ns').trim() || 'default';
+    var pattern = val('p5-path').trim() || '^/api/v1/resource/[a-zA-Z0-9_-]+$';
+
+    var readout = $el('p5-readout');
+    readout.innerHTML =
+      '<div class="metric"><span class="k">bound identity</span><span class="v">spiffe://.../ns/'+ns+'/sa/'+sa+'</span></div>'+
+      '<div class="metric"><span class="k">path template</span><span class="v" style="word-break:break-all;">'+pattern+'</span></div>';
+
+    var yaml =
+'# Envoy v3 Dynamic CEL URI Path Template to SPIFFE Identity Security Policy\n'+
+'# Validates that parameterized URI paths are accessible only by authorized SPIFFE identities\n'+
+'http_filters:\n'+
+'  - name: envoy.filters.http.rbac\n'+
+'    typed_config:\n'+
+'      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n'+
+'      action: ALLOW\n'+
+'      rules:\n'+
+'        policies:\n'+
+'          strict_path_template_binding:\n'+
+'            permissions:\n'+
+'              - header:\n'+
+'                  name: ":path"\n'+
+'                  string_match:\n'+
+'                    safe_regex:\n'+
+'                      regex: "'+pattern+'"\n'+
+'            principals:\n'+
+'              # Asserts that \'sub\' matches the designated service account and namespace\n'+
+'              - cel_expression: >\n'+
+"                  has(request.auth.claims['sub']) &&\n"+
+"                  request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/"+ns+"/sa/"+sa+"$')";
+
+    $el('p5-out').textContent = yaml;
+  }
+  ['p5-sa','p5-ns','p5-path'].forEach(function(id){ on(id,'input',calc5); });
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine131b = Object.freeze({ run(name, values) {
+  const fn = {pg: calc1, k8s: calc2, redis: calc3, ch: calc4, envoy: calc5}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+  // ---------- copy buttons ----------
+  document.querySelectorAll('button.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var target = document.getElementById(btn.getAttribute('data-target'));
+      var text = target.textContent;
+      var done = function(){
+        btn.textContent = 'copied';
+        btn.classList.add('copied');
+        setTimeout(function(){ btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1400);
+      };
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done).catch(function(){
+          fallbackCopy(text); done();
+        });
+      } else {
+        fallbackCopy(text); done();
+      }
+    });
+  });
+  function fallbackCopy(text){
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position='fixed'; ta.style.left='-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try{ document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta);
+  }
+
+  calc1(); calc2(); calc3(); calc4(); calc5();
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 131,
+ "setName": "Regulator — Suite 131 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-131-regulator-suite-131-engines-nich2z/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite131-2.pg18-aio-worker-ring-partitioner",
+   "name": "PostgreSQL 18 Asynchronous Worker Ring Partitioner",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Regulator — Suite 131 Engines",
+   "description": "Rounds the workers to a whole number between 1 and 8 as the safe worker count, sets the per-worker quota to the I/O queues / (workers × 2.5), rounded down and kept between 2 and 32, and flags the queues as oversubscribed when queues / workers is under 2.5. At the starting values that is 4 workers, a quota of 3 and within bounds. Writes SQL with SET io_direct = 'data', SET max_parallel_workers_per_gather to the worker count and SET effective_io_concurrency to the quota, then a pg_stat_io query. PostgreSQL has no io_direct setting (the nearest is debug_io_direct, a developer option set only at server start), so the first SET fails with an unrecognized configuration parameter error, and in a transaction or a script that stops on errors what follows does not run. effective_io_concurrency is how far ahead a backend prefetches (default 16), not a per-worker share of a submission ring; PostgreSQL 18's limit on asynchronous I/O in flight is io_max_concurrency, set at server start, and io_uring is used only when io_method is io_uring (the default is worker). The diagnostic query names columns pg_stat_io does not have: its columns are backend_type, object, context, reads, read_bytes and so on, with no io_context, io_object, extended_reads or conversions, so it fails with a column does not exist error. The relation size and shared_buffers figures appear only in the SQL comment, written with toLocaleString, so their digit grouping follows the browser's locale. The readout lists the figures the page shows under the inputs; the page builds it as HTML with the typed text inside, unescaped, so markup typed into a box is drawn as markup there (and could run script on the page), and the readout then shows what that markup renders to rather than the text.",
+   "specs": [
+    "PostgreSQL 18 configuration (effective_io_concurrency, io_max_concurrency, io_method, max_parallel_workers_per_gather, debug_io_direct)",
+    "PostgreSQL 18 pg_stat_io view",
+    "PostgreSQL SET"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "relationSizeGb": {
+      "type": "number",
+      "default": 420,
+      "description": "Relation size in GB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(value) || 0."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 4,
+      "description": "Parallel workers. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(value) || 0."
+     },
+     "ioQueues": {
+      "type": "number",
+      "default": 32,
+      "description": "I/O submission queues. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(value) || 0."
+     },
+     "sharedBuffersMb": {
+      "type": "number",
+      "default": 8192,
+      "description": "shared_buffers in MB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(value) || 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "safeWorkerCount": {
+      "type": "number"
+     },
+     "perWorkerRingQuota": {
+      "type": "number"
+     },
+     "oversubscribed": {
+      "type": "boolean"
+     },
+     "relationSizeGbUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "number"
+     },
+     "ioQueuesUsed": {
+      "type": "number"
+     },
+     "sharedBuffersMbUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "description": "The figures the page shows under the inputs, in order: each line's label and value text as the page's document reads them, and whether the page marks the value as a warning.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "warning": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "label",
+        "value",
+        "warning"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "safeWorkerCount",
+     "perWorkerRingQuota",
+     "oversubscribed",
+     "relationSizeGbUsed",
+     "parallelWorkersUsed",
+     "ioQueuesUsed",
+     "sharedBuffersMbUsed",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "relationSizeGb": 420,
+     "parallelWorkers": 4,
+     "ioQueues": 32,
+     "sharedBuffersMb": 8192
+    },
+    "output": {
+     "ok": true,
+     "safeWorkerCount": 4,
+     "perWorkerRingQuota": 3,
+     "oversubscribed": false,
+     "relationSizeGbUsed": 420,
+     "parallelWorkersUsed": 4,
+     "ioQueuesUsed": 32,
+     "sharedBuffersMbUsed": 8192,
+     "readout": [
+      {
+       "label": "safe worker count",
+       "value": "4",
+       "warning": false
+      },
+      {
+       "label": "per-worker ring quota",
+       "value": "3 submissions",
+       "warning": false
+      },
+      {
+       "label": "ring contention risk",
+       "value": "within bounds",
+       "warning": false
+      }
+     ],
+     "sql": "-- PostgreSQL 18 Asynchronous Worker Ring Partitioning Calibration\n-- Relation: 420 GB | shared_buffers: 8,192 MB\n-- Workers: 4 | Per-Worker Submission Quota: 3\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = 4;\nSET effective_io_concurrency = 3;\n\n-- Diagnostic: inspect worker asynchronous submission completions\nSELECT\n    backend_type,\n    context,\n    reads,\n    extended_reads,\n    conversions\nFROM pg_stat_io\nWHERE io_context = 'normal' AND io_object = 'relation';"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131-2.dra-rocev2-cnp-recovery-timeout-guard",
+   "name": "DRA RoCEv2 CNP Recovery Timeout Guard",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Regulator — Suite 131 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (admissionregistration.k8s.io/v1, failurePolicy Fail) for CREATE and UPDATE of resource.k8s.io v1beta1 resourceclaims, with one CEL validation meant to require every device request for the driver to carry a CEL selector whose text contains device.attributes.cnpRecoveryTimeUs >= the minimum and device.attributes.cnpRecoveryTimeUs <= the maximum, plus a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions Deny. The API server would refuse the policy: its expression uses device, which exists only in DRA device selectors; an admission policy's CEL knows object, oldObject, request, params, namespaceObject, authorizer and variables, so the expression does not compile and the policy fails validation. Even rewritten, the checks are only text matches on the selector text, and device attributes are read as device.attributes[\"domain\"].name, not device.attributes.<name>. The rule names only v1beta1, which the API server leaves off by default; in resource.k8s.io/v1 a request's selectors sit under exactly, not on the request. The line rate appears only in a comment and the readout. When the minimum is not below the maximum the readout shows the window as invalid, but the YAML is written all the same. The policy name goes into the YAML unquoted and the driver into a single-quoted CEL string, as typed. The readout lists the figures the page shows under the inputs; the page builds it as HTML with the typed text inside, unescaped, so markup typed into a box is drawn as markup there (and could run script on the page), and the readout then shows what that markup renders to rather than the text.",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes admission policy CEL variables",
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io v1beta1 and v1 ResourceClaim, CEL device selectors)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "rocev2-recovery-timeout-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses \"rocev2-recovery-timeout-guard\" when that leaves nothing, and puts it into the output and the readout with no quoting or checks."
+     },
+     "driverName": {
+      "type": "string",
+      "default": "mlx5_core",
+      "description": "NIC driver. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses \"mlx5_core\" when that leaves nothing, and puts it into the output and the readout with no quoting or checks."
+     },
+     "lineRateGbps": {
+      "type": "string",
+      "enum": [
+       "400",
+       "800"
+      ],
+      "default": "800",
+      "description": "Line rate, as the page's select option value. Omitted or null uses the page's starting choice, 800."
+     },
+     "minRecoveryUs": {
+      "type": "number",
+      "default": 10,
+      "description": "Minimum CNP recovery time in microseconds. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(value) || 0."
+     },
+     "maxRecoveryUs": {
+      "type": "number",
+      "default": 500,
+      "description": "Maximum CNP recovery time in microseconds. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(value) || 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driverNameUsed": {
+      "type": "string"
+     },
+     "lineRateGbpsUsed": {
+      "type": "string"
+     },
+     "minRecoveryUsUsed": {
+      "type": "number"
+     },
+     "maxRecoveryUsUsed": {
+      "type": "number"
+     },
+     "windowInvalid": {
+      "type": "boolean"
+     },
+     "readout": {
+      "type": "array",
+      "description": "The figures the page shows under the inputs, in order: each line's label and value text as the page's document reads them, and whether the page marks the value as a warning.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "warning": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "label",
+        "value",
+        "warning"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driverNameUsed",
+     "lineRateGbpsUsed",
+     "minRecoveryUsUsed",
+     "maxRecoveryUsUsed",
+     "windowInvalid",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "rocev2-recovery-timeout-guard",
+     "driverName": "mlx5_core",
+     "lineRateGbps": "800",
+     "minRecoveryUs": 10,
+     "maxRecoveryUs": 500
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "rocev2-recovery-timeout-guard",
+     "driverNameUsed": "mlx5_core",
+     "lineRateGbpsUsed": "800",
+     "minRecoveryUsUsed": 10,
+     "maxRecoveryUsUsed": 500,
+     "windowInvalid": false,
+     "readout": [
+      {
+       "label": "line rate",
+       "value": "800 Gbps",
+       "warning": false
+      },
+      {
+       "label": "recovery window",
+       "value": "10µs – 500µs",
+       "warning": false
+      },
+      {
+       "label": "enforcement",
+       "value": "deny on violation",
+       "warning": false
+      }
+     ],
+     "yaml": "# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 Rate Recovery Timeout Guard\n# Line rate: 800 Gbps — prevents claims from binding devices with unstable CNP recovery timers\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: rocev2-recovery-timeout-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          device.driver != 'mlx5_core' ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n             has(s.cel) &&\n             s.cel.expression.contains(\"device.attributes.cnpRecoveryTimeUs >= 10\") &&\n             s.cel.expression.contains(\"device.attributes.cnpRecoveryTimeUs <= 500\")\n           ))\n        )\n      message: \"DRA network claims targeting mlx5_core must enforce cnpRecoveryTimeUs between 10us and 500us.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: rocev2-recovery-timeout-guard-binding\nspec:\n  policyName: rocev2-recovery-timeout-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131-2.redis-vector-rerank-watchdog",
+   "name": "Redis Vector Re-Rank Watchdog",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Regulator — Suite 131 Engines",
+   "description": "Takes a cost per candidate of dimensions / 1,536 × 0.0006 ms, sets the candidate cap to the budget / that cost, rounded down and kept between 8 and 512 (512 when the cost is 0 or less), rounds top-K to a whole number of at least 1, and takes the bounded pool as the smaller of the cap and top-K × 2, rounded up. At the starting values that is 0.0006 ms, a cap of 512 (2,500 before the limit) and a pool of 20. Writes a Node.js module that connects with createClient from redis and exports searchWithTimeoutGuard(queryVec, topK), sending VECTOR.SEARCH <key> K <pool> EF_RUNTIME 128 QUERY_VECTOR and then VECTOR.RERANK <key> CANDIDATES <ids> TOP_K <topK> TIMEOUT_MS <budget> QUERY_VECTOR. Redis has no VECTOR.SEARCH or VECTOR.RERANK command, so both calls fail with an unknown command error: Redis 8 vector sets are searched with VSIM and the Redis Query Engine with FT.SEARCH, and neither has a re-rank command or a TIMEOUT_MS option. sendCommand returns plain arrays, so c.id would be undefined, and it takes strings or buffers, not a vector. The cost per candidate is the page's own figure, not a measured one. The key goes into single-quoted JavaScript strings as typed, so a quote breaks the code. The readout lists the figures the page shows under the inputs; the page builds it as HTML with the typed text inside, unescaped, so markup typed into a box is drawn as markup there (and could run script on the page), and the readout then shows what that markup renders to rather than the text.",
+   "specs": [
+    "Redis 8 commands (vector sets VSIM, Redis Query Engine FT.SEARCH)",
+    "node-redis sendCommand",
+    "ECMAScript modules (top-level await)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexKey": {
+      "type": "string",
+      "default": "idx:products:v1",
+      "description": "Index key. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses \"idx:default\" when that leaves nothing, and puts it into the output and the readout with no quoting or checks."
+     },
+     "dimensions": {
+      "type": "number",
+      "default": 1536,
+      "description": "Vector dimensions. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(value) || 0."
+     },
+     "budgetMs": {
+      "type": "number",
+      "default": 1.5,
+      "description": "Re-rank budget in milliseconds. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(value) || 0."
+     },
+     "topK": {
+      "type": "number",
+      "default": 10,
+      "description": "Top-K. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(value) || 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "costPerCandidateMs": {
+      "type": "number"
+     },
+     "candidateCap": {
+      "type": "number"
+     },
+     "boundedPoolAtTopK": {
+      "type": "number"
+     },
+     "indexKeyUsed": {
+      "type": "string"
+     },
+     "dimensionsUsed": {
+      "type": "number"
+     },
+     "budgetMsUsed": {
+      "type": "number"
+     },
+     "topKUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "description": "The figures the page shows under the inputs, in order: each line's label and value text as the page's document reads them, and whether the page marks the value as a warning.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "warning": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "label",
+        "value",
+        "warning"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "js": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "costPerCandidateMs",
+     "candidateCap",
+     "boundedPoolAtTopK",
+     "indexKeyUsed",
+     "dimensionsUsed",
+     "budgetMsUsed",
+     "topKUsed",
+     "readout",
+     "js"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexKey": "idx:products:v1",
+     "dimensions": 1536,
+     "budgetMs": 1.5,
+     "topK": 10
+    },
+    "output": {
+     "ok": true,
+     "costPerCandidateMs": 0.0006,
+     "candidateCap": 512,
+     "boundedPoolAtTopK": 20,
+     "indexKeyUsed": "idx:products:v1",
+     "dimensionsUsed": 1536,
+     "budgetMsUsed": 1.5,
+     "topKUsed": 10,
+     "readout": [
+      {
+       "label": "cost / candidate",
+       "value": "0.00060 ms",
+       "warning": false
+      },
+      {
+       "label": "candidate cap",
+       "value": "512",
+       "warning": false
+      },
+      {
+       "label": "bounded pool @ top-10",
+       "value": "20",
+       "warning": false
+      }
+     ],
+     "js": "// Node.js (@redis/client) Re-Ranking Watchdog Runner\nimport { createClient } from 'redis';\nconst client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });\nawait client.connect();\n\nexport async function searchWithTimeoutGuard(queryVec, topK = 10) {\n  const boundedPool = Math.min(512, Math.ceil(topK * 2.0));\n\n  const candidates = await client.sendCommand([\n    'VECTOR.SEARCH', 'idx:products:v1',\n    'K', String(boundedPool),\n    'EF_RUNTIME', '128',\n    'QUERY_VECTOR', queryVec\n  ]);\n\n  const ids = candidates.map(c => c.id);\n  return await client.sendCommand([\n    'VECTOR.RERANK', 'idx:products:v1',\n    'CANDIDATES', JSON.stringify(ids),\n    'TOP_K', String(topK),\n    'TIMEOUT_MS', '1.5',\n    'QUERY_VECTOR', queryVec\n  ]);\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131-2.clickhouse-skip-index-ttl-mark-reclamation",
+   "name": "ClickHouse Skip Index TTL Mark Reclamation",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Regulator — Suite 131 Engines",
+   "description": "Rounds the retention to a whole number of months (at least 1) and writes ALTER TABLE <table> MODIFY TTL event_date + INTERVAL <months> MONTH DROP INDEX IF EXISTS <index>;, then a query on system.parts summing marks_bytes per partition for the table's active parts. ClickHouse has no TTL action that drops an index (a TTL element ends in DELETE, TO DISK, TO VOLUME, RECOMPRESS or GROUP BY), so the statement is a syntax error. With a comma added it would become two commands: a TTL with no action, which deletes rows once event_date is older than that many months, and a DROP INDEX that removes the index from every part at once. marks_bytes is the size of the mark files on disk, not mark cache memory in use, and the query filters on the table name alone, so a table of the same name in another database is counted too. Names go in as typed, without backquotes. The readout lists the figures the page shows under the inputs; the page builds it as HTML with the typed text inside, unescaped, so markup typed into a box is drawn as markup there (and could run script on the page), and the readout then shows what that markup renders to rather than the text.",
+   "specs": [
+    "ClickHouse ALTER TABLE ... MODIFY TTL and TTL expressions",
+    "ClickHouse ALTER TABLE ... DROP INDEX",
+    "ClickHouse system.parts (marks_bytes)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_raw",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses \"events_raw\" when that leaves nothing, and puts it into the output and the readout with no quoting or checks."
+     },
+     "indexName": {
+      "type": "string",
+      "default": "minmax_idx",
+      "description": "Skip index name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses \"minmax_idx\" when that leaves nothing, and puts it into the output and the readout with no quoting or checks."
+     },
+     "retentionMonths": {
+      "type": "number",
+      "default": 3,
+      "description": "Hot retention in months. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(value) || 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "retentionMonthsUsed": {
+      "type": "number"
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "indexNameUsed": {
+      "type": "string"
+     },
+     "readout": {
+      "type": "array",
+      "description": "The figures the page shows under the inputs, in order: each line's label and value text as the page's document reads them, and whether the page marks the value as a warning.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "warning": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "label",
+        "value",
+        "warning"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "retentionMonthsUsed",
+     "tableNameUsed",
+     "indexNameUsed",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_raw",
+     "indexName": "minmax_idx",
+     "retentionMonths": 3
+    },
+    "output": {
+     "ok": true,
+     "retentionMonthsUsed": 3,
+     "tableNameUsed": "events_raw",
+     "indexNameUsed": "minmax_idx",
+     "readout": [
+      {
+       "label": "hot retention",
+       "value": "3 months",
+       "warning": false
+      },
+      {
+       "label": "index reclaimed after",
+       "value": "event_date + 3 mo",
+       "warning": false
+      }
+     ],
+     "sql": "-- ClickHouse Secondary Skip Index TTL Lifecycle Reclamation\n-- Reclaims mark cache RAM by clearing skipping index marks on cold historical partitions\nALTER TABLE events_raw\nMODIFY TTL event_date + INTERVAL 3 MONTH\nDROP INDEX IF EXISTS minmax_idx;\n\n-- Diagnostic: inspect mark cache utilization across hot vs cold partitions\nSELECT\n    partition,\n    count() AS parts_count,\n    formatReadableSize(sum(marks_bytes)) AS mark_cache_bytes\nFROM system.parts\nWHERE table = 'events_raw' AND active = 1\nGROUP BY partition\nORDER BY partition DESC\nLIMIT 10;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131-2.envoy-rbac-path-template-spiffe-validator",
+   "name": "Envoy Path Template SPIFFE Identity Validator",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Regulator — Suite 131 Engines",
+   "description": "Writes an Envoy http_filters list holding the envoy.filters.http.rbac filter (action ALLOW) with one policy: a :path header safe_regex match on the path pattern and a principal written as cel_expression, checking that request.auth.claims['sub'] matches ^spiffe://[^/]+/ns/<namespace>/sa/<service account>$. Envoy would refuse it: an RBAC principal has no cel_expression field, and unknown fields are rejected. A CEL check belongs in the policy's condition, and Envoy's attributes have no request.auth.claims (that name comes from Istio): a client's SPIFFE ID from mTLS is connection.uri_san_peer_certificate. With action ALLOW, any request that matches no policy is denied. The :path header includes the query string, so a pattern ending in $ does not match a request that has one. The pattern goes into a double-quoted YAML string as typed, so a backslash or quote breaks the YAML, and the namespace and service account go into the CEL regex unescaped, so regex characters in them change what matches. The readout lists the figures the page shows under the inputs; the page builds it as HTML with the typed text inside, unescaped, so markup typed into a box is drawn as markup there (and could run script on the page), and the readout then shows what that markup renders to rather than the text.",
+   "specs": [
+    "Envoy v3 RBAC HTTP filter (envoy.extensions.filters.http.rbac.v3, envoy.config.rbac.v3 Policy and Principal)",
+    "Envoy RegexMatcher (safe_regex, RE2)",
+    "Envoy attributes",
+    "SPIFFE ID",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "serviceAccount": {
+      "type": "string",
+      "default": "order-service",
+      "description": "Service account. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses \"service\" when that leaves nothing, and puts it into the output and the readout with no quoting or checks."
+     },
+     "namespace": {
+      "type": "string",
+      "default": "billing",
+      "description": "Namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses \"default\" when that leaves nothing, and puts it into the output and the readout with no quoting or checks."
+     },
+     "pathPattern": {
+      "type": "string",
+      "default": "^/api/v1/orders/[a-zA-Z0-9_-]+/cancel$",
+      "description": "Path pattern (RE2). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses \"^/api/v1/resource/[a-zA-Z0-9_-]+$\" when that leaves nothing, and puts it into the output and the readout with no quoting or checks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "serviceAccountUsed": {
+      "type": "string"
+     },
+     "namespaceUsed": {
+      "type": "string"
+     },
+     "pathPatternUsed": {
+      "type": "string"
+     },
+     "readout": {
+      "type": "array",
+      "description": "The figures the page shows under the inputs, in order: each line's label and value text as the page's document reads them, and whether the page marks the value as a warning.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "warning": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "label",
+        "value",
+        "warning"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "serviceAccountUsed",
+     "namespaceUsed",
+     "pathPatternUsed",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "serviceAccount": "order-service",
+     "namespace": "billing",
+     "pathPattern": "^/api/v1/orders/[a-zA-Z0-9_-]+/cancel$"
+    },
+    "output": {
+     "ok": true,
+     "serviceAccountUsed": "order-service",
+     "namespaceUsed": "billing",
+     "pathPatternUsed": "^/api/v1/orders/[a-zA-Z0-9_-]+/cancel$",
+     "readout": [
+      {
+       "label": "bound identity",
+       "value": "spiffe://.../ns/billing/sa/order-service",
+       "warning": false
+      },
+      {
+       "label": "path template",
+       "value": "^/api/v1/orders/[a-zA-Z0-9_-]+/cancel$",
+       "warning": false
+      }
+     ],
+     "yaml": "# Envoy v3 Dynamic CEL URI Path Template to SPIFFE Identity Security Policy\n# Validates that parameterized URI paths are accessible only by authorized SPIFFE identities\nhttp_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n      rules:\n        policies:\n          strict_path_template_binding:\n            permissions:\n              - header:\n                  name: \":path\"\n                  string_match:\n                    safe_regex:\n                      regex: \"^/api/v1/orders/[a-zA-Z0-9_-]+/cancel$\"\n            principals:\n              # Asserts that 'sub' matches the designated service account and namespace\n              - cel_expression: >\n                  has(request.auth.claims['sub']) &&\n                  request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/billing/sa/order-service$')"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite131 Regulator page: five calc functions (calc1..calc5) read their boxes through val(id) (the text as typed) and
+  // num(id) (parseFloat(value) || 0); calc2, calc3, calc4 and calc5 trim their text boxes and use a fallback when the text is
+  // empty. Each writes its readout with innerHTML (typed text included, unescaped) and its code with textContent (the copy
+  // buttons copy that text). window.FinisterEngine131b.run(name, values) runs the same function against a plain record of box
+  // values and returns what it writes. Each tool fills the record as the page's boxes would hold the values (a number box as
+  // the text JavaScript writes for the number; a text box as its text with line breaks removed, as a text box removes them;
+  // the line rate as the select's option value), runs the engine, reads the readout HTML in an inert document (nothing in it
+  // runs or loads) the way the page's document reads it, works the figures out again from the inputs and checks them against
+  // the readout and the code.
+  var EN = root.FinisterEngine131b;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite131 Regulator engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function pf(v) { return parseFloat(String(v)) || 0; }   // the page's num(): parseFloat(box.value) || 0
+  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+  function fmt0(n) { return Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 }); }   // the page's fmt(n, 0)
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function has(s, part) { if (s.indexOf(part) < 0) throw bad(); }
+  var HD = null;
+  function inert() { if (!HD) HD = root.document.implementation.createHTMLDocument(''); return HD; }
+  function readHtml(html) {   // the readout as the page's document reads it: each .metric's .k and .v text, and the warn mark
+    var d = inert().createElement('div'); d.innerHTML = html;
+    var ms = d.querySelectorAll('.metric'), out = [];
+    for (var j = 0; j < ms.length; j++) {
+      var k = ms[j].querySelector('.k'), v = ms[j].querySelector('.v');
+      out.push({ label: k ? k.textContent : '', value: v ? v.textContent : '', warning: !!(v && v.classList.contains('warn')) });
+    }
+    return out;
+  }
+  function run(name, values, n) {   // n: the panel number; returns the parsed readout and the code text
+    var B = {}; Object.keys(values).forEach(function (k) { B[k] = String(values[k]); });
+    var R; try { R = EN.run(name, B); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var ro = R && R['p' + n + '-readout'], co = R && R['p' + n + '-out'];
+    if (!ro || typeof ro.innerHTML !== 'string' || !co || typeof co.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    return { readout: readHtml(ro.innerHTML), code: co.textContent };
+  }
+  function expect(got, want) {   // want: [label, value, warning]
+    same(got.length, want.length);
+    for (var j = 0; j < want.length; j++) { same(got[j].label, want[j][0]); same(got[j].value, want[j][1]); same(got[j].warning, want[j][2]); }
+  }
+  function plainText(s) { return !/[<&\u0000]/.test(s); }   // typed text the readout shows as it stands (no markup, entities or NUL)
+  function trimOr(s, d) { return s.trim() || d; }
+
+  reg('fgt.suite131-2.pg18-aio-worker-ring-partitioner', function (i) {
+    var sz = box(i, 'relationSizeGb', 420), w = box(i, 'parallelWorkers', 4), q = box(i, 'ioQueues', 32), b = box(i, 'sharedBuffersMb', 8192);
+    var S = pf(sz), W = pf(w), Q = pf(q), BF = pf(b);
+    var sw = clamp(Math.round(W), 1, 8), quota = clamp(Math.floor(Q / (sw * 2.5)), 2, 32), over = (Q / sw) < 2.5;
+    var o = run('pg', { 'p1-size': sz, 'p1-workers': w, 'p1-queues': q, 'p1-buffers': b }, 1), c = o.code;
+    expect(o.readout, [['safe worker count', String(sw), false], ['per-worker ring quota', quota + ' submissions', false],
+      ['ring contention risk', over ? 'OVERSUBSCRIBED — lower workers or add queues' : 'within bounds', over]]);
+    has(c, '\n-- Relation: ' + fmt0(S) + ' GB | shared_buffers: ' + fmt0(BF) + ' MB\n-- Workers: ' + sw + ' | Per-Worker Submission Quota: ' + quota + '\n');
+    has(c, '\nSET max_parallel_workers_per_gather = ' + sw + ';\nSET effective_io_concurrency = ' + quota + ';\n');
+    return { safeWorkerCount: sw, perWorkerRingQuota: quota, oversubscribed: over, relationSizeGbUsed: S, parallelWorkersUsed: W, ioQueuesUsed: Q, sharedBuffersMbUsed: BF,
+      readout: o.readout, sql: c };
+  });
+  reg('fgt.suite131-2.dra-rocev2-cnp-recovery-timeout-guard', function (i) {
+    var pn = text(i, 'policyName', 'rocev2-recovery-timeout-guard'), dn = text(i, 'driverName', 'mlx5_core'), rate = oneOf(i, 'lineRateGbps', ['400', '800'], '800');
+    var mn = box(i, 'minRecoveryUs', 10), mx = box(i, 'maxRecoveryUs', 500);
+    var P = trimOr(pn, 'rocev2-recovery-timeout-guard'), D = trimOr(dn, 'mlx5_core'), MN = pf(mn), MX = pf(mx), invalid = MN >= MX;
+    var o = run('k8s', { 'p2-name': pn, 'p2-driver': dn, 'p2-linerate': rate, 'p2-min': mn, 'p2-max': mx }, 2), y = o.code;
+    expect(o.readout, [['line rate', rate + ' Gbps', false], ['recovery window', invalid ? 'INVALID — min must be < max' : MN + 'µs – ' + MX + 'µs', invalid], ['enforcement', 'deny on violation', false]]);
+    has(y, '# Line rate: ' + rate + ' Gbps — prevents claims from binding devices with unstable CNP recovery timers\n');
+    has(y, '\nmetadata:\n  name: ' + P + '\nspec:\n  failurePolicy: Fail\n');
+    has(y, "\n          device.driver != '" + D + "' ||\n");
+    has(y, '"device.attributes.cnpRecoveryTimeUs >= ' + MN + '") &&\n'); has(y, '"device.attributes.cnpRecoveryTimeUs <= ' + MX + '")\n');
+    has(y, '\n  name: ' + P + '-binding\nspec:\n  policyName: ' + P + '\n  validationActions: [Deny]');
+    return { policyNameUsed: P, driverNameUsed: D, lineRateGbpsUsed: rate, minRecoveryUsUsed: MN, maxRecoveryUsUsed: MX, windowInvalid: invalid, readout: o.readout, yaml: y };
+  });
+  reg('fgt.suite131-2.redis-vector-rerank-watchdog', function (i) {
+    var k = text(i, 'indexKey', 'idx:products:v1'), d = box(i, 'dimensions', 1536), bu = box(i, 'budgetMs', 1.5), tk = box(i, 'topK', 10);
+    var K = trimOr(k, 'idx:default'), DM = pf(d), BU = pf(bu), TK = Math.max(1, Math.round(pf(tk)));
+    var cost = (DM / 1536) * 0.0006, raw = cost > 0 ? Math.floor(BU / cost) : 512, cap = clamp(raw, 8, 512), pool = Math.min(cap, Math.ceil(TK * 2.0));
+    var o = run('redis', { 'p3-key': k, 'p3-dims': d, 'p3-budget': bu, 'p3-topk': tk }, 3), c = o.code;
+    expect(o.readout, [['cost / candidate', cost.toFixed(5) + ' ms', false], ['candidate cap', String(cap), false], ['bounded pool @ top-' + TK, String(pool), false]]);
+    has(c, '\nexport async function searchWithTimeoutGuard(queryVec, topK = ' + TK + ') {\n  const boundedPool = Math.min(' + cap + ', Math.ceil(topK * 2.0));\n');
+    has(c, "\n    'VECTOR.SEARCH', '" + K + "',\n"); has(c, "\n    'VECTOR.RERANK', '" + K + "',\n"); has(c, "\n    'TIMEOUT_MS', '" + BU + "',\n");
+    return { costPerCandidateMs: cost, candidateCap: cap, boundedPoolAtTopK: pool, indexKeyUsed: K, dimensionsUsed: DM, budgetMsUsed: BU, topKUsed: TK, readout: o.readout, js: c };
+  });
+  reg('fgt.suite131-2.clickhouse-skip-index-ttl-mark-reclamation', function (i) {
+    var t = text(i, 'tableName', 'events_raw'), ix = text(i, 'indexName', 'minmax_idx'), m = box(i, 'retentionMonths', 3);
+    var TN = trimOr(t, 'events_raw'), IX = trimOr(ix, 'minmax_idx'), M = Math.max(1, Math.round(pf(m)));
+    var o = run('ch', { 'p4-table': t, 'p4-index': ix, 'p4-retention': m }, 4), c = o.code;
+    expect(o.readout, [['hot retention', M + ' month' + (M === 1 ? '' : 's'), false], ['index reclaimed after', 'event_date + ' + M + ' mo', false]]);
+    has(c, '\nALTER TABLE ' + TN + '\nMODIFY TTL event_date + INTERVAL ' + M + ' MONTH\nDROP INDEX IF EXISTS ' + IX + ';\n');
+    has(c, "\nWHERE table = '" + TN + "' AND active = 1\n");
+    return { retentionMonthsUsed: M, tableNameUsed: TN, indexNameUsed: IX, readout: o.readout, sql: c };
+  });
+  reg('fgt.suite131-2.envoy-rbac-path-template-spiffe-validator', function (i) {
+    var sa = text(i, 'serviceAccount', 'order-service'), ns = text(i, 'namespace', 'billing'), pt = text(i, 'pathPattern', '^/api/v1/orders/[a-zA-Z0-9_-]+/cancel$');
+    var SA = trimOr(sa, 'service'), NS = trimOr(ns, 'default'), PT = trimOr(pt, '^/api/v1/resource/[a-zA-Z0-9_-]+$');
+    var o = run('envoy', { 'p5-sa': sa, 'p5-ns': ns, 'p5-path': pt }, 5), y = o.code;
+    if (plainText(SA + NS + PT)) expect(o.readout, [['bound identity', 'spiffe://.../ns/' + NS + '/sa/' + SA, false], ['path template', PT, false]]);
+    has(y, '\n                    safe_regex:\n                      regex: "' + PT + '"\n');
+    if (y.slice(-(("request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/" + NS + '/sa/' + SA + "$')").length)) !== "request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/" + NS + '/sa/' + SA + "$')") throw bad();
+    return { serviceAccountUsed: SA, namespaceUsed: NS, pathPatternUsed: PT, readout: o.readout, yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

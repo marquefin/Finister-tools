@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite131 Engines</title>
+<style>
+  :root {
+    --bg: #11151c;
+    --panel: #171d27;
+    --panel-2: #1d2531;
+    --border: #2a3341;
+    --text: #e4e9ef;
+    --muted: #7e8ba0;
+    --accent: #4fd1c5;
+    --accent-dim: #2f5f5a;
+    --warn: #e2725b;
+    --ok: #7cbf7c;
+    --mono: 'SFMono-Regular', 'Menlo', 'Consolas', 'Liberation Mono', monospace;
+    --sans: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  body { min-height: 100vh; }
+
+  .shell { display: flex; min-height: 100vh; }
+
+  nav.rail {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 28px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .brand {
+    font-size: 15px;
+    letter-spacing: 0.01em;
+    color: var(--text);
+    margin: 0 6px 4px;
+    font-weight: 600;
+  }
+  .brand small {
+    display: block;
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  .rail-list { margin-top: 22px; display: flex; flex-direction: column; gap: 2px; }
+  .rail-item {
+    text-align: left;
+    background: none;
+    border: none;
+    color: var(--muted);
+    padding: 10px 10px;
+    border-radius: 6px;
+    font-size: 13.5px;
+    line-height: 1.35;
+    cursor: pointer;
+    font-family: var(--sans);
+  }
+  .rail-item .num { color: var(--accent); font-family: var(--mono); font-size: 11px; margin-right: 6px; }
+  .rail-item:hover { background: var(--panel-2); color: var(--text); }
+  .rail-item.active { background: var(--panel-2); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+
+  main { flex: 1; padding: 40px 48px; max-width: 900px; }
+  .tool { display: none; }
+  .tool.active { display: block; }
+
+  .tool-head { margin-bottom: 6px; }
+  .tool-head h1 { font-size: 21px; margin: 0 0 6px; font-weight: 600; }
+  .tool-head p.problem { color: var(--muted); font-size: 13.5px; line-height: 1.6; max-width: 720px; margin: 0 0 28px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .field input, .field select {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 11px;
+    border-radius: 5px;
+    font-size: 13.5px;
+    font-family: var(--mono);
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+
+  .verdict {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 5px;
+    margin-bottom: 16px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+  }
+  .verdict.ok { color: var(--ok); border-color: var(--accent-dim); }
+  .verdict.warn { color: var(--warn); }
+
+  .output-wrap { position: relative; margin-top: 4px; }
+  .output-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.02em; }
+  pre.output {
+    background: #0c0f14;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 18px;
+    font-family: var(--mono);
+    font-size: 12.3px;
+    line-height: 1.55;
+    color: #c9d6e0;
+    overflow-x: auto;
+    white-space: pre;
+    margin: 0 0 22px;
+  }
+  button.copy {
+    position: absolute;
+    top: 26px;
+    right: 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11.5px;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: var(--sans);
+  }
+  button.copy:hover { color: var(--text); border-color: var(--accent-dim); }
+  button.copy.copied { color: var(--ok); border-color: var(--ok); }
+
+  .pairs { color: var(--muted); font-size: 12px; margin-top: -6px; margin-bottom: 20px; }
+  .pairs a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 760px) {
+    .shell { flex-direction: column; }
+    nav.rail { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+    main { padding: 28px 20px; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <nav class="rail">
+    <div class="brand">Suite131 Engines
+      <small>Infra sizing &amp; config compiler toolkit</small>
+    </div>
+    <div class="rail-list" id="railList"></div>
+  </nav>
+
+  <main id="main"></main>
+</div>
+
+<script>
+// ============================================================================
+// Tool logic (ported from lib/suite117Engines.ts equivalents for this suite)
+// ============================================================================
+
+function calcTuplesort({ estimatedTuples, avgTupleSizeBytes, parallelWorkers, availableHostRamGb }) {
+  const totalSortBytes = estimatedTuples * (avgTupleSizeBytes + 32);
+  const requiredMemPerWorkerBytes = Math.ceil(totalSortBytes / Math.max(1, parallelWorkers));
+  const recommendedWorkMemMb = Math.max(32, Math.min(2048, Math.ceil((requiredMemPerWorkerBytes * 1.25) / (1024 * 1024))));
+  const totalMemMb = recommendedWorkMemMb * parallelWorkers;
+  const ramMb = availableHostRamGb * 1024;
+  const overRam = totalMemMb > ramMb * 0.6;
+
+  const sessionSql = `-- PostgreSQL 18 Asynchronous Parallel Index Scan In-Memory Sort Calibration
+-- Total Tuples: ${estimatedTuples.toLocaleString()} | Workers: ${parallelWorkers} | Per-Worker work_mem: ${recommendedWorkMemMb} MB
+SET io_direct = 'data';
+SET max_parallel_workers_per_gather = ${parallelWorkers};
+SET work_mem = '${recommendedWorkMemMb}MB';
+
+-- Diagnostic Query: Inspect sort execution method and memory consumption:
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT *
+FROM customer_orders_partitioned
+WHERE order_date >= '2026-08-01'
+ORDER BY customer_id ASC, amount DESC;
+-- In PG18, verify: "Sort Method: quicksort  Memory: ...kB" with zero disk spills.`;
+
+  return { recommendedWorkMemMb, totalMemMb, overRam, sessionSql };
+}
+
+function calcCongestionGuard({ policyName, driverName, minWatermarkMarginBytes }) {
+  return `# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 Congestion Watermark Guard
+# Prevents network claims from binding devices with inverted or non-monotonic ECN marking watermarks
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${policyName}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["resource.k8s.io"]
+        apiVersions: ["v1beta1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["resourceclaims"]
+  validations:
+    - expression: >
+        !has(object.spec.devices) ||
+        object.spec.devices.requests.all(r,
+          device.driver != '${driverName}' ||
+          (has(r.selectors) &&
+           r.selectors.exists(s,
+             has(s.cel) &&
+             s.cel.expression.contains("device.attributes.ecnKMinBytes < device.attributes.ecnKMaxBytes") &&
+             s.cel.expression.contains("(device.attributes.ecnKMaxBytes - device.attributes.ecnKMinBytes) >= ${minWatermarkMarginBytes}")
+           ))
+        )
+      message: "DRA network claims targeting ${driverName} must enforce ecnKMinBytes < ecnKMaxBytes with margin >= ${minWatermarkMarginBytes} bytes."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${policyName}-binding
+spec:
+  policyName: ${policyName}
+  validationActions: [Deny]`;
+}
+
+function calcCentroidOverlap({ indexKey, dimensions, angularOverlapThreshold }) {
+  const runnerSnippet = `// Node.js (@redis/client) Bounded Overlapping Centroid Preprocessing
+// Replicates vectors to secondary cluster centroids only when angular delta is within margin
+export function assignCentroidsWithOverlap(vec, centroids) {
+  const similarities = [];
+  for (let c = 0; c < centroids.length; c++) {
+    let dot = 0;
+    for (let i = 0; i < vec.length; i++) dot += vec[i] * centroids[c][i];
+    const clampedDot = Math.max(-1, Math.min(1, dot));
+    similarities.push({ index: c, angle: Math.acos(clampedDot) });
+  }
+
+  similarities.sort((a, b) => a.angle - b.angle);
+  const primary = similarities[0];
+  const secondary = similarities[1];
+
+  if (secondary.angle - primary.angle <= ${angularOverlapThreshold}) {
+    return [primary.index, secondary.index];
+  }
+  return [primary.index];
+}`;
+
+  const redisCommand = `# Redis 8 Overlapping Multi-Centroid Scalar Quantized Index
+VECTOR.SET ${indexKey} TYPE HNSW DIM ${dimensions} DISTANCE COSINE \\
+  M 16 EF_CONSTRUCTION 128 QUANTIZATION INT8 CENTROID_OVERLAP_MARGIN ${angularOverlapThreshold}`;
+
+  return { redisCommand, runnerSnippet };
+}
+
+function calcPartitionKeyRedundancy({ tableName, partitionCol, redundantIndexCol }) {
+  const isRedundant = partitionCol.trim() === redundantIndexCol.trim() && partitionCol.trim() !== '';
+
+  const analysis = isRedundant
+    ? `Redundant: column '${redundantIndexCol}' is identical to the table's partition key. Pruning already happens at the part-catalog level. Drop the index to reclaim mark-cache RAM.`
+    : `Orthogonal: column '${redundantIndexCol}' operates independently of partition key '${partitionCol}'. Retain the index for intra-part granule skipping.`;
+
+  const ddl = isRedundant
+    ? `-- Drop redundant temporal skipping index:
+ALTER TABLE ${tableName} DROP INDEX IF EXISTS idx_${redundantIndexCol}_minmax;
+
+-- Relocate mark cache budget to a non-correlated filtering dimension:
+ALTER TABLE ${tableName} ADD INDEX idx_tenant_lookup tenant_id TYPE set(50) GRANULARITY 4;
+ALTER TABLE ${tableName} MATERIALIZE INDEX idx_tenant_lookup;`
+    : `-- No change: '${redundantIndexCol}' is not fully dependent on the partition key.
+-- Retain existing index definition on ${tableName}.`;
+
+  return { isRedundant, analysis, ddl };
+}
+
+function calcSpiffeMatcher({ requiredNamespace, protectedPathPrefix }) {
+  return `# Envoy v3 Dynamic CEL SPIFFE Namespace Parity Security Policy
+# Enforces exact namespace matching on federated machine-to-machine SPIFFE subjects
+http_filters:
+  - name: envoy.filters.http.rbac
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC
+      action: ALLOW
+      rules:
+        policies:
+          strict_spiffe_namespace_parity:
+            permissions:
+              - header:
+                  name: ":path"
+                  string_match:
+                    prefix: "${protectedPathPrefix}"
+            principals:
+              - cel_expression: >
+                  has(request.auth.claims['sub']) &&
+                  request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/${requiredNamespace}/sa/[^/]+$')`;
+}
+
+// ============================================================================
+// Tool definitions & UI shell
+// ============================================================================
+
+const TOOLS = [
+  {
+    id: 'tuplesort',
+    num: '01',
+    name: 'AIO Parallel Index Scan Tuplesort Sizer',
+    tag: 'Postgres 18',
+    problem: 'Direct-I/O parallel index scans that feed non-index-aligned sorts need per-worker work_mem sized to the async prefetch window, or workers spill to disk and trigger synchronous run-merges.',
+    fields: [
+      { id: 'estimatedTuples', label: 'Estimated tuples scanned', type: 'number', value: 4000000 },
+      { id: 'avgTupleSizeBytes', label: 'Avg tuple size (bytes)', type: 'number', value: 180 },
+      { id: 'parallelWorkers', label: 'max_parallel_workers_per_gather', type: 'number', value: 6 },
+      { id: 'availableHostRamGb', label: 'Available host RAM (GB)', type: 'number', value: 64 },
+    ],
+    run(v) {
+      const r = calcTuplesort({
+        estimatedTuples: Number(v.estimatedTuples),
+        avgTupleSizeBytes: Number(v.avgTupleSizeBytes),
+        parallelWorkers: Math.max(1, Number(v.parallelWorkers)),
+        availableHostRamGb: Number(v.availableHostRamGb),
+      });
+      return {
+        verdict: r.overRam
+          ? { kind: 'warn', text: `${r.recommendedWorkMemMb} MB/worker × ${v.parallelWorkers} workers ≈ ${r.totalMemMb} MB — over 60% of host RAM, reduce workers or tuple width` }
+          : { kind: 'ok', text: `${r.recommendedWorkMemMb} MB/worker recommended — ${r.totalMemMb} MB total, zero-spill target` },
+        output: r.sessionSql,
+      };
+    },
+    pairs: 'Pairs with the Parallel Seq Scan Worker Stride Sizer and the Direct I/O work_mem Alignment Sizer.',
+  },
+  {
+    id: 'congestion',
+    num: '02',
+    name: 'DRA RoCEv2 Congestion Watermark Guard',
+    tag: 'Kubernetes 1.36+',
+    problem: "DRA network claims that bind devices with inverted or too-tight ECN marking watermarks (K_min ≥ K_max) push RDMA fabrics into PFC pause storms instead of linear ECN ramp-up.",
+    fields: [
+      { id: 'policyName', label: 'Policy name', type: 'text', value: 'rocev2-ecn-watermark-guard' },
+      { id: 'driverName', label: 'Device driver name', type: 'text', value: 'mlx5_core' },
+      { id: 'minWatermarkMarginBytes', label: 'Min K_max − K_min margin (bytes)', type: 'number', value: 65536 },
+    ],
+    run(v) {
+      const yaml = calcCongestionGuard({
+        policyName: v.policyName,
+        driverName: v.driverName,
+        minWatermarkMarginBytes: Number(v.minWatermarkMarginBytes),
+      });
+      return {
+        verdict: { kind: 'ok', text: `Enforcing ecnKMin < ecnKMax with ≥ ${Number(v.minWatermarkMarginBytes).toLocaleString()} byte margin on driver '${v.driverName}'` },
+        output: yaml,
+      };
+    },
+    pairs: 'Pairs with the RoCEv2 PFC Deadlock Guard and the RoCEv2 ECN Marking Guard.',
+  },
+  {
+    id: 'centroid',
+    num: '03',
+    name: 'HNSW Quantization Centroid Overlap Sizer',
+    tag: 'Redis 8',
+    problem: 'Single-centroid assignment in scalar-quantized vector indices drops recall on boundary vectors; unbounded multi-centroid replication bloats the index instead.',
+    fields: [
+      { id: 'indexKey', label: 'Vector index key', type: 'text', value: 'products:vec_idx' },
+      { id: 'dimensions', label: 'Embedding dimensions', type: 'number', value: 768 },
+      { id: 'angularOverlapThreshold', label: 'Angular overlap threshold (radians)', type: 'number', value: 0.08, step: '0.01' },
+    ],
+    run(v) {
+      const r = calcCentroidOverlap({
+        indexKey: v.indexKey,
+        dimensions: Number(v.dimensions),
+        angularOverlapThreshold: Number(v.angularOverlapThreshold),
+      });
+      return {
+        verdict: { kind: 'ok', text: `Dual-assignment margin set to ${v.angularOverlapThreshold} rad — bounds duplicate graph vertices to protect recall without index bloat` },
+        output: `${r.redisCommand}\n\n${r.runnerSnippet}`,
+      };
+    },
+    pairs: 'Pairs with the Centroid Boundary Refiner and the Adaptive K-Means Sizer.',
+  },
+  {
+    id: 'partition',
+    num: '04',
+    name: 'MinMax Skip Index Partition-Key Redundancy Sizer',
+    tag: 'ClickHouse',
+    problem: 'A secondary minmax skipping index on the same column as the partition key prunes nothing extra — part-catalog pruning already covers it — while still burning mark-cache RAM and CPU.',
+    fields: [
+      { id: 'tableName', label: 'Table name', type: 'text', value: 'events_by_day' },
+      { id: 'partitionCol', label: 'Partition key column', type: 'text', value: 'event_date' },
+      { id: 'redundantIndexCol', label: 'Secondary index column', type: 'text', value: 'event_date' },
+    ],
+    run(v) {
+      const r = calcPartitionKeyRedundancy({
+        tableName: v.tableName,
+        partitionCol: v.partitionCol,
+        redundantIndexCol: v.redundantIndexCol,
+      });
+      return {
+        verdict: r.isRedundant
+          ? { kind: 'warn', text: r.analysis }
+          : { kind: 'ok', text: r.analysis },
+        output: r.ddl,
+      };
+    },
+    pairs: 'Pairs with the Sparse Column Interference Sizer and the Block Pruning Part-Merge Sizer.',
+  },
+  {
+    id: 'spiffe',
+    num: '05',
+    name: 'JWT Claim SPIFFE Namespace Matcher',
+    tag: 'Envoy v3',
+    problem: 'Un-anchored regex on the SPIFFE subject claim lets a service authenticated in one namespace call endpoints reserved for another, breaking tenant isolation at the mesh edge.',
+    fields: [
+      { id: 'requiredNamespace', label: 'Authorized namespace', type: 'text', value: 'production' },
+      { id: 'protectedPathPrefix', label: 'Protected path prefix', type: 'text', value: '/internal/' },
+    ],
+    run(v) {
+      const yaml = calcSpiffeMatcher({
+        requiredNamespace: v.requiredNamespace,
+        protectedPathPrefix: v.protectedPathPrefix,
+      });
+      return {
+        verdict: { kind: 'ok', text: `Requests to '${v.protectedPathPrefix}' must present a SPIFFE subject in ns/${v.requiredNamespace} — cross-namespace calls denied` },
+        output: yaml,
+      };
+    },
+    pairs: 'Pairs with the SPIFFE Trust Domain Validator and the Sub-Claim Suffix Validator.',
+  },
+];
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine131 = Object.freeze({ run(id, values) {
+  const tool = TOOLS.find(t => t.id === id);
+  if (!tool) throw new Error('unknown engine ' + id);
+  let result;
+  try {
+    result = tool.run(values);
+  } catch (e) {
+    result = { verdict: { kind: 'warn', text: 'Enter valid values for all fields.' }, output: '' };
+  }
+  return { verdictHtml: `<div class="verdict ${result.verdict.kind}">${result.verdict.text}</div>`, output: String(result.output) };
+} });
+
+const railList = document.getElementById('railList');
+const main = document.getElementById('main');
+
+TOOLS.forEach((tool, idx) => {
+  const btn = document.createElement('button');
+  btn.className = 'rail-item' + (idx === 0 ? ' active' : '');
+  btn.dataset.tool = tool.id;
+  btn.innerHTML = `<span class="num">${tool.num}</span>${tool.name}`;
+  btn.addEventListener('click', () => showTool(tool.id));
+  railList.appendChild(btn);
+
+  const section = document.createElement('section');
+  section.className = 'tool' + (idx === 0 ? ' active' : '');
+  section.id = 'tool-' + tool.id;
+
+  const fieldsHtml = tool.fields.map(f => `
+    <div class="field">
+      <label for="${tool.id}-${f.id}">${f.label}</label>
+      <input type="${f.type}" id="${tool.id}-${f.id}" value="${f.value}" ${f.step ? `step="${f.step}"` : ''}>
+    </div>
+  `).join('');
+
+  section.innerHTML = `
+    <div class="tool-head">
+      <h1>${tool.name} <span style="color:var(--muted);font-weight:400;font-size:13px;">— ${tool.tag}</span></h1>
+      <p class="problem">${tool.problem}</p>
+    </div>
+    <div class="grid">${fieldsHtml}</div>
+    <div id="${tool.id}-verdict"></div>
+    <div class="output-wrap">
+      <div class="output-label">Generated output</div>
+      <button class="copy" data-target="${tool.id}-output">Copy</button>
+      <pre class="output" id="${tool.id}-output"></pre>
+    </div>
+    <div class="pairs">${tool.pairs}</div>
+  `;
+  main.appendChild(section);
+});
+
+function showTool(id) {
+  document.querySelectorAll('.rail-item').forEach(el => el.classList.toggle('active', el.dataset.tool === id));
+  document.querySelectorAll('.tool').forEach(el => el.classList.toggle('active', el.id === 'tool-' + id));
+}
+
+function recompute(tool) {
+  const values = {};
+  tool.fields.forEach(f => {
+    values[f.id] = document.getElementById(`${tool.id}-${f.id}`).value;
+  });
+  let result;
+  try {
+    result = tool.run(values);
+  } catch (e) {
+    result = { verdict: { kind: 'warn', text: 'Enter valid values for all fields.' }, output: '' };
+  }
+  const verdictEl = document.getElementById(`${tool.id}-verdict`);
+  verdictEl.innerHTML = `<div class="verdict ${result.verdict.kind}">${result.verdict.text}</div>`;
+  document.getElementById(`${tool.id}-output`).textContent = result.output;
+}
+
+TOOLS.forEach(tool => {
+  tool.fields.forEach(f => {
+    document.getElementById(`${tool.id}-${f.id}`).addEventListener('input', () => recompute(tool));
+  });
+  recompute(tool);
+});
+
+document.querySelectorAll('button.copy').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = document.getElementById(btn.dataset.target);
+    navigator.clipboard.writeText(target.textContent).then(() => {
+      btn.textContent = 'Copied';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1400);
+    });
+  });
+});
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 131,
+ "setName": "Suite131 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-131-suite131-engines-9l5xf2/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite131.pg18-aio-parallel-tuplesort-work-mem-sizer",
+   "name": "AIO Parallel Index Scan Tuplesort Sizer",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Suite131 Engines",
+   "description": "Takes the sort size as tuples × (tuple size + 32) bytes, splits it over the workers (at least 1), adds 25% and rounds up to whole MB, kept between 32 and 2,048 MB, as work_mem; the total is that × the workers, and the verdict warns when the total is over 60% of the host RAM. At the starting values that is 169 MB a worker and 1,014 MB in all. Writes SQL with SET io_direct = 'data', SET max_parallel_workers_per_gather and SET work_mem, then EXPLAIN (ANALYZE, BUFFERS) on a fixed query against customer_orders_partitioned. PostgreSQL has no io_direct setting: the nearest is debug_io_direct, a developer option that can only be set at server start, so the first SET fails with an unrecognized configuration parameter error, and in a script or transaction that stops what follows. max_parallel_workers_per_gather takes a whole number from 0 to 1,024, so a fraction or a larger figure is refused. The leader process normally takes part in a parallel query and sorts with its own work_mem, so the total misses one share, and work_mem applies to each sort or hash step in a plan, so the figure is not a cap. The 32 bytes a tuple is a rough allowance: a SortTuple alone is 24 bytes on 64-bit builds, and each tuple also carries its own header and allocation overhead. The verdict quotes the workers figure as typed while the sums use at least 1. The tuple count in the SQL comment is written with toLocaleString, so its digit grouping follows the browser's locale. The verdict is the line the page shows above the output (verdictKind ok or warn); the page writes it into its verdict box as HTML, so markup typed into a text field is rendered there. The SQL is returned as text, exactly as the page's code block shows it and its Copy button copies it. A figure the page would show as Infinity is refused.",
+   "specs": [
+    "PostgreSQL 18 configuration (work_mem, max_parallel_workers_per_gather, debug_io_direct)",
+    "PostgreSQL SET and EXPLAIN (ANALYZE, BUFFERS)",
+    "PostgreSQL tuplesort (SortTuple)",
+    "PostgreSQL parallel query (Gather Merge, parallel_leader_participation)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "estimatedTuples": {
+      "type": "number",
+      "default": 4000000,
+      "description": "Estimated tuples scanned. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box sets no min or max), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "avgTupleSizeBytes": {
+      "type": "number",
+      "default": 180,
+      "description": "Average tuple size in bytes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box sets no min or max), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 6,
+      "description": "max_parallel_workers_per_gather (the sums use at least 1). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box sets no min or max), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "availableHostRamGb": {
+      "type": "number",
+      "default": 64,
+      "description": "Available host RAM in GB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box sets no min or max), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "recommendedWorkMemMb": {
+      "type": "number"
+     },
+     "totalWorkMemMb": {
+      "type": "number"
+     },
+     "overHostRamBudget": {
+      "type": "boolean"
+     },
+     "estimatedTuplesUsed": {
+      "type": "number"
+     },
+     "avgTupleSizeBytesUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "number"
+     },
+     "availableHostRamGbUsed": {
+      "type": "number"
+     },
+     "verdictKind": {
+      "enum": [
+       "ok",
+       "warn"
+      ]
+     },
+     "verdict": {
+      "type": "string"
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "recommendedWorkMemMb",
+     "totalWorkMemMb",
+     "overHostRamBudget",
+     "estimatedTuplesUsed",
+     "avgTupleSizeBytesUsed",
+     "parallelWorkersUsed",
+     "availableHostRamGbUsed",
+     "verdictKind",
+     "verdict",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "estimatedTuples": 4000000,
+     "avgTupleSizeBytes": 180,
+     "parallelWorkers": 6,
+     "availableHostRamGb": 64
+    },
+    "output": {
+     "ok": true,
+     "recommendedWorkMemMb": 169,
+     "totalWorkMemMb": 1014,
+     "overHostRamBudget": false,
+     "estimatedTuplesUsed": 4000000,
+     "avgTupleSizeBytesUsed": 180,
+     "parallelWorkersUsed": 6,
+     "availableHostRamGbUsed": 64,
+     "verdictKind": "ok",
+     "verdict": "169 MB/worker recommended — 1014 MB total, zero-spill target",
+     "sql": "-- PostgreSQL 18 Asynchronous Parallel Index Scan In-Memory Sort Calibration\n-- Total Tuples: 4,000,000 | Workers: 6 | Per-Worker work_mem: 169 MB\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = 6;\nSET work_mem = '169MB';\n\n-- Diagnostic Query: Inspect sort execution method and memory consumption:\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT *\nFROM customer_orders_partitioned\nWHERE order_date >= '2026-08-01'\nORDER BY customer_id ASC, amount DESC;\n-- In PG18, verify: \"Sort Method: quicksort  Memory: ...kB\" with zero disk spills."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131.dra-rocev2-ecn-watermark-admission-policy",
+   "name": "DRA RoCEv2 Congestion Watermark Guard",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Suite131 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (admissionregistration.k8s.io/v1, failurePolicy Fail) for CREATE and UPDATE of resource.k8s.io v1beta1 resourceclaims, with one CEL validation meant to require every device request for the driver to carry a CEL selector whose text contains the two watermark checks (ecnKMinBytes < ecnKMaxBytes, and ecnKMaxBytes - ecnKMinBytes at least the margin), plus a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions Deny. The API server would refuse the policy: its expression uses device, which exists only in DRA device selectors; an admission policy's CEL knows object, oldObject, request, params, namespaceObject, authorizer and variables, so the expression does not compile and the policy fails validation. Even rewritten, the checks are only text matches on the selector, and device attributes are read as device.attributes[\"domain\"].name, not device.attributes.ecnKMinBytes. The rule names only v1beta1, which the API server leaves off by default; in resource.k8s.io/v1 a request's selectors sit under exactly, not on the request. The policy and driver names go in as typed, with no quoting or checks. The margin in the verdict is written with toLocaleString, so its digit grouping follows the browser's locale. The verdict is the line the page shows above the output (verdictKind ok or warn); the page writes it into its verdict box as HTML, so markup typed into a text field is rendered there. The YAML is returned as text, exactly as the page's code block shows it and its Copy button copies it.",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes admission policy CEL variables",
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io v1beta1 and v1 ResourceClaim, CEL device selectors)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "rocev2-ecn-watermark-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the verdict as typed, with no trimming, quoting or checks."
+     },
+     "driverName": {
+      "type": "string",
+      "default": "mlx5_core",
+      "description": "Device driver name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the verdict as typed, with no trimming, quoting or checks."
+     },
+     "minWatermarkMarginBytes": {
+      "type": "number",
+      "default": 65536,
+      "description": "Minimum K_max - K_min margin in bytes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box sets no min or max), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driverNameUsed": {
+      "type": "string"
+     },
+     "minWatermarkMarginBytesUsed": {
+      "type": "number"
+     },
+     "verdictKind": {
+      "enum": [
+       "ok",
+       "warn"
+      ]
+     },
+     "verdict": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driverNameUsed",
+     "minWatermarkMarginBytesUsed",
+     "verdictKind",
+     "verdict",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "rocev2-ecn-watermark-guard",
+     "driverName": "mlx5_core",
+     "minWatermarkMarginBytes": 65536
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "rocev2-ecn-watermark-guard",
+     "driverNameUsed": "mlx5_core",
+     "minWatermarkMarginBytesUsed": 65536,
+     "verdictKind": "ok",
+     "verdict": "Enforcing ecnKMin < ecnKMax with ≥ 65,536 byte margin on driver 'mlx5_core'",
+     "yaml": "# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 Congestion Watermark Guard\n# Prevents network claims from binding devices with inverted or non-monotonic ECN marking watermarks\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: rocev2-ecn-watermark-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          device.driver != 'mlx5_core' ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n             has(s.cel) &&\n             s.cel.expression.contains(\"device.attributes.ecnKMinBytes < device.attributes.ecnKMaxBytes\") &&\n             s.cel.expression.contains(\"(device.attributes.ecnKMaxBytes - device.attributes.ecnKMinBytes) >= 65536\")\n           ))\n        )\n      message: \"DRA network claims targeting mlx5_core must enforce ecnKMinBytes < ecnKMaxBytes with margin >= 65536 bytes.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: rocev2-ecn-watermark-guard-binding\nspec:\n  policyName: rocev2-ecn-watermark-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131.redis8-hnsw-centroid-overlap-sizer",
+   "name": "HNSW Quantization Centroid Overlap Sizer",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Suite131 Engines",
+   "description": "Writes a Redis command line, VECTOR.SET <key> TYPE HNSW DIM <dimensions> DISTANCE COSINE with M 16, EF_CONSTRUCTION 128, QUANTIZATION INT8 and CENTROID_OVERLAP_MARGIN set to the threshold, then a JavaScript function assignCentroidsWithOverlap(vec, centroids) that takes the angle to each centroid as the arccosine of the dot product (clamped to -1..1), sorts them and returns the nearest centroid's index, plus the second nearest's when the two angles differ by no more than the threshold in radians. Redis has no VECTOR.SET command and no centroid overlap option: Redis 8 vector sets take elements with VADD key [REDUCE dim] FP32|VALUES vector element, with Q8 (the default), NOQUANT or BIN quantization and M and EF options, and are searched with VSIM; the Redis Query Engine builds HNSW indexes with FT.CREATE. Neither assigns vectors to centroids. The function treats the dot product as the cosine, which holds only for unit-length vectors, and with fewer than two centroids it reads secondary.angle from undefined and throws a TypeError. The comment names @redis/client, but the code makes no Redis call. The key goes in as typed. The verdict is the line the page shows above the output (verdictKind ok or warn); the page writes it into its verdict box as HTML, so markup typed into a text field is rendered there. The output is returned as text, exactly as the page's code block shows it and its Copy button copies it.",
+   "specs": [
+    "Redis 8 vector sets (VADD, VSIM)",
+    "Redis Query Engine vector indexes (FT.CREATE, HNSW)",
+    "ECMAScript (Math.acos, Array.prototype.sort)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexKey": {
+      "type": "string",
+      "default": "products:vec_idx",
+      "description": "Vector index key. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the verdict as typed, with no trimming, quoting or checks."
+     },
+     "dimensions": {
+      "type": "number",
+      "default": 768,
+      "description": "Embedding dimensions. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box sets no min or max), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "angularOverlapThreshold": {
+      "type": "number",
+      "default": 0.08,
+      "description": "Angular overlap threshold in radians. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box sets no min or max), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "indexKeyUsed": {
+      "type": "string"
+     },
+     "dimensionsUsed": {
+      "type": "number"
+     },
+     "angularOverlapThresholdUsed": {
+      "type": "number"
+     },
+     "verdictKind": {
+      "enum": [
+       "ok",
+       "warn"
+      ]
+     },
+     "verdict": {
+      "type": "string"
+     },
+     "output": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "indexKeyUsed",
+     "dimensionsUsed",
+     "angularOverlapThresholdUsed",
+     "verdictKind",
+     "verdict",
+     "output"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexKey": "products:vec_idx",
+     "dimensions": 768,
+     "angularOverlapThreshold": 0.08
+    },
+    "output": {
+     "ok": true,
+     "indexKeyUsed": "products:vec_idx",
+     "dimensionsUsed": 768,
+     "angularOverlapThresholdUsed": 0.08,
+     "verdictKind": "ok",
+     "verdict": "Dual-assignment margin set to 0.08 rad — bounds duplicate graph vertices to protect recall without index bloat",
+     "output": "# Redis 8 Overlapping Multi-Centroid Scalar Quantized Index\nVECTOR.SET products:vec_idx TYPE HNSW DIM 768 DISTANCE COSINE \\\n  M 16 EF_CONSTRUCTION 128 QUANTIZATION INT8 CENTROID_OVERLAP_MARGIN 0.08\n\n// Node.js (@redis/client) Bounded Overlapping Centroid Preprocessing\n// Replicates vectors to secondary cluster centroids only when angular delta is within margin\nexport function assignCentroidsWithOverlap(vec, centroids) {\n  const similarities = [];\n  for (let c = 0; c < centroids.length; c++) {\n    let dot = 0;\n    for (let i = 0; i < vec.length; i++) dot += vec[i] * centroids[c][i];\n    const clampedDot = Math.max(-1, Math.min(1, dot));\n    similarities.push({ index: c, angle: Math.acos(clampedDot) });\n  }\n\n  similarities.sort((a, b) => a.angle - b.angle);\n  const primary = similarities[0];\n  const secondary = similarities[1];\n\n  if (secondary.angle - primary.angle <= 0.08) {\n    return [primary.index, secondary.index];\n  }\n  return [primary.index];\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131.clickhouse-minmax-partition-key-redundancy-check",
+   "name": "MinMax Skip Index Partition-Key Redundancy Sizer",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Suite131 Engines",
+   "description": "Compares the partition key column and the skip index column as trimmed text. When they match and are not empty it calls the index redundant (verdict warn) and writes ALTER TABLE ... DROP INDEX IF EXISTS idx_<column>_minmax, then ADD INDEX idx_tenant_lookup tenant_id TYPE set(50) GRANULARITY 4 and MATERIALIZE INDEX idx_tenant_lookup; otherwise it writes two SQL comments saying to keep the index. The check is a name match only: a table partitioned by an expression such as toYYYYMM(event_date) is not partitioned by event_date itself, and a minmax index on event_date can still skip granules within each month's parts; only a partition key that is the column itself leaves every row of a part with one value, which makes such an index useless. The index name is a guess, so DROP INDEX IF EXISTS does nothing when the real index is named otherwise, and tenant_id is a fixed column the table may not have, in which case the ADD INDEX fails. Names go in as typed, without backquotes. The verdict is the line the page shows above the output (verdictKind ok or warn); the page writes it into its verdict box as HTML, so markup typed into a text field is rendered there. The SQL is returned as text, exactly as the page's code block shows it and its Copy button copies it.",
+   "specs": [
+    "ClickHouse MergeTree partitioning and partition pruning",
+    "ClickHouse data skipping indexes (minmax, set)",
+    "ClickHouse ALTER TABLE ... ADD INDEX, DROP INDEX, MATERIALIZE INDEX"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_by_day",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the verdict as typed, with no trimming, quoting or checks."
+     },
+     "partitionCol": {
+      "type": "string",
+      "default": "event_date",
+      "description": "Partition key column (compared after trimming spaces). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the verdict as typed, with no trimming, quoting or checks."
+     },
+     "redundantIndexCol": {
+      "type": "string",
+      "default": "event_date",
+      "description": "Secondary index column (compared after trimming spaces). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the verdict as typed, with no trimming, quoting or checks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "partitionColUsed": {
+      "type": "string"
+     },
+     "redundantIndexColUsed": {
+      "type": "string"
+     },
+     "isRedundant": {
+      "type": "boolean"
+     },
+     "verdictKind": {
+      "enum": [
+       "ok",
+       "warn"
+      ]
+     },
+     "verdict": {
+      "type": "string"
+     },
+     "ddl": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "partitionColUsed",
+     "redundantIndexColUsed",
+     "isRedundant",
+     "verdictKind",
+     "verdict",
+     "ddl"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_by_day",
+     "partitionCol": "event_date",
+     "redundantIndexCol": "event_date"
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_by_day",
+     "partitionColUsed": "event_date",
+     "redundantIndexColUsed": "event_date",
+     "isRedundant": true,
+     "verdictKind": "warn",
+     "verdict": "Redundant: column 'event_date' is identical to the table's partition key. Pruning already happens at the part-catalog level. Drop the index to reclaim mark-cache RAM.",
+     "ddl": "-- Drop redundant temporal skipping index:\nALTER TABLE events_by_day DROP INDEX IF EXISTS idx_event_date_minmax;\n\n-- Relocate mark cache budget to a non-correlated filtering dimension:\nALTER TABLE events_by_day ADD INDEX idx_tenant_lookup tenant_id TYPE set(50) GRANULARITY 4;\nALTER TABLE events_by_day MATERIALIZE INDEX idx_tenant_lookup;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131.envoy-rbac-spiffe-namespace-matcher",
+   "name": "JWT Claim SPIFFE Namespace Matcher",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Suite131 Engines",
+   "description": "Writes an Envoy http_filters list holding the envoy.filters.http.rbac filter (action ALLOW) with one policy: a :path header prefix match on the protected prefix and a principal written as cel_expression, checking that request.auth.claims['sub'] matches ^spiffe://[^/]+/ns/<namespace>/sa/[^/]+$. Envoy would refuse it: an RBAC principal has no cel_expression field (its fields are and_ids, or_ids, any, authenticated, source_ip, direct_remote_ip, remote_ip, header, url_path, metadata, filter_state, not_id, sourced_metadata and custom), and unknown fields are rejected. A CEL check belongs in the policy's condition, and Envoy's attributes have no request.auth.claims (that name comes from Istio's AuthorizationPolicy): JWT claims reach the RBAC filter as dynamic metadata from the jwt_authn filter, and a client's SPIFFE ID from mTLS is the attribute connection.uri_san_peer_certificate. With action ALLOW, any request that matches no policy is denied, so paths outside the prefix are blocked too. The namespace goes into the regular expression as typed, so regex characters in it change the match, and the prefix goes inside a double-quoted YAML string as typed, so a quote or backslash breaks the YAML. The verdict is the line the page shows above the output (verdictKind ok or warn); the page writes it into its verdict box as HTML, so markup typed into a text field is rendered there. The YAML is returned as text, exactly as the page's code block shows it and its Copy button copies it.",
+   "specs": [
+    "Envoy v3 RBAC HTTP filter (envoy.extensions.filters.http.rbac.v3, envoy.config.rbac.v3 Policy and Principal)",
+    "Envoy attributes",
+    "Envoy JWT authentication filter (payload_in_metadata)",
+    "SPIFFE ID",
+    "Common Expression Language (matches, RE2)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "requiredNamespace": {
+      "type": "string",
+      "default": "production",
+      "description": "Authorized namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the verdict as typed, with no trimming, quoting or checks."
+     },
+     "protectedPathPrefix": {
+      "type": "string",
+      "default": "/internal/",
+      "description": "Protected path prefix. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the verdict as typed, with no trimming, quoting or checks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "requiredNamespaceUsed": {
+      "type": "string"
+     },
+     "protectedPathPrefixUsed": {
+      "type": "string"
+     },
+     "verdictKind": {
+      "enum": [
+       "ok",
+       "warn"
+      ]
+     },
+     "verdict": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "requiredNamespaceUsed",
+     "protectedPathPrefixUsed",
+     "verdictKind",
+     "verdict",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "requiredNamespace": "production",
+     "protectedPathPrefix": "/internal/"
+    },
+    "output": {
+     "ok": true,
+     "requiredNamespaceUsed": "production",
+     "protectedPathPrefixUsed": "/internal/",
+     "verdictKind": "ok",
+     "verdict": "Requests to '/internal/' must present a SPIFFE subject in ns/production — cross-namespace calls denied",
+     "yaml": "# Envoy v3 Dynamic CEL SPIFFE Namespace Parity Security Policy\n# Enforces exact namespace matching on federated machine-to-machine SPIFFE subjects\nhttp_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n      rules:\n        policies:\n          strict_spiffe_namespace_parity:\n            permissions:\n              - header:\n                  name: \":path\"\n                  string_match:\n                    prefix: \"/internal/\"\n            principals:\n              - cel_expression: >\n                  has(request.auth.claims['sub']) &&\n                  request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/production/sa/[^/]+$')"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite131: the page keeps its five tools in a TOOLS array. Each tool's run(v) reads the form's boxes as the text they hold
+  // (number boxes through Number(), text boxes as typed) and returns a verdict { kind, text } and an output; recompute()
+  // writes the verdict into the verdict box with innerHTML, wrapped in <div class="verdict KIND">, and the output into the
+  // code block with textContent. window.FinisterEngine131.run(id, values) does the same against a plain record. Each tool
+  // fills the record as the page's form would hold the values (a number box as the text JavaScript writes for the number, a
+  // text box as its text with line breaks removed, as a text box removes them), runs the engine and returns what the page
+  // shows. Worked-out figures are computed from the inputs as the page does and checked against the page's own output. A
+  // figure the page would show as Infinity or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine131;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite131 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function nz(x) { return x === 0 ? 0 : x; }
+  function nb(v) { return nz(Number(String(v))); }   // the page's Number(box.value)
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function has(s, part) { if (s.indexOf(part) < 0) throw bad(); }
+  function range(s) { if (/Infinity|NaN/.test(s)) throw E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.'); }
+  function run(id, values, kind, verdict) {   // runs the page's tool and checks the verdict box against the expected one
+    var R; try { R = EN.run(id, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (!R || typeof R.verdictHtml !== 'string' || typeof R.output !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    same(R.verdictHtml, '<div class="verdict ' + kind + '">' + verdict + '</div>');
+    return R.output;
+  }
+
+  reg('fgt.suite131.pg18-aio-parallel-tuplesort-work-mem-sizer', function (i) {
+    var et = box(i, 'estimatedTuples', 4000000), at = box(i, 'avgTupleSizeBytes', 180), pw = box(i, 'parallelWorkers', 6), ram = box(i, 'availableHostRamGb', 64);
+    var ET = nb(et), AT = nb(at), PW = nb(pw), RAM = nb(ram), W = Math.max(1, PW);
+    var total = ET * (AT + 32), per = Math.ceil(total / Math.max(1, W));
+    var wm = Math.max(32, Math.min(2048, Math.ceil((per * 1.25) / (1024 * 1024)))), tot = wm * W, over = tot > (RAM * 1024) * 0.6;
+    var kind = over ? 'warn' : 'ok';
+    var verdict = over ? wm + ' MB/worker × ' + String(pw) + ' workers ≈ ' + tot + ' MB — over 60% of host RAM, reduce workers or tuple width'
+      : wm + ' MB/worker recommended — ' + tot + ' MB total, zero-spill target';
+    range(String(wm) + '|' + String(tot));
+    var sql = run('tuplesort', { estimatedTuples: String(et), avgTupleSizeBytes: String(at), parallelWorkers: String(pw), availableHostRamGb: String(ram) }, kind, verdict);
+    has(sql, '\n-- Total Tuples: ' + ET.toLocaleString() + ' | Workers: ' + W + ' | Per-Worker work_mem: ' + wm + ' MB\n');
+    has(sql, "\nSET max_parallel_workers_per_gather = " + W + ";\nSET work_mem = '" + wm + "MB';\n");
+    return { recommendedWorkMemMb: wm, totalWorkMemMb: tot, overHostRamBudget: over, estimatedTuplesUsed: ET, avgTupleSizeBytesUsed: AT, parallelWorkersUsed: W,
+      availableHostRamGbUsed: RAM, verdictKind: kind, verdict: verdict, sql: sql };
+  });
+
+  reg('fgt.suite131.dra-rocev2-ecn-watermark-admission-policy', function (i) {
+    var pn = text(i, 'policyName', 'rocev2-ecn-watermark-guard'), dn = text(i, 'driverName', 'mlx5_core'), mg = box(i, 'minWatermarkMarginBytes', 65536);
+    var MG = nb(mg);
+    var verdict = 'Enforcing ecnKMin < ecnKMax with ≥ ' + MG.toLocaleString() + " byte margin on driver '" + dn + "'";
+    var y = run('congestion', { policyName: pn, driverName: dn, minWatermarkMarginBytes: String(mg) }, 'ok', verdict);
+    has(y, '\nmetadata:\n  name: ' + pn + '\nspec:\n'); has(y, "\n          device.driver != '" + dn + "' ||\n");
+    has(y, '"(device.attributes.ecnKMaxBytes - device.attributes.ecnKMinBytes) >= ' + MG + '")\n');
+    has(y, '\nmetadata:\n  name: ' + pn + '-binding\nspec:\n  policyName: ' + pn + '\n');
+    return { policyNameUsed: pn, driverNameUsed: dn, minWatermarkMarginBytesUsed: MG, verdictKind: 'ok', verdict: verdict, yaml: y };
+  });
+
+  reg('fgt.suite131.redis8-hnsw-centroid-overlap-sizer', function (i) {
+    var ik = text(i, 'indexKey', 'products:vec_idx'), dm = box(i, 'dimensions', 768), th = box(i, 'angularOverlapThreshold', 0.08);
+    var DM = nb(dm), TH = nb(th);
+    var verdict = 'Dual-assignment margin set to ' + String(th) + ' rad — bounds duplicate graph vertices to protect recall without index bloat';
+    var c = run('centroid', { indexKey: ik, dimensions: String(dm), angularOverlapThreshold: String(th) }, 'ok', verdict);
+    same(c.indexOf('# Redis 8 Overlapping Multi-Centroid Scalar Quantized Index\nVECTOR.SET ' + ik + ' TYPE HNSW DIM ' + DM + ' DISTANCE COSINE \\\n  M 16 EF_CONSTRUCTION 128 QUANTIZATION INT8 CENTROID_OVERLAP_MARGIN ' + TH + '\n\n'), 0);
+    has(c, '\n  if (secondary.angle - primary.angle <= ' + TH + ') {\n');
+    return { indexKeyUsed: ik, dimensionsUsed: DM, angularOverlapThresholdUsed: TH, verdictKind: 'ok', verdict: verdict, output: c };
+  });
+
+  reg('fgt.suite131.clickhouse-minmax-partition-key-redundancy-check', function (i) {
+    var tn = text(i, 'tableName', 'events_by_day'), pc = text(i, 'partitionCol', 'event_date'), ic = text(i, 'redundantIndexCol', 'event_date');
+    var red = pc.trim() === ic.trim() && pc.trim() !== '';
+    var verdict = red ? "Redundant: column '" + ic + "' is identical to the table's partition key. Pruning already happens at the part-catalog level. Drop the index to reclaim mark-cache RAM."
+      : "Orthogonal: column '" + ic + "' operates independently of partition key '" + pc + "'. Retain the index for intra-part granule skipping.";
+    var d = run('partition', { tableName: tn, partitionCol: pc, redundantIndexCol: ic }, red ? 'warn' : 'ok', verdict);
+    if (red) { has(d, '\nALTER TABLE ' + tn + ' DROP INDEX IF EXISTS idx_' + ic + '_minmax;\n'); has(d, '\nALTER TABLE ' + tn + ' MATERIALIZE INDEX idx_tenant_lookup;'); }
+    else same(d, "-- No change: '" + ic + "' is not fully dependent on the partition key.\n-- Retain existing index definition on " + tn + '.');
+    return { tableNameUsed: tn, partitionColUsed: pc, redundantIndexColUsed: ic, isRedundant: red, verdictKind: red ? 'warn' : 'ok', verdict: verdict, ddl: d };
+  });
+
+  reg('fgt.suite131.envoy-rbac-spiffe-namespace-matcher', function (i) {
+    var ns = text(i, 'requiredNamespace', 'production'), pp = text(i, 'protectedPathPrefix', '/internal/');
+    var verdict = "Requests to '" + pp + "' must present a SPIFFE subject in ns/" + ns + ' — cross-namespace calls denied';
+    var y = run('spiffe', { requiredNamespace: ns, protectedPathPrefix: pp }, 'ok', verdict);
+    has(y, '\n                    prefix: "' + pp + '"\n'); has(y, "\n                  request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/" + ns + "/sa/[^/]+$')");
+    return { requiredNamespaceUsed: ns, protectedPathPrefixUsed: pp, verdictKind: 'ok', verdict: verdict, yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

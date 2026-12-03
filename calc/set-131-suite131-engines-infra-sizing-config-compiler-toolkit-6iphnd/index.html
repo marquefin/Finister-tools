@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite131 Engines — Infra Sizing / Config Compiler Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0d0f0e;
+    --bg-panel:#141715;
+    --bg-raised:#191d1a;
+    --line:#262b27;
+    --text:#e9ece8;
+    --text-dim:#9aa39c;
+    --text-faint:#5f6a62;
+    --amber:#e0a544;
+    --amber-dim:#8a6a35;
+    --teal:#4fa8a0;
+    --danger:#c26b5a;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --display: 'Space Grotesk', system-ui, sans-serif;
+    --radius: 3px;
+  }
+  :root:not([data-theme="light"]){}
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --bg:#f3f1ea; --bg-panel:#ffffff; --bg-raised:#ececE4;
+      --line:#dcd8cc; --text:#1c1e1a; --text-dim:#54594f; --text-faint:#8b8f83;
+      --amber:#96661c; --amber-dim:#c99a4c; --teal:#1f7a70; --danger:#a3402c;
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#f3f1ea; --bg-panel:#ffffff; --bg-raised:#ececE4;
+    --line:#dcd8cc; --text:#1c1e1a; --text-dim:#54594f; --text-faint:#8b8f83;
+    --amber:#96661c; --amber-dim:#c99a4c; --teal:#1f7a70; --danger:#a3402c;
+  }
+  :root[data-theme="dark"]{
+    --bg:#0d0f0e; --bg-panel:#141715; --bg-raised:#191d1a;
+    --line:#262b27; --text:#e9ece8; --text-dim:#9aa39c; --text-faint:#5f6a62;
+    --amber:#e0a544; --amber-dim:#8a6a35; --teal:#4fa8a0; --danger:#c26b5a;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:var(--display);
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .shell{
+    display:grid;
+    grid-template-columns: 280px 1fr;
+    min-height:100vh;
+  }
+  @media (max-width: 860px){
+    .shell{grid-template-columns:1fr;}
+    .rail{position:static; height:auto; border-right:none; border-bottom:1px solid var(--line);}
+  }
+
+  /* Rail / nav */
+  .rail{
+    background:var(--bg-panel);
+    border-right:1px solid var(--line);
+    padding:28px 20px;
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+  }
+  .rail-head{margin-bottom:26px;}
+  .rail-tag{
+    font-family:var(--mono); font-size:11px; letter-spacing:.02em; color:var(--text-faint);
+  }
+  .rail-title{
+    font-size:20px; font-weight:600; line-height:1.25; margin:6px 0 4px;
+  }
+  .rail-sub{font-size:12.5px; color:var(--text-dim); line-height:1.5;}
+
+  .nav-list{list-style:none; margin:22px 0 0; padding:0; display:flex; flex-direction:column; gap:3px;}
+  .nav-item{
+    display:flex; align-items:flex-start; gap:10px;
+    padding:10px 10px; border-radius:var(--radius);
+    cursor:pointer; border:1px solid transparent;
+    font-size:13px; line-height:1.4; color:var(--text-dim);
+  }
+  .nav-item:hover{background:var(--bg-raised); color:var(--text);}
+  .nav-item.active{background:var(--bg-raised); border-color:var(--line); color:var(--text);}
+  .nav-idx{font-family:var(--mono); font-size:11px; color:var(--text-faint); padding-top:1px; flex:0 0 18px;}
+  .nav-item.active .nav-idx{color:var(--amber);}
+  .nav-label b{display:block; font-weight:600; color:inherit; font-size:13px;}
+  .nav-label span{display:block; color:var(--text-faint); font-size:11px; margin-top:2px; font-family:var(--mono);}
+
+  .rail-foot{
+    margin-top:28px; padding-top:16px; border-top:1px solid var(--line);
+    font-family:var(--mono); font-size:10.5px; color:var(--text-faint); line-height:1.6;
+  }
+  .theme-btn{
+    margin-top:14px; font-family:var(--mono); font-size:11px; color:var(--text-dim);
+    background:var(--bg-raised); border:1px solid var(--line); border-radius:var(--radius);
+    padding:6px 10px; cursor:pointer;
+  }
+  .theme-btn:hover{color:var(--text);}
+
+  /* Main */
+  main{padding:40px 44px 80px; max-width:900px;}
+  @media (max-width:860px){ main{padding:28px 20px 60px;} }
+
+  .panel{display:none;}
+  .panel.active{display:block; animation:rise .28s ease-out;}
+  @keyframes rise{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+  @media (prefers-reduced-motion: reduce){ .panel.active{animation:none;} }
+
+  .panel-head{border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:28px;}
+  .status-row{display:flex; align-items:center; gap:8px; margin-bottom:10px;}
+  .dot{width:7px; height:7px; border-radius:50%; background:var(--amber);}
+  .status-text{font-family:var(--mono); font-size:11px; color:var(--amber); letter-spacing:.02em;}
+  .panel-title{font-size:26px; font-weight:600; line-height:1.3; margin:0 0 8px;}
+  .panel-meta{font-family:var(--mono); font-size:12px; color:var(--text-faint);}
+
+  h3.section-h{font-size:14px; font-weight:600; margin:34px 0 12px; color:var(--text);}
+  .problem{
+    font-size:14.5px; line-height:1.65; color:var(--text-dim); max-width:74ch;
+  }
+  .problem strong{color:var(--text); font-weight:600;}
+
+  .field-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-top:14px;}
+  .field label{display:block; font-family:var(--mono); font-size:11px; color:var(--text-dim); margin-bottom:6px;}
+  .field input, .field select{
+    width:100%; background:var(--bg-panel); border:1px solid var(--line); color:var(--text);
+    padding:9px 10px; border-radius:var(--radius); font-family:var(--mono); font-size:13px;
+  }
+  .field input:focus, .field select:focus{outline:2px solid var(--amber-dim); outline-offset:1px; border-color:var(--amber-dim);}
+  .field .hint{font-size:10.5px; color:var(--text-faint); margin-top:4px; font-family:var(--mono);}
+
+  .readout{
+    margin-top:20px; background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px 18px; display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px;
+  }
+  .readout .stat b{display:block; font-size:19px; font-family:var(--mono); color:var(--amber);}
+  .readout .stat span{display:block; font-size:11px; color:var(--text-faint); margin-top:3px;}
+
+  .code-block{position:relative; margin-top:14px;}
+  .code-label{font-family:var(--mono); font-size:11px; color:var(--text-faint); margin-bottom:6px; display:block;}
+  pre{
+    background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px 18px; overflow-x:auto; font-family:var(--mono); font-size:12.5px; line-height:1.65;
+    color:var(--text); margin:0; white-space:pre;
+  }
+  pre .tok-kw{color:var(--teal);}
+  pre .tok-str{color:var(--amber);}
+  pre .tok-com{color:var(--text-faint);}
+  .copy-btn{
+    position:absolute; top:10px; right:10px;
+    font-family:var(--mono); font-size:10.5px; color:var(--text-dim);
+    background:var(--bg-raised); border:1px solid var(--line); border-radius:var(--radius);
+    padding:5px 9px; cursor:pointer;
+  }
+  .copy-btn:hover{color:var(--text); border-color:var(--amber-dim);}
+  .copy-btn.copied{color:var(--amber); border-color:var(--amber-dim);}
+
+  .pairing{
+    margin-top:34px; padding-top:16px; border-top:1px solid var(--line);
+    font-family:var(--mono); font-size:11.5px; color:var(--text-faint); line-height:1.7;
+  }
+  .pairing b{color:var(--text-dim);}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail">
+    <div class="rail-head">
+      <div class="rail-tag">FINISTER GLOBAL TRUST</div>
+      <div class="rail-title">Suite131 Engines</div>
+      <div class="rail-sub">Infra sizing &amp; config compiler toolkit — five live calculators across Postgres 18, Kubernetes 1.36, Redis 8, ClickHouse, and Envoy v3.</div>
+    </div>
+    <ul class="nav-list" id="navList"></ul>
+    <div class="rail-foot">
+      Every field recalculates client-side. Output is a starting point for your own review before it touches a production system — not a substitute for benchmarking on your hardware.
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button">Toggle theme</button>
+  </nav>
+
+  <main id="main"></main>
+</div>
+
+<script>
+const TOOLS = [
+  {
+    id: 'pg-stride',
+    short: 'Seq Scan Stride',
+    system: 'Postgres 18',
+    title: 'Parallel Seq Scan Worker Stride Sizer',
+    problem: `With <strong>io_direct = 'data'</strong> enabled, Parallel Seq Scan divides table blocks across gather workers from a shared counter. On fast NVMe, tiny per-worker chunks (the 1&ndash;4 block default) get issued as interleaved io_uring submissions. That interleaving fractures sequential reads across controller channels, so the drive's read-ahead never engages and the scan runs at roughly random-read speed instead of sequential.`,
+    fields: [
+      {key:'tableSizeGb', label:'Table size (GB)', type:'number', value:512, min:1, step:1},
+      {key:'parallelWorkers', label:'max_parallel_workers_per_gather', type:'number', value:8, min:1, step:1},
+      {key:'nvmeChannels', label:'NVMe controller channels', type:'number', value:4, min:1, step:1},
+    ],
+    compute(v){
+      const totalBlocks = Math.floor((v.tableSizeGb * 1024 * 1024 * 1024) / 8192);
+      const blocksPerWorkerWindow = Math.floor(totalBlocks / Math.max(1, (v.parallelWorkers * v.nvmeChannels)));
+      const safeChunkBlocks = Math.max(64, Math.min(2048, blocksPerWorkerWindow || 64));
+      const minTableScanSizeMb = Math.ceil((safeChunkBlocks * 8192) / (1024 * 1024));
+      return {totalBlocks, safeChunkBlocks, minTableScanSizeMb};
+    },
+    stats(r){
+      return [
+        {label:'total relation blocks', value:r.totalBlocks.toLocaleString()},
+        {label:'stride, blocks', value:r.safeChunkBlocks.toLocaleString()},
+        {label:'min_parallel_table_scan_size', value:r.minTableScanSizeMb+' MB'},
+      ];
+    },
+    code(v,r){
+      return `-- PostgreSQL 18 Async Parallel Seq Scan Worker Stride
+-- Table: ${v.tableSizeGb} GB | Workers: ${v.parallelWorkers} | Channels: ${v.nvmeChannels} | Stride: ${r.safeChunkBlocks} blocks (${r.minTableScanSizeMb} MB)
+SET io_direct = 'data';
+SET max_parallel_workers_per_gather = ${v.parallelWorkers};
+SET min_parallel_table_scan_size = '${r.minTableScanSizeMb}MB';
+SET effective_io_concurrency = 32;
+
+-- Diagnostic: check for balanced, contiguous buffer completions across workers
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT count(*)
+FROM raw_telemetry_events
+WHERE recorded_at >= '2026-01-01';`;
+    },
+    pairing: 'Pairs with PG18DirectIoAsyncParallelBitmapHeapScanRingSizer and PG18DirectIoAsyncParallelIndexScanBufferPinStarvationGuard.'
+  },
+  {
+    id: 'k8s-pfc',
+    short: 'PFC Deadlock Guard',
+    system: 'Kubernetes 1.36+',
+    title: 'DRA RoCEv2 PFC Deadlock Watchdog Guard',
+    problem: `Priority Flow Control pauses congested queues to stop packet loss during distributed tensor communication. A faulty switch or packet loop can turn that into a cyclical pause storm that stalls the whole fabric. Modern RDMA NICs ship a hardware watchdog that drains frozen queues, but a DRA claim with no watchdog check can still bind a workload to a NIC that has it disabled &mdash; leaving the cluster exposed to a fabric-wide hang.`,
+    fields: [
+      {key:'policyName', label:'Policy name', type:'text', value:'rocev2-pfc-watchdog-guard'},
+      {key:'driverName', label:'NIC driver identifier', type:'text', value:'mlx5_core-roce'},
+      {key:'maxWatchdogTimeoutUs', label:'Max watchdog timeout (µs)', type:'number', value:500, min:1, step:10},
+    ],
+    compute(v){ return {}; },
+    stats(v){
+      return [
+        {label:'validation actions', value:'Deny'},
+        {label:'watchdog required', value:'true'},
+        {label:'max timeout', value:v.maxWatchdogTimeoutUs+' µs'},
+      ];
+    },
+    code(v){
+      return `# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 PFC Deadlock Watchdog Guard
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${v.policyName}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["resource.k8s.io"]
+        apiVersions: ["v1beta1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["resourceclaims"]
+  validations:
+    - expression: >
+        !has(object.spec.devices) ||
+        object.spec.devices.requests.all(r,
+          device.driver != '${v.driverName}' ||
+          (has(r.selectors) &&
+           r.selectors.exists(s,
+             has(s.cel) &&
+             s.cel.expression.contains("device.attributes.pfcWatchdogEnabled == true") &&
+             s.cel.expression.contains("device.attributes.pfcWatchdogTimeoutUs <= ${v.maxWatchdogTimeoutUs}")
+           ))
+        )
+      message: "DRA claims targeting ${v.driverName} must enforce pfcWatchdogEnabled==true and pfcWatchdogTimeoutUs<=${v.maxWatchdogTimeoutUs}."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${v.policyName}-binding
+spec:
+  policyName: ${v.policyName}
+  validationActions: [Deny]`;
+    },
+    pairing: 'Pairs with KubeCELResourceClaimDeviceRoceV2EcnMarkingGuard and KubeCELResourceClaimDeviceRoceV2GidIndexGuard.'
+  },
+  {
+    id: 'redis-voronoi',
+    short: 'Voronoi Margin Sizer',
+    system: 'Redis 8',
+    title: 'Vector Search Centroid Boundary Refiner',
+    problem: `In a multi-centroid scalar-quantized index, each vector is quantized against its assigned cluster centroid. An embedding sitting near the boundary between two Voronoi cells can get misassigned by quantization noise alone, and query beam search only explores the primary cell &mdash; so boundary items silently fall out of Top-K recall.`,
+    fields: [
+      {key:'indexKey', label:'Index key', type:'text', value:'products:embeddings'},
+      {key:'dimensions', label:'Embedding dimensions', type:'number', value:768, min:1, step:1},
+      {key:'boundaryMarginThreshold', label:'Boundary margin threshold', type:'number', value:0.05, min:0, max:1, step:0.01},
+    ],
+    compute(v){ return {}; },
+    stats(v){
+      return [
+        {label:'dual-assignment margin', value:v.boundaryMarginThreshold},
+        {label:'dimensions', value:v.dimensions},
+        {label:'quantization', value:'INT8'},
+      ];
+    },
+    code(v){
+      return `// Voronoi Cell Boundary Dual-Centroid Preprocessing (Node.js @redis/client)
+// Indexes boundary vectors into the secondary adjacent cell to avoid clipping recall
+export function assignCentroidsWithBoundary(vec, centroids) {
+  const similarities = [];
+  for (let c = 0; c < centroids.length; c++) {
+    let dot = 0;
+    for (let i = 0; i < vec.length; i++) dot += vec[i] * centroids[c][i];
+    similarities.push({ index: c, sim: dot });
+  }
+  similarities.sort((a, b) => b.sim - a.sim);
+  const [primary, secondary] = similarities;
+  if (primary.sim - secondary.sim <= ${v.boundaryMarginThreshold}) {
+    return [primary.index, secondary.index];
+  }
+  return [primary.index];
+}
+
+# Redis 8 boundary-aware multi-centroid quantized index
+VECTOR.SET ${v.indexKey} TYPE HNSW DIM ${v.dimensions} DISTANCE COSINE \\
+  M 16 EF_CONSTRUCTION 128 QUANTIZATION INT8 MULTI_CENTROID_BOUNDARY_MARGIN ${v.boundaryMarginThreshold}`;
+    },
+    pairing: 'Pairs with Redis8VectorSearchDynamicCosineHnswQuantizationAdaptiveThresholdSizer and ...CentroidAdaptiveKMeansSizer.'
+  },
+  {
+    id: 'clickhouse-sparse',
+    short: 'Sparse vs. Skip Index',
+    system: 'ClickHouse',
+    title: 'Sparse Column / Skip Index Interference Sizer',
+    problem: `Columns that are mostly default values get stored in a compact sparse representation. Add a minmax skip index on a table full of sparse columns, and background merges reshuffle granule layout to optimize sparse encoding &mdash; which drifts the skip index's boundaries out of alignment with the physical rows, so ClickHouse ends up decompressing whole granules the index thought it could skip.`,
+    fields: [
+      {key:'tableName', label:'Table name', type:'text', value:'raw_events'},
+      {key:'columnName', label:'Sparse column', type:'text', value:'error_code'},
+      {key:'sparseRatioThreshold', label:'ratio_of_defaults_for_sparse_serialization', type:'number', value:0.95, min:0, max:1, step:0.01},
+    ],
+    compute(v){ return {}; },
+    stats(v){
+      return [
+        {label:'sparse threshold', value:v.sparseRatioThreshold},
+        {label:'target table', value:v.tableName},
+        {label:'target column', value:v.columnName},
+      ];
+    },
+    code(v){
+      return `-- ClickHouse: decouple sparse serialization from skip index alignment
+ALTER TABLE ${v.tableName}
+MODIFY SETTING
+    ratio_of_defaults_for_sparse_serialization = ${v.sparseRatioThreshold};
+
+-- Diagnostic: inspect column serialization state across active parts
+SELECT
+    column,
+    type,
+    serialization_kind,
+    formatReadableSize(data_compressed_bytes) AS compressed_size
+FROM system.parts_columns
+WHERE table = '${v.tableName}' AND active = 1
+ORDER BY data_compressed_bytes DESC
+LIMIT 15;`;
+    },
+    pairing: 'Pairs with ClickHouseTimeSeriesMinMaxSkipIndexBlockPruningPartMergeSizer and ClickHouseSparseColumnMemoryProfiler.'
+  },
+  {
+    id: 'envoy-spiffe',
+    short: 'SPIFFE Trust Guard',
+    system: 'Envoy v3',
+    title: 'Dynamic CEL SPIFFE Trust Domain Validator',
+    problem: `SPIFFE IDs are URIs like <strong>spiffe://trust-domain-a.internal/ns/prod/sa/payment-service</strong>. At a federated mesh boundary, a naive substring or path match on that URI can be satisfied by a token from a different trust domain that happens to share the same namespace and service account name &mdash; letting a partner-mesh identity in where only the home mesh should be trusted.`,
+    fields: [
+      {key:'allowedTrustDomain', label:'Allowed trust domain', type:'text', value:'prod-mesh.internal.net'},
+      {key:'protectedPathPrefix', label:'Protected path prefix', type:'text', value:'/api/payments'},
+    ],
+    compute(v){ return {}; },
+    stats(v){
+      return [
+        {label:'trust domain', value:v.allowedTrustDomain},
+        {label:'path prefix', value:v.protectedPathPrefix},
+        {label:'action', value:'ALLOW (strict match)'},
+      ];
+    },
+    code(v){
+      return `# Envoy v3 Dynamic CEL SPIFFE Trust Domain Authority Validation
+http_filters:
+  - name: envoy.filters.http.rbac
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC
+      action: ALLOW
+      rules:
+        policies:
+          strict_trust_domain_isolation:
+            permissions:
+              - header:
+                  name: ":path"
+                  string_match:
+                    prefix: "${v.protectedPathPrefix}"
+            principals:
+              - cel_expression: >
+                  has(request.auth.claims['sub']) &&
+                  request.auth.claims['sub'].startsWith('spiffe://${v.allowedTrustDomain}/')`;
+    },
+    pairing: 'Pairs with EnvoyCelUpstreamDynamicJwtClaimSubClaimSuffixValidator and ...SubClaimPrefixGuard.'
+  },
+];
+
+const state = {};
+TOOLS.forEach(t => { state[t.id] = {}; t.fields.forEach(f => state[t.id][f.key] = f.value); });
+let active = TOOLS[0].id;
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+}
+
+function highlight(code){
+  return escapeHtml(code)
+    .replace(/(--.*$|#(?![\{"]).*$)/gm, '<span class="tok-com">$1</span>')
+    .replace(/\/\/.*$/gm, '<span class="tok-com">$1</span>')
+    .replace(/'([^']*)'/g, "<span class=\"tok-str\">'$1'</span>")
+    .replace(/\b(SET|SELECT|FROM|WHERE|EXPLAIN|ANALYZE|BUFFERS|ALTER|TABLE|MODIFY|SETTING|ORDER|BY|LIMIT|AND|export|function|const|let|return|for|if)\b/g, '<span class="tok-kw">$1</span>');
+}
+
+function renderNav(){
+  const nav = document.getElementById('navList');
+  nav.innerHTML = TOOLS.map((t,i) => `
+    <li class="nav-item ${t.id===active?'active':''}" data-id="${t.id}">
+      <span class="nav-idx">${String(i+1).padStart(2,'0')}</span>
+      <span class="nav-label"><b>${t.short}</b><span>${t.system}</span></span>
+    </li>`).join('');
+  nav.querySelectorAll('.nav-item').forEach(el => {
+    el.addEventListener('click', () => { active = el.dataset.id; render(); });
+  });
+}
+
+function renderMain(){
+  const main = document.getElementById('main');
+  main.innerHTML = TOOLS.map(t => `
+    <section class="panel ${t.id===active?'active':''}" data-id="${t.id}">
+      <div class="panel-head">
+        <div class="status-row"><span class="dot"></span><span class="status-text">LIVE &middot; ${t.system}</span></div>
+        <h1 class="panel-title">${t.title}</h1>
+        <div class="panel-meta">recalculates as you type &middot; no data leaves this page</div>
+      </div>
+
+      <p class="problem">${t.problem}</p>
+
+      <h3 class="section-h">Inputs</h3>
+      <div class="field-grid">
+        ${t.fields.map(f => `
+          <div class="field">
+            <label for="${t.id}-${f.key}">${f.label}</label>
+            <input id="${t.id}-${f.key}" data-tool="${t.id}" data-key="${f.key}"
+              type="${f.type}" value="${f.value}"
+              ${f.min!==undefined?`min="${f.min}"`:''} ${f.max!==undefined?`max="${f.max}"`:''} ${f.step!==undefined?`step="${f.step}"`:''}>
+          </div>`).join('')}
+      </div>
+
+      <div class="readout" id="${t.id}-stats"></div>
+
+      <h3 class="section-h">Generated output</h3>
+      <div class="code-block">
+        <span class="code-label">copy into your config / migration</span>
+        <button class="copy-btn" data-copy-for="${t.id}" type="button">Copy</button>
+        <pre id="${t.id}-code"></pre>
+      </div>
+
+      <div class="pairing">${t.pairing}</div>
+    </section>
+  `).join('');
+
+  main.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const {tool, key} = inp.dataset;
+      const raw = inp.type === 'number' ? parseFloat(inp.value) : inp.value;
+      state[tool][key] = (inp.type === 'number' && isNaN(raw)) ? 0 : raw;
+      updatePanel(tool);
+    });
+  });
+  main.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.copyFor;
+      const pre = document.getElementById(id+'-code');
+      navigator.clipboard.writeText(pre.textContent).then(() => {
+        btn.textContent = 'Copied'; btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1400);
+      }).catch(() => {});
+    });
+  });
+
+  TOOLS.forEach(t => updatePanel(t.id));
+}
+
+function updatePanel(id){
+  const t = TOOLS.find(x => x.id === id);
+  const v = state[id];
+  const r = t.compute(v);
+  const stats = t.stats(r && Object.keys(r).length ? r : v);
+  document.getElementById(id+'-stats').innerHTML = stats.map(s =>
+    `<div class="stat"><b>${escapeHtml(String(s.value))}</b><span>${escapeHtml(s.label)}</span></div>`
+  ).join('');
+  const code = t.code(v, r);
+  document.getElementById(id+'-code').innerHTML = highlight(code);
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine131c = Object.freeze({ run(id, values) {
+  const t = TOOLS.find(x => x.id === id);
+  if (!t) throw new Error('unknown engine ' + id);
+  const v = Object.assign({}, values);
+  const r = t.compute(v);
+  const stats = t.stats(r && Object.keys(r).length ? r : v);
+  const statsHtml = stats.map(s =>
+    `<div class="stat"><b>${escapeHtml(String(s.value))}</b><span>${escapeHtml(s.label)}</span></div>`
+  ).join('');
+  const code = t.code(v, r);
+  return { result: Object.assign({}, r), statsHtml: statsHtml, code: code, codeHtml: highlight(code) };
+} });
+
+function render(){
+  renderNav();
+  renderMain();
+}
+
+document.getElementById('themeBtn').addEventListener('click', () => {
+  const root = document.documentElement;
+  const cur = root.getAttribute('data-theme');
+  root.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+});
+
+render();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 131,
+ "setName": "Suite131 Engines — Infra Sizing / Config Compiler Toolkit",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-131-suite131-engines-infra-sizing-config-compiler-toolkit-6iphnd/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite131-3.pg18-parallel-seq-scan-stride-sizer",
+   "name": "Parallel Seq Scan Worker Stride Sizer",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Suite131 Engines — Infra Sizing / Config Compiler Toolkit",
+   "description": "Takes the table's blocks as the size in GB × 1,073,741,824 / 8,192, rounded down, divides them by workers × channels (at least 1) and rounds down, keeps that between 64 and 2,048 blocks as the stride (64 when it comes to 0), and sets min_parallel_table_scan_size to the stride in whole MB, rounded up (1 to 16 MB). At the starting values that is 67,108,864 blocks, a 2,048-block stride and 16 MB. Writes SQL with SET io_direct = 'data', SET max_parallel_workers_per_gather, SET min_parallel_table_scan_size and SET effective_io_concurrency = 32, then EXPLAIN (ANALYZE, BUFFERS) on a fixed count(*) query against raw_telemetry_events. PostgreSQL has no io_direct setting: the nearest is debug_io_direct, a developer option that can only be set at server start, so the first SET fails with an unrecognized configuration parameter error, and in a script or transaction that stops what follows. min_parallel_table_scan_size does not set how blocks are handed to workers: it is the table size below which the planner does not consider a parallel scan, and the step from which more workers are planned (one more each time the table is three times larger). PostgreSQL 18 hands out blocks in chunks sized from the table, its block count / 2,048 rounded up to a power of two and at most 8,192 blocks, shrinking near the end of the scan, and nothing in the SQL changes that. io_uring is used only when io_method is io_uring, which is set at server start (the default is worker), and effective_io_concurrency defaults to 16. max_parallel_workers_per_gather takes a whole number from 0 to 1,024, so a fraction or a larger figure is refused. The figures in the SQL comment are written as JavaScript writes the numbers; the readout's block counts use toLocaleString, so their digit grouping follows the browser's locale. The readout lists the figures the page shows under the inputs. The SQL is returned twice: sql exactly as the page's code block shows it and its Copy button copies it, and sqlAsGenerated as the page builds it before its syntax highlighter. The highlighter replaces everything from // to the end of a line with the literal text $1, so wherever // appears, typed names included, the shown and copied text differs from the generated text. A block count the page would show as Infinity is refused.",
+   "specs": [
+    "PostgreSQL 18 configuration (min_parallel_table_scan_size, max_parallel_workers_per_gather, effective_io_concurrency, io_method, debug_io_direct)",
+    "PostgreSQL parallel sequential scan (table_block_parallelscan chunk sizing)",
+    "PostgreSQL SET and EXPLAIN (ANALYZE, BUFFERS)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableSizeGb": {
+      "type": "number",
+      "default": 512,
+      "description": "Table size in GB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat, which gives the same number (-0 as 0)."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 8,
+      "description": "max_parallel_workers_per_gather. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat, which gives the same number (-0 as 0)."
+     },
+     "nvmeChannels": {
+      "type": "number",
+      "default": 4,
+      "description": "NVMe controller channels. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat, which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "totalRelationBlocks": {
+      "type": "number"
+     },
+     "strideBlocks": {
+      "type": "number"
+     },
+     "minParallelTableScanSizeMb": {
+      "type": "number"
+     },
+     "tableSizeGbUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "number"
+     },
+     "nvmeChannelsUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "description": "The figures the page shows under the inputs, in order, as label and value text.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "sql": {
+      "type": "string"
+     },
+     "sqlAsGenerated": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "totalRelationBlocks",
+     "strideBlocks",
+     "minParallelTableScanSizeMb",
+     "tableSizeGbUsed",
+     "parallelWorkersUsed",
+     "nvmeChannelsUsed",
+     "readout",
+     "sql",
+     "sqlAsGenerated"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableSizeGb": 512,
+     "parallelWorkers": 8,
+     "nvmeChannels": 4
+    },
+    "output": {
+     "ok": true,
+     "totalRelationBlocks": 67108864,
+     "strideBlocks": 2048,
+     "minParallelTableScanSizeMb": 16,
+     "tableSizeGbUsed": 512,
+     "parallelWorkersUsed": 8,
+     "nvmeChannelsUsed": 4,
+     "readout": [
+      {
+       "label": "total relation blocks",
+       "value": "67,108,864"
+      },
+      {
+       "label": "stride, blocks",
+       "value": "2,048"
+      },
+      {
+       "label": "min_parallel_table_scan_size",
+       "value": "16 MB"
+      }
+     ],
+     "sql": "-- PostgreSQL 18 Async Parallel Seq Scan Worker Stride\n-- Table: 512 GB | Workers: 8 | Channels: 4 | Stride: 2048 blocks (16 MB)\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = 8;\nSET min_parallel_table_scan_size = '16MB';\nSET effective_io_concurrency = 32;\n\n-- Diagnostic: check for balanced, contiguous buffer completions across workers\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*)\nFROM raw_telemetry_events\nWHERE recorded_at >= '2026-01-01';",
+     "sqlAsGenerated": "-- PostgreSQL 18 Async Parallel Seq Scan Worker Stride\n-- Table: 512 GB | Workers: 8 | Channels: 4 | Stride: 2048 blocks (16 MB)\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = 8;\nSET min_parallel_table_scan_size = '16MB';\nSET effective_io_concurrency = 32;\n\n-- Diagnostic: check for balanced, contiguous buffer completions across workers\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*)\nFROM raw_telemetry_events\nWHERE recorded_at >= '2026-01-01';"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131-3.dra-rocev2-pfc-watchdog-admission-policy",
+   "name": "DRA RoCEv2 PFC Deadlock Watchdog Guard",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Suite131 Engines — Infra Sizing / Config Compiler Toolkit",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (admissionregistration.k8s.io/v1, failurePolicy Fail) for CREATE and UPDATE of resource.k8s.io v1beta1 resourceclaims, with one CEL validation meant to require every device request for the driver to carry a CEL selector whose text contains device.attributes.pfcWatchdogEnabled == true and device.attributes.pfcWatchdogTimeoutUs <= the maximum, plus a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions Deny. The API server would refuse the policy: its expression uses device, which exists only in DRA device selectors; an admission policy's CEL knows object, oldObject, request, params, namespaceObject, authorizer and variables, so the expression does not compile and the policy fails validation. Even rewritten, the checks are only text matches on the selector, and device attributes are read as device.attributes[\"domain\"].name, not device.attributes.<name>. The rule names only v1beta1, which the API server leaves off by default; in resource.k8s.io/v1 a request's selectors sit under exactly, not on the request. The policy and driver names go in as typed, with no quoting or checks, and the readout's first two lines are fixed text. The readout lists the figures the page shows under the inputs. The YAML is returned twice: yaml exactly as the page's code block shows it and its Copy button copies it, and yamlAsGenerated as the page builds it before its syntax highlighter. The highlighter replaces everything from // to the end of a line with the literal text $1, so wherever // appears, typed names included, the shown and copied text differs from the generated text.",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes admission policy CEL variables",
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io v1beta1 and v1 ResourceClaim, CEL device selectors)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "rocev2-pfc-watchdog-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the readout as typed, with no trimming, quoting or checks."
+     },
+     "driverName": {
+      "type": "string",
+      "default": "mlx5_core-roce",
+      "description": "NIC driver identifier. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the readout as typed, with no trimming, quoting or checks."
+     },
+     "maxWatchdogTimeoutUs": {
+      "type": "number",
+      "default": 500,
+      "description": "Maximum watchdog timeout in microseconds. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat, which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driverNameUsed": {
+      "type": "string"
+     },
+     "maxWatchdogTimeoutUsUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "description": "The figures the page shows under the inputs, in order, as label and value text.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "yaml": {
+      "type": "string"
+     },
+     "yamlAsGenerated": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driverNameUsed",
+     "maxWatchdogTimeoutUsUsed",
+     "readout",
+     "yaml",
+     "yamlAsGenerated"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "rocev2-pfc-watchdog-guard",
+     "driverName": "mlx5_core-roce",
+     "maxWatchdogTimeoutUs": 500
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "rocev2-pfc-watchdog-guard",
+     "driverNameUsed": "mlx5_core-roce",
+     "maxWatchdogTimeoutUsUsed": 500,
+     "readout": [
+      {
+       "label": "validation actions",
+       "value": "Deny"
+      },
+      {
+       "label": "watchdog required",
+       "value": "true"
+      },
+      {
+       "label": "max timeout",
+       "value": "500 µs"
+      }
+     ],
+     "yaml": "# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 PFC Deadlock Watchdog Guard\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: rocev2-pfc-watchdog-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          device.driver != 'mlx5_core-roce' ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n             has(s.cel) &&\n             s.cel.expression.contains(\"device.attributes.pfcWatchdogEnabled == true\") &&\n             s.cel.expression.contains(\"device.attributes.pfcWatchdogTimeoutUs <= 500\")\n           ))\n        )\n      message: \"DRA claims targeting mlx5_core-roce must enforce pfcWatchdogEnabled==true and pfcWatchdogTimeoutUs<=500.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: rocev2-pfc-watchdog-guard-binding\nspec:\n  policyName: rocev2-pfc-watchdog-guard\n  validationActions: [Deny]",
+     "yamlAsGenerated": "# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 PFC Deadlock Watchdog Guard\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: rocev2-pfc-watchdog-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          device.driver != 'mlx5_core-roce' ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n             has(s.cel) &&\n             s.cel.expression.contains(\"device.attributes.pfcWatchdogEnabled == true\") &&\n             s.cel.expression.contains(\"device.attributes.pfcWatchdogTimeoutUs <= 500\")\n           ))\n        )\n      message: \"DRA claims targeting mlx5_core-roce must enforce pfcWatchdogEnabled==true and pfcWatchdogTimeoutUs<=500.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: rocev2-pfc-watchdog-guard-binding\nspec:\n  policyName: rocev2-pfc-watchdog-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131-3.redis8-voronoi-boundary-dual-centroid-sizer",
+   "name": "Vector Search Centroid Boundary Refiner",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Suite131 Engines — Infra Sizing / Config Compiler Toolkit",
+   "description": "Writes a JavaScript function assignCentroidsWithBoundary(vec, centroids) that takes the dot product with each centroid as its similarity, sorts them highest first and returns the best centroid's index, plus the second best's when the two differ by no more than the margin, then a Redis command line VECTOR.SET <key> TYPE HNSW DIM <dimensions> DISTANCE COSINE with M 16, EF_CONSTRUCTION 128, QUANTIZATION INT8 and MULTI_CENTROID_BOUNDARY_MARGIN set to the margin. Redis has no VECTOR.SET command and no centroid boundary option: Redis 8 vector sets take elements with VADD key [REDUCE dim] FP32|VALUES vector element, with Q8 (the default), NOQUANT or BIN quantization and M and EF options, and are searched with VSIM; the Redis Query Engine builds HNSW indexes with FT.CREATE. Neither assigns vectors to centroids. The dot product is the cosine only for unit-length vectors, and with fewer than two centroids reading secondary.sim throws a TypeError. Both parts sit in one block, so it cannot run as one file: the # line is not JavaScript. The comment names @redis/client, but the code makes no Redis call. The key goes in as typed. In the shown and copied output the two comment lines at the top read $1. The readout lists the figures the page shows under the inputs. The output is returned twice: output exactly as the page's code block shows it and its Copy button copies it, and outputAsGenerated as the page builds it before its syntax highlighter. The highlighter replaces everything from // to the end of a line with the literal text $1, so wherever // appears, typed names included, the shown and copied text differs from the generated text.",
+   "specs": [
+    "Redis 8 vector sets (VADD, VSIM)",
+    "Redis Query Engine vector indexes (FT.CREATE, HNSW)",
+    "ECMAScript (Array.prototype.sort, destructuring)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexKey": {
+      "type": "string",
+      "default": "products:embeddings",
+      "description": "Index key. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the readout as typed, with no trimming, quoting or checks."
+     },
+     "dimensions": {
+      "type": "number",
+      "default": 768,
+      "description": "Embedding dimensions. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat, which gives the same number (-0 as 0)."
+     },
+     "boundaryMarginThreshold": {
+      "type": "number",
+      "default": 0.05,
+      "description": "Boundary margin threshold (a difference in dot product). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat, which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "indexKeyUsed": {
+      "type": "string"
+     },
+     "dimensionsUsed": {
+      "type": "number"
+     },
+     "boundaryMarginThresholdUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "description": "The figures the page shows under the inputs, in order, as label and value text.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "output": {
+      "type": "string"
+     },
+     "outputAsGenerated": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "indexKeyUsed",
+     "dimensionsUsed",
+     "boundaryMarginThresholdUsed",
+     "readout",
+     "output",
+     "outputAsGenerated"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexKey": "products:embeddings",
+     "dimensions": 768,
+     "boundaryMarginThreshold": 0.05
+    },
+    "output": {
+     "ok": true,
+     "indexKeyUsed": "products:embeddings",
+     "dimensionsUsed": 768,
+     "boundaryMarginThresholdUsed": 0.05,
+     "readout": [
+      {
+       "label": "dual-assignment margin",
+       "value": "0.05"
+      },
+      {
+       "label": "dimensions",
+       "value": "768"
+      },
+      {
+       "label": "quantization",
+       "value": "INT8"
+      }
+     ],
+     "output": "$1\n$1\nexport function assignCentroidsWithBoundary(vec, centroids) {\n  const similarities = [];\n  for (let c = 0; c < centroids.length; c++) {\n    let dot = 0;\n    for (let i = 0; i < vec.length; i++) dot += vec[i] * centroids[c][i];\n    similarities.push({ index: c, sim: dot });\n  }\n  similarities.sort((a, b) => b.sim - a.sim);\n  const [primary, secondary] = similarities;\n  if (primary.sim - secondary.sim <= 0.05) {\n    return [primary.index, secondary.index];\n  }\n  return [primary.index];\n}\n\n# Redis 8 boundary-aware multi-centroid quantized index\nVECTOR.SET products:embeddings TYPE HNSW DIM 768 DISTANCE COSINE \\\n  M 16 EF_CONSTRUCTION 128 QUANTIZATION INT8 MULTI_CENTROID_BOUNDARY_MARGIN 0.05",
+     "outputAsGenerated": "// Voronoi Cell Boundary Dual-Centroid Preprocessing (Node.js @redis/client)\n// Indexes boundary vectors into the secondary adjacent cell to avoid clipping recall\nexport function assignCentroidsWithBoundary(vec, centroids) {\n  const similarities = [];\n  for (let c = 0; c < centroids.length; c++) {\n    let dot = 0;\n    for (let i = 0; i < vec.length; i++) dot += vec[i] * centroids[c][i];\n    similarities.push({ index: c, sim: dot });\n  }\n  similarities.sort((a, b) => b.sim - a.sim);\n  const [primary, secondary] = similarities;\n  if (primary.sim - secondary.sim <= 0.05) {\n    return [primary.index, secondary.index];\n  }\n  return [primary.index];\n}\n\n# Redis 8 boundary-aware multi-centroid quantized index\nVECTOR.SET products:embeddings TYPE HNSW DIM 768 DISTANCE COSINE \\\n  M 16 EF_CONSTRUCTION 128 QUANTIZATION INT8 MULTI_CENTROID_BOUNDARY_MARGIN 0.05"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131-3.clickhouse-sparse-serialization-skip-index-sizer",
+   "name": "Sparse Column / Skip Index Interference Sizer",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Suite131 Engines — Infra Sizing / Config Compiler Toolkit",
+   "description": "Writes ALTER TABLE <table> MODIFY SETTING ratio_of_defaults_for_sparse_serialization = <threshold>, then a query on system.parts_columns listing column, type, serialization_kind and a compressed size for the table's active parts. The setting is the share of default values from which a column is stored in sparse form (default 0.9375); 1.0 or more always writes full serialization. The page's reason does not hold: a skip index is built per granule as a part is written or merged, over the same rows as the part's marks, so a column's serialization does not move its boundaries. The query's compressed_size is data_compressed_bytes, the size of the whole part, not the column's own column_data_compressed_bytes, so every column of a part shows the same figure and the order is by part size; it filters on the table name alone, so a table of the same name in another database is listed too. The column name appears only in the readout; the SQL does not use it. Names go in as typed, without backquotes. The readout lists the figures the page shows under the inputs. The SQL is returned twice: sql exactly as the page's code block shows it and its Copy button copies it, and sqlAsGenerated as the page builds it before its syntax highlighter. The highlighter replaces everything from // to the end of a line with the literal text $1, so wherever // appears, typed names included, the shown and copied text differs from the generated text.",
+   "specs": [
+    "ClickHouse MergeTree settings (ratio_of_defaults_for_sparse_serialization)",
+    "ClickHouse ALTER TABLE ... MODIFY SETTING",
+    "ClickHouse system.parts_columns",
+    "ClickHouse data skipping indexes"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "raw_events",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the readout as typed, with no trimming, quoting or checks."
+     },
+     "columnName": {
+      "type": "string",
+      "default": "error_code",
+      "description": "Sparse column (shown in the readout only). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the readout as typed, with no trimming, quoting or checks."
+     },
+     "sparseRatioThreshold": {
+      "type": "number",
+      "default": 0.95,
+      "description": "ratio_of_defaults_for_sparse_serialization. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat, which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "columnNameUsed": {
+      "type": "string"
+     },
+     "sparseRatioThresholdUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "description": "The figures the page shows under the inputs, in order, as label and value text.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "sql": {
+      "type": "string"
+     },
+     "sqlAsGenerated": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "columnNameUsed",
+     "sparseRatioThresholdUsed",
+     "readout",
+     "sql",
+     "sqlAsGenerated"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "raw_events",
+     "columnName": "error_code",
+     "sparseRatioThreshold": 0.95
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "raw_events",
+     "columnNameUsed": "error_code",
+     "sparseRatioThresholdUsed": 0.95,
+     "readout": [
+      {
+       "label": "sparse threshold",
+       "value": "0.95"
+      },
+      {
+       "label": "target table",
+       "value": "raw_events"
+      },
+      {
+       "label": "target column",
+       "value": "error_code"
+      }
+     ],
+     "sql": "-- ClickHouse: decouple sparse serialization from skip index alignment\nALTER TABLE raw_events\nMODIFY SETTING\n    ratio_of_defaults_for_sparse_serialization = 0.95;\n\n-- Diagnostic: inspect column serialization state across active parts\nSELECT\n    column,\n    type,\n    serialization_kind,\n    formatReadableSize(data_compressed_bytes) AS compressed_size\nFROM system.parts_columns\nWHERE table = 'raw_events' AND active = 1\nORDER BY data_compressed_bytes DESC\nLIMIT 15;",
+     "sqlAsGenerated": "-- ClickHouse: decouple sparse serialization from skip index alignment\nALTER TABLE raw_events\nMODIFY SETTING\n    ratio_of_defaults_for_sparse_serialization = 0.95;\n\n-- Diagnostic: inspect column serialization state across active parts\nSELECT\n    column,\n    type,\n    serialization_kind,\n    formatReadableSize(data_compressed_bytes) AS compressed_size\nFROM system.parts_columns\nWHERE table = 'raw_events' AND active = 1\nORDER BY data_compressed_bytes DESC\nLIMIT 15;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite131-3.envoy-rbac-spiffe-trust-domain-validator",
+   "name": "Dynamic CEL SPIFFE Trust Domain Validator",
+   "version": "1.0.0",
+   "set": 131,
+   "setName": "Suite131 Engines — Infra Sizing / Config Compiler Toolkit",
+   "description": "Writes an Envoy http_filters list holding the envoy.filters.http.rbac filter (action ALLOW) with one policy: a :path header prefix match on the protected prefix and a principal written as cel_expression, checking that request.auth.claims['sub'] starts with spiffe://<trust domain>/. Envoy would refuse it: an RBAC principal has no cel_expression field (its fields are and_ids, or_ids, any, authenticated, source_ip, direct_remote_ip, remote_ip, header, url_path, metadata, filter_state, not_id, sourced_metadata and custom), and unknown fields are rejected. A CEL check belongs in the policy's condition, and Envoy's attributes have no request.auth.claims (that name comes from Istio's AuthorizationPolicy): JWT claims reach the RBAC filter as dynamic metadata from the jwt_authn filter, and a client's SPIFFE ID from mTLS is the attribute connection.uri_san_peer_certificate. With action ALLOW, any request that matches no policy is denied, so paths outside the prefix are blocked too. The trailing slash keeps a trust domain that only starts with the same text from passing. The trust domain goes into a single-quoted CEL string and the prefix into a double-quoted YAML string as typed, so a quote or backslash breaks them. In the shown and copied YAML the highlighter cuts the last line at spiffe:, leaving startsWith('spiffe:$1, so the copied YAML is broken; yamlAsGenerated has the line in full. The readout lists the figures the page shows under the inputs. The YAML is returned twice: yaml exactly as the page's code block shows it and its Copy button copies it, and yamlAsGenerated as the page builds it before its syntax highlighter. The highlighter replaces everything from // to the end of a line with the literal text $1, so wherever // appears, typed names included, the shown and copied text differs from the generated text.",
+   "specs": [
+    "Envoy v3 RBAC HTTP filter (envoy.extensions.filters.http.rbac.v3, envoy.config.rbac.v3 Policy and Principal)",
+    "Envoy attributes",
+    "Envoy JWT authentication filter (payload_in_metadata)",
+    "SPIFFE ID",
+    "Common Expression Language (startsWith)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "allowedTrustDomain": {
+      "type": "string",
+      "default": "prod-mesh.internal.net",
+      "description": "Allowed trust domain. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the readout as typed, with no trimming, quoting or checks."
+     },
+     "protectedPathPrefix": {
+      "type": "string",
+      "default": "/api/payments",
+      "description": "Protected path prefix. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page puts it into the output and the readout as typed, with no trimming, quoting or checks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "allowedTrustDomainUsed": {
+      "type": "string"
+     },
+     "protectedPathPrefixUsed": {
+      "type": "string"
+     },
+     "readout": {
+      "type": "array",
+      "description": "The figures the page shows under the inputs, in order, as label and value text.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "yaml": {
+      "type": "string"
+     },
+     "yamlAsGenerated": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "allowedTrustDomainUsed",
+     "protectedPathPrefixUsed",
+     "readout",
+     "yaml",
+     "yamlAsGenerated"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "allowedTrustDomain": "prod-mesh.internal.net",
+     "protectedPathPrefix": "/api/payments"
+    },
+    "output": {
+     "ok": true,
+     "allowedTrustDomainUsed": "prod-mesh.internal.net",
+     "protectedPathPrefixUsed": "/api/payments",
+     "readout": [
+      {
+       "label": "trust domain",
+       "value": "prod-mesh.internal.net"
+      },
+      {
+       "label": "path prefix",
+       "value": "/api/payments"
+      },
+      {
+       "label": "action",
+       "value": "ALLOW (strict match)"
+      }
+     ],
+     "yaml": "# Envoy v3 Dynamic CEL SPIFFE Trust Domain Authority Validation\nhttp_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n      rules:\n        policies:\n          strict_trust_domain_isolation:\n            permissions:\n              - header:\n                  name: \":path\"\n                  string_match:\n                    prefix: \"/api/payments\"\n            principals:\n              - cel_expression: >\n                  has(request.auth.claims['sub']) &&\n                  request.auth.claims['sub'].startsWith('spiffe:$1",
+     "yamlAsGenerated": "# Envoy v3 Dynamic CEL SPIFFE Trust Domain Authority Validation\nhttp_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n      rules:\n        policies:\n          strict_trust_domain_isolation:\n            permissions:\n              - header:\n                  name: \":path\"\n                  string_match:\n                    prefix: \"/api/payments\"\n            principals:\n              - cel_expression: >\n                  has(request.auth.claims['sub']) &&\n                  request.auth.claims['sub'].startsWith('spiffe://prod-mesh.internal.net/')"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite131 (Infra Sizing / Config Compiler Toolkit page): the page keeps its five tools in a TOOLS array. Each tool has
+  // compute(v), stats(...) and code(v, r); the page holds the form's values in state[id] (a number box read back with
+  // parseFloat, NaN as 0; a text box as typed), and updatePanel(id) writes the stats readout and the highlighted code into
+  // the panel with innerHTML. window.FinisterEngine131c.run(id, values) does what updatePanel does against a plain record and
+  // returns the readout HTML and the code block HTML. Each tool fills the record as the page's form would hold the values (a
+  // number box as the number JavaScript writes, read back with parseFloat; a text box as its text with line breaks removed,
+  // as a text box removes them), runs the engine and returns what the page shows: the readout and the code block, read the
+  // way the page's own document reads that HTML, plus the code as generated before the page's highlighter. Worked-out
+  // figures are computed from the inputs as the page does and checked against the page's own output. A figure the page
+  // would show as Infinity is refused (E_RANGE).
+  var EN = root.FinisterEngine131c;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite131 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function nz(x) { return x === 0 ? 0 : x; }
+  function nb(v) { var x = parseFloat(String(v)); return isNaN(x) ? 0 : nz(x); }   // the page's parseFloat(box.value), NaN as 0
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function has(s, part) { if (s.indexOf(part) < 0) throw bad(); }
+  function run(id, values, readout) {   // runs the page's tool, reads the readout and code block as the page's document does
+    var R; try { R = EN.run(id, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (!R || typeof R.statsHtml !== 'string' || typeof R.codeHtml !== 'string' || typeof R.code !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    var doc = root.document, d = doc.createElement('div'); d.innerHTML = R.statsHtml;
+    var st = d.querySelectorAll('.stat'), got = [];
+    for (var j = 0; j < st.length; j++) got.push({ label: st[j].querySelector('span').textContent, value: st[j].querySelector('b').textContent });
+    var p = doc.createElement('pre'); p.innerHTML = R.codeHtml;
+    same(got.length, readout.length);
+    for (j = 0; j < got.length; j++) { same(got[j].label, readout[j].label); same(got[j].value, readout[j].value); }
+    return { result: R.result, readout: got, shown: p.textContent, generated: R.code };
+  }
+  function shownText(s) { var d = root.document.createElement('div'); d.innerHTML = String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); return d.textContent; }
+  reg('fgt.suite131-3.pg18-parallel-seq-scan-stride-sizer', function (i) {
+    var gb = nb(box(i, 'tableSizeGb', 512)), pw = nb(box(i, 'parallelWorkers', 8)), ch = nb(box(i, 'nvmeChannels', 4));
+    var totalBlocks = Math.floor((gb * 1024 * 1024 * 1024) / 8192);
+    if (!isFinite(totalBlocks)) throw E('E_RANGE', 'The page would show the total relation blocks as Infinity, which is not a finite number; use a smaller table size.');
+    var per = Math.floor(totalBlocks / Math.max(1, (pw * ch)));
+    var stride = Math.max(64, Math.min(2048, per || 64)), mb = Math.ceil((stride * 8192) / (1024 * 1024));
+    var o = run('pg-stride', { tableSizeGb: gb, parallelWorkers: pw, nvmeChannels: ch }, [
+      { label: 'total relation blocks', value: shownText(totalBlocks.toLocaleString()) }, { label: 'stride, blocks', value: shownText(stride.toLocaleString()) },
+      { label: 'min_parallel_table_scan_size', value: shownText(mb + ' MB') }]);
+    same(o.result.totalBlocks, totalBlocks); same(o.result.safeChunkBlocks, stride); same(o.result.minTableScanSizeMb, mb);
+    has(o.generated, '\n-- Table: ' + gb + ' GB | Workers: ' + pw + ' | Channels: ' + ch + ' | Stride: ' + stride + ' blocks (' + mb + ' MB)\n');
+    has(o.generated, "\nSET max_parallel_workers_per_gather = " + pw + ";\nSET min_parallel_table_scan_size = '" + mb + "MB';\n");
+    return { totalRelationBlocks: totalBlocks, strideBlocks: stride, minParallelTableScanSizeMb: mb, tableSizeGbUsed: gb, parallelWorkersUsed: pw, nvmeChannelsUsed: ch,
+      readout: o.readout, sql: o.shown, sqlAsGenerated: o.generated };
+  });
+  reg('fgt.suite131-3.dra-rocev2-pfc-watchdog-admission-policy', function (i) {
+    var pn = text(i, 'policyName', 'rocev2-pfc-watchdog-guard'), dn = text(i, 'driverName', 'mlx5_core-roce'), mt = nb(box(i, 'maxWatchdogTimeoutUs', 500));
+    var o = run('k8s-pfc', { policyName: pn, driverName: dn, maxWatchdogTimeoutUs: mt }, [
+      { label: 'validation actions', value: 'Deny' }, { label: 'watchdog required', value: 'true' }, { label: 'max timeout', value: shownText(mt + ' µs') }]);
+    has(o.generated, '\nmetadata:\n  name: ' + pn + '\nspec:\n  failurePolicy: Fail\n');
+    has(o.generated, '"device.attributes.pfcWatchdogTimeoutUs <= ' + mt + '")');
+    has(o.generated, "\n          device.driver != '" + dn + "' ||\n");
+    has(o.generated, '\n  name: ' + pn + '-binding\nspec:\n  policyName: ' + pn + '\n  validationActions: [Deny]');
+    return { policyNameUsed: pn, driverNameUsed: dn, maxWatchdogTimeoutUsUsed: mt, readout: o.readout, yaml: o.shown, yamlAsGenerated: o.generated };
+  });
+  reg('fgt.suite131-3.redis8-voronoi-boundary-dual-centroid-sizer', function (i) {
+    var k = text(i, 'indexKey', 'products:embeddings'), dim = nb(box(i, 'dimensions', 768)), m = nb(box(i, 'boundaryMarginThreshold', 0.05));
+    var o = run('redis-voronoi', { indexKey: k, dimensions: dim, boundaryMarginThreshold: m }, [
+      { label: 'dual-assignment margin', value: shownText(String(m)) }, { label: 'dimensions', value: shownText(String(dim)) }, { label: 'quantization', value: 'INT8' }]);
+    has(o.generated, '\n  if (primary.sim - secondary.sim <= ' + m + ') {\n');
+    has(o.generated, '\nVECTOR.SET ' + k + ' TYPE HNSW DIM ' + dim + ' DISTANCE COSINE \\\n  M 16 EF_CONSTRUCTION 128 QUANTIZATION INT8 MULTI_CENTROID_BOUNDARY_MARGIN ' + m);
+    return { indexKeyUsed: k, dimensionsUsed: dim, boundaryMarginThresholdUsed: m, readout: o.readout, output: o.shown, outputAsGenerated: o.generated };
+  });
+  reg('fgt.suite131-3.clickhouse-sparse-serialization-skip-index-sizer', function (i) {
+    var tn = text(i, 'tableName', 'raw_events'), cn = text(i, 'columnName', 'error_code'), r = nb(box(i, 'sparseRatioThreshold', 0.95));
+    var o = run('clickhouse-sparse', { tableName: tn, columnName: cn, sparseRatioThreshold: r }, [
+      { label: 'sparse threshold', value: shownText(String(r)) }, { label: 'target table', value: shownText(tn) }, { label: 'target column', value: shownText(cn) }]);
+    has(o.generated, 'ALTER TABLE ' + tn + '\nMODIFY SETTING\n    ratio_of_defaults_for_sparse_serialization = ' + r + ';\n');
+    has(o.generated, "\nWHERE table = '" + tn + "' AND active = 1\n");
+    return { tableNameUsed: tn, columnNameUsed: cn, sparseRatioThresholdUsed: r, readout: o.readout, sql: o.shown, sqlAsGenerated: o.generated };
+  });
+  reg('fgt.suite131-3.envoy-rbac-spiffe-trust-domain-validator', function (i) {
+    var td = text(i, 'allowedTrustDomain', 'prod-mesh.internal.net'), pp = text(i, 'protectedPathPrefix', '/api/payments');
+    var o = run('envoy-spiffe', { allowedTrustDomain: td, protectedPathPrefix: pp }, [
+      { label: 'trust domain', value: shownText(td) }, { label: 'path prefix', value: shownText(pp) }, { label: 'action', value: 'ALLOW (strict match)' }]);
+    has(o.generated, '\n                    prefix: "' + pp + '"\n');
+    has(o.generated, "\n                  request.auth.claims['sub'].startsWith('spiffe://" + td + "/')");
+    return { allowedTrustDomainUsed: td, protectedPathPrefixUsed: pp, readout: o.readout, yaml: o.shown, yamlAsGenerated: o.generated };
+  });
+
+})();
+</script>
+</body>
+</html>
