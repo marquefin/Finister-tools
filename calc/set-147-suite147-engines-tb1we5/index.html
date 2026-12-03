@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite147 Engines — Infra Sizing Compiler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #12151A;
+    --panel: #1A1E25;
+    --panel-raised: #20242C;
+    --border: #2B303A;
+    --text: #E8EAED;
+    --text-dim: #8B92A0;
+    --text-faint: #5B6270;
+    --teal: #4FD1C5;
+    --amber: #F0A868;
+    --red: #E5707A;
+    --font-body: 'Space Grotesk', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #F3F4F6;
+      --panel: #FFFFFF;
+      --panel-raised: #FAFAFB;
+      --border: #DCE0E5;
+      --text: #14171C;
+      --text-dim: #565F6C;
+      --text-faint: #8A93A0;
+      --teal: #0F8F82;
+      --amber: #B5691A;
+      --red: #C43A46;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #F3F4F6;
+    --panel: #FFFFFF;
+    --panel-raised: #FAFAFB;
+    --border: #DCE0E5;
+    --text: #14171C;
+    --text-dim: #565F6C;
+    --text-faint: #8A93A0;
+    --teal: #0F8F82;
+    --amber: #B5691A;
+    --red: #C43A46;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body { padding-bottom: 80px; }
+
+  .wrap {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 48px 20px 0;
+  }
+
+  header.masthead {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 28px;
+    margin-bottom: 36px;
+  }
+
+  .masthead-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .index-tag {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-faint);
+    letter-spacing: 0.02em;
+  }
+
+  h1 {
+    font-size: 30px;
+    font-weight: 700;
+    margin: 10px 0 6px;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+  }
+
+  .tagline {
+    color: var(--text-dim);
+    font-size: 15px;
+    max-width: 60ch;
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  .rail-note {
+    margin-top: 18px;
+    font-size: 13px;
+    color: var(--text-faint);
+    line-height: 1.6;
+    border-left: 2px solid var(--border);
+    padding-left: 14px;
+  }
+
+  section.engine {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel);
+    margin-bottom: 22px;
+    overflow: hidden;
+  }
+
+  .engine-head {
+    display: flex;
+    gap: 14px;
+    padding: 22px 24px 18px;
+    align-items: flex-start;
+  }
+
+  .engine-num {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--teal);
+    background: rgba(79, 209, 197, 0.1);
+    border: 1px solid rgba(79, 209, 197, 0.25);
+    border-radius: 6px;
+    padding: 3px 8px;
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+
+  .engine-title-block { flex: 1; min-width: 0; }
+
+  .engine-name {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    letter-spacing: -0.005em;
+  }
+
+  .engine-sub {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-faint);
+    margin: 0 0 10px;
+    word-break: break-word;
+  }
+
+  .engine-problem {
+    font-size: 13.5px;
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin: 0;
+  }
+
+  details.rail {
+    margin-top: 10px;
+  }
+  details.rail summary {
+    font-size: 12px;
+    color: var(--text-faint);
+    cursor: pointer;
+    user-select: none;
+    font-family: var(--font-mono);
+  }
+  details.rail summary:hover { color: var(--teal); }
+  details.rail p {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin: 8px 0 0;
+    line-height: 1.6;
+  }
+
+  .engine-body {
+    border-top: 1px solid var(--border);
+    background: var(--panel-raised);
+    padding: 20px 24px 24px;
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  label {
+    display: block;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.01em;
+  }
+
+  input[type="number"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    padding: 9px 10px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  input[type="number"]:focus {
+    border-color: var(--teal);
+  }
+  input[type="number"]::-webkit-inner-spin-button {
+    opacity: 0.4;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  button.calc-btn {
+    background: var(--teal);
+    color: #0A0C0F;
+    border: none;
+    border-radius: 6px;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 13.5px;
+    padding: 10px 18px;
+    cursor: pointer;
+    transition: filter 0.15s ease, transform 0.1s ease;
+  }
+  button.calc-btn:hover { filter: brightness(1.08); }
+  button.calc-btn:active { transform: scale(0.98); }
+
+  .result-summary {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--amber);
+    display: none;
+  }
+  .result-summary.show { display: block; }
+
+  .output-wrap {
+    position: relative;
+    display: none;
+  }
+  .output-wrap.show { display: block; }
+
+  pre.output {
+    background: #0B0D11;
+    color: #C9D1D9;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.65;
+    overflow-x: auto;
+    margin: 0;
+    white-space: pre;
+  }
+  :root[data-theme="light"] pre.output,
+  @media (prefers-color-scheme: light) {
+    /* fallback handled below via class instead of nested at-rule */
+  }
+  .light-output {
+    background: #0B0D11 !important;
+    color: #C9D1D9 !important;
+  }
+
+  button.copy-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: var(--panel-raised);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 5px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  button.copy-btn:hover { color: var(--teal); border-color: var(--teal); }
+
+  footer {
+    max-width: 880px;
+    margin: 40px auto 0;
+    padding: 0 20px;
+    color: var(--text-faint);
+    font-size: 12px;
+    font-family: var(--font-mono);
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+    line-height: 1.7;
+  }
+
+  @media (max-width: 560px) {
+    h1 { font-size: 24px; }
+    .engine-head { padding: 18px 16px 14px; }
+    .engine-body { padding: 16px 16px 20px; }
+    .wrap { padding-top: 32px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="masthead-top">
+      <span class="index-tag">SUITE147 · FINISTER ENGINE INDEX</span>
+    </div>
+    <h1>Suite147 Engines</h1>
+    <p class="tagline">Five sizing compilers for the boundary conditions that don't show up until line rate, cluster restart, or fabric congestion — DDoS ring buffers, Kafka tiered segments, Tokio runtime budgets, OTel backpressure, and Ceph NVMe-oF queue depth. Enter your environment's numbers, get a config back.</p>
+    <p class="rail-note">Each engine below runs the dimensional analysis in your browser — no data leaves this page. Outputs are sized starting points from the stated formulas, not validated production configs; confirm against your own driver, broker, and fabric documentation before deploying.</p>
+  </header>
+
+  <!-- ENGINE 1: XDP DDoS Ring Buffer -->
+  <section class="engine">
+    <div class="engine-head">
+      <span class="engine-num">01</span>
+      <div class="engine-title-block">
+        <h2 class="engine-name">XDP DDoS Ring Buffer Sizer</h2>
+        <p class="engine-sub">eBPF/XDP line-rate mitigation · NIC RX ring calibration</p>
+        <p class="engine-problem">Volumetric SYN/UDP floods at 100GbE line rate can outrun a misaligned RX ring, dropping legitimate transit traffic alongside the attack packets.</p>
+        <details class="rail">
+          <summary>Why this happens</summary>
+          <p>Native XDP runs in the driver before <code>sk_buff</code> allocation. If the driver's RX ring depth and the eBPF <code>BPF_MAP_TYPE_RINGBUF</code> drain rate can't absorb a burst at the packet arrival velocity, the physical NIC FIFO drops packets — attack and legitimate traffic alike.</p>
+        </details>
+      </div>
+    </div>
+    <div class="engine-body">
+      <div class="field-grid">
+        <div>
+          <label for="xdp-bw">Line rate (Gbps)</label>
+          <input type="number" id="xdp-bw" value="100" min="1" step="1">
+        </div>
+        <div>
+          <label for="xdp-pkt">Min packet size (bytes)</label>
+          <input type="number" id="xdp-pkt" value="64" min="1" step="1">
+        </div>
+        <div>
+          <label for="xdp-burst">Burst window (ms)</label>
+          <input type="number" id="xdp-burst" value="15" min="1" step="1">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="calc-btn" onclick="runXdp()">Calculate ring size</button>
+        <span class="result-summary" id="xdp-summary"></span>
+      </div>
+      <div class="output-wrap" id="xdp-output-wrap">
+        <button class="copy-btn" onclick="copyOutput('xdp-output', this)">Copy</button>
+        <pre class="output" id="xdp-output"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENGINE 2: Kafka KRaft Tiered Storage -->
+  <section class="engine">
+    <div class="engine-head">
+      <span class="engine-num">02</span>
+      <div class="engine-title-block">
+        <h2 class="engine-name">Kafka KRaft Tiered Segment Compactor</h2>
+        <p class="engine-sub">Apache Kafka 4.0+ KRaft · tiered storage segment sizing</p>
+        <p class="engine-problem">Skewed transactional key volume against default roll policy produces thousands of tiny cloud segments, inflating PUT/GET costs and KRaft snapshot metadata.</p>
+        <details class="rail">
+          <summary>Why this happens</summary>
+          <p>Default <code>segment.bytes</code> and <code>segment.ms</code> weren't set for irregular ingest. Each tiny segment is a distinct cloud index call, and more segments means slower leader election on broker restart.</p>
+        </details>
+      </div>
+    </div>
+    <div class="engine-body">
+      <div class="field-grid">
+        <div>
+          <label for="kafka-throughput">Partition throughput (MB/s)</label>
+          <input type="number" id="kafka-throughput" value="8" min="0.1" step="0.1">
+        </div>
+        <div>
+          <label for="kafka-retention">Local retention (hours)</label>
+          <input type="number" id="kafka-retention" value="12" min="1" step="1">
+        </div>
+        <div>
+          <label for="kafka-segment">Target cloud segment (MB)</label>
+          <input type="number" id="kafka-segment" value="512" min="1" step="1">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="calc-btn" onclick="runKafka()">Calculate tiered config</button>
+        <span class="result-summary" id="kafka-summary"></span>
+      </div>
+      <div class="output-wrap" id="kafka-output-wrap">
+        <button class="copy-btn" onclick="copyOutput('kafka-output', this)">Copy</button>
+        <pre class="output" id="kafka-output"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENGINE 3: Tokio Runtime Budgeter -->
+  <section class="engine">
+    <div class="engine-head">
+      <span class="engine-num">03</span>
+      <div class="engine-title-block">
+        <h2 class="engine-name">Tokio Work-Stealing Thread Budgeter</h2>
+        <p class="engine-sub">Rust async runtime · task starvation sizing</p>
+        <p class="engine-problem">CPU-bound tasks left on async worker threads instead of <code>spawn_blocking</code> monopolize cores, degrading tail latency and bouncing cache lines under work-stealing.</p>
+        <details class="rail">
+          <summary>Why this happens</summary>
+          <p>A fixed-size work-stealing pool assumes tasks yield promptly. Hashing or schema validation running inline blocks the event loop for other tasks on that thread, and stealing under contention thrashes shared L3 cache lines.</p>
+        </details>
+      </div>
+    </div>
+    <div class="engine-body">
+      <div class="field-grid">
+        <div>
+          <label for="tokio-cores">Logical cores</label>
+          <input type="number" id="tokio-cores" value="16" min="1" step="1">
+        </div>
+        <div>
+          <label for="tokio-ratio">Compute task ratio (0–1)</label>
+          <input type="number" id="tokio-ratio" value="0.3" min="0" max="1" step="0.05">
+        </div>
+        <div>
+          <label for="tokio-tasks">Expected max concurrent tasks</label>
+          <input type="number" id="tokio-tasks" value="5000" min="1" step="1">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="calc-btn" onclick="runTokio()">Generate runtime config</button>
+        <span class="result-summary" id="tokio-summary"></span>
+      </div>
+      <div class="output-wrap" id="tokio-output-wrap">
+        <button class="copy-btn" onclick="copyOutput('tokio-output', this)">Copy</button>
+        <pre class="output" id="tokio-output"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENGINE 4: OTel Collector Backpressure -->
+  <section class="engine">
+    <div class="engine-head">
+      <span class="engine-num">04</span>
+      <div class="engine-title-block">
+        <h2 class="engine-name">OTel Collector Backpressure Sizer</h2>
+        <p class="engine-sub">OpenTelemetry Collector · OTLP memory limiter tuning</p>
+        <p class="engine-problem">When a downstream backend slows down, collector queue memory expands until the process OOMs or the memory limiter sheds 100% of telemetry.</p>
+        <details class="rail">
+          <summary>Why this happens</summary>
+          <p><code>memory_limiter</code> thresholds set independent of <code>GOMEMLIMIT</code> and the Go GC leave a gap: either the collector triggers GC too late and gets OOM-killed, or too early and drops payloads it didn't need to.</p>
+        </details>
+      </div>
+    </div>
+    <div class="engine-body">
+      <div class="field-grid">
+        <div>
+          <label for="otel-mem">Container memory (MiB)</label>
+          <input type="number" id="otel-mem" value="2048" min="64" step="64">
+        </div>
+        <div>
+          <label for="otel-spike">Expected spike ratio (0–1)</label>
+          <input type="number" id="otel-spike" value="0.2" min="0" max="1" step="0.05">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="calc-btn" onclick="runOtel()">Generate collector config</button>
+        <span class="result-summary" id="otel-summary"></span>
+      </div>
+      <div class="output-wrap" id="otel-output-wrap">
+        <button class="copy-btn" onclick="copyOutput('otel-output', this)">Copy</button>
+        <pre class="output" id="otel-output"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENGINE 5: Ceph NVMe-oF Queue Depth -->
+  <section class="engine">
+    <div class="engine-head">
+      <span class="engine-num">05</span>
+      <div class="engine-title-block">
+        <h2 class="engine-name">Ceph NVMe-oF Queue Depth Sizer</h2>
+        <p class="engine-sub">Ceph NVMe over Fabrics · RDMA/RoCEv2 congestion sizing</p>
+        <p class="engine-problem">When initiator queue depths exceed gateway reactor capacity, target ring buffers overflow, RDMA pause frames fire, and congestion spreads across the shared fabric.</p>
+        <details class="rail">
+          <summary>Why this happens</summary>
+          <p>Every client negotiates its own queue depth independently of how many other clients share the same SPDK reactor cores. Once combined outstanding commands exceed target capacity, PFC pause frames stall unrelated traffic on the same leaf-spine switches.</p>
+        </details>
+      </div>
+    </div>
+    <div class="engine-body">
+      <div class="field-grid">
+        <div>
+          <label for="ceph-clients">Initiator client count</label>
+          <input type="number" id="ceph-clients" value="24" min="1" step="1">
+        </div>
+        <div>
+          <label for="ceph-cores">Gateway SPDK cores</label>
+          <input type="number" id="ceph-cores" value="8" min="1" step="1">
+        </div>
+        <div>
+          <label for="ceph-capacity">Queue capacity per core</label>
+          <input type="number" id="ceph-capacity" value="2048" min="1" step="1">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="calc-btn" onclick="runCeph()">Calculate queue depth</button>
+        <span class="result-summary" id="ceph-summary"></span>
+      </div>
+      <div class="output-wrap" id="ceph-output-wrap">
+        <button class="copy-btn" onclick="copyOutput('ceph-output', this)">Copy</button>
+        <pre class="output" id="ceph-output"></pre>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  Suite147 Engines · Finister Global Trust — sizing calculators only; validate against live hardware and traffic before production use.
+</footer>
+
+<script>
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+  function num(id) {
+    return parseFloat($el(id).value);
+  }
+  function showOutput(id, text) {
+    const el = $el(id);
+    el.textContent = text;
+    $el(id + '-wrap').classList.add('show');
+  }
+  function showSummary(id, text) {
+    const el = $el(id);
+    el.textContent = text;
+    el.classList.add('show');
+  }
+  function copyOutput(id, btn) {
+    const text = $el(id).textContent;
+    const label = btn.textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = label; }, 1400);
+    }).catch(() => {
+      btn.textContent = 'Failed';
+      setTimeout(() => { btn.textContent = label; }, 1400);
+    });
+  }
+
+  // ---------------------------------------------------------------
+  // 1. XDP DDoS Ring Buffer Sizer
+  // ---------------------------------------------------------------
+  function calculateXdpRingConfig(bandwidthGbps, minPacketSizeBytes, burstDurationMs) {
+    const pps = (bandwidthGbps * 1e9) / (minPacketSizeBytes * 8);
+    const burstPackets = Math.ceil(pps * (burstDurationMs / 1000));
+    const recommendedRingSize = Math.min(8192, Math.pow(2, Math.ceil(Math.log2(burstPackets))));
+
+    const bashScript = `# --- Ethtool & eBPF Driver Ring Buffer Calibration ---
+# Target: ${bandwidthGbps}Gbps Line-Rate | ${Math.round(pps / 1e6)} Mpps Peak Burst
+sudo ethtool -G eth0 rx ${recommendedRingSize} tx ${recommendedRingSize}
+
+# Ensure gro and lro are off for raw XDP packet handling:
+sudo ethtool -K eth0 gro off lro off
+
+# Inspection Query: Check hardware ring drops vs eBPF drops
+ethtool -S eth0 | grep -E 'rx_dropped|rx_missed_errors'`;
+
+    return { pps, burstPackets, recommendedRingSize, bashScript };
+  }
+
+  function runXdp() {
+    const bw = num('xdp-bw'), pkt = num('xdp-pkt'), burst = num('xdp-burst');
+    const r = calculateXdpRingConfig(bw, pkt, burst);
+    showSummary('xdp-summary', `${Math.round(r.pps / 1e6)} Mpps peak · ${r.burstPackets.toLocaleString()} packets/burst · ring size ${r.recommendedRingSize}`);
+    showOutput('xdp-output', r.bashScript);
+  }
+
+  // ---------------------------------------------------------------
+  // 2. Kafka KRaft Tiered Segment Compactor
+  // ---------------------------------------------------------------
+  function calculateKafkaTieredConfig(partitionThroughputMbSec, localRetentionHours, cloudTargetSegmentMb) {
+    const segmentSizeBytes = cloudTargetSegmentMb * 1024 * 1024;
+    const localRetentionBytes = Math.ceil(partitionThroughputMbSec * 1024 * 1024 * 3600 * localRetentionHours);
+
+    const serverProperties = `# --- Kafka 4.0+ KRaft Tiered Storage Optimization ---
+# Sized for ${partitionThroughputMbSec} MB/s throughput per partition
+remote.log.storage.system.enable=true
+remote.log.manager.class.name=org.apache.kafka.server.log.remote.storage.RemoteLogManager
+log.segment.bytes=${segmentSizeBytes}
+log.roll.ms=86400000
+
+# Local retention bounds (force roll to cloud before local disk fills):
+log.local.retention.bytes=${localRetentionBytes}
+log.local.retention.ms=${localRetentionHours * 3600000}
+
+# Remote segment metadata cleaner:
+remote.log.metadata.manager.class.name=org.apache.kafka.server.log.remote.storage.TopicBasedRemoteLogMetadataManager`;
+
+    return { segmentSizeBytes, localRetentionBytes, serverProperties };
+  }
+
+  function runKafka() {
+    const t = num('kafka-throughput'), r = num('kafka-retention'), s = num('kafka-segment');
+    const res = calculateKafkaTieredConfig(t, r, s);
+    showSummary('kafka-summary', `segment ${(res.segmentSizeBytes / 1024 / 1024).toFixed(0)} MB · local retention cap ${(res.localRetentionBytes / 1024 / 1024 / 1024).toFixed(2)} GB`);
+    showOutput('kafka-output', res.serverProperties);
+  }
+
+  // ---------------------------------------------------------------
+  // 3. Tokio Runtime Budgeter
+  // ---------------------------------------------------------------
+  function generateTokioRuntimeCode(logicalCores, computeTaskRatio, expectedMaxTasks) {
+    const workerThreads = Math.max(2, Math.floor(logicalCores * (1 - computeTaskRatio)));
+    const maxBlockingThreads = Math.max(16, Math.floor(logicalCores * 8 * computeTaskRatio));
+
+    const code = `// Rust Tokio Multi-Thread Runtime Configuration
+// Auto-tuned: ${workerThreads} async worker threads | ${maxBlockingThreads} blocking threads
+use tokio::runtime::{Builder, Runtime};
+
+pub fn build_optimized_runtime() -> Runtime {
+    Builder::new_multi_thread()
+        .worker_threads(${workerThreads})
+        .max_blocking_threads(${maxBlockingThreads})
+        .thread_name("tokio-srv-worker")
+        .thread_stack_size(3 * 1024 * 1024)
+        .enable_all()
+        // Event-tick poll budget prevents worker loop starvation:
+        .event_interval(61)
+        .build()
+        .expect("Failed to initialize custom Tokio runtime")
+}`;
+    return { workerThreads, maxBlockingThreads, code };
+  }
+
+  function runTokio() {
+    const c = num('tokio-cores'), ratio = num('tokio-ratio'), tasks = num('tokio-tasks');
+    const r = generateTokioRuntimeCode(c, ratio, tasks);
+    showSummary('tokio-summary', `${r.workerThreads} worker threads · ${r.maxBlockingThreads} blocking threads (for ~${tasks.toLocaleString()} concurrent tasks)`);
+    showOutput('tokio-output', r.code);
+  }
+
+  // ---------------------------------------------------------------
+  // 4. OTel Collector Backpressure Sizer
+  // ---------------------------------------------------------------
+  function generateOtelLimiterConfig(containerMemoryMb, expectedSpikeRatio) {
+    const limitMb = Math.floor(containerMemoryMb * 0.80);
+    const spikeLimitMb = Math.floor(containerMemoryMb * expectedSpikeRatio);
+    const goMemLimit = Math.floor(containerMemoryMb * 0.85);
+
+    const config = `# OpenTelemetry Collector Adaptive Memory Limiter Configuration
+# Container Limit: ${containerMemoryMb}MiB | GOMEMLIMIT: ${goMemLimit}MiB
+# Set Environment: GOMEMLIMIT=${goMemLimit}MiB
+processors:
+  memory_limiter:
+    check_interval: 500ms
+    limit_mib: ${limitMb}
+    spike_limit_mib: ${spikeLimitMb}
+
+  batch:
+    send_batch_size: 8192
+    timeout: 200ms
+    send_batch_max_size: 16384
+
+service:
+  pipelines:
+    traces:
+      processors: [memory_limiter, batch]
+      receivers: [otlp]
+      exporters: [otlp]`;
+    return { limitMb, spikeLimitMb, goMemLimit, config };
+  }
+
+  function runOtel() {
+    const mem = num('otel-mem'), spike = num('otel-spike');
+    const r = generateOtelLimiterConfig(mem, spike);
+    showSummary('otel-summary', `limit ${r.limitMb} MiB · spike allowance ${r.spikeLimitMb} MiB · GOMEMLIMIT ${r.goMemLimit} MiB`);
+    showOutput('otel-output', r.config);
+  }
+
+  // ---------------------------------------------------------------
+  // 5. Ceph NVMe-oF Queue Depth Sizer
+  // ---------------------------------------------------------------
+  function calculateCephNvmeofConfig(clientCount, gatewayCores, spdkQueueCapacityPerCore) {
+    const capacityPerCore = spdkQueueCapacityPerCore || 2048;
+    const totalCapacity = capacityPerCore * gatewayCores;
+    const safeClientQueueDepth = Math.max(16, Math.min(256, Math.floor((totalCapacity * 0.75) / clientCount)));
+
+    const initiatorConnectCmd = `# --- Linux NVMe-oF Initiator Connect Command ---
+# Configured for ${clientCount} clients sharing ${gatewayCores} SPDK target cores
+nvme connect \\
+  -t rdma \\
+  -a 192.168.100.10 \\
+  -s 4420 \\
+  -n nqn.2016-06.io.spdk:cnode1 \\
+  -q ${safeClientQueueDepth} \\
+  -l 60 \\
+  -c 30
+
+# Verification: Confirm active queue depth and zero RDMA PFC pause storms:
+nvme list-subsys
+roce_sysfs /sys/class/infiniband/*/ports/1/counters/`;
+
+    return { safeClientQueueDepth, totalCapacity, initiatorConnectCmd };
+  }
+
+  function runCeph() {
+    const clients = num('ceph-clients'), cores = num('ceph-cores'), cap = num('ceph-capacity');
+    const r = calculateCephNvmeofConfig(clients, cores, cap);
+    showSummary('ceph-summary', `safe queue depth ${r.safeClientQueueDepth} per client · total target capacity ${r.totalCapacity.toLocaleString()}`);
+    showOutput('ceph-output', r.initiatorConnectCmd);
+  }
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine147 = Object.freeze({ run(name, values) {
+  const fn = {xdp: runXdp, kafka: runKafka, tokio: runTokio, otel: runOtel, ceph: runCeph}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 147,
+ "setName": "Suite147 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-147-suite147-engines-tb1we5/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite147.xdp-nic-ring-buffer-sizer",
+   "name": "XDP NIC Ring Buffer Sizer",
+   "version": "1.0.0",
+   "set": 147,
+   "setName": "Suite147 Engines",
+   "description": "Takes the peak packet rate as Gbps times 10^9 over (minimum packet size times 8), the packets in a burst as that rate times the burst length in seconds, rounded up, and the ring size as the next power of two at or above the burst, capped at 8,192 (a burst of 0 gives a ring of 0). The rate counts packet bytes only, not the 20 bytes of preamble and inter-frame gap that each Ethernet frame also takes on the wire, so it is higher than line rate allows (100 Gbps of 64-byte frames is about 148.8 Mpps, not 195). Writes a bash script with ethtool -G eth0 rx/tx at that size, ethtool -K eth0 gro off lro off and an ethtool -S drop check. ethtool -G does not need a power of two, and the NIC driver refuses a size above its own maximum (ethtool -g shows it; many NICs stop at 4,096), so check that first. The interface name eth0 is fixed. A result the page would show as Infinity, ∞ or NaN is refused. The summary is the page's one-line readout, exactly as it shows it.",
+   "specs": [
+    "ethtool -G/-g (ring parameters) and -K (offloads)",
+    "Linux XDP (eXpress Data Path)",
+    "IEEE 802.3 Ethernet frame overhead"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "bandwidthGbps": {
+      "type": "number",
+      "default": 100,
+      "description": "Line rate in Gbps. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     },
+     "minPacketSizeBytes": {
+      "type": "number",
+      "default": 64,
+      "description": "Smallest packet size in bytes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     },
+     "burstDurationMs": {
+      "type": "number",
+      "default": 15,
+      "description": "Burst length in milliseconds. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "packetsPerSecond": {
+      "type": "number"
+     },
+     "peakMppsRounded": {
+      "type": "number"
+     },
+     "burstPackets": {
+      "type": "number"
+     },
+     "recommendedRingSize": {
+      "type": "number"
+     },
+     "bandwidthGbpsUsed": {
+      "type": "number"
+     },
+     "minPacketSizeBytesUsed": {
+      "type": "number"
+     },
+     "burstDurationMsUsed": {
+      "type": "number"
+     },
+     "summary": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "packetsPerSecond",
+     "peakMppsRounded",
+     "burstPackets",
+     "recommendedRingSize",
+     "bandwidthGbpsUsed",
+     "minPacketSizeBytesUsed",
+     "burstDurationMsUsed",
+     "summary",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "bandwidthGbps": 100,
+     "minPacketSizeBytes": 64,
+     "burstDurationMs": 15
+    },
+    "output": {
+     "ok": true,
+     "packetsPerSecond": 195312500,
+     "peakMppsRounded": 195,
+     "burstPackets": 2929688,
+     "recommendedRingSize": 8192,
+     "bandwidthGbpsUsed": 100,
+     "minPacketSizeBytesUsed": 64,
+     "burstDurationMsUsed": 15,
+     "summary": "195 Mpps peak · 2,929,688 packets/burst · ring size 8192",
+     "code": "# --- Ethtool & eBPF Driver Ring Buffer Calibration ---\n# Target: 100Gbps Line-Rate | 195 Mpps Peak Burst\nsudo ethtool -G eth0 rx 8192 tx 8192\n\n# Ensure gro and lro are off for raw XDP packet handling:\nsudo ethtool -K eth0 gro off lro off\n\n# Inspection Query: Check hardware ring drops vs eBPF drops\nethtool -S eth0 | grep -E 'rx_dropped|rx_missed_errors'"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite147.kafka-tiered-storage-retention-sizer",
+   "name": "Kafka Tiered Storage Retention Sizer",
+   "version": "1.0.0",
+   "set": 147,
+   "setName": "Suite147 Engines",
+   "description": "Takes the segment size as the target MB times 1,048,576 bytes, the local retention as MB/s times 1,048,576 times 3,600 times the hours, rounded up (bytes), and the local retention time as hours times 3,600,000 ms. Writes broker server.properties for tiered storage. Two lines are not what Kafka reads: remote.log.manager.class.name is not a Kafka setting (the plugin is set with remote.log.storage.manager.class.name, which the file leaves out, so no remote storage is configured), and the metadata manager class is named in the wrong package (Kafka's own is org.apache.kafka.server.log.remote.metadata.storage.TopicBasedRemoteLogMetadataManager, which is also the default). log.local.retention.bytes is per partition, and each topic still needs remote.storage.enable=true. log.segment.bytes and log.roll.ms are broker-wide defaults for every topic. A result the page would show as Infinity, ∞ or NaN is refused. The summary is the page's one-line readout, exactly as it shows it.",
+   "specs": [
+    "Apache Kafka tiered storage (KIP-405)",
+    "Kafka broker configs log.local.retention.bytes / log.local.retention.ms",
+    "Kafka broker configs log.segment.bytes / log.roll.ms"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "partitionThroughputMbPerSec": {
+      "type": "number",
+      "default": 8,
+      "description": "Write throughput per partition in MB/s. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     },
+     "localRetentionHours": {
+      "type": "number",
+      "default": 12,
+      "description": "Hours to keep segments on local disk. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     },
+     "cloudTargetSegmentMb": {
+      "type": "number",
+      "default": 512,
+      "description": "Target segment size in MB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "segmentSizeBytes": {
+      "type": "number"
+     },
+     "localRetentionBytes": {
+      "type": "number"
+     },
+     "localRetentionMs": {
+      "type": "number"
+     },
+     "localRetentionGb": {
+      "type": "number"
+     },
+     "partitionThroughputMbPerSecUsed": {
+      "type": "number"
+     },
+     "localRetentionHoursUsed": {
+      "type": "number"
+     },
+     "cloudTargetSegmentMbUsed": {
+      "type": "number"
+     },
+     "summary": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "segmentSizeBytes",
+     "localRetentionBytes",
+     "localRetentionMs",
+     "localRetentionGb",
+     "partitionThroughputMbPerSecUsed",
+     "localRetentionHoursUsed",
+     "cloudTargetSegmentMbUsed",
+     "summary",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "partitionThroughputMbPerSec": 8,
+     "localRetentionHours": 12,
+     "cloudTargetSegmentMb": 512
+    },
+    "output": {
+     "ok": true,
+     "segmentSizeBytes": 536870912,
+     "localRetentionBytes": 362387865600,
+     "localRetentionMs": 43200000,
+     "localRetentionGb": 337.5,
+     "partitionThroughputMbPerSecUsed": 8,
+     "localRetentionHoursUsed": 12,
+     "cloudTargetSegmentMbUsed": 512,
+     "summary": "segment 512 MB · local retention cap 337.50 GB",
+     "code": "# --- Kafka 4.0+ KRaft Tiered Storage Optimization ---\n# Sized for 8 MB/s throughput per partition\nremote.log.storage.system.enable=true\nremote.log.manager.class.name=org.apache.kafka.server.log.remote.storage.RemoteLogManager\nlog.segment.bytes=536870912\nlog.roll.ms=86400000\n\n# Local retention bounds (force roll to cloud before local disk fills):\nlog.local.retention.bytes=362387865600\nlog.local.retention.ms=43200000\n\n# Remote segment metadata cleaner:\nremote.log.metadata.manager.class.name=org.apache.kafka.server.log.remote.storage.TopicBasedRemoteLogMetadataManager"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite147.tokio-runtime-thread-budgeter",
+   "name": "Tokio Runtime Thread Budgeter",
+   "version": "1.0.0",
+   "set": 147,
+   "setName": "Suite147 Engines",
+   "description": "Takes the async worker threads as cores times (1 minus the compute ratio), rounded down, at least 2, and the blocking threads as cores times 8 times the ratio, rounded down, at least 16. The expected task count only appears in the summary. Writes a Rust function that builds a multi-thread tokio Runtime with worker_threads, max_blocking_threads, a thread name, a 3 MiB thread stack (Tokio's default is 2 MiB), enable_all and event_interval(61). event_interval sets how many scheduler ticks pass between checks for I/O and timer events; 61 is already Tokio's default for the multi-thread runtime, so that line changes nothing. Tokio's default max_blocking_threads is 512, so the computed value is usually lower. A count of 10^21 or more is written as 1e+21, which is not a Rust integer literal. A result the page would show as Infinity, ∞ or NaN is refused. The summary is the page's one-line readout, exactly as it shows it.",
+   "specs": [
+    "tokio::runtime::Builder (worker_threads, max_blocking_threads, thread_stack_size, event_interval)",
+    "Rust"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "logicalCores": {
+      "type": "number",
+      "default": 16,
+      "description": "Logical cores. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     },
+     "computeTaskRatio": {
+      "type": "number",
+      "default": 0.3,
+      "description": "Share of work that is CPU-bound (0 to 1). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     },
+     "expectedMaxTasks": {
+      "type": "number",
+      "default": 5000,
+      "description": "Expected concurrent tasks (shown in the summary only). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "workerThreads": {
+      "type": "number"
+     },
+     "maxBlockingThreads": {
+      "type": "number"
+     },
+     "logicalCoresUsed": {
+      "type": "number"
+     },
+     "computeTaskRatioUsed": {
+      "type": "number"
+     },
+     "expectedMaxTasksUsed": {
+      "type": "number"
+     },
+     "summary": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "workerThreads",
+     "maxBlockingThreads",
+     "logicalCoresUsed",
+     "computeTaskRatioUsed",
+     "expectedMaxTasksUsed",
+     "summary",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "logicalCores": 16,
+     "computeTaskRatio": 0.3,
+     "expectedMaxTasks": 5000
+    },
+    "output": {
+     "ok": true,
+     "workerThreads": 11,
+     "maxBlockingThreads": 38,
+     "logicalCoresUsed": 16,
+     "computeTaskRatioUsed": 0.3,
+     "expectedMaxTasksUsed": 5000,
+     "summary": "11 worker threads · 38 blocking threads (for ~5,000 concurrent tasks)",
+     "code": "// Rust Tokio Multi-Thread Runtime Configuration\n// Auto-tuned: 11 async worker threads | 38 blocking threads\nuse tokio::runtime::{Builder, Runtime};\n\npub fn build_optimized_runtime() -> Runtime {\n    Builder::new_multi_thread()\n        .worker_threads(11)\n        .max_blocking_threads(38)\n        .thread_name(\"tokio-srv-worker\")\n        .thread_stack_size(3 * 1024 * 1024)\n        .enable_all()\n        // Event-tick poll budget prevents worker loop starvation:\n        .event_interval(61)\n        .build()\n        .expect(\"Failed to initialize custom Tokio runtime\")\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite147.otel-collector-memory-limiter-sizer",
+   "name": "OTel Collector Memory Limiter Sizer",
+   "version": "1.0.0",
+   "set": 147,
+   "setName": "Suite147 Engines",
+   "description": "Takes limit_mib as 80% of the container memory, spike_limit_mib as the container memory times the spike ratio and GOMEMLIMIT as 85% of the container memory, each rounded down (MiB). Writes a collector config with the memory_limiter (check_interval 500ms) and batch processors and a traces pipeline. The collector refuses the file as written: the pipeline names an otlp receiver and an otlp exporter that the file never defines. It also refuses spike_limit_mib at or above limit_mib (a spike ratio near 0.8 or more), a limit of 0, and values below 0 or above 4,294,967,295 (the fields are unsigned 32-bit). GOMEMLIMIT is set above limit_mib, so the Go runtime only starts working harder after the limiter has already begun refusing data. A result the page would show as Infinity, ∞ or NaN is refused. The summary is the page's one-line readout, exactly as it shows it.",
+   "specs": [
+    "OpenTelemetry Collector memory_limiter processor",
+    "OpenTelemetry Collector batch processor",
+    "Go runtime GOMEMLIMIT"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "containerMemoryMib": {
+      "type": "number",
+      "default": 2048,
+      "description": "Container memory limit in MiB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     },
+     "expectedSpikeRatio": {
+      "type": "number",
+      "default": 0.2,
+      "description": "Expected spike as a share of the container memory (0 to 1). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "limitMib": {
+      "type": "number"
+     },
+     "spikeLimitMib": {
+      "type": "number"
+     },
+     "goMemLimitMib": {
+      "type": "number"
+     },
+     "containerMemoryMibUsed": {
+      "type": "number"
+     },
+     "expectedSpikeRatioUsed": {
+      "type": "number"
+     },
+     "summary": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "limitMib",
+     "spikeLimitMib",
+     "goMemLimitMib",
+     "containerMemoryMibUsed",
+     "expectedSpikeRatioUsed",
+     "summary",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "containerMemoryMib": 2048,
+     "expectedSpikeRatio": 0.2
+    },
+    "output": {
+     "ok": true,
+     "limitMib": 1638,
+     "spikeLimitMib": 409,
+     "goMemLimitMib": 1740,
+     "containerMemoryMibUsed": 2048,
+     "expectedSpikeRatioUsed": 0.2,
+     "summary": "limit 1638 MiB · spike allowance 409 MiB · GOMEMLIMIT 1740 MiB",
+     "code": "# OpenTelemetry Collector Adaptive Memory Limiter Configuration\n# Container Limit: 2048MiB | GOMEMLIMIT: 1740MiB\n# Set Environment: GOMEMLIMIT=1740MiB\nprocessors:\n  memory_limiter:\n    check_interval: 500ms\n    limit_mib: 1638\n    spike_limit_mib: 409\n\n  batch:\n    send_batch_size: 8192\n    timeout: 200ms\n    send_batch_max_size: 16384\n\nservice:\n  pipelines:\n    traces:\n      processors: [memory_limiter, batch]\n      receivers: [otlp]\n      exporters: [otlp]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite147.ceph-nvmeof-queue-depth-sizer",
+   "name": "Ceph NVMe-oF Queue Depth Sizer",
+   "version": "1.0.0",
+   "set": 147,
+   "setName": "Suite147 Engines",
+   "description": "Takes the target capacity as the SPDK queue capacity per core (0 counts as 2,048) times the gateway cores, and the per-client queue depth as 75% of that over the clients, rounded down and kept between 16 and 256 (0 clients gives 256). Writes an nvme connect command over RDMA to a fixed address, port 4420 and subsystem NQN. The depth goes in -q, which in nvme-cli is --hostnqn (the host NQN), not the queue size: the queue size is -Q (--queue-size), so the command sets a host NQN of a bare number and leaves the queue size at its default. -l is --ctrl-loss-tmo and -c is --reconnect-delay. The last line, roce_sysfs, is not a command; the RDMA counters are files under /sys/class/infiniband/<device>/ports/1/counters/ to read with cat. A result the page would show as Infinity, ∞ or NaN is refused. The summary is the page's one-line readout, exactly as it shows it.",
+   "specs": [
+    "nvme-cli nvme connect (fabrics options)",
+    "NVMe over Fabrics (NVMe/RDMA)",
+    "Ceph NVMe-oF gateway (SPDK)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clientCount": {
+      "type": "number",
+      "default": 24,
+      "description": "Initiator (client) count. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     },
+     "gatewayCores": {
+      "type": "number",
+      "default": 8,
+      "description": "SPDK target cores on the gateway. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     },
+     "spdkQueueCapacityPerCore": {
+      "type": "number",
+      "default": 2048,
+      "description": "SPDK queue capacity per core (0 counts as 2,048). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it with parseFloat(), which gives back the same number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "safeClientQueueDepth": {
+      "type": "number"
+     },
+     "totalCapacity": {
+      "type": "number"
+     },
+     "clientCountUsed": {
+      "type": "number"
+     },
+     "gatewayCoresUsed": {
+      "type": "number"
+     },
+     "spdkQueueCapacityPerCoreUsed": {
+      "type": "number"
+     },
+     "summary": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "safeClientQueueDepth",
+     "totalCapacity",
+     "clientCountUsed",
+     "gatewayCoresUsed",
+     "spdkQueueCapacityPerCoreUsed",
+     "summary",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clientCount": 24,
+     "gatewayCores": 8,
+     "spdkQueueCapacityPerCore": 2048
+    },
+    "output": {
+     "ok": true,
+     "safeClientQueueDepth": 256,
+     "totalCapacity": 16384,
+     "clientCountUsed": 24,
+     "gatewayCoresUsed": 8,
+     "spdkQueueCapacityPerCoreUsed": 2048,
+     "summary": "safe queue depth 256 per client · total target capacity 16,384",
+     "code": "# --- Linux NVMe-oF Initiator Connect Command ---\n# Configured for 24 clients sharing 8 SPDK target cores\nnvme connect \\\n  -t rdma \\\n  -a 192.168.100.10 \\\n  -s 4420 \\\n  -n nqn.2016-06.io.spdk:cnode1 \\\n  -q 256 \\\n  -l 60 \\\n  -c 30\n\n# Verification: Confirm active queue depth and zero RDMA PFC pause storms:\nnvme list-subsys\nroce_sysfs /sys/class/infiniband/*/ports/1/counters/"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite147: each panel's runX() reads its number boxes with parseFloat(value), passes them to the page's pure calculateX(...)
+  // and writes a summary line and a code block with textContent (runXdp, runKafka, runTokio, runOtel and runCeph, run only by each
+  // panel's button). window.FinisterEngine147.run(name, values) runs the same runX() against a plain record: each tool fills it as
+  // the page's form would hold the values (a number box as the text JavaScript writes for the number), runs the engine and returns
+  // what the page shows, as numbers, with the code exactly as the page's code block shows it. Exact values are read from the code
+  // where it prints them as JavaScript writes numbers; a figure the page shows only rounded or grouped is worked out from the
+  // inputs as the engine does and checked against the page's own line. A result the page would show as Infinity, ∞ or NaN is
+  // refused (E_RANGE).
+  var EN = root.FinisterEngine147;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite147 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function nz(x) { return x === 0 ? 0 : x; }
+  function used(v) { return nz(parseFloat(String(v))); }   // what the page's parseFloat(box.value) gives
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function match(re, s) { var m = re.exec(s); if (!m) throw bad(); return m; }
+  function num(x) { var v = Number(x); if (x === '' || !isFinite(v)) throw bad(); return nz(v); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function run(name, values, sum, code) {
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var f = {};
+    [sum, code].forEach(function (id) {
+      var r = R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+      f[id] = r.textContent;
+    });
+    if (/Infinity|NaN|∞/.test(f[sum] + '|' + f[code])) throw E('E_RANGE', 'The page would show a figure as Infinity, ∞ or NaN, which is not a finite number; use other inputs.');
+    return { summary: f[sum], code: f[code] };
+  }
+
+  reg('fgt.suite147.xdp-nic-ring-buffer-sizer', function (i) {
+    var bw = box(i, 'bandwidthGbps', 100), pk = box(i, 'minPacketSizeBytes', 64), bu = box(i, 'burstDurationMs', 15);
+    var R = run('xdp', { 'xdp-bw': String(bw), 'xdp-pkt': String(pk), 'xdp-burst': String(bu) }, 'xdp-summary', 'xdp-output'), c = R.code;
+    var B = used(bw), P = used(pk), U = used(bu), pps = (B * 1e9) / (P * 8), bp = Math.ceil(pps * (U / 1000)),
+      ring = Math.min(8192, Math.pow(2, Math.ceil(Math.log2(bp)))), mpps = Math.round(pps / 1e6);
+    var h = match(/^# Target: (\S+)Gbps Line-Rate \| (\S+) Mpps Peak Burst$/m, c); same(num(h[1]), B); same(num(h[2]), nz(mpps));
+    var g = match(/^sudo ethtool -G eth0 rx (\S+) tx (\S+)$/m, c); same(num(g[1]), nz(ring)); same(num(g[2]), nz(ring));
+    same(R.summary, mpps + ' Mpps peak · ' + bp.toLocaleString() + ' packets/burst · ring size ' + ring);
+    return { packetsPerSecond: nz(pps), peakMppsRounded: nz(mpps), burstPackets: nz(bp), recommendedRingSize: nz(ring),
+      bandwidthGbpsUsed: B, minPacketSizeBytesUsed: P, burstDurationMsUsed: U, summary: R.summary, code: c };
+  });
+
+  reg('fgt.suite147.kafka-tiered-storage-retention-sizer', function (i) {
+    var t = box(i, 'partitionThroughputMbPerSec', 8), r = box(i, 'localRetentionHours', 12), s = box(i, 'cloudTargetSegmentMb', 512);
+    var R = run('kafka', { 'kafka-throughput': String(t), 'kafka-retention': String(r), 'kafka-segment': String(s) }, 'kafka-summary', 'kafka-output'), c = R.code;
+    var T = used(t), H = used(r), S = used(s), seg = S * 1024 * 1024, lrb = Math.ceil(T * 1024 * 1024 * 3600 * H), ms = H * 3600000;
+    same(num(match(/^# Sized for (\S+) MB\/s throughput per partition$/m, c)[1]), T);
+    var sb = num(match(/^log\.segment\.bytes=(\S+)$/m, c)[1]); same(sb, nz(seg));
+    var lb = num(match(/^log\.local\.retention\.bytes=(\S+)$/m, c)[1]); same(lb, nz(lrb));
+    var lm = num(match(/^log\.local\.retention\.ms=(\S+)$/m, c)[1]); same(lm, nz(ms));
+    same(R.summary, 'segment ' + (seg / 1024 / 1024).toFixed(0) + ' MB · local retention cap ' + (lrb / 1024 / 1024 / 1024).toFixed(2) + ' GB');
+    return { segmentSizeBytes: sb, localRetentionBytes: lb, localRetentionMs: lm, localRetentionGb: nz(lrb / 1024 / 1024 / 1024),
+      partitionThroughputMbPerSecUsed: T, localRetentionHoursUsed: H, cloudTargetSegmentMbUsed: S, summary: R.summary, code: c };
+  });
+
+  reg('fgt.suite147.tokio-runtime-thread-budgeter', function (i) {
+    var co = box(i, 'logicalCores', 16), ra = box(i, 'computeTaskRatio', 0.3), ta = box(i, 'expectedMaxTasks', 5000);
+    var R = run('tokio', { 'tokio-cores': String(co), 'tokio-ratio': String(ra), 'tokio-tasks': String(ta) }, 'tokio-summary', 'tokio-output'), c = R.code;
+    var C = used(co), Q = used(ra), K = used(ta), w = Math.max(2, Math.floor(C * (1 - Q))), b = Math.max(16, Math.floor(C * 8 * Q));
+    var h = match(/^\/\/ Auto-tuned: (\S+) async worker threads \| (\S+) blocking threads$/m, c); same(num(h[1]), nz(w)); same(num(h[2]), nz(b));
+    same(num(match(/^        \.worker_threads\((\S+)\)$/m, c)[1]), nz(w)); same(num(match(/^        \.max_blocking_threads\((\S+)\)$/m, c)[1]), nz(b));
+    same(R.summary, w + ' worker threads · ' + b + ' blocking threads (for ~' + K.toLocaleString() + ' concurrent tasks)');
+    return { workerThreads: nz(w), maxBlockingThreads: nz(b), logicalCoresUsed: C, computeTaskRatioUsed: Q, expectedMaxTasksUsed: K, summary: R.summary, code: c };
+  });
+
+  reg('fgt.suite147.otel-collector-memory-limiter-sizer', function (i) {
+    var m = box(i, 'containerMemoryMib', 2048), sp = box(i, 'expectedSpikeRatio', 0.2);
+    var R = run('otel', { 'otel-mem': String(m), 'otel-spike': String(sp) }, 'otel-summary', 'otel-output'), c = R.code;
+    var M = used(m), X = used(sp), l = Math.floor(M * 0.80), s = Math.floor(M * X), g = Math.floor(M * 0.85);
+    var h = match(/^# Container Limit: (\S+)MiB \| GOMEMLIMIT: (\S+)MiB$/m, c); same(num(h[1]), M); same(num(h[2]), nz(g));
+    same(num(match(/^# Set Environment: GOMEMLIMIT=(\S+)MiB$/m, c)[1]), nz(g));
+    same(num(match(/^    limit_mib: (\S+)$/m, c)[1]), nz(l)); same(num(match(/^    spike_limit_mib: (\S+)$/m, c)[1]), nz(s));
+    same(R.summary, 'limit ' + l + ' MiB · spike allowance ' + s + ' MiB · GOMEMLIMIT ' + g + ' MiB');
+    return { limitMib: nz(l), spikeLimitMib: nz(s), goMemLimitMib: nz(g), containerMemoryMibUsed: M, expectedSpikeRatioUsed: X, summary: R.summary, code: c };
+  });
+
+  reg('fgt.suite147.ceph-nvmeof-queue-depth-sizer', function (i) {
+    var cl = box(i, 'clientCount', 24), co = box(i, 'gatewayCores', 8), ca = box(i, 'spdkQueueCapacityPerCore', 2048);
+    var R = run('ceph', { 'ceph-clients': String(cl), 'ceph-cores': String(co), 'ceph-capacity': String(ca) }, 'ceph-summary', 'ceph-output'), c = R.code;
+    var L = used(cl), G = used(co), K = used(ca) || 2048, tot = K * G, qd = Math.max(16, Math.min(256, Math.floor((tot * 0.75) / L)));
+    var h = match(/^# Configured for (\S+) clients sharing (\S+) SPDK target cores$/m, c); same(num(h[1]), L); same(num(h[2]), G);
+    same(num(match(/^  -q (\S+) \\$/m, c)[1]), nz(qd));
+    same(R.summary, 'safe queue depth ' + qd + ' per client · total target capacity ' + tot.toLocaleString());
+    return { safeClientQueueDepth: nz(qd), totalCapacity: nz(tot), clientCountUsed: L, gatewayCoresUsed: G, spdkQueueCapacityPerCoreUsed: K, summary: R.summary, code: c };
+  });
+
+})();
+</script>
+</body>
+</html>

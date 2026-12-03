@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Suite150 Engines — Kernel & Edge Infra Sizer Toolkit</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #0b0e13;
+    --panel: #12161f;
+    --panel-2: #171c27;
+    --border: #232a38;
+    --text: #e6e9ef;
+    --text-dim: #9aa4b5;
+    --accent: #5ee6c8;
+    --accent-2: #7aa2f7;
+    --warn: #f2b155;
+    --code-bg: #0a0d12;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f5f6f8;
+      --panel: #ffffff;
+      --panel-2: #f0f1f4;
+      --border: #dde1e8;
+      --text: #1a1d23;
+      --text-dim: #5b6472;
+      --accent: #0e9c82;
+      --accent-2: #3b5fc4;
+      --warn: #a6650f;
+      --code-bg: #0b0e13;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b0e13; --panel: #12161f; --panel-2: #171c27; --border: #232a38;
+    --text: #e6e9ef; --text-dim: #9aa4b5; --accent: #5ee6c8; --accent-2: #7aa2f7;
+    --warn: #f2b155; --code-bg: #0a0d12;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: var(--sans); line-height: 1.5;
+  }
+  header {
+    padding: 2.5rem 1.5rem 1.5rem; text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    margin: 0 0 .4rem; font-size: clamp(1.4rem, 3vw, 2rem);
+    letter-spacing: -0.02em;
+  }
+  header .tag {
+    color: var(--accent); font-family: var(--mono); font-size: .85rem;
+  }
+  header p { color: var(--text-dim); max-width: 640px; margin: .8rem auto 0; font-size: .95rem; }
+  nav {
+    display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center;
+    padding: 1rem 1rem; max-width: 1100px; margin: 0 auto;
+  }
+  nav a {
+    color: var(--text-dim); text-decoration: none; font-size: .8rem;
+    border: 1px solid var(--border); padding: .4rem .8rem; border-radius: 999px;
+    font-family: var(--mono); white-space: nowrap;
+  }
+  nav a:hover { color: var(--accent); border-color: var(--accent); }
+  main { max-width: 1100px; margin: 0 auto; padding: 1rem 1.5rem 4rem; }
+  section.card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 1.5rem; margin-bottom: 1.75rem; overflow-x: auto;
+  }
+  section.card h2 {
+    margin: 0 0 .25rem; font-size: 1.15rem; display: flex; align-items: center; gap: .5rem;
+  }
+  section.card .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--panel-2);
+    color: var(--accent); font-family: var(--mono); font-size: .8rem; flex: none;
+  }
+  section.card .problem {
+    color: var(--text-dim); font-size: .88rem; margin: .5rem 0 1.1rem; max-width: 850px;
+  }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: .9rem; margin-bottom: 1rem;
+  }
+  label {
+    display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--text-dim); margin-bottom: .35rem;
+  }
+  input, select {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--text); padding: .55rem .6rem; border-radius: 8px; font-size: .9rem;
+    font-family: var(--mono);
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  button {
+    background: var(--accent); color: #04201a; border: none; padding: .65rem 1.3rem;
+    border-radius: 8px; font-weight: 600; cursor: pointer; font-size: .88rem;
+  }
+  button:hover { filter: brightness(1.08); }
+  .results {
+    margin-top: 1.1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr));
+    gap: .7rem;
+  }
+  .stat {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: .7rem .9rem;
+  }
+  .stat .k { font-size: .68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
+  .stat .v { font-family: var(--mono); font-size: 1.05rem; color: var(--accent); margin-top: .15rem; word-break: break-word; }
+  pre {
+    background: var(--code-bg); color: #d7dde8; border-radius: 10px; padding: 1rem;
+    font-family: var(--mono); font-size: .78rem; line-height: 1.55; overflow-x: auto;
+    margin-top: 1rem; max-height: 420px; white-space: pre-wrap; word-break: break-word;
+  }
+  .rail {
+    margin-top: .9rem; font-size: .78rem; color: var(--warn); font-family: var(--mono);
+  }
+  footer {
+    text-align: center; color: var(--text-dim); font-size: .78rem; padding: 2rem 1rem;
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="tag">FINISTER GLOBAL TRUST — INFRA ENGINE CATALOG</div>
+  <h1>Suite150 Engines <span style="color:var(--text-dim); font-weight:400;">/ "Undertow"</span></h1>
+  <p>Five sizing &amp; config compilers for kernel I/O, vector search, WASM sandboxing, QUIC pacing, and SmartNIC flow tables. Fill in your constraints; each engine emits the exact config or code to paste into production.</p>
+</header>
+
+<nav>
+  <a href="#iouring">01 · io_uring Buffers</a>
+  <a href="#clickhouse">02 · ClickHouse ANN Index</a>
+  <a href="#wasm">03 · Wasm Sandbox</a>
+  <a href="#quic">04 · QUIC BBRv3 Pacing</a>
+  <a href="#smartnic">05 · SmartNIC P4 Flow</a>
+</nav>
+
+<main>
+
+  <!-- 1: io_uring -->
+  <section class="card" id="iouring">
+    <h2><span class="num">1</span> IoUring Fixed Buffer &amp; Registered File Sizer</h2>
+    <p class="problem">Standard io_uring reads/writes pin userspace pages and bump file refcounts on every submission — at 500K+ IOPS that overhead eats a quarter of your CPU budget in page-table lock contention. This derives the exact pre-registered buffer and sparse file-descriptor table layout for zero-copy <code>READ_FIXED</code>/<code>WRITE_FIXED</code> ops.</p>
+    <div class="grid">
+      <div><label>Target IOPS</label><input type="number" id="io_iops" value="500000"></div>
+      <div><label>Buffer block size (bytes)</label><input type="number" id="io_block" value="16384"></div>
+      <div><label>Max concurrent connections</label><input type="number" id="io_conns" value="4096"></div>
+      <div><label>Fixed buffer count</label><input type="number" id="io_bufcount" value="4096"></div>
+    </div>
+    <button onclick="runIoUring()">Compute registration layout</button>
+    <div class="results" id="io_results"></div>
+    <pre id="io_code"></pre>
+  </section>
+
+  <!-- 2: ClickHouse -->
+  <section class="card" id="clickhouse">
+    <h2><span class="num">2</span> ClickHouse Vector ANN Index Granularity Sizer</h2>
+    <p class="problem">HNSW/IVF vector indexes sit alongside columnar MergeTree parts. Mismatched index granularity against the table's primary mark granularity fragments the graph into thousands of tiny HNSW shards per part, and background merges thrash CPU vector units re-indexing them.</p>
+    <div class="grid">
+      <div><label>Table name</label><input type="text" id="ch_table" value="embeddings_v1"></div>
+      <div><label>Vector column</label><input type="text" id="ch_col" value="embedding"></div>
+      <div><label>Dimension</label>
+        <select id="ch_dim"><option>384</option><option selected>768</option><option>1536</option><option>3072</option></select>
+      </div>
+      <div><label>Estimated rows</label><input type="number" id="ch_rows" value="10000000"></div>
+      <div><label>Distance metric</label>
+        <select id="ch_metric"><option>CosineDistance</option><option>L2Distance</option></select>
+      </div>
+    </div>
+    <button onclick="runClickHouse()">Generate DDL</button>
+    <div class="results" id="ch_results"></div>
+    <pre id="ch_code"></pre>
+  </section>
+
+  <!-- 3: Wasm -->
+  <section class="card" id="wasm">
+    <h2><span class="num">3</span> Wasm Micro-Sandbox Startup Budgeter</h2>
+    <p class="problem">Guest WASM modules (Envoy filters, edge worker plugins) instantiate per-request. Oversized stack/linear-memory reservations push cold starts from sub-millisecond into the tens of milliseconds; undersized ones trap on deep JSON deserialization.</p>
+    <div class="grid">
+      <div><label>Stack size (KB)</label><input type="number" id="wa_stack" value="128"></div>
+      <div><label>Initial memory pages (64KB each)</label><input type="number" id="wa_initpages" value="16"></div>
+      <div><label>Max memory pages (64KB each)</label><input type="number" id="wa_maxpages" value="256"></div>
+    </div>
+    <button onclick="runWasm()">Compute sandbox budget</button>
+    <div class="results" id="wa_results"></div>
+    <pre id="wa_code"></pre>
+  </section>
+
+  <!-- 4: QUIC -->
+  <section class="card" id="quic">
+    <h2><span class="num">4</span> QUIC / HTTP3 BBRv3 Congestion Pacing Burst Sizer</h2>
+    <p class="problem">BBRv3 paces packets in userspace. Over variable-BDP mobile links, unpaced UDP bursts get dropped at cellular base stations; misconfigured pacing quantum vs. socket send-buffer depth floods local kernel egress queues.</p>
+    <div class="grid">
+      <div><label>Target bandwidth (Mbps)</label><input type="number" id="qc_bw" value="1000"></div>
+      <div><label>Min RTT (ms)</label><input type="number" id="qc_rtt" value="45"></div>
+      <div><label>MTU (bytes)</label><input type="number" id="qc_mtu" value="1250"></div>
+    </div>
+    <button onclick="runQuic()">Compute pacing config</button>
+    <div class="results" id="qc_results"></div>
+    <pre id="qc_code"></pre>
+  </section>
+
+  <!-- 5: SmartNIC -->
+  <section class="card" id="smartnic">
+    <h2><span class="num">5</span> SmartNIC P4 / FPGA Match-Action Pipeline Sizer</h2>
+    <p class="problem">Programmable SmartNICs split flow rules between fast, scarce TCAM (wildcard match) and dense SRAM/DRAM (exact match). Inefficient wildcard allocation fills TCAM early, forcing new flows onto host ARM-core software slow-paths — a 100M pps → 2M pps cliff.</p>
+    <div class="grid">
+      <div><label>Wildcard ACL rules</label><input type="number" id="sn_wild" value="8000"></div>
+      <div><label>Exact-match flows</label><input type="number" id="sn_exact" value="2000000"></div>
+      <div><label>TCAM entries available</label><input type="number" id="sn_tcam" value="16384"></div>
+    </div>
+    <button onclick="runSmartNic()">Partition flow tables</button>
+    <div class="results" id="sn_results"></div>
+    <pre id="sn_code"></pre>
+  </section>
+
+</main>
+
+<footer>Suite150 Engines · "Undertow" · Finister Global Trust infra catalog · configs generated client-side, nothing leaves this page</footer>
+
+<script>
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+function num(id){ return Number($el(id).value); }
+function str(id){ return $el(id).value; }
+function stat(k,v){ return `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`; }
+function esc(s){ return s.replace(/</g,'&lt;'); }
+
+// ---- 1. io_uring ----
+function runIoUring(){
+  const targetIops = num('io_iops'), bufferBlockSizeBytes = num('io_block'),
+        maxConcurrentConnections = num('io_conns'), fixedBufferCount = num('io_bufcount');
+
+  const totalLockedMemoryBytes = fixedBufferCount * bufferBlockSizeBytes;
+  const lockedMemoryKb = Math.ceil(totalLockedMemoryBytes / 1024);
+  const ringEntries = Math.min(32768, Math.max(1024, Math.pow(2, Math.ceil(Math.log2(targetIops / 100)))));
+
+  $el('io_results').innerHTML =
+    stat('Locked memory', lockedMemoryKb.toLocaleString() + ' KB') +
+    stat('Submission ring entries', ringEntries.toLocaleString()) +
+    stat('RLIMIT_MEMLOCK (2x headroom)', (totalLockedMemoryBytes*2).toLocaleString() + ' B');
+
+  const cCode = `// Linux io_uring Pre-Registered Buffers & Fixed Files Setup
+// Total Pre-pinned Memory: ${lockedMemoryKb} KB | Submission Ring: ${ringEntries} Entries
+#define _GNU_SOURCE
+#include <liburing.h>
+#include <sys/resource.h>
+
+struct io_uring ring;
+struct iovec iovecs[${fixedBufferCount}];
+int registered_files[${maxConcurrentConnections}];
+
+void setup_io_uring_fixed_resources(void) {
+    struct rlimit rl = { .rlim_cur = ${totalLockedMemoryBytes * 2}, .rlim_max = ${totalLockedMemoryBytes * 2} };
+    setrlimit(RLIMIT_MEMLOCK, &rl);
+
+    struct io_uring_params params = { .flags = IORING_SETUP_SQPOLL | IORING_SETUP_COOP_TASKRUN };
+    io_uring_queue_init_params(${ringEntries}, &ring, &params);
+
+    for (int i = 0; i < ${fixedBufferCount}; i++) {
+        iovecs[i].iov_base = aligned_alloc(4096, ${bufferBlockSizeBytes});
+        iovecs[i].iov_len = ${bufferBlockSizeBytes};
+    }
+    io_uring_register_buffers(&ring, iovecs, ${fixedBufferCount});
+    io_uring_register_files(&ring, registered_files, ${maxConcurrentConnections});
+}`;
+  $el('io_code').textContent = cCode;
+}
+
+// ---- 2. ClickHouse ----
+function runClickHouse(){
+  const tableName = str('ch_table'), vectorColumn = str('ch_col'),
+        dimension = num('ch_dim'), estimatedRows = num('ch_rows'), metric = str('ch_metric');
+  const M = 16, efConstruction = 128, granularity = 8192;
+  const estimatedGraphBytes = estimatedRows * (dimension * 4 + M * 16) * 1.2;
+  const estimatedMemoryMb = Math.ceil(estimatedGraphBytes / (1024*1024));
+
+  $el('ch_results').innerHTML =
+    stat('Est. graph RAM', estimatedMemoryMb.toLocaleString() + ' MB') +
+    stat('HNSW M', M) + stat('ef_construction', efConstruction) + stat('Granularity', granularity);
+
+  const ddl = `-- ClickHouse HNSW Vector Similarity Index Schema
+-- Vector Dim: ${dimension} | Metric: ${metric} | Est Graph RAM: ${estimatedMemoryMb} MB
+CREATE TABLE IF NOT EXISTS ${tableName} (
+    item_id UInt64,
+    tenant_id UInt32,
+    created_at DateTime,
+    ${vectorColumn} Array(Float32),
+    INDEX idx_vector_${vectorColumn} ${vectorColumn}
+        TYPE hnsw('metric=${metric}', 'M=${M}', 'ef_construction=${efConstruction}')
+        GRANULARITY ${granularity}
+) ENGINE = MergeTree()
+ORDER BY (tenant_id, item_id)
+SETTINGS
+    index_granularity = ${granularity},
+    min_bytes_for_wide_part = 0;
+
+SELECT
+    name, type,
+    formatReadableSize(data_compressed_bytes) AS compressed,
+    formatReadableSize(data_uncompressed_bytes) AS uncompressed
+FROM system.parts_columns
+WHERE table = '${tableName}' AND column = '${vectorColumn}'
+LIMIT 5;`;
+  $el('ch_code').textContent = ddl;
+}
+
+// ---- 3. Wasm ----
+function runWasm(){
+  const stackSizeKb = num('wa_stack'), initialMemoryPages = num('wa_initpages'), maxMemoryPages = num('wa_maxpages');
+  const stackSizeBytes = stackSizeKb * 1024;
+  const initialMemoryKb = initialMemoryPages * 64;
+  const maxMemoryKb = maxMemoryPages * 64;
+
+  $el('wa_results').innerHTML =
+    stat('Stack size', stackSizeBytes.toLocaleString() + ' B') +
+    stat('Initial memory', initialMemoryKb.toLocaleString() + ' KB') +
+    stat('Max memory', maxMemoryKb.toLocaleString() + ' KB');
+
+  const cargoConfig = `# .cargo/config.toml - Low-Latency WASM Sandboxing Flags
+# Pre-sizes linear stack and initial memory pages to achieve sub-500us cold starts
+[target.wasm32-unknown-unknown]
+rustflags = [
+    "-C", "link-arg=-zstack-size=${stackSizeBytes}",
+    "-C", "link-arg=--initial-memory=${initialMemoryPages * 65536}",
+    "-C", "link-arg=--max-memory=${maxMemoryPages * 65536}",
+    "-C", "opt-level=3",
+    "-C", "lto=fat"
+]`;
+  $el('wa_code').textContent = cargoConfig;
+}
+
+// ---- 4. QUIC ----
+function runQuic(){
+  const bandwidthMbps = num('qc_bw'), minRttMs = num('qc_rtt'), mtu = num('qc_mtu') || 1250;
+  const bdpBytes = Math.ceil(((bandwidthMbps * 1e6) / 8) * (minRttMs / 1000));
+  const burstQuantumBytes = Math.min(65536, Math.max(2 * mtu, Math.ceil((bandwidthMbps * 1e6) / 8 / 1000)));
+  const socketBufferBytes = Math.max(262144, bdpBytes * 2);
+
+  $el('qc_results').innerHTML =
+    stat('BDP', Math.round(bdpBytes/1024).toLocaleString() + ' KB') +
+    stat('Pacing quantum', burstQuantumBytes.toLocaleString() + ' B') +
+    stat('Send buffer', Math.round(socketBufferBytes/1024).toLocaleString() + ' KB');
+
+  const cfg = `# --- QUIC / HTTP/3 Pacing & UDP Kernel Buffer Tuning ---
+# Bandwidth: ${bandwidthMbps} Mbps | RTT: ${minRttMs}ms | BDP: ${Math.round(bdpBytes/1024)} KB
+# Pacing Quantum: ${burstQuantumBytes} Bytes | Send Buffer: ${Math.round(socketBufferBytes/1024)} KB
+
+sudo sysctl -w net.core.rmem_max=${socketBufferBytes * 2}
+sudo sysctl -w net.core.wmem_max=${socketBufferBytes * 2}
+sudo sysctl -w net.core.default_qdisc=fq
+
+# Envoy / Cloudflare Quiche Runtime Flag:
+# --quic_bbr_pacing_quantum_bytes=${burstQuantumBytes}
+# --quic_buffered_send_data_limit_bytes=${socketBufferBytes}`;
+  $el('qc_code').textContent = cfg;
+}
+
+// ---- 5. SmartNIC ----
+function runSmartNic(){
+  const wildcardAclRules = num('sn_wild'), exactMatchFlows = num('sn_exact'), tcamEntriesAvailable = num('sn_tcam');
+  const tcamUtilizationPct = Number(((wildcardAclRules / tcamEntriesAvailable) * 100).toFixed(1));
+  const sramMemoryRequiredMb = Math.ceil((exactMatchFlows * 64) / (1024*1024));
+
+  $el('sn_results').innerHTML =
+    stat('TCAM utilization', tcamUtilizationPct + '%') +
+    stat('SRAM required', sramMemoryRequiredMb.toLocaleString() + ' MB') +
+    (tcamUtilizationPct > 80 ? `<div class="stat"><div class="k">Warning</div><div class="v" style="color:var(--warn)">TCAM near capacity</div></div>` : '');
+
+  const p4 = `// P4_16 Hardware-Accelerated Flow Table Partitioning
+// TCAM Wildcard Rules: ${wildcardAclRules} (${tcamUtilizationPct}% capacity) | Exact Flows: ${exactMatchFlows}
+
+table tcam_security_firewall {
+    key = {
+        hdr.ipv4.srcAddr: ternary;
+        hdr.ipv4.dstAddr: ternary;
+        hdr.ipv4.protocol: exact;
+    }
+    actions = { permit_flow; drop_flow; }
+    size = ${wildcardAclRules * 2};
+}
+
+table sram_session_tracking {
+    key = {
+        hdr.ipv4.srcAddr: exact;
+        hdr.ipv4.dstAddr: exact;
+        hdr.tcp.srcPort: exact;
+        hdr.tcp.dstPort: exact;
+    }
+    actions = { forward_flow; nat_translate; }
+    size = ${exactMatchFlows};
+}`;
+  $el('sn_code').textContent = p4;
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine150 = Object.freeze({ run(name, values) {
+  const fn = {iouring: runIoUring, clickhouse: runClickHouse, wasm: runWasm, quic: runQuic, smartnic: runSmartNic}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+// Run all with defaults on load
+runIoUring(); runClickHouse(); runWasm(); runQuic(); runSmartNic();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 150,
+ "setName": "Suite150 Engines — \"Undertow\"",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-150-suite150-engines-undertow-8whmxc/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite150.io-uring-fixed-resource-sizer",
+   "name": "io_uring Fixed Buffer and Registered File Sizer",
+   "version": "1.0.0",
+   "set": 150,
+   "setName": "Suite150 Engines — \"Undertow\"",
+   "description": "Takes the locked memory as the fixed buffer count times the block size (in KB, 1,024 bytes, rounded up), RLIMIT_MEMLOCK as twice that in bytes, and the submission ring as 2 to the power of log2(target IOPS over 100) rounded up, kept between 1,024 and 32,768. Writes C for liburing that sets RLIMIT_MEMLOCK, creates the ring with IORING_SETUP_SQPOLL | IORING_SETUP_COOP_TASKRUN, registers that many aligned buffers and registers a file table the size of the connection count. On this machine's kernel (6.18) that ring setup fails with EINVAL: io_uring_create refuses COOP_TASKRUN (and TASKRUN_FLAG and DEFER_TASKRUN) together with SQPOLL; either flag alone works. No return value is checked, so after the failed setup the zeroed ring's fd 0 is used and both registrations fail (EOPNOTSUPP when fd 0 is not an io_uring). The file table is an all-zero int array, so it would register fd 0 in every slot; -1 marks an empty slot. aligned_alloc is used without <stdlib.h>: gcc 13 compiles it with an implicit-declaration warning, clang 18 refuses it. Raising RLIMIT_MEMLOCK above its hard limit needs CAP_SYS_RESOURCE, and the result is not checked. The kernel takes at most 16,384 registered buffers (EINVAL above), each at most 1 GiB, a file table no larger than RLIMIT_NOFILE (EMFILE above), and at most 32,768 ring entries without IORING_SETUP_CLAMP; without CAP_IPC_LOCK the buffers count against RLIMIT_MEMLOCK (ENOMEM). The target IOPS sets only the ring size. A result the page would show as Infinity, ∞ or NaN is refused.",
+   "specs": [
+    "Linux io_uring: io_uring_setup, IORING_REGISTER_BUFFERS, IORING_REGISTER_FILES (io_uring/io_uring.c, io_uring/rsrc.c)",
+    "liburing 2.8: io_uring_queue_init_params, io_uring_register_buffers, io_uring_register_files",
+    "POSIX setrlimit RLIMIT_MEMLOCK"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "targetIops": {
+      "type": "number",
+      "default": 500000,
+      "description": "Target IOPS. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     },
+     "bufferBlockSizeBytes": {
+      "type": "number",
+      "default": 16384,
+      "description": "Buffer block size in bytes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     },
+     "maxConcurrentConnections": {
+      "type": "number",
+      "default": 4096,
+      "description": "Maximum concurrent connections (the file table size). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     },
+     "fixedBufferCount": {
+      "type": "number",
+      "default": 4096,
+      "description": "Fixed buffer count. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "lockedMemoryKb": {
+      "type": "number"
+     },
+     "lockedMemoryBytes": {
+      "type": "number"
+     },
+     "memlockLimitBytes": {
+      "type": "number"
+     },
+     "submissionRingEntries": {
+      "type": "number"
+     },
+     "targetIopsUsed": {
+      "type": "number"
+     },
+     "bufferBlockSizeBytesUsed": {
+      "type": "number"
+     },
+     "fixedBufferCountUsed": {
+      "type": "number"
+     },
+     "maxConcurrentConnectionsUsed": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "lockedMemoryKb",
+     "lockedMemoryBytes",
+     "memlockLimitBytes",
+     "submissionRingEntries",
+     "targetIopsUsed",
+     "bufferBlockSizeBytesUsed",
+     "fixedBufferCountUsed",
+     "maxConcurrentConnectionsUsed",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "targetIops": 500000,
+     "bufferBlockSizeBytes": 16384,
+     "maxConcurrentConnections": 4096,
+     "fixedBufferCount": 4096
+    },
+    "output": {
+     "ok": true,
+     "lockedMemoryKb": 65536,
+     "lockedMemoryBytes": 67108864,
+     "memlockLimitBytes": 134217728,
+     "submissionRingEntries": 8192,
+     "targetIopsUsed": 500000,
+     "bufferBlockSizeBytesUsed": 16384,
+     "fixedBufferCountUsed": 4096,
+     "maxConcurrentConnectionsUsed": 4096,
+     "code": "// Linux io_uring Pre-Registered Buffers & Fixed Files Setup\n// Total Pre-pinned Memory: 65536 KB | Submission Ring: 8192 Entries\n#define _GNU_SOURCE\n#include <liburing.h>\n#include <sys/resource.h>\n\nstruct io_uring ring;\nstruct iovec iovecs[4096];\nint registered_files[4096];\n\nvoid setup_io_uring_fixed_resources(void) {\n    struct rlimit rl = { .rlim_cur = 134217728, .rlim_max = 134217728 };\n    setrlimit(RLIMIT_MEMLOCK, &rl);\n\n    struct io_uring_params params = { .flags = IORING_SETUP_SQPOLL | IORING_SETUP_COOP_TASKRUN };\n    io_uring_queue_init_params(8192, &ring, &params);\n\n    for (int i = 0; i < 4096; i++) {\n        iovecs[i].iov_base = aligned_alloc(4096, 16384);\n        iovecs[i].iov_len = 16384;\n    }\n    io_uring_register_buffers(&ring, iovecs, 4096);\n    io_uring_register_files(&ring, registered_files, 4096);\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite150.clickhouse-vector-index-sizer",
+   "name": "ClickHouse Vector ANN Index Sizer",
+   "version": "1.0.0",
+   "set": 150,
+   "setName": "Suite150 Engines — \"Undertow\"",
+   "description": "Takes the graph RAM as rows times (4 bytes per dimension plus 16 times M, with M 16) times 1.2, in MB (1,048,576 bytes) rounded up, with ef_construction 128 and granularity 8,192 fixed. Writes a ClickHouse CREATE TABLE with an Array(Float32) column and an index of TYPE hnsw('metric=…', 'M=16', 'ef_construction=128'), then a query on system.parts_columns. ClickHouse has no index type named hnsw: its HNSW index is TYPE vector_similarity('hnsw', <distance function>, <dimensions>[, quantization, M, ef_construction]) (ClickHouse 25.8 and later), whose distance functions are spelled L2Distance, cosineDistance and dotProduct (the page writes CosineDistance), whose M defaults to 32, and whose default GRANULARITY is 100 million; the dimension is never written into the DDL. The query filters by table and column but reads data_compressed_bytes and data_uncompressed_bytes, which are the whole part's sizes; the column's own are column_data_compressed_bytes and column_data_uncompressed_bytes. The table and column names go into the DDL as typed. A result the page would show as Infinity, ∞ or NaN is refused.",
+   "specs": [
+    "ClickHouse MergeTree vector similarity index (vector_similarity, HNSW)",
+    "ClickHouse system.parts_columns",
+    "HNSW parameters M and ef_construction"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "embeddings_v1",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the rest goes into the code as typed, with no quoting or checks."
+     },
+     "vectorColumn": {
+      "type": "string",
+      "default": "embedding",
+      "description": "Vector column name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the rest goes into the code as typed, with no quoting or checks."
+     },
+     "vectorDimension": {
+      "type": "number",
+      "enum": [
+       384,
+       768,
+       1536,
+       3072
+      ],
+      "default": 768,
+      "description": "Vector dimension, one of the page's menu options. Omitted or null uses 768."
+     },
+     "estimatedRows": {
+      "type": "number",
+      "default": 10000000,
+      "description": "Estimated rows. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     },
+     "metric": {
+      "type": "string",
+      "enum": [
+       "CosineDistance",
+       "L2Distance"
+      ],
+      "default": "CosineDistance",
+      "description": "Distance metric, one of the page's menu options, written into the DDL as spelled here. Omitted or null uses CosineDistance."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "estimatedGraphRamMb": {
+      "type": "number"
+     },
+     "hnswM": {
+      "type": "number"
+     },
+     "efConstruction": {
+      "type": "number"
+     },
+     "granularity": {
+      "type": "number"
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "vectorColumnUsed": {
+      "type": "string"
+     },
+     "estimatedRowsUsed": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "estimatedGraphRamMb",
+     "hnswM",
+     "efConstruction",
+     "granularity",
+     "tableNameUsed",
+     "vectorColumnUsed",
+     "estimatedRowsUsed",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "embeddings_v1",
+     "vectorColumn": "embedding",
+     "vectorDimension": 768,
+     "estimatedRows": 10000000,
+     "metric": "CosineDistance"
+    },
+    "output": {
+     "ok": true,
+     "estimatedGraphRamMb": 38086,
+     "hnswM": 16,
+     "efConstruction": 128,
+     "granularity": 8192,
+     "tableNameUsed": "embeddings_v1",
+     "vectorColumnUsed": "embedding",
+     "estimatedRowsUsed": 10000000,
+     "code": "-- ClickHouse HNSW Vector Similarity Index Schema\n-- Vector Dim: 768 | Metric: CosineDistance | Est Graph RAM: 38086 MB\nCREATE TABLE IF NOT EXISTS embeddings_v1 (\n    item_id UInt64,\n    tenant_id UInt32,\n    created_at DateTime,\n    embedding Array(Float32),\n    INDEX idx_vector_embedding embedding\n        TYPE hnsw('metric=CosineDistance', 'M=16', 'ef_construction=128')\n        GRANULARITY 8192\n) ENGINE = MergeTree()\nORDER BY (tenant_id, item_id)\nSETTINGS\n    index_granularity = 8192,\n    min_bytes_for_wide_part = 0;\n\nSELECT\n    name, type,\n    formatReadableSize(data_compressed_bytes) AS compressed,\n    formatReadableSize(data_uncompressed_bytes) AS uncompressed\nFROM system.parts_columns\nWHERE table = 'embeddings_v1' AND column = 'embedding'\nLIMIT 5;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite150.wasm-sandbox-memory-budgeter",
+   "name": "Wasm Sandbox Stack and Memory Budgeter",
+   "version": "1.0.0",
+   "set": 150,
+   "setName": "Suite150 Engines — \"Undertow\"",
+   "description": "Takes the stack size as KB times 1,024 bytes and the initial and maximum memory as pages times 65,536 bytes (shown in KB as pages times 64). Writes a .cargo/config.toml [target.wasm32-unknown-unknown] rustflags list with link-arg=-zstack-size, --initial-memory and --max-memory set to those byte counts, plus opt-level=3 and lto=fat. With wasm-ld 18 the starting values link and give a memory of 16 pages minimum and 256 maximum; wasm-ld refuses a stack size that is not a whole number (such as a fractional KB), an initial memory too small for the stack and data, a maximum below the initial memory, and a maximum above 4 GiB (65,536 pages), and it treats an initial memory of 0 as unset. The comment's sub-500 µs cold-start figure is the page's own claim; nothing here measures it. A result the page would show as Infinity, ∞ or NaN is refused.",
+   "specs": [
+    "WebAssembly linear memory (64 KiB pages)",
+    "wasm-ld (LLVM lld): -z stack-size, --initial-memory, --max-memory",
+    "Cargo configuration: target.<triple>.rustflags"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "stackSizeKb": {
+      "type": "number",
+      "default": 128,
+      "description": "Stack size in KB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     },
+     "initialMemoryPages": {
+      "type": "number",
+      "default": 16,
+      "description": "Initial memory pages (64 KB each). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     },
+     "maxMemoryPages": {
+      "type": "number",
+      "default": 256,
+      "description": "Maximum memory pages (64 KB each). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "stackSizeBytes": {
+      "type": "number"
+     },
+     "initialMemoryKb": {
+      "type": "number"
+     },
+     "maxMemoryKb": {
+      "type": "number"
+     },
+     "initialMemoryBytes": {
+      "type": "number"
+     },
+     "maxMemoryBytes": {
+      "type": "number"
+     },
+     "stackSizeKbUsed": {
+      "type": "number"
+     },
+     "initialMemoryPagesUsed": {
+      "type": "number"
+     },
+     "maxMemoryPagesUsed": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "stackSizeBytes",
+     "initialMemoryKb",
+     "maxMemoryKb",
+     "initialMemoryBytes",
+     "maxMemoryBytes",
+     "stackSizeKbUsed",
+     "initialMemoryPagesUsed",
+     "maxMemoryPagesUsed",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "stackSizeKb": 128,
+     "initialMemoryPages": 16,
+     "maxMemoryPages": 256
+    },
+    "output": {
+     "ok": true,
+     "stackSizeBytes": 131072,
+     "initialMemoryKb": 1024,
+     "maxMemoryKb": 16384,
+     "initialMemoryBytes": 1048576,
+     "maxMemoryBytes": 16777216,
+     "stackSizeKbUsed": 128,
+     "initialMemoryPagesUsed": 16,
+     "maxMemoryPagesUsed": 256,
+     "code": "# .cargo/config.toml - Low-Latency WASM Sandboxing Flags\n# Pre-sizes linear stack and initial memory pages to achieve sub-500us cold starts\n[target.wasm32-unknown-unknown]\nrustflags = [\n    \"-C\", \"link-arg=-zstack-size=131072\",\n    \"-C\", \"link-arg=--initial-memory=1048576\",\n    \"-C\", \"link-arg=--max-memory=16777216\",\n    \"-C\", \"opt-level=3\",\n    \"-C\", \"lto=fat\"\n]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite150.quic-pacing-buffer-sizer",
+   "name": "QUIC Pacing Quantum and UDP Buffer Sizer",
+   "version": "1.0.0",
+   "set": 150,
+   "setName": "Suite150 Engines — \"Undertow\"",
+   "description": "Takes the bandwidth-delay product as Mbps times 1,000,000 over 8 times the RTT in seconds, rounded up; the pacing quantum as a millisecond of data at that rate (rounded up) but at least two MTUs and at most 65,536 bytes; and the send buffer as twice the BDP, at least 262,144 bytes. An MTU of 0 counts as 1,250. Writes sysctl lines setting net.core.rmem_max and wmem_max to twice the send buffer and net.core.default_qdisc to fq, and two commented flags, --quic_bbr_pacing_quantum_bytes and --quic_buffered_send_data_limit_bytes. Neither flag exists in Google's QUICHE (which Envoy uses), whose protocol flags include quic_lumpy_pacing_size and quic_buffered_data_threshold, nor in Cloudflare's quiche, which is set up through its Config (enable_pacing, set_max_pacing_rate, set_cc_algorithm) and offers Reno, CUBIC and BBRv2, not BBRv3. Nothing in the maths is specific to BBR. BDP and send buffer are shown in KB rounded to the nearest whole number; bdpBytes is the exact figure. A result the page would show as Infinity, ∞ or NaN is refused.",
+   "specs": [
+    "RFC 9000 / RFC 9114 QUIC and HTTP/3",
+    "RFC 9002 QUIC loss detection and congestion control: pacing",
+    "Linux net.core.rmem_max, wmem_max, default_qdisc"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "bandwidthMbps": {
+      "type": "number",
+      "default": 1000,
+      "description": "Target bandwidth in Mbps. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     },
+     "minRttMs": {
+      "type": "number",
+      "default": 45,
+      "description": "Minimum RTT in milliseconds. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     },
+     "mtuBytes": {
+      "type": "number",
+      "default": 1250,
+      "description": "MTU in bytes (0 counts as 1,250). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "bdpBytes": {
+      "type": "number"
+     },
+     "bdpKb": {
+      "type": "number"
+     },
+     "pacingQuantumBytes": {
+      "type": "number"
+     },
+     "sendBufferBytes": {
+      "type": "number"
+     },
+     "sendBufferKb": {
+      "type": "number"
+     },
+     "socketBufferMaxBytes": {
+      "type": "number"
+     },
+     "bandwidthMbpsUsed": {
+      "type": "number"
+     },
+     "minRttMsUsed": {
+      "type": "number"
+     },
+     "mtuBytesUsed": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "bdpBytes",
+     "bdpKb",
+     "pacingQuantumBytes",
+     "sendBufferBytes",
+     "sendBufferKb",
+     "socketBufferMaxBytes",
+     "bandwidthMbpsUsed",
+     "minRttMsUsed",
+     "mtuBytesUsed",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "bandwidthMbps": 1000,
+     "minRttMs": 45,
+     "mtuBytes": 1250
+    },
+    "output": {
+     "ok": true,
+     "bdpBytes": 5625000,
+     "bdpKb": 5493,
+     "pacingQuantumBytes": 65536,
+     "sendBufferBytes": 11250000,
+     "sendBufferKb": 10986,
+     "socketBufferMaxBytes": 22500000,
+     "bandwidthMbpsUsed": 1000,
+     "minRttMsUsed": 45,
+     "mtuBytesUsed": 1250,
+     "code": "# --- QUIC / HTTP/3 Pacing & UDP Kernel Buffer Tuning ---\n# Bandwidth: 1000 Mbps | RTT: 45ms | BDP: 5493 KB\n# Pacing Quantum: 65536 Bytes | Send Buffer: 10986 KB\n\nsudo sysctl -w net.core.rmem_max=22500000\nsudo sysctl -w net.core.wmem_max=22500000\nsudo sysctl -w net.core.default_qdisc=fq\n\n# Envoy / Cloudflare Quiche Runtime Flag:\n# --quic_bbr_pacing_quantum_bytes=65536\n# --quic_buffered_send_data_limit_bytes=11250000"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite150.p4-match-action-table-sizer",
+   "name": "P4 SmartNIC Match-Action Table Sizer",
+   "version": "1.0.0",
+   "set": 150,
+   "setName": "Suite150 Engines — \"Undertow\"",
+   "description": "Takes the TCAM utilisation as wildcard rules over TCAM entries available, as a percentage to one decimal place, and the SRAM as 64 bytes per exact-match flow in MB (1,048,576 bytes) rounded up. tcamNearCapacity is true when that rounded figure is above 80, so 80.0 is not near capacity and 80.5 is. Writes P4_16 for a ternary-match firewall table sized at twice the wildcard rule count (the utilisation uses the rule count, so the table it writes can be larger than the TCAM it reports on) and an exact-match session table sized at the flow count. The snippet defines neither its actions (permit_flow, drop_flow, forward_flow, nat_translate) nor the hdr headers, and its exact table keys on hdr.tcp without checking the header is valid, so it is a fragment rather than a program a P4 compiler would take. A result the page would show as Infinity, ∞ or NaN is refused.",
+   "specs": [
+    "P4_16 language specification: tables, match kinds exact and ternary",
+    "TCAM and SRAM match-action pipelines"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "wildcardAclRules": {
+      "type": "number",
+      "default": 8000,
+      "description": "Wildcard ACL rules. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     },
+     "exactMatchFlows": {
+      "type": "number",
+      "default": 2000000,
+      "description": "Exact-match flows. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     },
+     "tcamEntriesAvailable": {
+      "type": "number",
+      "default": 16384,
+      "description": "TCAM entries available. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step are not enforced, and there is no fallback for 0), and the page reads it with Number(), which gives back the same number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tcamUtilizationPct": {
+      "type": "number"
+     },
+     "sramRequiredMb": {
+      "type": "number"
+     },
+     "tcamTableSize": {
+      "type": "number"
+     },
+     "exactTableSize": {
+      "type": "number"
+     },
+     "tcamNearCapacity": {
+      "type": "boolean"
+     },
+     "wildcardAclRulesUsed": {
+      "type": "number"
+     },
+     "exactMatchFlowsUsed": {
+      "type": "number"
+     },
+     "tcamEntriesAvailableUsed": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tcamUtilizationPct",
+     "sramRequiredMb",
+     "tcamTableSize",
+     "exactTableSize",
+     "tcamNearCapacity",
+     "wildcardAclRulesUsed",
+     "exactMatchFlowsUsed",
+     "tcamEntriesAvailableUsed",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "wildcardAclRules": 8000,
+     "exactMatchFlows": 2000000,
+     "tcamEntriesAvailable": 16384
+    },
+    "output": {
+     "ok": true,
+     "tcamUtilizationPct": 48.8,
+     "sramRequiredMb": 123,
+     "tcamTableSize": 16000,
+     "exactTableSize": 2000000,
+     "tcamNearCapacity": false,
+     "wildcardAclRulesUsed": 8000,
+     "exactMatchFlowsUsed": 2000000,
+     "tcamEntriesAvailableUsed": 16384,
+     "code": "// P4_16 Hardware-Accelerated Flow Table Partitioning\n// TCAM Wildcard Rules: 8000 (48.8% capacity) | Exact Flows: 2000000\n\ntable tcam_security_firewall {\n    key = {\n        hdr.ipv4.srcAddr: ternary;\n        hdr.ipv4.dstAddr: ternary;\n        hdr.ipv4.protocol: exact;\n    }\n    actions = { permit_flow; drop_flow; }\n    size = 16000;\n}\n\ntable sram_session_tracking {\n    key = {\n        hdr.ipv4.srcAddr: exact;\n        hdr.ipv4.dstAddr: exact;\n        hdr.tcp.srcPort: exact;\n        hdr.tcp.dstPort: exact;\n    }\n    actions = { forward_flow; nat_translate; }\n    size = 2000000;\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite150: each panel's engine (runIoUring, runClickHouse, runWasm, runQuic and runSmartNic, run on load and by each
+  // panel's button) reads the number boxes and the menus with Number(value) and the text boxes and metric menu as text (no
+  // fallback, except the MTU box, where 0 gives 1250), sets the panel's readout with innerHTML and its code block with
+  // textContent. window.FinisterEngine150.run(name, values) runs the same engine code against a plain record: each tool
+  // fills it as the page's form would hold the values (a number box as the text JavaScript writes for the number, a text
+  // box as its text with line breaks removed, as a text box removes them, a menu as its option value), runs the engine and
+  // returns what the page shows, as numbers, with the code exactly as the page's code block shows it. Exact values are read
+  // from the code where it prints them as JavaScript writes numbers; a figure the page shows only rounded or grouped for
+  // display is worked out from the inputs as the engine does and checked against the page's own figure. A result the page
+  // would show as Infinity, ∞ or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine150;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite150 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function nz(x) { return x === 0 ? 0 : x; }
+  function used(v) { return nz(Number(String(v))); }   // what the page's Number(box.value) gives
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function match(re, s) { var m = re.exec(s); if (!m) throw bad(); return m; }
+  function num(x) { var v = Number(x); if (x === '' || !isFinite(v)) throw bad(); return nz(v); }
+  function loc(n) { return Number(n).toLocaleString(); }   // the page's own formatter
+  function same(a, b) { if (a !== b) throw bad(); }
+  function stats(html) {   // the readout's stat cards, in order: [label, value, warning]
+    var re = /<div class="stat"><div class="k">([^<]*)<\/div><div class="v"( style="color:var\(--warn\)")?>([^<]*)<\/div><\/div>/g, m, out = [], seen = '';
+    while ((m = re.exec(html))) { out.push([m[1], m[3], !!m[2]]); seen += m[0]; }
+    if (seen !== html) throw bad(); return out;
+  }
+  function run(name, values, pre, labels, extra, scan) {   // scan: the part of the code that holds figures (default: all of it)
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var ro = R[pre + '_results'], co = R[pre + '_code'];
+    if (!ro || typeof ro.innerHTML !== 'string' || !co || typeof co.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    var st = stats(ro.innerHTML), code = co.textContent;
+    if (/Infinity|NaN|∞/.test(ro.innerHTML + '|' + (scan ? scan(code) : code))) throw E('E_RANGE', 'The page would show a figure as Infinity, ∞ or NaN, which is not a finite number; use other inputs.');
+    var warn = false;
+    if (extra && st.length === labels.length + 1) { var w = st.pop(); same(w[0], extra[0]); same(w[1], extra[1]); same(w[2], true); warn = true; }
+    if (st.length !== labels.length) throw bad();
+    var f = {}; labels.forEach(function (l, n) { same(st[n][0], l); same(st[n][2], false); f[l] = st[n][1]; });
+    return { f: f, code: code, warn: warn };
+  }
+
+  reg('fgt.suite150.io-uring-fixed-resource-sizer', function (i) {
+    var io = box(i, 'targetIops', 500000), bl = box(i, 'bufferBlockSizeBytes', 16384), cn = box(i, 'maxConcurrentConnections', 4096), bc = box(i, 'fixedBufferCount', 4096);
+    var R = run('iouring', { io_iops: String(io), io_block: String(bl), io_conns: String(cn), io_bufcount: String(bc) }, 'io', ['Locked memory', 'Submission ring entries', 'RLIMIT_MEMLOCK (2x headroom)']);
+    var c = R.code, h = match(/^\/\/ Total Pre-pinned Memory: (\S+) KB \| Submission Ring: (\S+) Entries$/m, c);
+    var kbC = num(h[1]), ring = num(match(/^    io_uring_queue_init_params\((\S+), &ring, &params\);$/m, c)[1]);
+    var count = num(match(/^struct iovec iovecs\[(\S+)\];$/m, c)[1]), files = num(match(/^int registered_files\[(\S+)\];$/m, c)[1]);
+    var block = num(match(/^        iovecs\[i\]\.iov_len = (\S+);$/m, c)[1]), rl = match(/^    struct rlimit rl = \{ \.rlim_cur = (\S+), \.rlim_max = (\S+) \};$/m, c);
+    same(count, used(bc)); same(block, used(bl)); same(files, used(cn)); same(num(h[2]), ring);
+    var total = used(bc) * used(bl), kb = Math.ceil(total / 1024), lim = num(rl[1]);
+    same(kbC, nz(kb)); same(lim, nz(total * 2)); same(num(rl[2]), lim);
+    same(R.f['Locked memory'], loc(kb) + ' KB'); same(R.f['Submission ring entries'], loc(ring)); same(R.f['RLIMIT_MEMLOCK (2x headroom)'], loc(total * 2) + ' B');
+    return { lockedMemoryKb: nz(kb), lockedMemoryBytes: nz(total), memlockLimitBytes: lim, submissionRingEntries: ring, targetIopsUsed: used(io),
+      bufferBlockSizeBytesUsed: block, fixedBufferCountUsed: count, maxConcurrentConnectionsUsed: files, code: c };
+  });
+
+  reg('fgt.suite150.clickhouse-vector-index-sizer', function (i) {
+    var t = text(i, 'tableName', 'embeddings_v1'), col = text(i, 'vectorColumn', 'embedding'), dim = oneOf(i, 'vectorDimension', [384, 768, 1536, 3072], 768);
+    var rows = box(i, 'estimatedRows', 10000000), metric = oneOf(i, 'metric', ['CosineDistance', 'L2Distance'], 'CosineDistance');
+    var R = run('clickhouse', { ch_table: t, ch_col: col, ch_dim: String(dim), ch_rows: String(rows), ch_metric: metric }, 'ch', ['Est. graph RAM', 'HNSW M', 'ef_construction', 'Granularity'], null,
+      function (code) { return code.split('\n')[1] || ''; });   // the text boxes' own text may hold those words
+    var c = R.code, L = c.split('\n'), h = match(/^-- Vector Dim: (\S+) \| Metric: (\S+) \| Est Graph RAM: (\S+) MB$/, L[1] || '');
+    var mb = num(h[3]); same(num(h[1]), dim); same(h[2], metric);
+    same(L[2], 'CREATE TABLE IF NOT EXISTS ' + t + ' ('); same(L[6], '    ' + col + ' Array(Float32),');
+    var mbX = Math.ceil((used(rows) * (dim * 4 + 16 * 16) * 1.2) / (1024 * 1024));   // as the engine works it out (the readout keeps a -0)
+    same(mb, nz(mbX)); same(R.f['Est. graph RAM'], loc(mbX) + ' MB'); same(R.f['HNSW M'], '16'); same(R.f['ef_construction'], '128'); same(R.f['Granularity'], '8192');
+    return { estimatedGraphRamMb: mb, hnswM: 16, efConstruction: 128, granularity: 8192, tableNameUsed: t, vectorColumnUsed: col, estimatedRowsUsed: used(rows), code: c };
+  });
+
+  reg('fgt.suite150.wasm-sandbox-memory-budgeter', function (i) {
+    var st = box(i, 'stackSizeKb', 128), ip = box(i, 'initialMemoryPages', 16), mp = box(i, 'maxMemoryPages', 256);
+    var R = run('wasm', { wa_stack: String(st), wa_initpages: String(ip), wa_maxpages: String(mp) }, 'wa', ['Stack size', 'Initial memory', 'Max memory']);
+    var c = R.code, sb = num(match(/^    "-C", "link-arg=-zstack-size=(\S+)",$/m, c)[1]);
+    var ib = num(match(/^    "-C", "link-arg=--initial-memory=(\S+)",$/m, c)[1]), mb = num(match(/^    "-C", "link-arg=--max-memory=(\S+)",$/m, c)[1]);
+    var s = used(st), p0 = used(ip), p1 = used(mp), ik = nz(p0 * 64), mk = nz(p1 * 64);
+    same(sb, nz(s * 1024)); same(ib, nz(p0 * 65536)); same(mb, nz(p1 * 65536));
+    same(R.f['Stack size'], loc(s * 1024) + ' B'); same(R.f['Initial memory'], loc(p0 * 64) + ' KB'); same(R.f['Max memory'], loc(p1 * 64) + ' KB');
+    return { stackSizeBytes: sb, initialMemoryKb: ik, maxMemoryKb: mk, initialMemoryBytes: ib, maxMemoryBytes: mb, stackSizeKbUsed: s, initialMemoryPagesUsed: p0, maxMemoryPagesUsed: p1, code: c };
+  });
+
+  reg('fgt.suite150.quic-pacing-buffer-sizer', function (i) {
+    var bw = box(i, 'bandwidthMbps', 1000), rt = box(i, 'minRttMs', 45), mt = box(i, 'mtuBytes', 1250);
+    var R = run('quic', { qc_bw: String(bw), qc_rtt: String(rt), qc_mtu: String(mt) }, 'qc', ['BDP', 'Pacing quantum', 'Send buffer']);
+    var c = R.code, h = match(/^# Bandwidth: (\S+) Mbps \| RTT: (\S+)ms \| BDP: (\S+) KB$/m, c), h2 = match(/^# Pacing Quantum: (\S+) Bytes \| Send Buffer: (\S+) KB$/m, c);
+    var q = num(match(/^# --quic_bbr_pacing_quantum_bytes=(\S+)$/m, c)[1]), sbuf = num(match(/^# --quic_buffered_send_data_limit_bytes=(\S+)$/m, c)[1]);
+    var rm = num(match(/^sudo sysctl -w net\.core\.rmem_max=(\S+)$/m, c)[1]), wm = num(match(/^sudo sysctl -w net\.core\.wmem_max=(\S+)$/m, c)[1]);
+    var b = used(bw), r = used(rt), m = used(mt) || 1250;
+    var bdp = Math.ceil(((b * 1e6) / 8) * (r / 1000)), qq = Math.min(65536, Math.max(2 * m, Math.ceil((b * 1e6) / 8 / 1000))), ss = Math.max(262144, bdp * 2);
+    same(num(h[1]), b); same(num(h[2]), r); same(h[3], String(Math.round(bdp / 1024))); same(num(h2[1]), q); same(h2[2], String(Math.round(ss / 1024)));
+    same(q, nz(qq)); same(sbuf, nz(ss)); same(rm, nz(ss * 2)); same(wm, rm);
+    same(R.f['BDP'], loc(Math.round(bdp / 1024)) + ' KB'); same(R.f['Pacing quantum'], loc(qq) + ' B'); same(R.f['Send buffer'], loc(Math.round(ss / 1024)) + ' KB');
+    return { bdpBytes: nz(bdp), bdpKb: nz(Math.round(bdp / 1024)), pacingQuantumBytes: q, sendBufferBytes: sbuf, sendBufferKb: nz(Math.round(ss / 1024)), socketBufferMaxBytes: rm,
+      bandwidthMbpsUsed: b, minRttMsUsed: r, mtuBytesUsed: m, code: c };
+  });
+
+  reg('fgt.suite150.p4-match-action-table-sizer', function (i) {
+    var w = box(i, 'wildcardAclRules', 8000), ex = box(i, 'exactMatchFlows', 2000000), tc = box(i, 'tcamEntriesAvailable', 16384);
+    var R = run('smartnic', { sn_wild: String(w), sn_exact: String(ex), sn_tcam: String(tc) }, 'sn', ['TCAM utilization', 'SRAM required'], ['Warning', 'TCAM near capacity']);
+    var c = R.code, h = match(/^\/\/ TCAM Wildcard Rules: (\S+) \((\S+)% capacity\) \| Exact Flows: (\S+)$/m, c);
+    var sizes = c.match(/^    size = (\S+);$/mg); if (!sizes || sizes.length !== 2) throw bad();
+    var ts = num(/= (\S+);/.exec(sizes[0])[1]), es = num(/= (\S+);/.exec(sizes[1])[1]);
+    var W = used(w), X = used(ex), Tc = used(tc), pct = Number(((W / Tc) * 100).toFixed(1)), sram = Math.ceil((X * 64) / (1024 * 1024));
+    same(num(h[1]), W); same(h[2], String(pct)); same(num(h[3]), X); same(ts, nz(W * 2)); same(es, X); same(R.warn, pct > 80);
+    same(R.f['TCAM utilization'], pct + '%'); same(R.f['SRAM required'], loc(sram) + ' MB');
+    return { tcamUtilizationPct: nz(pct), sramRequiredMb: nz(sram), tcamTableSize: ts, exactTableSize: es, tcamNearCapacity: R.warn,
+      wildcardAclRulesUsed: W, exactMatchFlowsUsed: X, tcamEntriesAvailableUsed: Tc, code: c };
+  });
+
+})();
+</script>
+</body>
+</html>

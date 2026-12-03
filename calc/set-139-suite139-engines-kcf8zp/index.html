@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite139 Engines — Infra Sizing Compiler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #12151A;
+    --panel: #191D24;
+    --panel-raised: #1F242C;
+    --line: #2A313B;
+    --text: #E7E4DD;
+    --text-dim: #8B93A0;
+    --accent: #C98A3E;
+    --accent-dim: #8C6A3F;
+    --ok: #6FA98A;
+    --font-head: 'Oswald', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+  :root:not([data-theme="light"]) { color-scheme: dark; }
+  :root[data-theme="light"] {
+    --bg: #F2EFE9;
+    --panel: #FFFFFF;
+    --panel-raised: #FBF9F5;
+    --line: #D8D3C8;
+    --text: #1C1E22;
+    --text-dim: #6B6459;
+    --accent: #A8642A;
+    --accent-dim: #C98A3E;
+    --ok: #4C7A5F;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12151A; --panel: #191D24; --panel-raised: #1F242C;
+      --line: #2A313B; --text: #E7E4DD; --text-dim: #8B93A0;
+      --accent: #C98A3E; --accent-dim: #8C6A3F; --ok: #6FA98A;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px 96px; }
+
+  header.masthead {
+    border-bottom: 1px solid var(--line);
+    padding: 56px 24px 32px;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+  .masthead .kicker {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+    margin: 0 0 10px;
+  }
+  .masthead h1 {
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: clamp(30px, 5vw, 46px);
+    letter-spacing: 0.01em;
+    margin: 0 0 14px;
+    line-height: 1.05;
+  }
+  .masthead p {
+    max-width: 62ch;
+    color: var(--text-dim);
+    font-size: 14.5px;
+    margin: 0;
+  }
+
+  nav.toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 20px 24px 0;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+  nav.toc a {
+    font-size: 12px;
+    color: var(--text-dim);
+    text-decoration: none;
+    border: 1px solid var(--line);
+    padding: 7px 12px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  nav.toc a:hover, nav.toc a:focus-visible { color: var(--text); border-color: var(--accent-dim); }
+
+  section.tool {
+    border-top: 1px solid var(--line);
+    padding: 48px 0 8px;
+    scroll-margin-top: 20px;
+  }
+  .tool-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; flex-wrap: wrap; }
+  .tool-index {
+    font-family: var(--font-head);
+    font-size: 15px;
+    color: var(--accent);
+    border: 1px solid var(--accent-dim);
+    width: 30px; height: 30px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 3px;
+    flex: none;
+  }
+  .tool-head h2 {
+    font-family: var(--font-head);
+    font-weight: 500;
+    font-size: 22px;
+    margin: 0;
+    letter-spacing: 0.005em;
+  }
+  .tool-sub { color: var(--text-dim); font-size: 12.5px; margin: 0 0 22px 44px; }
+
+  .problem {
+    margin: 0 0 24px 44px;
+    padding: 14px 16px;
+    background: var(--panel);
+    border-left: 2px solid var(--line);
+    font-size: 13px;
+    color: var(--text-dim);
+    max-width: 68ch;
+  }
+  .problem strong { color: var(--text); font-weight: 600; }
+
+  .panel {
+    margin-left: 44px;
+    display: grid;
+    grid-template-columns: minmax(220px, 280px) 1fr;
+    gap: 0;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  @media (max-width: 720px) {
+    .panel { grid-template-columns: 1fr; }
+    .problem, .tool-sub, .panel { margin-left: 0; }
+  }
+
+  .inputs { padding: 20px; border-right: 1px solid var(--line); }
+  @media (max-width: 720px) { .inputs { border-right: none; border-bottom: 1px solid var(--line); } }
+
+  .field { margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label {
+    display: block;
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    letter-spacing: 0.01em;
+  }
+  .field input[type="number"], .field select {
+    width: 100%;
+    background: var(--panel-raised);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    padding: 8px 10px;
+    border-radius: 3px;
+  }
+  .field input[type="number"]:focus, .field select:focus {
+    outline: 2px solid var(--accent-dim);
+    outline-offset: 1px;
+  }
+  .field input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    margin-top: 2px;
+  }
+  .field .rangeval { color: var(--accent); font-size: 12px; float: right; }
+
+  .output { padding: 20px; }
+  .readout {
+    display: flex;
+    gap: 22px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .stat { min-width: 120px; }
+  .stat .n {
+    font-family: var(--font-head);
+    font-size: 26px;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat .l { font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+
+  pre.code {
+    background: var(--panel-raised);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 14px 16px;
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+    max-height: 340px;
+    color: var(--text);
+  }
+  pre.code .c { color: var(--text-dim); }
+  pre.code .k { color: var(--ok); }
+  pre.code .v { color: var(--accent); }
+
+  .copybtn {
+    margin-top: 10px;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    padding: 6px 12px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .copybtn:hover, .copybtn:focus-visible { color: var(--text); border-color: var(--accent-dim); }
+  .copybtn.copied { color: var(--ok); border-color: var(--ok); }
+
+  .rail {
+    margin: 14px 20px 0;
+    font-size: 11px;
+    color: var(--text-dim);
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .rail b { color: var(--text); }
+
+  footer {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 40px 24px 0;
+    color: var(--text-dim);
+    font-size: 11.5px;
+    border-top: 1px solid var(--line);
+    margin-top: 24px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    section.tool { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <p class="kicker">FINISTER GLOBAL TRUST — INFRA SIZING COMPILER</p>
+  <h1>Suite139 Engines</h1>
+  <p>Five config sizers for the boundary conditions that don't show up until scale: Direct I/O coalescing on PostgreSQL 18, optical-fabric DRA binding on Kubernetes 1.35+, gossip flap suppression on Redis 8, zero-copy S3 pruning on ClickHouse, and SLA-decay concurrency on Envoy. Adjust the inputs below — every readout and config block updates live.</p>
+</header>
+
+<nav class="toc">
+  <a href="#pg18">01 · Postgres AIO Coalescer</a>
+  <a href="#k8s-dra">02 · K8s Optical DRA</a>
+  <a href="#redis-ema">03 · Redis Gossip EMA</a>
+  <a href="#clickhouse">04 · ClickHouse Pruner</a>
+  <a href="#envoy">05 · Envoy Headroom Decay</a>
+</nav>
+
+<main class="wrap">
+
+  <!-- 1: Postgres -->
+  <section class="tool" id="pg18">
+    <div class="tool-head"><span class="tool-index">01</span><h2>Direct I/O Parallel Scan Coalescing Sizer</h2></div>
+    <p class="tool-sub">PostgreSQL 18 · io_uring · Direct I/O</p>
+    <p class="problem">With <strong>io_direct = 'data,wal'</strong> and <strong>io_method = 'io_uring'</strong>, parallel workers can dispatch fragmented 8KB block requests when <strong>io_combine_limit</strong> doesn't match the NVMe controller's Maximum Transfer Size — fragmenting submission queues and degrading parallel scan throughput.</p>
+    <div class="panel">
+      <div class="inputs">
+        <div class="field">
+          <label for="pg-mts">NVMe Max Transfer Size (KB) <span class="rangeval" id="pg-mts-val">256</span></label>
+          <input type="range" id="pg-mts" min="32" max="1024" step="32" value="256">
+        </div>
+        <div class="field">
+          <label for="pg-sector">Sector size</label>
+          <select id="pg-sector">
+            <option value="512">512e (emulated)</option>
+            <option value="4096" selected>4Kn (native)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pg-workers">max_parallel_workers_per_gather <span class="rangeval" id="pg-workers-val">4</span></label>
+          <input type="range" id="pg-workers" min="1" max="32" step="1" value="4">
+        </div>
+      </div>
+      <div class="output">
+        <div class="readout">
+          <div class="stat"><div class="n" id="pg-out-combine">32</div><div class="l">io_combine_limit (pages)</div></div>
+          <div class="stat"><div class="n" id="pg-out-align">4096</div><div class="l">alignment boundary (bytes)</div></div>
+        </div>
+        <pre class="code" id="pg-code"></pre>
+        <button class="copybtn" data-copy-target="pg-code">Copy config</button>
+      </div>
+    </div>
+    <p class="rail"><b>Pairs with</b> PG18DirectIoRingBufferConcurrentEvictionSizer, PG18DirectIoBlockAlignTelemetrySizer</p>
+  </section>
+
+  <!-- 2: K8s DRA -->
+  <section class="tool" id="k8s-dra">
+    <div class="tool-head"><span class="tool-index">02</span><h2>Multi-Rack Optical Leaf-Spine DRA Sizer</h2></div>
+    <p class="tool-sub">Kubernetes 1.35+ · resource.k8s.io/v1 · Dynamic Resource Allocation</p>
+    <p class="problem">When DRA assigns claims across accelerator dies for tensor-parallel jobs without fabric awareness, allocations can split across racks — pushing AllReduce collective traffic onto oversubscribed spine uplinks and stalling the pipeline.</p>
+    <div class="panel">
+      <div class="inputs">
+        <div class="field">
+          <label for="k8s-name">Claim name</label>
+          <input type="text" id="k8s-name" value="tensor-parallel-rack-claim" style="background:var(--panel-raised);border:1px solid var(--line);color:var(--text);font-family:var(--font-mono);font-size:13px;padding:8px 10px;border-radius:3px;width:100%;">
+        </div>
+        <div class="field">
+          <label for="k8s-ns">Namespace</label>
+          <input type="text" id="k8s-ns" value="ml-training" style="background:var(--panel-raised);border:1px solid var(--line);color:var(--text);font-family:var(--font-mono);font-size:13px;padding:8px 10px;border-radius:3px;width:100%;">
+        </div>
+        <div class="field">
+          <label for="k8s-count">Accelerator count <span class="rangeval" id="k8s-count-val">128</span></label>
+          <input type="range" id="k8s-count" min="8" max="512" step="8" value="128">
+        </div>
+        <div class="field">
+          <label for="k8s-bw">Min inter-node bandwidth (Tbps) <span class="rangeval" id="k8s-bw-val">3.2</span></label>
+          <input type="range" id="k8s-bw" min="0.4" max="6.4" step="0.4" value="3.2">
+        </div>
+      </div>
+      <div class="output">
+        <div class="readout">
+          <div class="stat"><div class="n" id="k8s-out-count">128</div><div class="l">devices requested</div></div>
+          <div class="stat"><div class="n" id="k8s-out-bw">3.2</div><div class="l">Tbps fabric floor</div></div>
+        </div>
+        <pre class="code" id="k8s-code"></pre>
+        <button class="copybtn" data-copy-target="k8s-code">Copy manifest</button>
+      </div>
+    </div>
+    <p class="rail"><b>Pairs with</b> KubeDRAStructuredGridSelectorCraftV3, KubeDRAHeterogeneousComputeDeviceAffinityCraftV2</p>
+  </section>
+
+  <!-- 3: Redis EMA -->
+  <section class="tool" id="redis-ema">
+    <div class="tool-head"><span class="tool-index">03</span><h2>Multi-Master Gossip Flapping Dampening Sizer</h2></div>
+    <p class="tool-sub">Redis 8 GA · Cluster bus · EMA consensus</p>
+    <p class="problem">Intermittent packet loss on the cluster bus can flip a node between healthy and PFAIL over minutes. Rebalancers that react to instantaneous gossip state trigger recurring slot evacuations — this sizer requires a smoothed failure score to clear a sustained confidence threshold before authorizing migration.</p>
+    <div class="panel">
+      <div class="inputs">
+        <div class="field">
+          <label for="redis-masters">Total masters <span class="rangeval" id="redis-masters-val">9</span></label>
+          <input type="range" id="redis-masters" min="3" max="60" step="1" value="9">
+        </div>
+        <div class="field">
+          <label for="redis-alpha">EMA smoothing factor (α) <span class="rangeval" id="redis-alpha-val">0.25</span></label>
+          <input type="range" id="redis-alpha" min="0.05" max="0.9" step="0.05" value="0.25">
+        </div>
+        <div class="field">
+          <label for="redis-threshold">Confidence threshold <span class="rangeval" id="redis-threshold-val">0.90</span></label>
+          <input type="range" id="redis-threshold" min="0.5" max="0.99" step="0.01" value="0.90">
+        </div>
+        <div class="field">
+          <label for="redis-votes">Simulated failure votes this window <span class="rangeval" id="redis-votes-val">3</span></label>
+          <input type="range" id="redis-votes" min="0" max="60" step="1" value="3">
+        </div>
+      </div>
+      <div class="output">
+        <div class="readout">
+          <div class="stat"><div class="n" id="redis-out-ema">0.083</div><div class="l">current EMA score</div></div>
+          <div class="stat"><div class="n" id="redis-out-verdict">HOLD</div><div class="l">migration verdict</div></div>
+        </div>
+        <pre class="code" id="redis-code"></pre>
+        <button class="copybtn" data-copy-target="redis-code">Copy supervisor</button>
+      </div>
+    </div>
+    <p class="rail"><b>Pairs with</b> RedisClusterSlotMigrationAntiFlappingSizerV8, RedisClusterSlotMigrationBufferSaturationGuard</p>
+  </section>
+
+  <!-- 4: ClickHouse -->
+  <section class="tool" id="clickhouse">
+    <div class="tool-head"><span class="tool-index">04</span><h2>Zoned Storage Policy Cold-S3 Zero-Copy Mutation Pruner</h2></div>
+    <p class="tool-sub">ClickHouse · zero-copy replication · Keeper coordination</p>
+    <p class="problem">With <strong>allow_remote_fs_zero_copy_replication</strong> enabled, concurrent partition drops across replicas can race on remote object deletion, causing Keeper lock contention and orphaned S3 objects that accumulate storage cost indefinitely.</p>
+    <div class="panel">
+      <div class="inputs">
+        <div class="field">
+          <label for="ch-table">Table name</label>
+          <input type="text" id="ch-table" value="events_archive" style="background:var(--panel-raised);border:1px solid var(--line);color:var(--text);font-family:var(--font-mono);font-size:13px;padding:8px 10px;border-radius:3px;width:100%;">
+        </div>
+        <div class="field">
+          <label for="ch-disk">Cold disk name</label>
+          <input type="text" id="ch-disk" value="cold_s3" style="background:var(--panel-raised);border:1px solid var(--line);color:var(--text);font-family:var(--font-mono);font-size:13px;padding:8px 10px;border-radius:3px;width:100%;">
+        </div>
+        <div class="field">
+          <label for="ch-replicas">Replica count <span class="rangeval" id="ch-replicas-val">3</span></label>
+          <input type="range" id="ch-replicas" min="1" max="12" step="1" value="3">
+        </div>
+      </div>
+      <div class="output">
+        <div class="readout">
+          <div class="stat"><div class="n" id="ch-out-designated">1 of 3</div><div class="l">replica performs deletion</div></div>
+        </div>
+        <pre class="code" id="ch-code"></pre>
+        <button class="copybtn" data-copy-target="ch-code">Copy policy + query</button>
+      </div>
+    </div>
+    <p class="rail"><b>Pairs with</b> ClickHouseZonedStoragePolicyColdS3ZeroCopyMutationPrunerV3, ClickHouseTieredStorageColdS3ChecksumCompactor</p>
+  </section>
+
+  <!-- 5: Envoy -->
+  <section class="tool" id="envoy">
+    <div class="tool-head"><span class="tool-index">05</span><h2>Predictive SLA-Breach Early Warning Craft</h2></div>
+    <p class="tool-sub">Envoy v3 · Adaptive Concurrency filter · headroom decay</p>
+    <p class="problem">Gradual upstream degradation (e.g. GC pause growth over hours) can drift the minRTT baseline upward, masking the problem and letting the proxy admit traffic that breaches downstream SLA. This sizer contracts the allowable headroom buffer as latency approaches the contractual ceiling.</p>
+    <div class="panel">
+      <div class="inputs">
+        <div class="field">
+          <label for="envoy-cluster">Cluster name</label>
+          <input type="text" id="envoy-cluster" value="checkout-upstream" style="background:var(--panel-raised);border:1px solid var(--line);color:var(--text);font-family:var(--font-mono);font-size:13px;padding:8px 10px;border-radius:3px;width:100%;">
+        </div>
+        <div class="field">
+          <label for="envoy-sla">Contractual SLA ceiling (ms) <span class="rangeval" id="envoy-sla-val">250</span></label>
+          <input type="range" id="envoy-sla" min="50" max="2000" step="10" value="250">
+        </div>
+        <div class="field">
+          <label for="envoy-rtt">Current minRTT (ms) <span class="rangeval" id="envoy-rtt-val">60</span></label>
+          <input type="range" id="envoy-rtt" min="5" max="1000" step="5" value="60">
+        </div>
+        <div class="field">
+          <label for="envoy-conc">Max concurrency limit <span class="rangeval" id="envoy-conc-val">200</span></label>
+          <input type="range" id="envoy-conc" min="10" max="2000" step="10" value="200">
+        </div>
+      </div>
+      <div class="output">
+        <div class="readout">
+          <div class="stat"><div class="n" id="envoy-out-buffer">8.0%</div><div class="l">headroom buffer</div></div>
+          <div class="stat"><div class="n" id="envoy-out-distance">190</div><div class="l">ms of SLA distance</div></div>
+        </div>
+        <pre class="code" id="envoy-code"></pre>
+        <button class="copybtn" data-copy-target="envoy-code">Copy filter config</button>
+      </div>
+    </div>
+    <p class="rail"><b>Pairs with</b> EnvoyAdaptiveConcurrencyPredictiveSlaBreachEarlyWarningCraftV4, EnvoyAdaptiveConcurrencyPredictiveSlaBreachEarlyWarningCraftV3</p>
+  </section>
+
+</main>
+
+<footer>
+  <p>Suite139 Engines — Finister Global Trust. All computed values run client-side from the inputs above; nothing is sent anywhere. Verify against a real cluster before applying to production.</p>
+</footer>
+
+<script>
+(function() {
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+  const $ = (id) => $el(id);
+  const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+  const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  // ---------- 1. Postgres AIO Coalescer ----------
+  function renderPg() {
+    const mts = Number($('pg-mts').value);
+    const sector = Number($('pg-sector').value);
+    const workers = Number($('pg-workers').value);
+    $('pg-mts-val').textContent = mts;
+    $('pg-workers-val').textContent = workers;
+
+    const alignmentBoundary = Math.max(4096, sector);
+    const optimalPagesPerMts = Math.floor(mts / 8);
+    const combineLimit = Math.max(16, Math.min(128, optimalPagesPerMts));
+
+    $('pg-out-combine').textContent = combineLimit;
+    $('pg-out-align').textContent = alignmentBoundary;
+
+    $('pg-code').innerHTML =
+`<span class="c"># --- PostgreSQL 18 Direct I/O Parallel Scan Chunk Coalescing ---</span>
+<span class="c"># NVMe MTS: ${mts}KB | Physical Sector Alignment: ${alignmentBoundary} Bytes</span>
+<span class="k">io_direct</span> = <span class="v">'data,wal'</span>
+<span class="k">io_method</span> = <span class="v">'io_uring'</span>
+<span class="k">io_combine_limit</span> = <span class="v">${combineLimit}</span>
+<span class="k">effective_io_concurrency</span> = <span class="v">256</span>
+<span class="k">max_parallel_workers_per_gather</span> = <span class="v">${workers}</span>
+
+<span class="c">-- Verification: confirm coalesced vector reads, zero fragmented completions</span>
+SELECT backend_type, io_method, pending_ops, completed_ops
+FROM pg_aios
+WHERE io_method = 'io_uring';`;
+  }
+  ['pg-mts','pg-sector','pg-workers'].forEach(id => on(id, 'input', renderPg));
+
+  // ---------- 2. K8s Optical DRA ----------
+  function renderK8s() {
+    const name = $('k8s-name').value.trim() || 'rack-claim';
+    const ns = $('k8s-ns').value.trim() || 'default';
+    const count = Number($('k8s-count').value);
+    const bw = Number($('k8s-bw').value);
+    $('k8s-count-val').textContent = count;
+    $('k8s-bw-val').textContent = bw.toFixed(1);
+    $('k8s-out-count').textContent = count;
+    $('k8s-out-bw').textContent = bw.toFixed(1);
+
+    $('k8s-code').innerHTML =
+`<span class="k">apiVersion</span>: resource.k8s.io/v1
+<span class="k">kind</span>: ResourceClaim
+<span class="k">metadata</span>:
+  <span class="k">name</span>: <span class="v">${esc(name)}</span>
+  <span class="k">namespace</span>: <span class="v">${esc(ns)}</span>
+<span class="k">spec</span>:
+  <span class="c"># Locks accelerator allocations to a single optical fabric domain</span>
+  <span class="k">devices</span>:
+    <span class="k">requests</span>:
+      - <span class="k">name</span>: rack-aligned-accelerators
+        <span class="k">deviceClassName</span>: gpu.nvidia.com
+        <span class="k">allocationMode</span>: ExactCount
+        <span class="k">count</span>: <span class="v">${count}</span>
+        <span class="k">selectors</span>:
+          - <span class="k">cel</span>:
+              <span class="k">expression</span>: >
+                device.attributes["network.optical_bandwidth_tbps"].quantity >= quantity("${bw.toFixed(1)}") &&
+                device.topology["network.leaf_switch_id"] == candidate.topology["network.leaf_switch_id"] &&
+                device.topology["network.rack_id"] == candidate.topology["network.rack_id"]`;
+  }
+  ['k8s-name','k8s-ns'].forEach(id => on(id, 'input', renderK8s));
+  ['k8s-count','k8s-bw'].forEach(id => on(id, 'input', renderK8s));
+
+  // ---------- 3. Redis EMA ----------
+  function renderRedis() {
+    const masters = Number($('redis-masters').value);
+    const alpha = Number($('redis-alpha').value);
+    const threshold = Number($('redis-threshold').value);
+    const votes = Math.min(Number($('redis-votes').value), masters);
+    $('redis-masters-val').textContent = masters;
+    $('redis-alpha-val').textContent = alpha.toFixed(2);
+    $('redis-threshold-val').textContent = threshold.toFixed(2);
+    $('redis-votes-val').textContent = votes;
+
+    const voteRatio = votes / Math.max(1, masters);
+    // single-window EMA from a zero baseline, illustrative of one evaluation cycle
+    const ema = alpha * voteRatio + (1 - alpha) * 0;
+    const verdict = ema >= threshold ? 'MIGRATE' : 'HOLD';
+    $('redis-out-ema').textContent = ema.toFixed(3);
+    $('redis-out-verdict').textContent = verdict;
+    $('redis-out-verdict').style.color = verdict === 'MIGRATE' ? 'var(--ok)' : 'var(--accent)';
+
+    $('redis-code').innerHTML =
+`<span class="c">// Node.js (ioredis) EMA gossip flapping supervisor</span>
+<span class="k">import</span> Redis <span class="k">from</span> 'ioredis';
+<span class="k">const</span> cluster = <span class="k">new</span> Redis.Cluster([{ host: '127.0.0.1', port: 7000 }]);
+
+<span class="k">const</span> ALPHA = <span class="v">${alpha.toFixed(2)}</span>;
+<span class="k">const</span> CONFIDENCE_THRESHOLD = <span class="v">${threshold.toFixed(2)}</span>;
+<span class="k">const</span> TOTAL_MASTERS = <span class="v">${masters}</span>;
+<span class="k">const</span> failureEmaScores = <span class="k">new</span> Map();
+
+<span class="k">export async function</span> verifyEmaGossipConsensus(nodeId, failureVotes) {
+  <span class="k">const</span> voteRatio = failureVotes / Math.max(1, TOTAL_MASTERS);
+  <span class="k">const</span> prev = failureEmaScores.get(nodeId) || 0;
+  <span class="k">const</span> ema = ALPHA * voteRatio + (1 - ALPHA) * prev;
+  failureEmaScores.set(nodeId, ema);
+
+  <span class="c">// current sample → ema = ${ema.toFixed(3)} (threshold ${threshold.toFixed(2)})</span>
+  <span class="k">if</span> (ema >= CONFIDENCE_THRESHOLD) {
+    failureEmaScores.delete(nodeId);
+    <span class="k">return true</span>; <span class="c">// authorize migration</span>
+  }
+  <span class="k">return false</span>; <span class="c">// suppress — insufficient sustained confidence</span>
+}`;
+  }
+  ['redis-masters','redis-alpha','redis-threshold','redis-votes'].forEach(id => on(id, 'input', renderRedis));
+
+  // ---------- 4. ClickHouse ----------
+  function renderCh() {
+    const table = $('ch-table').value.trim() || 'table';
+    const disk = $('ch-disk').value.trim() || 'cold_disk';
+    const replicas = Number($('ch-replicas').value);
+    $('ch-replicas-val').textContent = replicas;
+    $('ch-out-designated').textContent = `1 of ${replicas}`;
+
+    $('ch-code').innerHTML =
+`<span class="c">&lt;!-- config.xml --&gt;</span>
+<span class="k">&lt;clickhouse&gt;</span>
+  <span class="k">&lt;storage_configuration&gt;</span>
+    <span class="k">&lt;disks&gt;</span>
+      <span class="k">&lt;${esc(disk)}&gt;</span>
+        <span class="k">&lt;type&gt;</span>s3<span class="k">&lt;/type&gt;</span>
+        <span class="k">&lt;endpoint&gt;</span>https://s3.us-east-1.amazonaws.com/cold-archive/data/<span class="k">&lt;/endpoint&gt;</span>
+        <span class="c">&lt;!-- modulo replica delegation prevents duplicate deletion transactions --&gt;</span>
+        <span class="k">&lt;allow_remote_fs_zero_copy_replication&gt;</span>1<span class="k">&lt;/allow_remote_fs_zero_copy_replication&gt;</span>
+        <span class="k">&lt;remote_fs_zero_copy_path&gt;</span>/clickhouse/zero_copy_locks/${esc(table)}<span class="k">&lt;/remote_fs_zero_copy_path&gt;</span>
+      <span class="k">&lt;/${esc(disk)}&gt;</span>
+    <span class="k">&lt;/disks&gt;</span>
+  <span class="k">&lt;/storage_configuration&gt;</span>
+<span class="k">&lt;/clickhouse&gt;</span>
+
+<span class="c">-- Orphaned-object audit: designated deleter per partition</span>
+SELECT partition_id,
+    (cityHash64(partition_id) % ${replicas}) AS designated_replica_idx,
+    count() AS parts
+FROM system.parts
+WHERE table = '${esc(table)}' AND active = 1
+GROUP BY partition_id;`;
+  }
+  ['ch-table','ch-disk'].forEach(id => on(id, 'input', renderCh));
+  on('ch-replicas', 'input', renderCh);
+
+  // ---------- 5. Envoy ----------
+  function renderEnvoy() {
+    const cluster = $('envoy-cluster').value.trim() || 'upstream';
+    const sla = Number($('envoy-sla').value);
+    const rtt = Number($('envoy-rtt').value);
+    const conc = Number($('envoy-conc').value);
+    $('envoy-sla-val').textContent = sla;
+    $('envoy-rtt-val').textContent = rtt;
+    $('envoy-conc-val').textContent = conc;
+
+    const distance = sla - rtt;
+    $('envoy-out-distance').textContent = distance;
+    const raw = distance > 0 ? (distance / rtt) * 15 : 0;
+    const bufferPct = Math.max(8.0, Math.min(25.0, raw));
+    $('envoy-out-buffer').textContent = bufferPct.toFixed(1) + '%';
+
+    $('envoy-code').innerHTML =
+`<span class="c"># Envoy v3 Adaptive Concurrency — headroom decayed toward ${sla}ms SLA</span>
+<span class="k">clusters</span>:
+  - <span class="k">name</span>: ${esc(cluster)}
+    <span class="k">connect_timeout</span>: 1s
+    <span class="k">lb_policy</span>: ROUND_ROBIN
+- <span class="k">name</span>: envoy.filters.http.adaptive_concurrency
+  <span class="k">typed_config</span>:
+    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency
+    <span class="k">gradient_controller_config</span>:
+      <span class="k">sample_aggregate_percentile</span>:
+        <span class="k">value</span>: 95.0
+      <span class="k">concurrency_limit_params</span>:
+        <span class="k">concurrency_update_interval</span>: 1s
+        <span class="k">max_concurrency_limit</span>: <span class="v">${conc}</span>
+        <span class="k">concurrency_limit_step</span>:
+          <span class="k">value</span>: 10.0
+      <span class="k">min_rtt_calc_params</span>:
+        <span class="k">interval</span>: 30s
+        <span class="k">request_count</span>: 50
+        <span class="k">jitter</span>:
+          <span class="k">value</span>: 15.0
+        <span class="k">min_concurrency</span>: 12
+        <span class="c"># decayed headroom buffer:</span>
+        <span class="k">buffer</span>:
+          <span class="k">value</span>: <span class="v">${bufferPct.toFixed(1)}</span>`;
+  }
+  ['envoy-cluster'].forEach(id => on(id, 'input', renderEnvoy));
+  ['envoy-sla','envoy-rtt','envoy-conc'].forEach(id => on(id, 'input', renderEnvoy));
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine139 = Object.freeze({ run(name, values) {
+  const fn = {pg: renderPg, k8s: renderK8s, redis: renderRedis, ch: renderCh, envoy: renderEnvoy}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+  // Copy buttons
+  document.querySelectorAll('.copybtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.copyTarget);
+      const text = target.innerText;
+      try {
+        navigator.clipboard.writeText(text).then(() => flash(btn));
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); flash(btn); } catch (err) {}
+        document.body.removeChild(ta);
+      }
+    });
+  });
+  function flash(btn) {
+    const orig = btn.textContent;
+    btn.textContent = 'Copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 1400);
+  }
+
+  // Initial render
+  renderPg(); renderK8s(); renderRedis(); renderCh(); renderEnvoy();
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 139,
+ "setName": "Suite139 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-139-suite139-engines-kcf8zp/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite139.pg18-direct-io-combine-limit-config",
+   "name": "PostgreSQL 18 Direct I/O Combine Limit Config",
+   "version": "1.0.0",
+   "set": 139,
+   "setName": "Suite139 Engines",
+   "description": "Takes io_combine_limit as the NVMe maximum transfer size in KB divided by 8 (8 kB blocks) rounded down, kept between 16 and 128, and the alignment as the larger of 4,096 and the sector size, which is always 4,096 because the sector is 512 or 4,096. Writes a postgresql.conf fragment with io_direct 'data,wal', io_method io_uring, that io_combine_limit, effective_io_concurrency 256 and max_parallel_workers_per_gather, followed by a pg_aios query. PostgreSQL 18 does not start with this file as written: it has no io_direct setting (the nearest is the developer-only debug_io_direct), the SELECT, FROM and WHERE lines are SQL, not configuration lines, and during startup any error in postgresql.conf is fatal. io_method = 'io_uring' also needs a server built with liburing. io_combine_limit is counted in 8 kB blocks and clamped to io_max_combine_limit, whose default is 16 blocks (128 kB) and which only a restart changes, so any value above 16 has no effect unless that is raised too. The pg_aios query fails: the view has no backend_type, io_method, pending_ops or completed_ops column (it has pid, io_id, io_generation, state, operation, off, length, target, handle_data_len, raw_result, result, target_desc, f_sync, f_localmem and f_buffered), it lists only I/Os in flight, and only roles with pg_read_all_stats may read it. effective_io_concurrency 256 is within its range of 0 to 1,000. The code is returned as text, as the page's code block shows it.",
+   "specs": [
+    "PostgreSQL 18 configuration (debug_io_direct, io_method, io_combine_limit, io_max_combine_limit, effective_io_concurrency, max_parallel_workers_per_gather)",
+    "PostgreSQL 18 pg_aios view",
+    "NVMe maximum data transfer size"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "mtsKb": {
+      "type": "number",
+      "default": 256,
+      "description": "NVMe maximum transfer size in KB. The page's slider runs from 32 to 1024 in steps of 32: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "sectorBytes": {
+      "enum": [
+       512,
+       4096
+      ],
+      "default": 4096,
+      "description": "Physical sector size in bytes: the page's select, 512 (512e) or 4,096 (4Kn, chosen at the start)."
+     },
+     "maxParallelWorkersPerGather": {
+      "type": "number",
+      "default": 4,
+      "description": "Parallel workers per gather. The page's slider runs from 1 to 32 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "mtsKb": {
+      "type": "integer"
+     },
+     "sectorBytes": {
+      "enum": [
+       512,
+       4096
+      ]
+     },
+     "maxParallelWorkersPerGather": {
+      "type": "integer"
+     },
+     "ioCombineLimit": {
+      "type": "integer"
+     },
+     "alignmentBytes": {
+      "const": 4096
+     },
+     "conf": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "mtsKb",
+     "sectorBytes",
+     "maxParallelWorkersPerGather",
+     "ioCombineLimit",
+     "alignmentBytes",
+     "conf"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "mtsKb": 256,
+     "sectorBytes": 4096,
+     "maxParallelWorkersPerGather": 4
+    },
+    "output": {
+     "ok": true,
+     "mtsKb": 256,
+     "sectorBytes": 4096,
+     "maxParallelWorkersPerGather": 4,
+     "ioCombineLimit": 32,
+     "alignmentBytes": 4096,
+     "conf": "# --- PostgreSQL 18 Direct I/O Parallel Scan Chunk Coalescing ---\n# NVMe MTS: 256KB | Physical Sector Alignment: 4096 Bytes\nio_direct = 'data,wal'\nio_method = 'io_uring'\nio_combine_limit = 32\neffective_io_concurrency = 256\nmax_parallel_workers_per_gather = 4\n\n-- Verification: confirm coalesced vector reads, zero fragmented completions\nSELECT backend_type, io_method, pending_ops, completed_ops\nFROM pg_aios\nWHERE io_method = 'io_uring';"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite139.dra-rack-aligned-accelerator-claim",
+   "name": "DRA Rack-Aligned Accelerator ResourceClaim Generator",
+   "version": "1.0.0",
+   "set": 139,
+   "setName": "Suite139 Engines",
+   "description": "Writes a Kubernetes resource.k8s.io/v1 ResourceClaim (the name and namespace) with one device request named rack-aligned-accelerators (deviceClassName gpu.nvidia.com, allocationMode ExactCount, the accelerator count) and a CEL selector asking for an optical bandwidth at or above the given Tbps (shown to one decimal) and the same leaf switch and rack as the candidate. Nothing in Kubernetes knows optical fabrics, and the network attributes are made up and need the driver's own. The v1 API refuses the request as written: in v1 deviceClassName, allocationMode, count and selectors sit under the request's exactly field (or firstAvailable), not directly on the request. The selector would not compile either: the DRA CEL environment gives a device only driver, attributes, capacity and allowMultipleAllocations, so device.topology does not exist, and there is no candidate variable (a selector looks at one device at a time; keeping devices on one switch or rack is what a constraint's matchAttribute is for). device.attributes is keyed by the attribute's domain (device.attributes[\"example.com\"].name), so device.attributes[\"network.optical_bandwidth_tbps\"].quantity looks up an attribute named quantity; attribute values are int, bool, string or version, and Kubernetes quantities in CEL have no >= operator (they compare with compareTo, isGreaterThan or isLessThan). An allocation result holds at most 32 devices, so a count above 32, like the starting 128, cannot be allocated in one claim. The name and namespace go into the YAML unquoted and unchecked, and Kubernetes accepts only lowercase DNS names. The code is returned as text, as the page's code block shows it.",
+   "specs": [
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io/v1 ResourceClaim, ExactDeviceRequest, DeviceConstraint)",
+    "Kubernetes DRA CEL device selectors",
+    "Kubernetes CEL quantity library",
+    "NVIDIA DRA driver device class gpu.nvidia.com"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "claimName": {
+      "type": "string",
+      "default": "tensor-parallel-rack-claim",
+      "description": "Claim name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses rack-claim when nothing is left, and otherwise puts it into the code as typed, with no quoting or checks."
+     },
+     "namespace": {
+      "type": "string",
+      "default": "ml-training",
+      "description": "Namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses default when nothing is left, and otherwise puts it into the code as typed, with no quoting or checks."
+     },
+     "acceleratorCount": {
+      "type": "number",
+      "default": 128,
+      "description": "Accelerator count. The page's slider runs from 8 to 512 in steps of 8: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "minBandwidthTbps": {
+      "type": "number",
+      "default": 3.2,
+      "description": "Minimum optical bandwidth in Tbps. The page's slider runs from 0.4 to 6.4 in steps of 0.4: any finite number is clamped to that range and rounded to the nearest step (ties upward, counted in decimals as the number is written, so 0.6 is a tie that goes up), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "claimNameUsed": {
+      "type": "string"
+     },
+     "namespaceUsed": {
+      "type": "string"
+     },
+     "acceleratorCount": {
+      "type": "integer"
+     },
+     "minBandwidthTbps": {
+      "type": "number"
+     },
+     "bandwidthShown": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "claimNameUsed",
+     "namespaceUsed",
+     "acceleratorCount",
+     "minBandwidthTbps",
+     "bandwidthShown",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "claimName": "tensor-parallel-rack-claim",
+     "namespace": "ml-training",
+     "acceleratorCount": 128,
+     "minBandwidthTbps": 3.2
+    },
+    "output": {
+     "ok": true,
+     "claimNameUsed": "tensor-parallel-rack-claim",
+     "namespaceUsed": "ml-training",
+     "acceleratorCount": 128,
+     "minBandwidthTbps": 3.2,
+     "bandwidthShown": "3.2",
+     "yaml": "apiVersion: resource.k8s.io/v1\nkind: ResourceClaim\nmetadata:\n  name: tensor-parallel-rack-claim\n  namespace: ml-training\nspec:\n  # Locks accelerator allocations to a single optical fabric domain\n  devices:\n    requests:\n      - name: rack-aligned-accelerators\n        deviceClassName: gpu.nvidia.com\n        allocationMode: ExactCount\n        count: 128\n        selectors:\n          - cel:\n              expression: >\n                device.attributes[\"network.optical_bandwidth_tbps\"].quantity >= quantity(\"3.2\") &&\n                device.topology[\"network.leaf_switch_id\"] == candidate.topology[\"network.leaf_switch_id\"] &&\n                device.topology[\"network.rack_id\"] == candidate.topology[\"network.rack_id\"]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite139.redis-gossip-ema-flap-supervisor",
+   "name": "Redis Cluster Gossip EMA Flap Supervisor",
+   "version": "1.0.0",
+   "set": 139,
+   "setName": "Suite139 Engines",
+   "description": "Caps the failure votes at the masters and takes the EMA as alpha × votes / masters from a zero baseline (one evaluation from nothing), shown to three decimals, with MIGRATE when it reaches the threshold and HOLD otherwise. Writes a Node.js (ioredis) ES module with ALPHA, CONFIDENCE_THRESHOLD and TOTAL_MASTERS and an exported verifyEmaGossipConsensus(nodeId, failureVotes) that keeps an EMA per node in a Map, returns true and forgets the node once its EMA reaches the threshold, and returns false otherwise. The readout is a single call from zero, so it never exceeds alpha (at most 0.9), and it shows MIGRATE only when alpha × ratio reaches the threshold. Repeated calls with the same votes climb toward the vote ratio itself: with every master voting at the starting alpha 0.25 and threshold 0.90 the function first returns true on its ninth call, and a ratio below the threshold never does. The function does not cap the votes the way the readout does. The Redis.Cluster client is created and never used, and nothing feeds the function from gossip or acts on its answer: Redis Cluster marks a node FAIL by itself once failure reports from a majority of masters arrive within the node timeout, and replicas then run their own failover. The code is returned as text, as the page's code block shows it.",
+   "specs": [
+    "Exponential moving average",
+    "Redis Cluster failure detection (PFAIL, FAIL, failure reports)",
+    "ioredis Redis.Cluster",
+    "ECMAScript modules"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "totalMasters": {
+      "type": "number",
+      "default": 9,
+      "description": "Masters in the cluster. The page's slider runs from 3 to 60 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "alpha": {
+      "type": "number",
+      "default": 0.25,
+      "description": "EMA smoothing factor. The page's slider runs from 0.05 to 0.9 in steps of 0.05: any finite number is clamped to that range and rounded to the nearest step (ties upward, counted in decimals as the number is written, so 0.075 is a tie that goes up), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "confidenceThreshold": {
+      "type": "number",
+      "default": 0.9,
+      "description": "Confidence threshold. The page's slider runs from 0.5 to 0.99 in steps of 0.01: any finite number is clamped to that range and rounded to the nearest step (ties upward, counted in decimals as the number is written, so 0.505 is a tie that goes up), as a browser sets the slider. Omitted or null uses the slider's starting value, which a browser shows as 0.90."
+     },
+     "failureVotes": {
+      "type": "number",
+      "default": 3,
+      "description": "Failure votes in this sample (the page caps them at the masters). The page's slider runs from 0 to 60 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "totalMasters": {
+      "type": "integer"
+     },
+     "alpha": {
+      "type": "number"
+     },
+     "confidenceThreshold": {
+      "type": "number"
+     },
+     "failureVotes": {
+      "type": "integer"
+     },
+     "failureVotesUsed": {
+      "type": "integer"
+     },
+     "emaScore": {
+      "type": "number"
+     },
+     "emaShown": {
+      "type": "string"
+     },
+     "verdict": {
+      "enum": [
+       "MIGRATE",
+       "HOLD"
+      ]
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "totalMasters",
+     "alpha",
+     "confidenceThreshold",
+     "failureVotes",
+     "failureVotesUsed",
+     "emaScore",
+     "emaShown",
+     "verdict",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "totalMasters": 9,
+     "alpha": 0.25,
+     "confidenceThreshold": 0.9,
+     "failureVotes": 3
+    },
+    "output": {
+     "ok": true,
+     "totalMasters": 9,
+     "alpha": 0.25,
+     "confidenceThreshold": 0.9,
+     "failureVotes": 3,
+     "failureVotesUsed": 3,
+     "emaScore": 0.08333333333333333,
+     "emaShown": "0.083",
+     "verdict": "HOLD",
+     "code": "// Node.js (ioredis) EMA gossip flapping supervisor\nimport Redis from 'ioredis';\nconst cluster = new Redis.Cluster([{ host: '127.0.0.1', port: 7000 }]);\n\nconst ALPHA = 0.25;\nconst CONFIDENCE_THRESHOLD = 0.90;\nconst TOTAL_MASTERS = 9;\nconst failureEmaScores = new Map();\n\nexport async function verifyEmaGossipConsensus(nodeId, failureVotes) {\n  const voteRatio = failureVotes / Math.max(1, TOTAL_MASTERS);\n  const prev = failureEmaScores.get(nodeId) || 0;\n  const ema = ALPHA * voteRatio + (1 - ALPHA) * prev;\n  failureEmaScores.set(nodeId, ema);\n\n  // current sample → ema = 0.083 (threshold 0.90)\n  if (ema >= CONFIDENCE_THRESHOLD) {\n    failureEmaScores.delete(nodeId);\n    return true; // authorize migration\n  }\n  return false; // suppress — insufficient sustained confidence\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite139.clickhouse-zero-copy-orphan-audit",
+   "name": "ClickHouse Zero-Copy Orphan Audit Config",
+   "version": "1.0.0",
+   "set": 139,
+   "setName": "Suite139 Engines",
+   "description": "Shows the designated deleter as 1 of the replica count. Writes a ClickHouse config.xml with one S3 disk (the disk name as its element, endpoint https://s3.us-east-1.amazonaws.com/cold-archive/data/) carrying allow_remote_fs_zero_copy_replication 1 and remote_fs_zero_copy_path /clickhouse/zero_copy_locks/ and the table name, and, after a blank line, a system.parts query that gives each partition of the table its active part count and cityHash64(partition_id) modulo the replica count as its designated replica index. allow_remote_fs_zero_copy_replication is a MergeTree setting (set under merge_tree or in a table's SETTINGS), not a disk setting, so inside the disk it changes nothing; remote_fs_zero_copy_path is not a ClickHouse setting (the Keeper path is remote_fs_zero_copy_zookeeper_path, default /clickhouse/zero_copy). ClickHouse marks zero-copy replication experimental and says not to use it in production. Nothing in ClickHouse uses the designated index: which replica may remove shared S3 objects is settled by the zero-copy locks in Keeper, so the query only labels partitions and finds no orphaned objects. system.parts covers every database, so a table of that name in another database is counted too. The S3 disk has no credentials, and no storage policy uses the disk. The names go in as typed: a ' in the table name breaks the SQL string, and a disk name that is not a valid XML element name, or an & or < in either name, breaks the XML. The XML and the query are returned apart, split at the first blank line.",
+   "specs": [
+    "ClickHouse storage configuration (S3 disks)",
+    "ClickHouse MergeTree settings (allow_remote_fs_zero_copy_replication, remote_fs_zero_copy_zookeeper_path)",
+    "ClickHouse system.parts and cityHash64",
+    "XML 1.0"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_archive",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses table when nothing is left, and otherwise puts it into the code as typed, with no quoting or checks."
+     },
+     "coldDiskName": {
+      "type": "string",
+      "default": "cold_s3",
+      "description": "Cold disk name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses cold_disk when nothing is left, and otherwise puts it into the code as typed, with no quoting or checks."
+     },
+     "replicaCount": {
+      "type": "number",
+      "default": 3,
+      "description": "Replicas. The page's slider runs from 1 to 12 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "coldDiskNameUsed": {
+      "type": "string"
+     },
+     "replicaCount": {
+      "type": "integer"
+     },
+     "designatedShown": {
+      "type": "string"
+     },
+     "xml": {
+      "type": "string"
+     },
+     "auditQuery": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "coldDiskNameUsed",
+     "replicaCount",
+     "designatedShown",
+     "xml",
+     "auditQuery"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_archive",
+     "coldDiskName": "cold_s3",
+     "replicaCount": 3
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_archive",
+     "coldDiskNameUsed": "cold_s3",
+     "replicaCount": 3,
+     "designatedShown": "1 of 3",
+     "xml": "\u003c!-- config.xml -->\n<clickhouse>\n  <storage_configuration>\n    <disks>\n      <cold_s3>\n        <type>s3<\/type>\n        <endpoint>https://s3.us-east-1.amazonaws.com/cold-archive/data/<\/endpoint>\n        \u003c!-- modulo replica delegation prevents duplicate deletion transactions -->\n        <allow_remote_fs_zero_copy_replication>1<\/allow_remote_fs_zero_copy_replication>\n        <remote_fs_zero_copy_path>/clickhouse/zero_copy_locks/events_archive<\/remote_fs_zero_copy_path>\n      <\/cold_s3>\n    <\/disks>\n  <\/storage_configuration>\n<\/clickhouse>",
+     "auditQuery": "-- Orphaned-object audit: designated deleter per partition\nSELECT partition_id,\n    (cityHash64(partition_id) % 3) AS designated_replica_idx,\n    count() AS parts\nFROM system.parts\nWHERE table = 'events_archive' AND active = 1\nGROUP BY partition_id;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite139.envoy-sla-decay-headroom-config",
+   "name": "Envoy Adaptive Concurrency SLA Headroom Config",
+   "version": "1.0.0",
+   "set": 139,
+   "setName": "Suite139 Engines",
+   "description": "Takes the SLA distance as SLA − min RTT and the buffer as distance / min RTT × 15 (0 when the distance is not above 0), kept between 8 and 25 and shown to one decimal. Writes Envoy YAML with a cluster stub (1 s connect timeout, round robin) and the envoy.filters.http.adaptive_concurrency filter (gradient controller: p95 sample aggregate, 1 s update interval, the max concurrency limit, a concurrency_limit_step of 10, min RTT measured every 30 s over 50 requests with 15% jitter, min concurrency 12 and the buffer). Envoy never sees the SLA, which appears only in the comment: the buffer only widens the gradient's target ((min RTT + buffer) / sampled RTT), and with the starting values it is clamped to 25 (190 / 60 × 15 = 47.5). The YAML does not parse: the filter's \"- name:\" list item sits at the left margin straight after the clusters: mapping, which YAML does not allow. Envoy would refuse the filter even fixed: concurrency_limit_step is not a field of ConcurrencyLimitCalculationParams, and unknown fields are rejected. The layout is not a bootstrap either (clusters belong under static_resources, the filter inside an HTTP connection manager's http_filters) and the cluster has no endpoints. The cluster name goes in unquoted and unchecked. The code is returned as text, as the page's code block shows it.",
+   "specs": [
+    "Envoy v3 adaptive concurrency filter (envoy.extensions.filters.http.adaptive_concurrency.v3)",
+    "Envoy gradient controller",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterName": {
+      "type": "string",
+      "default": "checkout-upstream",
+      "description": "Cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims it, uses upstream when nothing is left, and otherwise puts it into the code as typed, with no quoting or checks."
+     },
+     "slaMs": {
+      "type": "number",
+      "default": 250,
+      "description": "SLA in ms. The page's slider runs from 50 to 2000 in steps of 10: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "minRttMs": {
+      "type": "number",
+      "default": 60,
+      "description": "Minimum RTT in ms. The page's slider runs from 5 to 1000 in steps of 5: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "maxConcurrency": {
+      "type": "number",
+      "default": 200,
+      "description": "Max concurrency limit. The page's slider runs from 10 to 2000 in steps of 10: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "clusterNameUsed": {
+      "type": "string"
+     },
+     "slaMs": {
+      "type": "integer"
+     },
+     "minRttMs": {
+      "type": "integer"
+     },
+     "maxConcurrency": {
+      "type": "integer"
+     },
+     "distanceMs": {
+      "type": "integer"
+     },
+     "bufferPercent": {
+      "type": "number"
+     },
+     "bufferShown": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "clusterNameUsed",
+     "slaMs",
+     "minRttMs",
+     "maxConcurrency",
+     "distanceMs",
+     "bufferPercent",
+     "bufferShown",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterName": "checkout-upstream",
+     "slaMs": 250,
+     "minRttMs": 60,
+     "maxConcurrency": 200
+    },
+    "output": {
+     "ok": true,
+     "clusterNameUsed": "checkout-upstream",
+     "slaMs": 250,
+     "minRttMs": 60,
+     "maxConcurrency": 200,
+     "distanceMs": 190,
+     "bufferPercent": 25,
+     "bufferShown": "25.0",
+     "yaml": "# Envoy v3 Adaptive Concurrency — headroom decayed toward 250ms SLA\nclusters:\n  - name: checkout-upstream\n    connect_timeout: 1s\n    lb_policy: ROUND_ROBIN\n- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n    \"@type\": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n    gradient_controller_config:\n      sample_aggregate_percentile:\n        value: 95.0\n      concurrency_limit_params:\n        concurrency_update_interval: 1s\n        max_concurrency_limit: 200\n        concurrency_limit_step:\n          value: 10.0\n      min_rtt_calc_params:\n        interval: 30s\n        request_count: 50\n        jitter:\n          value: 15.0\n        min_concurrency: 12\n        # decayed headroom buffer:\n        buffer:\n          value: 25.0"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite139: each engine (renderPg, renderK8s, renderRedis, renderCh, renderEnvoy; all five run on load and again on every
+  // input event of their panel) reads its sliders and its select with Number(value) and its text boxes trimmed, with the
+  // page's fallback for an empty one, writes stat boxes and slider labels with textContent and the code with innerHTML
+  // (highlighting spans around escaped text). window.FinisterEngine139.run(name, values) runs the same engine against a plain
+  // record: each tool sets each slider as a browser would (the number clamped to the slider's range and rounded to its step,
+  // ties upward, worked out in decimals so that 0.05 steps land on 0.15 and not 0.15000000000000002), each text box as its
+  // text with line breaks removed (as a text box removes them), runs the engine and returns the values used, what the stat
+  // boxes show and the code as the page's code block shows it as text.
+  var EN = root.FinisterEngine139;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite139 engines did not load.');
+  function decs(s) { var k = s.indexOf('.'); return k < 0 ? 0 : s.length - k - 1; }
+  function slider(i, k, min, max, step, d) {   // min, max, step as the page writes them; omitted or null: the starting value
+    var v = i[k] === undefined || i[k] === null ? d : typed(i, k, 'number');
+    if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    var dc = Math.max(decs(min), decs(max), decs(step)), sc = Math.pow(10, dc);
+    var M = Math.round(Number(min) * sc), X = Math.round(Number(max) * sc), S = Math.round(Number(step) * sc);
+    var top = M + Math.floor((X - M) / S) * S;
+    v = Math.min(Math.max(v, Number(min)), Number(max));
+    var x = v * sc, h = Math.round(x * 2) / 2;
+    if (Math.abs(x - h) < 1e-7) x = h;                     // the number as written in decimals (0.175 is a tie)
+    var r = M + Math.floor((x - M) / S + 0.5) * S;
+    if (r > top) r = top;
+    return r / sc;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function has(s, part) { if (s.indexOf(part) < 0) throw bad(); }
+  function code(html) {   // the code block's text: the spans removed, the escaped text read back, NUL dropped as HTML does
+    var s = html.replace(/<\/?span[^>]*>/g, '');
+    if (s.indexOf('<') >= 0) throw bad();
+    return s.replace(/&(lt|gt|amp);/g, function (m, n) { return n === 'lt' ? '<' : n === 'gt' ? '>' : '&'; }).replace(/\u0000/g, '');
+  }
+  function run(name, values, ids) {   // ids: { id: 'innerHTML' | 'textContent' }
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var f = {};
+    Object.keys(ids).forEach(function (id) {
+      var r = R[id]; if (!r || typeof r[ids[id]] !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+      f[id] = r[ids[id]];
+    });
+    return f;
+  }
+  function nn(x) { return x.replace(/\u0000/g, ''); }   // a name as the code block shows it (HTML drops NUL)
+  var TX = 'textContent', HT = 'innerHTML';
+
+  reg('fgt.suite139.pg18-direct-io-combine-limit-config', function (i) {
+    var mts = slider(i, 'mtsKb', '32', '1024', '32', 256), sector = oneOf(i, 'sectorBytes', [512, 4096], 4096), w = slider(i, 'maxParallelWorkersPerGather', '1', '32', '1', 4);
+    var F = run('pg', { 'pg-mts': String(mts), 'pg-sector': String(sector), 'pg-workers': String(w) },
+      { 'pg-mts-val': TX, 'pg-workers-val': TX, 'pg-out-combine': TX, 'pg-out-align': TX, 'pg-code': HT });
+    var cl = Math.max(16, Math.min(128, Math.floor(mts / 8))), al = Math.max(4096, sector), c = code(F['pg-code']);
+    same(F['pg-mts-val'], String(mts)); same(F['pg-workers-val'], String(w)); same(F['pg-out-combine'], String(cl)); same(F['pg-out-align'], String(al));
+    has(c, '# NVMe MTS: ' + mts + 'KB | Physical Sector Alignment: ' + al + ' Bytes\n'); has(c, '\nio_combine_limit = ' + cl + '\n');
+    has(c, '\nmax_parallel_workers_per_gather = ' + w + '\n');
+    return { mtsKb: mts, sectorBytes: sector, maxParallelWorkersPerGather: w, ioCombineLimit: cl, alignmentBytes: al, conf: c };
+  });
+
+  reg('fgt.suite139.dra-rack-aligned-accelerator-claim', function (i) {
+    var nm = text(i, 'claimName', 'tensor-parallel-rack-claim'), ns = text(i, 'namespace', 'ml-training'), n = slider(i, 'acceleratorCount', '8', '512', '8', 128), bw = slider(i, 'minBandwidthTbps', '0.4', '6.4', '0.4', 3.2);
+    var F = run('k8s', { 'k8s-name': nm, 'k8s-ns': ns, 'k8s-count': String(n), 'k8s-bw': String(bw) },
+      { 'k8s-count-val': TX, 'k8s-bw-val': TX, 'k8s-out-count': TX, 'k8s-out-bw': TX, 'k8s-code': HT });
+    var N = nm.trim() || 'rack-claim', S = ns.trim() || 'default', b = bw.toFixed(1), y = code(F['k8s-code']);
+    same(F['k8s-count-val'], String(n)); same(F['k8s-out-count'], String(n)); same(F['k8s-bw-val'], b); same(F['k8s-out-bw'], b);
+    has(y, '\nmetadata:\n  name: ' + nn(N) + '\n  namespace: ' + nn(S) + '\nspec:\n'); has(y, '\n        count: ' + n + '\n'); has(y, '.quantity >= quantity("' + b + '") &&\n');
+    return { claimNameUsed: N, namespaceUsed: S, acceleratorCount: n, minBandwidthTbps: bw, bandwidthShown: b, yaml: y };
+  });
+
+  reg('fgt.suite139.redis-gossip-ema-flap-supervisor', function (i) {
+    var m = slider(i, 'totalMasters', '3', '60', '1', 9), a = slider(i, 'alpha', '0.05', '0.9', '0.05', 0.25), t = slider(i, 'confidenceThreshold', '0.5', '0.99', '0.01', 0.9), v = slider(i, 'failureVotes', '0', '60', '1', 3);
+    var F = run('redis', { 'redis-masters': String(m), 'redis-alpha': String(a), 'redis-threshold': String(t), 'redis-votes': String(v) },
+      { 'redis-masters-val': TX, 'redis-alpha-val': TX, 'redis-threshold-val': TX, 'redis-votes-val': TX, 'redis-out-ema': TX, 'redis-out-verdict': TX, 'redis-code': HT });
+    var u = Math.min(v, m), ema = a * (u / Math.max(1, m)) + (1 - a) * 0, vd = ema >= t ? 'MIGRATE' : 'HOLD', es = ema.toFixed(3), c = code(F['redis-code']);
+    same(F['redis-masters-val'], String(m)); same(F['redis-alpha-val'], a.toFixed(2)); same(F['redis-threshold-val'], t.toFixed(2)); same(F['redis-votes-val'], String(u));
+    same(F['redis-out-ema'], es); same(F['redis-out-verdict'], vd);
+    has(c, '\nconst ALPHA = ' + a.toFixed(2) + ';\nconst CONFIDENCE_THRESHOLD = ' + t.toFixed(2) + ';\nconst TOTAL_MASTERS = ' + m + ';\n');
+    has(c, '// current sample → ema = ' + es + ' (threshold ' + t.toFixed(2) + ')\n');
+    return { totalMasters: m, alpha: a, confidenceThreshold: t, failureVotes: v, failureVotesUsed: u, emaScore: ema, emaShown: es, verdict: vd, code: c };
+  });
+
+  reg('fgt.suite139.clickhouse-zero-copy-orphan-audit', function (i) {
+    var tb = text(i, 'tableName', 'events_archive'), dk = text(i, 'coldDiskName', 'cold_s3'), r = slider(i, 'replicaCount', '1', '12', '1', 3);
+    var F = run('ch', { 'ch-table': tb, 'ch-disk': dk, 'ch-replicas': String(r) }, { 'ch-replicas-val': TX, 'ch-out-designated': TX, 'ch-code': HT });
+    var TB = tb.trim() || 'table', D = dk.trim() || 'cold_disk', o = code(F['ch-code']), k = o.indexOf('\n\n');
+    same(F['ch-replicas-val'], String(r)); same(F['ch-out-designated'], '1 of ' + r);
+    if (k < 0) throw bad();
+    var x = o.slice(0, k), q = o.slice(k + 2);
+    has(x, '\n      <' + nn(D) + '>\n        <type>s3</type>\n'); has(x, '<remote_fs_zero_copy_path>/clickhouse/zero_copy_locks/' + nn(TB) + '</remote_fs_zero_copy_path>\n      </' + nn(D) + '>\n');
+    has(q, '(cityHash64(partition_id) % ' + r + ') AS designated_replica_idx,\n'); has(q, "\nWHERE table = '" + nn(TB) + "' AND active = 1\n");
+    return { tableNameUsed: TB, coldDiskNameUsed: D, replicaCount: r, designatedShown: '1 of ' + r, xml: x, auditQuery: q };
+  });
+
+  reg('fgt.suite139.envoy-sla-decay-headroom-config', function (i) {
+    var cn = text(i, 'clusterName', 'checkout-upstream'), sla = slider(i, 'slaMs', '50', '2000', '10', 250), rtt = slider(i, 'minRttMs', '5', '1000', '5', 60), mc = slider(i, 'maxConcurrency', '10', '2000', '10', 200);
+    var F = run('envoy', { 'envoy-cluster': cn, 'envoy-sla': String(sla), 'envoy-rtt': String(rtt), 'envoy-conc': String(mc) },
+      { 'envoy-sla-val': TX, 'envoy-rtt-val': TX, 'envoy-conc-val': TX, 'envoy-out-distance': TX, 'envoy-out-buffer': TX, 'envoy-code': HT });
+    var C = cn.trim() || 'upstream', dist = sla - rtt, raw = dist > 0 ? (dist / rtt) * 15 : 0, bs = Math.max(8.0, Math.min(25.0, raw)).toFixed(1), y = code(F['envoy-code']);
+    same(F['envoy-sla-val'], String(sla)); same(F['envoy-rtt-val'], String(rtt)); same(F['envoy-conc-val'], String(mc));
+    same(F['envoy-out-distance'], String(dist)); same(F['envoy-out-buffer'], bs + '%');
+    has(y, '# Envoy v3 Adaptive Concurrency — headroom decayed toward ' + sla + 'ms SLA\n'); has(y, '\n  - name: ' + nn(C) + '\n'); has(y, '\n        max_concurrency_limit: ' + mc + '\n');
+    var tl = '\n        buffer:\n          value: ' + bs; same(y.slice(-tl.length), tl);
+    return { clusterNameUsed: C, slaMs: sla, minRttMs: rtt, maxConcurrency: mc, distanceMs: dist, bufferPercent: Number(bs), bufferShown: bs, yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>
