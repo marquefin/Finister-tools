@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tumblerhold: Locksmith's Oath</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a storybook locksmith's quest at night, warm brass on cold iron
+   IDEA: the whole game is housed like an old locksmith's brass-and-iron lock plate
+   PICTURE: a seized town gate with a giant rusted padlock; in play, the live map and a pin-tumbler lock
+   COLOUR and TYPE: iron charcoal ground, brass support, rust accent, verdigris for success; IM Fell English SC + Alegreya Sans
+   LAYOUT: title scene then menu; in play HUD, map, d-pad stacked; battles as a lock-plate panel */
+:root{color-scheme:dark;--bg:#14161a;--iron:#22252a;--plate:#2c3036;--brass:#d4a24a;--brass2:#8f6a2a;--rust:#c2612f;--verd:#5fc4ae;--ink:#f0e7d6;--dim:#b3a892}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#24323a,transparent 70%),var(--bg);color:var(--ink);font:16px/1.55 'Alegreya Sans',system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+#app{max-width:880px;margin:0 auto;padding:12px max(3vw,10px) 28px}
+.screen{display:none}.screen.on{display:block}
+h1,h2,h3{font-family:'IM Fell English SC',Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,6vw,52px);color:var(--brass)}
+h2{font-size:32px;color:var(--brass)}
+h3{font-size:24px;color:var(--brass);margin-bottom:6px}
+p{margin:.4em 0}
+.frame{border:2px solid var(--brass2);border-radius:16px;background:var(--iron);box-shadow:0 0 0 6px #1a1c20,0 14px 40px rgba(0,0,0,.5);overflow:hidden}
+.scene{display:block;width:100%;height:clamp(220px,46vh,390px)}
+.menu{padding:20px clamp(16px,4vw,32px) 24px;display:grid;gap:14px}
+.menu .sub{color:var(--dim);margin:0;max-width:60ch}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.btn{min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--brass2);background:linear-gradient(#3b3428,#29241b);color:var(--ink);font:700 16px 'Alegreya Sans',sans-serif;cursor:pointer;touch-action:manipulation}
+.btn:hover{border-color:var(--brass)}
+.btn.main{background:linear-gradient(#e2b45d,#a37a30);color:#1b1408;border-color:#f0c56c}
+.btn:focus-visible,.pad button:focus-visible{outline:3px solid var(--verd);outline-offset:2px}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.tag{font-size:14px;color:var(--dim)}
+.hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 14px;background:var(--plate);border-bottom:2px solid var(--brass2)}
+.hud b{color:var(--brass)}
+.hpw{flex:1 1 160px;display:flex;align-items:center;gap:8px}
+.bar{flex:1;height:12px;background:#0d0e11;border-radius:6px;overflow:hidden;border:1px solid #3a3e45}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#a63a24,#e2873f);transition:width .3s}
+.bar.fb i{background:linear-gradient(90deg,#6d3a22,#c2612f)}
+.wards{display:flex;gap:4px}
+.ward{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 13px 'Alegreya Sans';border:1px dashed #555b63;color:#6b717a}
+.ward.got{background:radial-gradient(circle at 35% 30%,#ffe29a,#b4862f);border:1px solid #f0c56c;color:#2a1d08}
+.stage{position:relative;aspect-ratio:20/14;background:#0a0b0d}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.below{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:12px 14px 14px}
+.pad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:4px;flex:none}
+.pad button{border-radius:12px;border:1px solid var(--brass2);background:linear-gradient(#3b3428,#25211a);color:var(--brass);font-size:22px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+.pad .u{grid-area:1/2}.pad .l{grid-area:2/1}.pad .r{grid-area:2/3}.pad .d{grid-area:3/2}
+.hint{flex:1 1 220px;color:var(--dim);font-size:15px}
+.hint p{margin:0 0 6px}
+.ov{position:fixed;inset:0;background:rgba(6,7,9,.82);display:none;align-items:center;justify-content:center;padding:12px;z-index:5;overflow:auto}
+.ov.on{display:flex}
+#modal{z-index:9}
+.panel{width:min(640px,100%);background:var(--iron);border:2px solid var(--brass2);border-radius:16px;padding:16px clamp(14px,3vw,22px);box-shadow:0 0 0 5px #1a1c20,0 20px 60px #000;margin:auto}
+#mtext{max-height:60vh;overflow:auto}
+.mbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.foe{display:flex;gap:12px;align-items:center}
+#foeart{flex:0 0 150px;height:112px}
+#foeart svg{width:100%;height:100%}
+.finfo{flex:1}
+.lockwrap{position:relative;margin:10px 0 6px}
+#lock{display:block;width:100%;aspect-ratio:320/150;cursor:pointer;touch-action:manipulation}
+.setbtn{width:100%;margin-top:8px;min-height:56px;font-size:20px}
+#blog{min-height:3.2em;margin:6px 0;color:var(--ink)}
+.me{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.me .bar{max-width:260px}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+small{color:var(--dim);font-size:14px}
+.shake{animation:sh .35s}
+.hit{animation:hit .4s}
+@keyframes sh{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+@keyframes hit{30%{filter:brightness(2.2) saturate(.3);transform:scale(.94)}}
+@media (prefers-reduced-motion:reduce){.shake,.hit{animation:none}.bar i{transition:none}}
+.credits{padding:clamp(20px,4vw,36px);text-align:center}
+.credits ul{list-style:none;padding:0;margin:10px 0 18px;line-height:1.9}
+.credits .row{justify-content:center}
+footer{text-align:center;color:var(--dim);font-size:14px;margin-top:14px}
+@media(max-width:600px){.pad{grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px)}.below{justify-content:center}#foeart{flex-basis:110px;height:90px}h2{font-size:28px}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<section class="screen on" id="title">
+ <div class="frame">
+  <svg class="scene" viewBox="0 0 800 380" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A seized town gate held by a giant rusted padlock under the moon, a young locksmith standing before it">
+   <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2530"/><stop offset="1" stop-color="#22403f"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffd77a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd77a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3cb73"/><stop offset="1" stop-color="#8a6326"/></linearGradient>
+    <linearGradient id="door" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#25282d"/><stop offset=".5" stop-color="#363a40"/><stop offset="1" stop-color="#1f2226"/></linearGradient>
+   </defs>
+   <rect width="800" height="380" fill="url(#sky)"/>
+   <circle cx="664" cy="66" r="44" fill="url(#glow)" opacity=".5"/><circle cx="664" cy="66" r="26" fill="#ece0c4"/>
+   <g fill="#e9dcc0" opacity=".7"><circle cx="90" cy="40" r="1.6"/><circle cx="180" cy="80" r="1.2"/><circle cx="260" cy="30" r="1.4"/><circle cx="520" cy="44" r="1.2"/><circle cx="740" cy="130" r="1.4"/><circle cx="420" cy="22" r="1.1"/></g>
+   <path d="M0 250 L0 190 L40 160 L80 190 L80 170 L120 140 L160 170 L160 200 L200 175 L240 205 L240 250Z" fill="#13201f"/>
+   <path d="M600 250 L600 200 L640 168 L680 200 L700 180 L740 150 L780 180 L800 170 L800 250Z" fill="#13201f"/>
+   <rect x="540" y="96" width="58" height="160" fill="#182625"/><path d="M534 98 L569 40 L604 98Z" fill="#1d2f30"/>
+   <circle cx="569" cy="140" r="18" fill="#e9dcc0" opacity=".75"/><path d="M569 140 V128 M569 140 L578 146" stroke="#2a2318" stroke-width="3"/>
+   <g fill="#f0c56c" opacity=".8"><rect x="104" y="180" width="10" height="12"/><rect x="34" y="196" width="10" height="12"/><rect x="650" y="196" width="10" height="12"/><rect x="740" y="186" width="10" height="12"/></g>
+   <rect x="240" y="120" width="40" height="230" fill="#3a3d42"/><rect x="520" y="120" width="40" height="230" fill="#3a3d42"/>
+   <path d="M280 350 V200 Q400 96 520 200 V350Z" fill="url(#door)" stroke="#8f6a2a" stroke-width="4"/>
+   <path d="M400 128 V350" stroke="#15171a" stroke-width="4"/>
+   <g fill="#4a4e55"><rect x="282" y="230" width="236" height="14"/><rect x="282" y="300" width="236" height="14"/></g>
+   <g fill="#8f6a2a"><circle cx="296" cy="237" r="4"/><circle cx="504" cy="237" r="4"/><circle cx="296" cy="307" r="4"/><circle cx="504" cy="307" r="4"/></g>
+   <path d="M366 222 V188 a34 34 0 0 1 68 0 V222" fill="none" stroke="#9aa3ab" stroke-width="14"/>
+   <path d="M366 222 V188 a34 34 0 0 1 68 0" fill="none" stroke="#c9d1d7" stroke-width="4" opacity=".5"/>
+   <rect x="344" y="214" width="112" height="98" rx="16" fill="url(#brass)" stroke="#5e4318" stroke-width="3"/>
+   <circle cx="400" cy="252" r="30" fill="url(#glow)" opacity=".6"/>
+   <circle cx="400" cy="250" r="11" fill="#140e07"/><path d="M393 256 H407 L411 284 H389Z" fill="#140e07"/>
+   <g fill="#c2612f"><circle cx="356" cy="300" r="9"/><circle cx="370" cy="306" r="6"/><circle cx="446" cy="226" r="7"/><circle cx="300" cy="340" r="14"/><circle cx="320" cy="344" r="9"/><circle cx="500" cy="338" r="12"/></g>
+   <g fill="#8a4426"><circle cx="362" cy="294" r="4"/><circle cx="452" cy="232" r="3"/><circle cx="292" cy="330" r="6"/><circle cx="508" cy="330" r="5"/></g>
+   <rect x="0" y="348" width="800" height="32" fill="#10171a"/>
+   <g fill="#1c2427"><rect x="20" y="356" width="60" height="10" rx="4"/><rect x="100" y="358" width="70" height="10" rx="4"/><rect x="600" y="356" width="70" height="10" rx="4"/><rect x="700" y="360" width="60" height="10" rx="4"/></g>
+   <ellipse cx="190" cy="350" rx="22" ry="5" fill="#000" opacity=".5"/>
+   <rect x="176" y="302" width="28" height="44" rx="9" fill="#2f6f68"/><rect x="182" y="312" width="16" height="30" rx="4" fill="#7a5230"/>
+   <circle cx="190" cy="290" r="12" fill="#d7a676"/><path d="M178 288 a12 12 0 0 1 24 0Z" fill="#3a2516"/>
+   <path d="M204 316 L226 300" stroke="#cfd6dc" stroke-width="3" stroke-linecap="round"/><circle cx="196" cy="332" r="4" fill="#f0c56c"/>
+  </svg>
+  <div class="menu">
+   <div>
+    <h1>Tumblerhold</h1>
+    <h3 style="margin:4px 0 0">The Locksmith's Oath</h3>
+   </div>
+   <p class="sub">On the night Lord Corrode's rust fell from the clocktower, every lock in Tumblerhold seized shut. You are Pell Ardent, the Guild's last apprentice. Pick the four gates, take back the ward-sigils, then climb the tower.</p>
+   <div class="row">
+    <button class="btn main" id="bnew">New journey</button>
+    <button class="btn" id="bcont" disabled>Continue</button>
+    <button class="btn" id="bhow">How to play</button>
+    <button class="btn" id="bcred">Credits</button>
+   </div>
+   <span class="tag">A Finister Global Trust game</span>
+  </div>
+ </div>
+</section>
+
+<section class="screen" id="game">
+ <div class="frame">
+  <div class="hud" aria-live="polite">
+   <div class="hpw"><b>HP</b><div class="bar"><i id="hpbar"></i></div><span id="hptxt"></span></div>
+   <span>Lv <b id="lv"></b> <small id="xp"></small></span>
+   <span>Brass <b id="brass"></b></span>
+   <span>Oil <b id="oil"></b></span>
+   <span>Keys <b id="keys"></b></span>
+   <div class="wards" id="wards" aria-label="Ward-sigils"></div>
+  </div>
+  <div class="stage"><canvas id="map" aria-label="Map of Tumblerhold"></canvas></div>
+  <div class="below">
+   <div class="pad" aria-label="Move">
+    <button class="u" data-d="0,-1" aria-label="Up">▲</button>
+    <button class="l" data-d="-1,0" aria-label="Left">◀</button>
+    <button class="r" data-d="1,0" aria-label="Right">▶</button>
+    <button class="d" data-d="0,1" aria-label="Down">▼</button>
+   </div>
+   <div class="hint">
+    <p id="where">Town square.</p>
+    <p>Walk into people, shops and gates to use them. Rust patches hide lock-beasts.</p>
+    <div class="row"><button class="btn" id="bmenu">Menu</button></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="screen" id="credits">
+ <div class="frame credits">
+  <h2>Tumblerhold: The Locksmith's Oath</h2>
+  <p style="margin-top:12px">A Finister Global Trust game</p>
+  <p>Created by <b>Marque Treyvaughn Finister</b></p>
+  <h3 style="margin-top:18px">Finister Global Trust</h3>
+  <ul>
+   <li>Billy Earl Bell Junior</li>
+   <li>Gretta Janeen Marshall</li>
+   <li>Vandre Lequan Pendergrass</li>
+   <li>Mar'Kayla Jataun Wheat-Finister</li>
+   <li>Alonzo James Coleman Junior</li>
+  </ul>
+  <p><small>Built with Claude</small></p>
+  <div class="row" style="margin-top:14px"><button class="btn main" id="bback">Back to title</button></div>
+ </div>
+</section>
+
+<footer>© Finister Global Trust</footer>
+</div>
+
+<div class="ov" id="battle">
+ <div class="panel" id="bpanel">
+  <div class="foe">
+   <div id="foeart"></div>
+   <div class="finfo"><h3 id="fname"></h3><div class="bar fb"><i id="fhp"></i></div><small id="fhpt"></small></div>
+  </div>
+  <div class="lockwrap">
+   <canvas id="lock" aria-label="Pin tumbler lock"></canvas>
+   <button class="btn main setbtn" id="setbtn" tabindex="-1" hidden>Set pin</button>
+  </div>
+  <p id="blog" aria-live="polite"></p>
+  <div class="me"><b>Pell</b><div class="bar"><i id="php"></i></div><small id="phpt"></small></div>
+  <div class="acts" id="acts">
+   <button class="btn main" id="bpick">Pick the lock</button>
+   <button class="btn" id="bkey"></button>
+   <button class="btn" id="boil"></button>
+   <button class="btn" id="bbrace">Brace</button>
+   <button class="btn" id="bflee">Slip away</button>
+  </div>
+ </div>
+</div>
+
+<div class="ov" id="modal" role="dialog" aria-modal="true" aria-labelledby="mtext">
+ <div class="panel"><div id="mtext"></div><div class="mbtns" id="mbtns"></div></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MAP=[
+'TTTTTTTTTTTTTTTTTTTT',
+'T.rrr...##1##..rrr.T',
+'T.rrrr..#,,,#..rrr.T',
+'T..rr....,,,...rr..T',
+'T..HH....,,,....HH.T',
+'T..HS....,b,....HI.T',
+'2,,,,,,,,,B,,,,,,,,3',
+'T........,,,.......T',
+'T..rrr...,,,..~~~..T',
+'T.rrrr...,,,..~~~..T',
+'T.rrr..N.,,,..rr...T',
+'T........,,,.rrr...T',
+'T.......##4##.rr...T',
+'TTTTTTTTTTTTTTTTTTTT'];
+const W=20,H=14,XPN=l=>15*l+10;
+const GN=['',"Bakers' Gate",'Mill Gate','Chapel Gate','Harbor Gate'];
+const FOES=[
+ {n:'Rust Mite',hp:16,atk:4,pins:3,spd:1.6,xp:6,br:5,c:'#b5532a',shape:'mite'},
+ {n:'Lockjaw',hp:24,atk:6,pins:3,spd:1.9,xp:10,br:8,c:'#a07a3a',shape:'jaw'},
+ {n:'Hinge Hound',hp:32,atk:8,pins:4,spd:2.2,xp:15,br:11,c:'#7a5040',shape:'hound'},
+ {n:'Bolt Wraith',hp:40,atk:10,pins:4,spd:2.6,xp:20,br:15,c:'#66717e',shape:'wraith'}];
+const GUARD=[null,
+ {n:'The Crusted Bolt',hp:50,atk:7,pins:4,spd:2.0,xp:30,br:30,c:'#9a5a2e',rec:3,intro:'A bolt the size of a cart axle, scabbed with rust, slides awake in its housing.',after:"The Bakers' Gate swings wide. Warm bread smell floods the square, and you take the first ward-sigil: a brass wheat-ear."},
+ {n:'Widow Hasp',hp:65,atk:9,pins:4,spd:2.3,xp:40,br:40,c:'#6e4b5a',rec:4,intro:'A hasp with a hundred hinged arms unfolds across the Mill Gate like a black spider.',after:'The millwheel groans and turns again. You pocket the second ward-sigil: a brass millstone.'},
+ {n:'The Seized Sentinel',hp:80,atk:11,pins:5,spd:2.6,xp:55,br:50,c:'#4f5f6e',rec:6,intro:'An iron door in a soldier\'s shape lifts its shield. Its keyhole eye glows orange.',after:'The chapel bells ring for the first time in weeks. The third ward-sigil is yours: a brass bell.'},
+ {n:'Old Mortise',hp:95,atk:13,pins:5,spd:2.9,xp:70,br:60,c:'#3f5a58',rec:7,intro:'Barnacled and dripping, the harbor lock rises from the tide with a sound like a ship\'s chain.',after:'Boats slip their moorings and the harbor breathes. The fourth ward-sigil: a brass anchor. The clocktower door will answer you now.'}];
+const BOSS={n:'Lord Corrode',hp:220,atk:15,pins:5,spd:3.0,xp:0,br:0,c:'#7a3f25',shape:'boss',kind:'boss'};
+const fresh=()=>({x:10,y:7,lv:1,hp:40,max:40,xp:0,brass:25,oil:2,keys:1,picks:0,wrench:0,wards:[0,0,0,0],quiet:0,talk:0,won:false});
+const KEY='tumblerhold-save-v1';
+const store={get(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v));return true}catch(e){return false}}};
+const tile=(x,y)=>(MAP[y]||'')[x]||'T';
+const num=v=>typeof v==='number'&&Number.isFinite(v);
+function valid(s){return !!s&&typeof s==='object'&&['x','y','lv','hp','max','xp','brass','oil','keys','picks','wrench'].every(k=>num(s[k]))&&Array.isArray(s.wards)&&s.wards.length===4&&'.,r'.includes(tile(s.x,s.y))}
+let P=null,foe=null,phase='none',braced=false,dir=2,pk=null,raf=0;
+
+let AC=null;
+function tone(f,d=.08,type='square',v=.04){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));if(id==='game')fit();if(id==='title')refreshTitle()}
+function refreshTitle(){$('#bcont').disabled=!valid(store.get())}
+const modalOn=()=>$('#modal').classList.contains('on');
+const battleOn=()=>$('#battle').classList.contains('on');
+function say(html,btns){const m=$('#modal');$('#mtext').innerHTML=html;const b=$('#mbtns');b.innerHTML='';(btns||[{t:'Continue'}]).forEach((x,i)=>{const e=document.createElement('button');e.className='btn'+(i===0?' main':'');e.textContent=x.t;e.onclick=()=>{m.classList.remove('on');x.f&&x.f()};b.appendChild(e)});m.classList.add('on');b.firstChild.focus()}
+
+/* ---------- map drawing ---------- */
+const cv=$('#map'),cx=cv.getContext('2d');let ts=32;
+function fit(){const r=cv.getBoundingClientRect();if(!r.width)return;const d=window.devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);ts=cv.width/W;draw()}
+const mro=new ResizeObserver(fit);mro.observe(cv);
+const hs=(x,y,k)=>(((x*73856093)^(y*19349663)^(k*83492791))>>>0)%1000/1000;
+function R(x,y,w,h,c){cx.fillStyle=c;cx.fillRect(x,y,w,h)}
+function C(x,y,r,c){cx.fillStyle=c;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()}
+function E(x,y,rx,ry,c){cx.fillStyle=c;cx.beginPath();cx.ellipse(x,y,rx,ry,0,0,7);cx.fill()}
+function RR(x,y,w,h,r,c){cx.fillStyle=c;cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h);cx.fill()}
+const isHouse=c=>'HSI'.includes(c);
+function ground(c,X,Y,x,y,now){const t=ts;
+ if(c===','||c==='B'||c==='b'){R(X,Y,t,t,'#4e473f');for(let i=0;i<4;i++)RR(X+(i%2)*t/2+t*.05,Y+(i>>1)*t/2+t*.05,t*.4,t*.4,t*.08,hs(x,y,i)>.5?'#74695c':'#665d52')}
+ else if(c==='~'){R(X,Y,t,t,'#23536d');cx.strokeStyle='#6fb0cf';cx.lineWidth=Math.max(1,t*.05);for(let i=0;i<2;i++){const yy=Y+t*(.3+i*.42);cx.beginPath();for(let k=0;k<=8;k++){const xx=X+k*t/8,yv=yy+Math.sin(k*.9+now+x*1.7+i)*t*.05;k?cx.lineTo(xx,yv):cx.moveTo(xx,yv)}cx.stroke()}}
+ else if(c==='#'||'1234'.includes(c)){R(X,Y,t,t,'#4a4d52');for(let r=0;r<3;r++){R(X,Y+r*t/3,t,Math.max(1,t*.04),'#34373b');const o=r%2?t/2:0;R(X+o,Y+r*t/3,Math.max(1,t*.04),t/3,'#34373b')}R(X,Y,t,Math.max(1,t*.05),'#6a6e74')}
+ else{const rust=c==='r';R(X,Y,t,t,rust?'#5a3c26':'#3a6535');cx.strokeStyle=rust?'#7d5a33':'#5a8d4a';cx.lineWidth=Math.max(1,t*.05);for(let i=0;i<3;i++){const gx=X+hs(x,y,i)*t*.8+t*.1,gy=Y+hs(x,y,i+5)*t*.7+t*.2;cx.beginPath();cx.moveTo(gx,gy);cx.lineTo(gx-t*.04,gy-t*.12);cx.moveTo(gx,gy);cx.lineTo(gx+t*.05,gy-t*.1);cx.stroke()}
+  if(rust)for(let i=0;i<5;i++)C(X+hs(x,y,i+9)*t,Y+hs(x,y,i+14)*t,t*(.03+hs(x,y,i+20)*.05),i%2?'#c2612f':'#8a4426')}
+}
+function figure(X,Y,coat,hair,beard,player){const t=ts;E(X+t*.5,Y+t*.9,t*.26,t*.08,'rgba(0,0,0,.4)');RR(X+t*.3,Y+t*.46,t*.4,t*.42,t*.12,coat);
+ if(player){RR(X+t*.38,Y+t*.54,t*.24,t*.32,t*.05,'#7a5230');C(X+t*.62,Y+t*.66,t*.05,'#f0c56c')}
+ C(X+t*.5,Y+t*.32,t*.15,'#d7a676');cx.fillStyle=hair;cx.beginPath();cx.arc(X+t*.5,Y+t*.3,t*.16,Math.PI,0);cx.fill();
+ if(beard){cx.beginPath();cx.arc(X+t*.5,Y+t*.38,t*.11,0,Math.PI);cx.fill()}
+ if(!player||dir!==0){const ox=player&&dir===1?t*.04:player&&dir===3?-t*.04:0;C(X+t*.45+ox,Y+t*.33,Math.max(1,t*.025),'#1a1208');C(X+t*.55+ox,Y+t*.33,Math.max(1,t*.025),'#1a1208')}}
+function obj(c,X,Y,x,y){const t=ts;
+ if(c==='T'){E(X+t*.5,Y+t*.86,t*.38,t*.1,'rgba(0,0,0,.35)');R(X+t*.44,Y+t*.55,t*.12,t*.3,'#5a3d24');C(X+t*.5,Y+t*.42,t*.38,'#22482a');C(X+t*.42,Y+t*.34,t*.2,'#3b7639')}
+ else if(isHouse(c)){if(!isHouse(tile(x,y-1))){const l=!isHouse(tile(x-1,y)),r=!isHouse(tile(x+1,y));cx.fillStyle='#7f3626';cx.beginPath();cx.moveTo(X+(l?t*.25:0),Y+t*.12);cx.lineTo(X+(r?t*.75:t),Y+t*.12);cx.lineTo(X+(r?t*1.02:t),Y+t);cx.lineTo(X-(l?t*.02:0),Y+t);cx.fill();cx.strokeStyle='#5e2618';cx.lineWidth=Math.max(1,t*.04);for(let i=1;i<4;i++){cx.beginPath();cx.moveTo(X,Y+t*(.12+i*.22));cx.lineTo(X+t,Y+t*(.12+i*.22));cx.stroke()}if(l)R(X+t*.45,Y-t*.08,t*.14,t*.28,'#5a4a3e')}
+  else{R(X,Y,t,t*.92,'#a98b66');R(X,Y,t,t*.08,'#5e2618');R(X,Y+t*.45,t,Math.max(1,t*.05),'#6d5238');
+   if(c==='H'){RR(X+t*.3,Y+t*.2,t*.4,t*.22,t*.03,'#f2c86a');R(X+t*.49,Y+t*.2,t*.03,t*.22,'#6d5238')}
+   else{RR(X+t*.3,Y+t*.42,t*.4,t*.5,t*.12,'#4a3121');C(X+t*.62,Y+t*.68,t*.03,'#f0c56c');
+    if(c==='S'){R(X+t*.12,Y+t*.12,t*.04,t*.2,'#2a2a2a');RR(X+t*.02,Y+t*.28,t*.26,t*.14,t*.03,'#d4a24a');C(X+t*.1,Y+t*.35,t*.035,'#2a1d08')}
+    else{C(X+t*.16,Y+t*.32,t*.14,'rgba(255,200,100,.35)');RR(X+t*.11,Y+t*.24,t*.1,t*.14,t*.02,'#ffd77a')}}}}
+ else if('1234'.includes(c)){const open=P.wards[+c-1];
+  if(open){RR(X+t*.1,Y+t*.08,t*.8,t*.92,t*.35,'#0c0d0f');cx.strokeStyle='#f0c56c';cx.lineWidth=Math.max(1,t*.06);cx.beginPath();cx.roundRect?cx.roundRect(X+t*.1,Y+t*.08,t*.8,t*.92,t*.35):cx.rect(X+t*.1,Y+t*.08,t*.8,t*.92);cx.stroke();C(X+t*.5,Y+t*.55,t*.2,'rgba(95,196,174,.35)')}
+  else{R(X+t*.08,Y+t*.04,t*.84,t*.96,'#2a2c30');R(X+t*.08,Y+t*.3,t*.84,t*.1,'#41454b');R(X+t*.08,Y+t*.7,t*.84,t*.1,'#41454b');R(X+t*.2,Y+t*.4,t*.06,t*.5,'#8a4426');C(X+t*.5,Y+t*.52,t*.12,'#d4a24a');C(X+t*.5,Y+t*.5,t*.045,'#140e07');R(X+t*.475,Y+t*.5,t*.05,t*.1,'#140e07')}}
+ else if(c==='B'){const ready=P.wards.every(Boolean);R(X+t*.06,Y-t*1.0,t*.88,t*2.0,'#7d756a');for(let i=0;i<5;i++)R(X+t*.06,Y-t+i*t*.4,t*.88,Math.max(1,t*.03),'#5e574e');R(X+t*.06,Y-t*1.0,Math.max(1,t*.05),t*2,'#9a9284');
+  cx.fillStyle='#33424b';cx.beginPath();cx.moveTo(X,Y-t*.98);cx.lineTo(X+t*.5,Y-t*1.6);cx.lineTo(X+t,Y-t*.98);cx.fill();C(X+t*.5,Y-t*.5,t*.3,'#d4a24a');C(X+t*.5,Y-t*.5,t*.24,'#e9dcc0');cx.strokeStyle='#2a2318';cx.lineWidth=Math.max(1,t*.05);cx.beginPath();cx.moveTo(X+t*.5,Y-t*.5);cx.lineTo(X+t*.5,Y-t*.68);cx.moveTo(X+t*.5,Y-t*.5);cx.lineTo(X+t*.63,Y-t*.42);cx.stroke();
+  if(ready)C(X+t*.5,Y+t*.6,t*.4,'rgba(255,215,122,.3)');RR(X+t*.3,Y+t*.32,t*.4,t*.68,t*.2,ready?'#d4a24a':'#24262a')}
+ else if(c==='N')figure(X,Y,'#355a86','#d8d8d8',true,false)}
+function draw(){if(!P||!cv.width)return;const t=ts,now=reduce?0:performance.now()/600;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)ground(MAP[y][x],x*t,y*t,x,y,now);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)obj(MAP[y][x],x*t,y*t,x,y);
+ figure(P.x*t,P.y*t,'#2f6f68','#3a2516',false,true);hud()}
+setInterval(()=>{if(!reduce&&$('#game').classList.contains('on'))draw()},220);
+
+function hud(){$('#hpbar').style.width=Math.max(0,P.hp/P.max*100)+'%';$('#hptxt').textContent=`${Math.max(0,P.hp)}/${P.max}`;$('#lv').textContent=P.lv;$('#xp').textContent=`${P.xp}/${XPN(P.lv)} xp`;$('#brass').textContent=P.brass;$('#oil').textContent=P.oil;$('#keys').textContent=P.keys;
+ $('#wards').innerHTML=P.wards.map((w,i)=>`<span class="ward${w?' got':''}" title="${GN[i+1]}">${'BMCH'[i]}</span>`).join('');
+ const t=tile(P.x,P.y);$('#where').textContent=t==='r'?'Rust patch: lock-beasts lurk here.':P.y<6?'North quarter, toward the Bakers\' Gate.':P.y>6?'South quarter, toward the Harbor Gate.':'High Street, under the clocktower.'}
+
+/* ---------- moving and places ---------- */
+function move(dx,dy){if(!P||modalOn()||battleOn()||!$('#game').classList.contains('on'))return;dir=dy<0?0:dx>0?1:dy>0?2:3;
+ const nx=P.x+dx,ny=P.y+dy,t=tile(nx,ny);
+ if('.,r'.includes(t)){P.x=nx;P.y=ny;P.quiet++;draw();tone(220+Math.random()*30,.03,'triangle',.015);if(t==='r'&&P.quiet>=3&&Math.random()<.15){P.quiet=0;wild()}}
+ else if('1234'.includes(t))gate(+t);else if(t==='S')shop();else if(t==='I')inn();else if(t==='N')hobb();else if(t==='B'||t==='b')tower();else draw()}
+const wardCount=()=>P.wards.reduce((a,b)=>a+b,0);
+function hobb(){const w=wardCount();const lines=w===0?['"Every lock in Tumblerhold seized the night Lord Corrode\'s rust came down from the clocktower. Four gates, four guardians. Start with the Bakers\' Gate, up north."','"When you pick, watch the green shear line. Set each pin the moment its seam crosses it. Space bar or the big button. Miss once and the plug slips."','"Rust patches breed lock-beasts. Fight a few before you face a guardian. Brass buys better tools from Tamsin, west of the tower."']:w<4?['"Good work, apprentice. The rust grows meaner as the gates open, so do not get careless."','"Steel picks make every pin you set hit harder. A finer tension wrench widens the shear line. Both are worth the brass."','"Rest at the Brass Lantern when you\'re low. Maela will keep your place in the ledger."']:['"All four ward-sigils! The clocktower door will open for you now."','"Corrode sheds his crust when he is half beaten. He grows a sixth pin and moves faster. Carry oil and a skeleton key."'];
+ say(`<h3>Old Master Hobb</h3><p>${lines[P.talk%lines.length]}</p>`);P.talk++}
+function inn(){say('<h3>The Brass Lantern Inn</h3><p>Maela sets a lamp on the counter. "A bed and the ledger, Pell. No charge for the Guild."</p>',[{t:'Rest and save',f:()=>{P.hp=P.max;const ok=store.set(P);draw();tone(523,.15,'triangle');say(ok?'<p>You sleep like a well-oiled hinge. HP restored and your journey is saved.</p>':'<p>HP restored. This browser would not keep a save, so progress lasts only while the page is open.</p>')}},{t:'Leave'}])}
+function shop(){const pc=[40,80,120],wc=[35,70,105];const b=[{t:'Oil flask · 12 brass',f:()=>buy(12,()=>P.oil++)},{t:'Skeleton key · 30 brass',f:()=>buy(30,()=>P.keys++)}];
+ if(P.picks<3){const c=pc[P.picks];b.push({t:`Steel picks ${P.picks+1} · ${c} brass`,f:()=>buy(c,()=>P.picks++)})}
+ if(P.wrench<3){const c=wc[P.wrench];b.push({t:`Tension wrench ${P.wrench+1} · ${c} brass`,f:()=>buy(c,()=>P.wrench++)})}
+ b.push({t:'Leave'});
+ say(`<h3>Tamsin's Key &amp; Hinge</h3><p>"Brass on the counter, apprentice." You carry <b>${P.brass}</b> brass.</p><p><small>Oil flask heals 30 HP. Skeleton key deals heavy damage without picking. Steel picks (level ${P.picks}/3) add damage per pin. Tension wrench (level ${P.wrench}/3) widens the shear line.</small></p>`,b)}
+function buy(c,fn){if(P.brass<c){tone(140,.12,'sawtooth');say(`<p>Tamsin shakes her head. You need ${c-P.brass} more brass.</p>`,[{t:'Back',f:shop}]);return}P.brass-=c;fn();tone(988,.12,'triangle');draw();shop()}
+function gate(n){const g=GUARD[n];if(P.wards[n-1]){say(`<p>The ${GN[n]} stands open. The street beyond is breathing again.</p>`);return}
+ say(`<h3>${GN[n]}</h3><p>${g.intro}</p><p>Its guardian is <b>${g.n}</b>: ${g.hp} HP, ${g.pins} pins. <small>Suggested level ${g.rec}. You are level ${P.lv}.</small></p>`,[{t:'Pick the gate',f:()=>fight({...g,max:g.hp,shape:'guard',kind:'guard',gate:n})},{t:'Not yet'}])}
+function tower(){if(wardCount()<4){say(`<h3>The Clocktower</h3><p>The tower door has four empty ward-slots. You hold ${wardCount()} of the four sigils. Open every gate first.</p>`);return}
+ say('<h3>The Clocktower</h3><p>The four sigils sink into the door and it swings inward. At the top, among frozen gears, Lord Corrode turns his crowned head. "Little apprentice. Every lock is mine."</p>',[{t:'Face Lord Corrode',f:()=>fight({...BOSS,max:BOSS.hp})},{t:'Prepare first'}])}
+
+/* ---------- battle ---------- */
+function wild(){let tier=wardCount()+(P.y>6?1:0)-(Math.random()<.5?1:0);tier=Math.max(0,Math.min(3,tier));const b=FOES[tier];const sc=1+Math.max(0,P.lv-1-tier*1.5)*.06;const hp=Math.round(b.hp*sc);fight({...b,hp,max:hp,atk:Math.round(b.atk*sc),kind:'wild'})}
+function fight(f){foe=f;braced=false;phase='menu';pk=null;$('#battle').classList.add('on');art();log(f.kind==='wild'?`A ${f.n} lurches out of the rust!`:f.kind==='boss'?'Lord Corrode raises a hand of rusted keys.':`${f.n} bars the way.`);bren();tone(196,.2,'sawtooth',.03);requestAnimationFrame(lockDraw);$('#bpick').focus()}
+function art(){$('#foeart').innerHTML=foeSVG(foe)}
+function log(t){$('#blog').innerHTML=t}
+function bren(){if(!foe)return;$('#fname').textContent=foe.n;$('#fhp').style.width=Math.max(0,foe.hp/foe.max*100)+'%';$('#fhpt').textContent=`${Math.max(0,foe.hp)} / ${foe.max} · ${foe.pins} pins`;
+ $('#php').style.width=Math.max(0,P.hp/P.max*100)+'%';$('#phpt').textContent=`${Math.max(0,P.hp)}/${P.max} HP`;
+ const m=phase==='menu';$('#bkey').textContent=`Skeleton key (${P.keys})`;$('#boil').textContent=`Oil flask (${P.oil})`;
+ $('#bpick').disabled=!m;$('#bbrace').disabled=!m;$('#bkey').disabled=!m||P.keys<1;$('#boil').disabled=!m||P.oil<1||P.hp>=P.max;$('#bflee').disabled=!m;$('#bflee').hidden=foe.kind!=='wild';
+ $('#acts').hidden=phase==='pick';$('#setbtn').hidden=phase!=='pick'}
+function closeBattle(){$('#battle').classList.remove('on');cancelAnimationFrame(raf);pk=null;foe=null;phase='none'}
+function bump(sel,cls){const e=$(sel);e.classList.remove(cls);void e.offsetWidth;e.classList.add(cls)}
+function hit(dmg,msg){foe.hp-=dmg;bump('#foeart','hit');tone(660,.1,'square',.04);
+ if(foe.kind==='boss'&&!foe.p2&&foe.hp>0&&foe.hp<=foe.max/2){foe.p2=true;foe.pins=6;foe.spd=3.4;foe.atk+=3;msg+=' <b>Lord Corrode sheds his crust. A sixth pin grinds into place and he moves faster.</b>'}
+ log(msg);bren();if(foe.hp<=0){win();return}setTimeout(enemyTurn,800)}
+function enemyTurn(){if(!foe)return;phase='enemy';bren();setTimeout(()=>{if(!foe)return;let d=Math.round(foe.atk*(.8+Math.random()*.4));if(braced)d=Math.ceil(d/2);
+ const verbs=foe.kind==='boss'?['flings a storm of rust flakes','clamps a rusted gauntlet','rings the frozen bells against you']:['bites','slams','grinds against you','spits rust'];
+ P.hp-=d;bump('#bpanel','shake');tone(110,.18,'sawtooth',.05);log(`${foe.n} ${verbs[Math.floor(Math.random()*verbs.length)]} for <b>${d}</b>${braced?' (braced)':''}.`);braced=false;
+ if(P.hp<=0){defeat();return}phase='menu';bren();$('#bpick').focus()},550)}
+function levelUp(){let up=false;while(P.xp>=XPN(P.lv)){P.xp-=XPN(P.lv);P.lv++;P.max+=12;P.hp=P.max;up=true}return up}
+function win(){phase='over';bren();const f=foe;P.xp+=f.xp;P.brass+=f.br;let msg=`<p>${f.n} falls still. +${f.xp} XP, +${f.br} brass.`;
+ if(f.kind==='wild'&&Math.random()<.2){P.oil++;msg+=' It drops an oil flask.'}
+ if(levelUp())msg+=` <b>Level ${P.lv}!</b> Max HP is now ${P.max}.`;msg+='</p>';
+ [523,659,784].forEach((n,i)=>setTimeout(()=>tone(n,.14,'triangle'),i*110));
+ setTimeout(()=>{closeBattle();if(f.kind==='guard'){P.wards[f.gate-1]=1;store.set(P);say(msg+`<p>${f.after}</p>`)}else if(f.kind==='boss'){P.won=true;store.set(P);ending()}else{store.set(P);say(msg)}draw()},800)}
+function defeat(){phase='over';bren();log('Your tension gives out and the world goes dark.');setTimeout(()=>{closeBattle();P.hp=P.max;P.brass=Math.floor(P.brass/2);P.x=17;P.y=6;store.set(P);draw();say('<p>You wake at the Brass Lantern Inn. Maela found you in the street and paid the doctor from your purse. Half your brass is gone, but you are whole.</p>')},1100)}
+function ending(){say('<h3>The tower clock strikes</h3><p>The last pin sets. Lord Corrode cracks like old paint and blows away down the clocktower stairs as a cloud of orange dust. Below, a thousand locks click open at once: shutters, cellars, birdcages, the bakery till.</p><p>At dawn the Guild hall unseals. Old Master Hobb presses the Guild\'s brass master key into your hand. "Not an apprentice anymore, Pell."</p>',[{t:'Roll credits',f:()=>show('credits')},{t:'Keep exploring'}])}
+
+$('#bpick').onclick=pickStart;
+$('#bkey').onclick=()=>{if(phase!=='menu'||P.keys<1)return;P.keys--;phase='enemy';const d=22+P.lv*3;hit(d,`The skeleton key turns every pin at once for <b>${d}</b>.`)};
+$('#boil').onclick=()=>{if(phase!=='menu'||P.oil<1)return;P.oil--;const h=Math.min(30,P.max-P.hp);P.hp+=h;tone(700,.15,'sine');log(`You oil your joints and wrench: +${h} HP.`);enemyTurn()};
+$('#bbrace').onclick=()=>{if(phase!=='menu')return;braced=true;const h=Math.min(6,P.max-P.hp);P.hp+=h;log(`You brace behind your tool roll${h?` and catch your breath (+${h} HP)`:''}.`);enemyTurn()};
+$('#bflee').onclick=()=>{if(phase!=='menu')return;if(Math.random()<.65){log('You slip away through a side alley.');phase='over';bren();setTimeout(()=>{closeBattle();draw()},500)}else{log('The beast cuts you off!');enemyTurn()}};
+
+/* ---------- lockpicking ---------- */
+const lc=$('#lock'),lx=lc.getContext('2d');const LW=320,LH=150,SH=64,AMP=36;
+const winW=()=>9+P.wrench*3;
+function rrl(x,y,w,h,r){lx.beginPath();lx.roundRect?lx.roundRect(x,y,w,h,r):lx.rect(x,y,w,h);lx.fill()}
+function lockDraw(){if(!P)return;const d=window.devicePixelRatio||1,w=lc.clientWidth,h=lc.clientHeight;if(!w)return;if(lc.width!==Math.round(w*d)||lc.height!==Math.round(h*d)){lc.width=Math.round(w*d);lc.height=Math.round(h*d)}
+ lx.setTransform(lc.width/LW,0,0,lc.height/LH,0,0);lx.clearRect(0,0,LW,LH);
+ const g=lx.createLinearGradient(0,0,0,LH);g.addColorStop(0,'#e6bc66');g.addColorStop(1,'#87622a');lx.fillStyle=g;rrl(4,4,LW-8,LH-8,18);
+ lx.fillStyle='#231d14';rrl(18,14,LW-36,LH-34,10);
+ const n=pk?pk.n:(foe?foe.pins:4),wn=winW();
+ lx.fillStyle='rgba(95,196,174,.25)';lx.fillRect(18,SH-wn,LW-36,wn*2);lx.strokeStyle='#8ff0d8';lx.lineWidth=1.5;lx.setLineDash([5,4]);lx.beginPath();lx.moveTo(18,SH);lx.lineTo(LW-18,SH);lx.stroke();lx.setLineDash([]);
+ const tt=pk?(performance.now()-pk.t0)/1000:0;
+ for(let k=0;k<n;k++){const px=18+(LW-36)*(k+.5)/n,pw=Math.min(22,(LW-36)/n*.42);let off;
+  if(pk&&k<pk.i)off=0;else if(pk)off=AMP*Math.sin(tt*pk.spd*1.4+pk.ph[k]);else off=AMP*.55*Math.sin(k*1.7+1);
+  const by=SH+off,set=pk&&k<pk.i,cur=pk&&!pk.done&&k===pk.i;
+  const st=18,dt=by-26;if(dt-st>4){lx.strokeStyle='#9aa3ab';lx.lineWidth=1.4;lx.beginPath();for(let s=0;s<=8;s++){const yy=st+(dt-st)*s/8,xx=px+(s%2?pw*.35:-pw*.35);s?lx.lineTo(xx,yy):lx.moveTo(px,yy)}lx.stroke()}
+  lx.fillStyle=set?'#bfe9df':'#a7b0b8';rrl(px-pw/2,by-26,pw,25,3);
+  lx.fillStyle=set?'#5fc4ae':cur?'#ffd77a':'#c99a45';rrl(px-pw/2,by+1,pw,32,4);
+  if(cur){lx.strokeStyle='#ffffff';lx.lineWidth=1.5;lx.strokeRect(px-pw/2-3,by-28,pw+6,64)}}
+ if(pk&&!pk.done){const cxp=18+(LW-36)*(pk.i+.5)/n;lx.strokeStyle='#dfe6ea';lx.lineWidth=3;lx.lineCap='round';lx.beginPath();lx.moveTo(10,LH-24);lx.lineTo(cxp-6,LH-24);lx.lineTo(cxp,LH-34);lx.stroke();
+  const fr=Math.max(0,1-(performance.now()-pk.t0)/pk.limit);lx.fillStyle='#c2612f';lx.fillRect(18,LH-14,(LW-36)*fr,5)}
+ else if(!pk){lx.fillStyle='#231d14';lx.font='bold 13px Alegreya Sans, sans-serif';lx.textAlign='center';lx.fillText(`${n} pins · shear line ±${wn}`,LW/2,LH-7)}}
+const lro=new ResizeObserver(()=>{if(foe)lockDraw()});lro.observe(lc);
+function pickStart(){if(phase!=='menu')return;phase='pick';const n=foe.pins;pk={n,i:0,t0:performance.now(),ph:Array.from({length:n},()=>Math.random()*6.283),spd:foe.spd,done:false,limit:6000+n*1200};bren();if(document.activeElement)document.activeElement.blur();log('Tension on the plug. Set each glowing pin as its seam crosses the green line.');loop()}
+function loop(){lockDraw();if(pk&&!pk.done){if(performance.now()-pk.t0>pk.limit){pk.why='time';endPick();return}raf=requestAnimationFrame(loop)}}
+function pinSet(){if(phase!=='pick'||!pk||pk.done)return;const t=(performance.now()-pk.t0)/1000,off=AMP*Math.sin(t*pk.spd*1.4+pk.ph[pk.i]);
+ if(Math.abs(off)<=winW()){pk.i++;tone(700+pk.i*90,.06,'square',.035);if(pk.i>=pk.n)endPick()}else{pk.why='miss';tone(130,.15,'sawtooth',.05);endPick()}}
+function endPick(){pk.done=true;cancelAnimationFrame(raf);lockDraw();const c=pk.i,n=pk.n,per=3+P.picks*2+Math.floor(P.lv/2);let d=c*per,msg;
+ if(c===n){d=Math.round(d*1.5);msg=`Every pin sets and the lock springs! <b>${d}</b> damage.`}
+ else if(pk.why==='time')msg=c?`Your hand tires after ${c} of ${n} pins: <b>${d}</b> damage.`:'Your hand tires before a single pin sets.';
+ else msg=c?`Pin ${c+1} slips past the line. ${c} set for <b>${d}</b> damage.`:'The first pin slips past the line. No damage.';
+ phase='enemy';bren();setTimeout(()=>{if(!foe)return;pk=null;if(d>0)hit(d,msg);else{log(msg);bren();setTimeout(enemyTurn,500)}lockDraw()},500)}
+$('#setbtn').addEventListener('pointerdown',e=>{e.preventDefault();pinSet()});
+lc.addEventListener('pointerdown',e=>{e.preventDefault();pinSet()});
+
+/* ---------- foe art ---------- */
+function kh(x,y,r){return `<circle cx="${x}" cy="${y}" r="${r}" fill="#120d08"/><path d="M${x-r*.55} ${y+r*.3}H${x+r*.55}L${x+r*.85} ${y+r*2.4}H${x-r*.85}Z" fill="#120d08"/>`}
+function eyes(a,b,y,col='#ffd77a'){return [a,b].map(x=>`<circle cx="${x}" cy="${y}" r="5.5" fill="${col}"/><circle cx="${x}" cy="${y}" r="2.2" fill="#1a1208"/>`).join('')}
+function foeSVG(f){const c=f.c,s=f.shape;let b=`<ellipse cx="80" cy="112" rx="50" ry="6" fill="#000" opacity=".45"/>`;
+ if(s==='mite'){for(let i=0;i<3;i++)b+=`<path d="M${62+i*14} 88 l-14 18 M${70+i*10} 88 l14 18" stroke="#5e2c14" stroke-width="4" stroke-linecap="round"/>`;b+=`<ellipse cx="80" cy="80" rx="38" ry="25" fill="${c}"/><ellipse cx="70" cy="70" rx="18" ry="7" fill="#f0a060" opacity=".45"/>${eyes(66,94,76)}${kh(80,62,4)}`}
+ else if(s==='jaw')b+=`<path d="M52 62V44a28 28 0 0 1 56 0v18" stroke="#9aa3ab" stroke-width="10" fill="none"/><rect x="38" y="56" width="84" height="54" rx="12" fill="${c}"/><rect x="44" y="60" width="72" height="8" rx="4" fill="#f0c56c" opacity=".4"/>${eyes(62,98,76)}<path d="M48 94l8-8 8 8 8-8 8 8 8-8 8 8 8-8 8 8" stroke="#efe6d4" stroke-width="3.5" fill="#2a1508"/>`;
+ else if(s==='hound')b+=`<rect x="44" y="84" width="9" height="24" fill="#4a3026"/><rect x="100" y="84" width="9" height="24" fill="#4a3026"/><ellipse cx="78" cy="76" rx="44" ry="20" fill="${c}"/>${[50,66,82,98].map(x=>`<circle cx="${x}" cy="58" r="6" fill="#9aa3ab"/>`).join('')}<path d="M30 70q-16-8-12-24" stroke="${c}" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="122" cy="62" r="18" fill="${c}"/><path d="M112 48l-4-16 12 10zM130 46l6-15 4 16z" fill="#4a3026"/><circle cx="128" cy="60" r="5" fill="#ffd77a"/><circle cx="128" cy="60" r="2" fill="#1a1208"/><path d="M118 72h18" stroke="#1a1208" stroke-width="3"/>`;
+ else if(s==='wraith')b+=`<path d="M80 16c26 0 34 26 30 50s16 34 4 44c-10-8-18 4-34-6c-16 10-24-2-34 6c-12-10 8-20 4-44S54 16 80 16z" fill="${c}" opacity=".92"/><rect x="62" y="30" width="36" height="22" rx="6" fill="#9aa3ab"/>${eyes(70,90,41,'#8ff0d8')}<path d="M66 70q14 10 28 0" stroke="#1a1208" stroke-width="3" fill="none"/>`;
+ else if(s==='guard')b+=`<rect x="42" y="12" width="76" height="98" rx="10" fill="${c}"/><rect x="42" y="34" width="76" height="9" fill="#2c2f34"/><rect x="42" y="84" width="76" height="9" fill="#2c2f34"/>${[50,110].map(x=>[38,88].map(y=>`<circle cx="${x}" cy="${y}" r="3" fill="#d4a24a"/>`).join('')).join('')}<circle cx="80" cy="62" r="16" fill="#ff9a3c" opacity=".35"/>${kh(80,58,7)}<circle cx="80" cy="58" r="3" fill="#ffb347"/><path d="M50 100q10-6 16 4M96 22q10 4 14-4" stroke="#c2612f" stroke-width="4" fill="none"/>`;
+ else b+=`<path d="M80 30L124 110H36Z" fill="${c}"/><path d="M80 30L100 110H80Z" fill="#5a2c18"/><circle cx="80" cy="34" r="16" fill="#8a4426"/>${[60,70,80,90,100].map((x,i)=>`<path d="M${x} ${22-i%2*4}V8" stroke="#d4a24a" stroke-width="3"/><circle cx="${x}" cy="${8-i%2*3}" r="4" fill="none" stroke="#d4a24a" stroke-width="2.5"/>`).join('')}${eyes(73,87,34,'#ff7a3c')}<circle cx="44" cy="80" r="8" fill="#c2612f"/><circle cx="116" cy="80" r="8" fill="#c2612f"/>`;
+ return `<svg viewBox="0 0 160 120" aria-hidden="true">${b}</svg>`}
+
+/* ---------- input and screens ---------- */
+addEventListener('keydown',e=>{if(modalOn())return;const k=e.key;
+ if(battleOn()){if((k===' '||k==='Enter')&&phase==='pick'){e.preventDefault();pinSet()}return}
+ if(!$('#game').classList.contains('on'))return;
+ const m={ArrowUp:[0,-1],w:[0,-1],W:[0,-1],ArrowDown:[0,1],s:[0,1],S:[0,1],ArrowLeft:[-1,0],a:[-1,0],A:[-1,0],ArrowRight:[1,0],d:[1,0],D:[1,0]}[k];
+ if(m){e.preventDefault();move(m[0],m[1])}});
+document.querySelectorAll('[data-d]').forEach(b=>{let iv=0;const [dx,dy]=b.dataset.d.split(',').map(Number);const stop=()=>clearInterval(iv);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();move(dx,dy);clearInterval(iv);iv=setInterval(()=>{if(modalOn()||battleOn())stop();else move(dx,dy)},180)});
+ ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,stop));
+ b.addEventListener('click',e=>{if(e.detail===0)move(dx,dy)})});
+function begin(){P=fresh();show('game');say('<h3>The night the locks seized</h3><p>Rust fell from the clocktower like orange snow. By morning every lock in Tumblerhold had seized: the four town gates, the bakery till, even the birdcages.</p><p>The Guild masters are trapped in their sealed hall. Only you, Pell Ardent, still carry a working set of picks.</p>',[{t:'Continue',f:()=>say('<h3>How to pick</h3><p>Walk with the arrows, WASD or the d-pad. In a fight choose <b>Pick the lock</b>, then press <b>Set pin</b> (or Space, or tap the lock) when the glowing pin\'s seam crosses the green shear line. Set every pin for a 1.5× spring.</p><p>Talk to Old Master Hobb in the south-west. Tamsin\'s shop sits west of the tower, the inn to the east.</p>',[{t:'Begin'}])}])}
+$('#bnew').onclick=()=>{if(valid(store.get()))say('<p>Start a new journey? Your saved journey will be replaced the next time you save.</p>',[{t:'New journey',f:begin},{t:'Cancel'}]);else begin()};
+$('#bcont').onclick=()=>{const s=store.get();if(!valid(s)){refreshTitle();return}P={...fresh(),...s,wards:s.wards.map(w=>w?1:0)};P.hp=Math.max(1,Math.min(P.hp,P.max));show('game')};
+$('#bhow').onclick=()=>say('<h3>How to play</h3><p>Explore Tumblerhold, fight lock-beasts in the rust patches and open the four gates: Bakers\' (north), Mill (west), Chapel (east) and Harbor (south). Each gate guardian gives a ward-sigil. With all four, the clocktower opens.</p><p><b>Pick the lock:</b> pins bob up and down. Press Set pin when the glowing pin\'s seam is inside the green band. Each set pin deals damage. A miss or running out of time ends your turn.</p><p><b>Skeleton key</b> deals heavy damage with no picking. <b>Oil</b> heals 30. <b>Brace</b> halves the next hit. Rest at the inn to heal and save. The game also saves after every victory.</p>');
+$('#bcred').onclick=()=>show('credits');$('#bback').onclick=()=>show('title');
+$('#bmenu').onclick=()=>say('<h3>Menu</h3><p>Your journey saves after every victory and whenever you rest at the Brass Lantern Inn.</p>',[{t:'Resume'},{t:'How to play',f:()=>$('#bhow').click()},{t:'Title screen',f:()=>show('title')}]);
+refreshTitle();
+}
+</script>
+</body>
+</html>

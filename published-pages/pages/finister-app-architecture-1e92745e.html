@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>finister.app Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a newspaper graphics desk explaining one system plainly
+   IDEA: a printed explainer spread: finding first, one stack diagram, then the fine print
+   PICTURE: the layer stack from browser to Postgres, with the blocked artifact path beside it
+   COLOUR and TYPE: pale pink ground, ink, teal for the working path, claret for blocked; Libre Franklin
+   LAYOUT: headline + figure row, wide stack diagram, then sections with tables and code */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--paper:light-dark(#fff5f1,#271d19);--ink:light-dark(#1a1817,#f3e9e4);--mute:light-dark(#5a4f4b,#bfaea6);--line:light-dark(#e8c4ba,#45352f);--teal:light-dark(#0d7680,#4fc1c9);--claret:light-dark(#990f3d,#ff7aa2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1,h2{font-weight:800;line-height:1.05;text-wrap:balance;margin:0 0 .45em}
+h1{font-size:clamp(32px,5vw,50px);max-width:20ch}h2{font-size:28px}
+p{max-width:68ch;margin:.5em 0}
+.lede{font-size:18px;color:var(--mute)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:0;border-top:2px solid var(--ink);margin-top:24px}
+.fig1{padding:14px 12px 14px 0;border-bottom:1px solid var(--line)}
+.fig1 b{display:block;font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1}
+.fig1 span{color:var(--mute);font-size:14px}
+.scroll{overflow-x:auto;display:flex;gap:6px;padding:10px max(5vw,16px);border-block:1px solid var(--line);position:relative}
+.scroll a{flex:none;padding:10px 12px;min-height:44px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;border-radius:8px}
+.scroll a:hover,.scroll a:focus-visible{background:var(--paper);outline:2px solid var(--teal)}
+@media(min-width:900px){.scroll{position:sticky;top:0;background:var(--bg);z-index:2}}
+html{scroll-padding-top:72px}
+.flow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.2fr);gap:20px;align-items:start;margin-top:12px}
+.layers{display:grid;gap:0}
+.layer{background:var(--paper);border:1.5px solid var(--line);border-left:6px solid var(--teal);border-radius:10px;padding:12px 16px;display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 16px}
+.layer b{font-size:17px}.layer code{font-size:14px;color:var(--teal);font-weight:600}
+.layer p{margin:0;color:var(--mute);font-size:15px}
+.arrow{height:22px;margin-left:30px;border-left:3px solid var(--teal);position:relative}
+.arrow::after{content:"";position:absolute;left:-8px;bottom:-2px;border:6.5px solid transparent;border-top:9px solid var(--teal)}
+.layer.db{border-left-color:var(--ink)}
+.blocked{background:var(--paper);border:2px dashed var(--claret);border-radius:10px;padding:16px}
+.blocked b{color:var(--claret);display:block;font-size:17px;margin-bottom:4px}
+.blocked p{font-size:15px;margin:.3em 0}
+table{border-collapse:collapse;width:100%;background:var(--paper);font-size:15px}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:800;border-bottom:2px solid var(--ink)}
+td code{white-space:nowrap}
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}
+pre{overflow-x:auto;background:light-dark(#1a1817,#0f0b09);color:#f3e9e4;padding:16px;border-radius:10px;font-size:14px;line-height:1.5;margin:8px 0}
+code{overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace}
+button{font:600 15px "Libre Franklin",sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
+.check{list-style:none;padding:0;margin:0;display:grid;gap:10px;max-width:72ch}
+.check li{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 44px;position:relative}
+.check li::before{content:"";position:absolute;left:14px;top:15px;width:18px;height:18px;border:2px solid var(--ink);border-radius:4px}
+.ok li::before{background:var(--teal);border-color:var(--teal)}
+.warn li::before{border-color:var(--claret)}
+.note{font-size:14px;color:var(--mute)}
+footer{border-top:2px solid var(--ink)}
+@media(max-width:760px){.flow{grid-template-columns:1fr}.layer{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:no-preference){.layer{transition:transform .15s}.layer:hover{transform:translateX(4px)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('table.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+  <h1>One front door, one account: how finister.app talks to Neon</h1>
+  <p class="lede">The front end is a plain static site on your own domain. Every page, the main shell and any game, goes through one shared file to Neon, and Postgres decides who may see each row.</p>
+  <div class="figs">
+    <div class="fig1"><b>147</b><span>catalog items in Neon</span></div>
+    <div class="fig1"><b>0</b><span>packages or build steps needed</span></div>
+    <div class="fig1"><b>1 file</b><span>to deploy the whole app</span></div>
+    <div class="fig1"><b>45 / 45</b><span>automated checks passing (15 unit, 30 browser)</span></div>
+  </div>
+</header>
+<nav class="scroll" aria-label="Sections">
+  <a href="#stack">The stack</a><a href="#security">Security</a><a href="#data">Data map</a><a href="#games">Games</a><a href="#files">Files</a><a href="#status">Status</a><a href="#launch">Launch steps</a>
+</nav>
+
+<section class="band" id="stack">
+  <h2>Requests flow down one path</h2>
+  <div class="flow">
+    <div class="layers" id="layers"></div>
+    <aside class="blocked">
+      <b>Claude artifacts can't take this path</b>
+      <p>Published artifact pages run under a security policy that blocks requests to any other site, so they can never reach Neon.</p>
+      <p>Keep artifacts for standalone pieces. Anything with sign-in, cloud saves or scores is served from finister.app.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="band" id="security">
+  <h2>The browser never holds anything that unlocks the database</h2>
+  <div class="cols">
+    <div><p><b>Short-lived tokens only.</b> Neon's sign-in service keeps the session in its own secure cookie. The page asks it for a token that expires in minutes and refreshes it a minute early.</p>
+      <p><b>Visitors who aren't signed in</b> get an anonymous token that can only read the catalog and leaderboards.</p></div>
+    <div><p><b>Postgres decides every row.</b> Row-level security ties saves, profiles and records to the token's user. The page never sends a user ID; the database fills it in from the token.</p>
+      <p><b>No secrets in the files.</b> The only addresses in the code are public endpoints. A Neon API key or database password never goes in the site.</p></div>
+  </div>
+</section>
+
+<section class="band" id="data">
+  <h2>What each table lets people do</h2>
+  <table class="stack">
+    <thead><tr><th>Table</th><th>Anyone</th><th>Signed-in player</th><th>Limits checked in the page and the database</th></tr></thead>
+    <tbody id="tables"></tbody>
+  </table>
+</section>
+
+<section class="band" id="games">
+  <h2>A game on finister.app joins in with one import</h2>
+  <p>Host the game on your domain, import the shared file, and it gets the same sign-in, saves and leaderboard as the main site. Writes stop with a clear "Sign in to do that" error when nobody is signed in, so the game can send players to the account page.</p>
+  <div class="codehead"><b>Inside any game</b><button type="button" data-copy="code1">Copy</button></div>
+  <pre id="code1"><code>import { finister } from '/js/finister.js';
+
+await finister.auth.restore();                        // picks up the signed-in player
+await finister.saves.save('hobnail-game', state, 1);  // slots 1-10, up to 256 KB
+const save = await finister.saves.load('hobnail-game'); // null if none yet
+await finister.scores.submit('hobnail-game', 4200, { level: 3 });
+const top = await finister.scores.top('hobnail-game');
+
+const orders = finister.records('rootline');           // private records for one app
+await orders.add('work_orders', { title: 'Replace belt' });</code></pre>
+</section>
+
+<section class="band" id="files">
+  <h2>Nine small files, each with one job</h2>
+  <table class="stack">
+    <thead><tr><th>File</th><th>Job</th></tr></thead>
+    <tbody id="files-t"></tbody>
+  </table>
+  <p class="note">The single-file version inlines all of these into one index.html, with its security policy pinned to the exact code. Rebuild it after any change.</p>
+</section>
+
+<section class="band" id="status">
+  <h2>Tested against a stand-in, not yet against live Neon</h2>
+  <div class="cols">
+    <div><h3>Passing</h3><ul class="check ok" id="ok"></ul></div>
+    <div><h3>Not yet verified</h3><ul class="check warn" id="warn"></ul></div>
+  </div>
+</section>
+
+<section class="band" id="launch">
+  <h2>Three steps before launch</h2>
+  <ul class="check" id="steps"></ul>
+</section>
+
+<footer class="band"><p class="note">Finister Global Trust · finister.app front end, version 1 · Neon project "my-first-project", production branch</p></footer>
+
+<script>
+{
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LAYERS=[
+ ['Pages','index.html · games','The main site (catalog, leaderboards, account) and any game you host on finister.app.'],
+ ['Shared entry','finister.js','The one file every page imports. Builds the clients once and hands out the services.'],
+ ['Services','services/index.js','Catalog, saves, scores, profile and app records. Checks inputs against the database limits before sending.'],
+ ['Clients','core/auth.js · core/db.js','Sign-in client for Neon Auth and query client for the Neon Data API. Adds the token to every request.'],
+ ['Network','core/http.js','One request wrapper: 15-second timeout, JSON, and one readable error shape.'],
+ ['Neon','Auth service · Data API','Issues tokens and turns requests into SQL.'],
+ ['Postgres','row-level security','The final say on every row.']];
+document.getElementById('layers').innerHTML=LAYERS.map((l,i)=>`${i?'<div class="arrow" aria-hidden="true"></div>':''}<div class="layer${i>4?' db':''}"><div><b>${esc(l[0])}</b><br><code>${esc(l[1])}</code></div><p>${esc(l[2])}</p></div>`).join('');
+const TABLES=[
+ ['catalog_items','Read live items','Read','Added by you, not by players'],
+ ['game_saves','Nothing','Read, save, overwrite and delete their own','Slots 1-10, 256 KB each'],
+ ['scores','Nothing directly','Submit their own','Whole numbers 0 or more, notes up to 8 KB'],
+ ['leaderboard (view)','Read','Read','Best score per player per game'],
+ ['player_profiles','Read names','Set their own name','1-40 characters'],
+ ['app_records','Nothing','Full control of their own','Collection names a-z, 0-9, _; 256 KB each']];
+document.getElementById('tables').innerHTML=TABLES.map(r=>`<tr><td><code>${esc(r[0])}</code></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
+const FILES=[['config.js','Public Neon addresses and timeouts'],['core/http.js','Request wrapper and errors'],['core/auth.js','Sign up, sign in, Google, sign out, session restore, token cache'],['core/db.js','Data API queries; refuses bad names and unfiltered updates or deletes'],['core/store.js','App-wide state'],['core/router.js','Page switching by #catalog, #leaderboard/<game>, #account'],['services/index.js','Catalog, saves, scores, profile, records'],['finister.js','Wires it all together'],['ui/app.js','The three pages of the main site']];
+document.getElementById('files-t').innerHTML=FILES.map(f=>`<tr><td><code>${esc(f[0])}</code></td><td>${esc(f[1])}</td></tr>`).join('');
+const OK=['Every kind of write run in your live database as a signed-in player, then rolled back','Sign-up, saving, overwriting a slot, loading, deleting, scores and leaderboards','Players can\'t see each other\'s saves','Malicious titles show as plain text; unsafe links are never linked','Dropped connection shows a retry that recovers','Phone and desktop, light and dark, no sideways scrolling','Single-file build passes the same browser checks'];
+const WARN=['Sign-in against the live Neon Auth service (unreachable from my workspace)','Google sign-in round trip','Staying signed in on iPhone Safari, which blocks cookies from other sites by default'];
+const li=(id,a)=>document.getElementById(id).innerHTML=a.map(t=>`<li>${esc(t)}</li>`).join('');
+li('ok',OK);li('warn',WARN);
+li('steps',['Upload the single index.html (or the public folder) to your host, for example Cloudflare Pages or Netlify.','Add the live address, such as https://finister.app, to Neon Auth\'s trusted sites. The list is empty now, so sign-in would be refused.','Create a test account on an iPhone and reload. If it signs you out, auth needs to move under your own domain.']);
+for(const b of document.querySelectorAll('[data-copy]'))b.addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='Copied'}catch{b.textContent='Select and copy'}
+  setTimeout(()=>{b.textContent='Copy'},2000)});
+}
+</script>
+</body>
+</html>

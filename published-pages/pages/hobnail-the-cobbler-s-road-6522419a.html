@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hobnail: The Cobbler's Road</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700;800&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, handmade, storybook adventure
+IDEA: a cobbler's leather tool roll that unrolls onto the road
+PICTURE: the pixel world itself, framed in stitched saddle leather
+COLOUR and TYPE: saddle brown, brass, waxed-thread red; Alegreya SC titles, Pixelify Sans UI
+LAYOUT: slim title strip and HUD, game screen, controls beneath; one column on phones */
+:root{color-scheme:dark;--bg:#1e130c;--lea:#4a2c1a;--lea2:#62402a;--brass:#e0b052;--red:#c8432e;--ink:#f6ead3;--mute:#cdb38c;--dark:#140c07}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:radial-gradient(circle at 50% 0,#3a2417,var(--bg) 70%);color:var(--ink);font:16px/1.45 "Pixelify Sans",system-ui,sans-serif;overflow-x:clip;min-height:100%}
+body{padding:max(10px,env(safe-area-inset-top)) 10px 16px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.roll{max-width:760px;margin:0 auto;background:var(--lea);border-radius:18px;padding:10px;box-shadow:0 10px 40px #0009,inset 0 0 0 2px #2a170c;position:relative}
+.roll::before{content:"";position:absolute;inset:6px;border:2px dashed #c48a3a88;border-radius:13px;pointer-events:none}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 8px 8px;position:relative}
+header h1{font:800 22px/1 "Alegreya SC",serif;margin:0;color:var(--brass);letter-spacing:.5px}
+header h1 small{font:600 14px "Pixelify Sans";color:var(--mute);margin-left:6px}
+.hud{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:14px;flex-wrap:wrap}
+.hpb{width:110px;height:12px;background:#1c0f08;border:2px solid #2a170c;border-radius:6px;overflow:hidden}
+.hpb i{display:block;height:100%;background:linear-gradient(#e35b44,#a52d1d);transition:width .3s}
+.screen{position:relative;aspect-ratio:4/3;background:#000;border-radius:10px;overflow:hidden;border:3px solid #2a170c;box-shadow:inset 0 0 0 2px #8a5a32}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.ov{position:absolute;inset:0}
+[hidden]{display:none!important}
+#zoneb{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#140c07dd;border:2px solid var(--brass);padding:6px 16px;border-radius:8px;font:700 18px "Alegreya SC";color:var(--brass);opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}
+#zoneb.on{opacity:1}
+#fade{background:#000;opacity:0;transition:opacity .22s;pointer-events:none}
+#fade.on{opacity:1}
+#dlg{position:absolute;left:8px;right:8px;bottom:8px;background:#1a0f08f2;border:3px solid var(--brass);border-radius:10px;padding:10px 14px 12px;min-height:84px;cursor:pointer}
+#dlg b{display:block;color:var(--brass);font-size:15px;margin-bottom:2px}
+#dlg p{margin:0;font-size:16px}
+#dlg::after{content:"▼";position:absolute;right:12px;bottom:6px;color:var(--brass);font-size:12px;animation:bob 1s infinite}
+@keyframes bob{50%{transform:translateY(3px)}}
+.panel{position:absolute;inset:8px;background:#1a0f08f5;border:3px solid var(--brass);border-radius:12px;padding:12px 14px;overflow:auto}
+.panel h2{font:800 22px/1.1 "Alegreya SC";color:var(--brass);margin:0 0 6px}
+.panel h3{font:700 16px "Alegreya SC";color:var(--brass);margin:12px 0 4px;border-bottom:1px dashed #c48a3a66;padding-bottom:2px}
+.panel p{margin:4px 0;font-size:15px}
+.row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff12;flex-wrap:wrap}
+.row .n{flex:1 1 150px}.row .n small{display:block;color:var(--mute);font-size:13px}
+.need{font-size:13px;color:var(--mute)}.need .ok{color:#9fd67a}.need .no{color:#ff8a6e}
+button{font:600 15px "Pixelify Sans",sans-serif;color:var(--dark);background:linear-gradient(#f1c96d,#c8913a);border:2px solid #2a170c;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer;box-shadow:0 3px 0 #2a170c}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #2a170c}
+button:disabled{filter:grayscale(1) brightness(.6);cursor:default}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.ghost{background:#3a2417;color:var(--ink)}
+.x{position:sticky;top:0;float:right;margin:-4px -4px 0 8px;z-index:2}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:4px 12px;font-size:15px}
+.stats span{color:var(--mute)}
+#title{background:linear-gradient(#0000,#140c07cc 40%,#140c07ee);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:16px}
+#title h2{font:800 clamp(38px,9vw,64px)/1 "Alegreya SC";color:var(--brass);margin:0;text-shadow:0 4px 0 #2a170c}
+#title .sub{font:700 clamp(16px,3.6vw,22px) "Alegreya SC";color:var(--ink);margin:0 0 8px}
+#title .by{font-size:13px;color:var(--mute);margin:8px 0 0}
+.tbtn{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:420px}
+.tbtn button{min-width:150px}
+#bat .ebar{position:absolute;top:8px;left:8px;right:8px;background:#140c07cc;border:2px solid #2a170c;border-radius:8px;padding:6px 10px;display:flex;align-items:center;gap:10px}
+#ename{font:700 16px "Alegreya SC";color:var(--brass);white-space:nowrap}
+#bat .bar{flex:1;height:12px;background:#000;border-radius:6px;overflow:hidden;border:2px solid #2a170c}
+#ehp{display:block;height:100%;background:linear-gradient(#a6d66a,#5f9a2f);transition:width .3s}
+#blog{position:absolute;left:8px;right:8px;bottom:8px;background:#140c07e8;border:2px solid var(--brass);border-radius:8px;padding:8px 12px;font-size:15px;min-height:52px}
+#stitch{position:absolute;left:8%;right:8%;top:46%;background:#140c07ee;border:2px solid var(--brass);border-radius:10px;padding:10px 12px 8px;text-align:center}
+.track{position:relative;height:26px;background:#5a3a24;border-radius:13px;border:2px solid #2a170c;overflow:hidden}
+.track .g{position:absolute;left:34%;width:32%;top:0;bottom:0;background:#e0b05266}
+.track .pf{position:absolute;left:45%;width:10%;top:0;bottom:0;background:#e0b052}
+#needle{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 6px #fff}
+#stq{margin:6px 0 0;font-size:14px;color:var(--mute)}
+#end{background:#140c07f2;overflow:auto;padding:18px;text-align:center}
+#end h2{font:800 34px/1.05 "Alegreya SC";color:var(--brass);margin:6px 0}
+#end p{max-width:520px;margin:8px auto}
+.ctrls{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 6px 4px;min-height:150px}
+.pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}
+.pad button{padding:0;font-size:20px;min-height:0;background:linear-gradient(#7a5034,#5a3820);color:var(--ink)}
+.pad .u{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .r{grid-column:3;grid-row:2}.pad .d{grid-column:2;grid-row:3}
+.acts{display:flex;flex-direction:column;gap:10px;align-items:center}
+.abtn{width:76px;height:76px;border-radius:50%;font-size:24px;background:radial-gradient(circle at 35% 30%,#ef6c52,#a52d1d);color:#fff}
+#bact{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
+#bact button{flex:1 1 100px;min-height:46px}
+#bact .big{flex-basis:100%;min-height:64px;font-size:22px;background:radial-gradient(circle at 40% 30%,#ef6c52,#a52d1d);color:#fff}
+.hint{text-align:center;font-size:13px;color:var(--mute);margin:6px 0 0}
+@media(max-width:600px){header h1{font-size:19px}header h1 small{display:none}.hpb{width:80px}.ctrls{min-height:140px}.pad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px)}.hint{display:none}}
+@media(prefers-reduced-motion:reduce){#dlg::after{animation:none}#fade,#zoneb{transition:none}}
+</style></head><body>
+<div class="roll">
+ <header><h1>Hobnail<small>The Cobbler's Road</small></h1>
+  <div class="hud"><span id="hzone">Cobblestead</span><span>Lv <b id="hlv">1</b></span><div class="hpb" title="HP"><i id="hhp" style="width:100%"></i></div><span id="hhpt">40/40</span><span>¤ <b id="hpen">0</b></span></div>
+ </header>
+ <div class="screen" id="screen">
+  <canvas id="cv" width="512" height="384"></canvas>
+  <div id="zoneb"></div>
+  <div id="bat" class="ov" hidden><div class="ebar"><span id="ename"></span><div class="bar"><i id="ehp"></i></div></div>
+   <div id="stitch" hidden><div class="track"><i class="g"></i><i class="pf"></i><b id="needle"></b></div><p id="stq"></p></div>
+   <div id="blog"></div></div>
+  <div id="dlg" hidden><b id="dn"></b><p id="dt"></p></div>
+  <div id="title" class="ov"><h2>Hobnail</h2><p class="sub">The Cobbler's Road</p>
+   <div class="tbtn"><button id="bnew">New journey</button><button id="bcont">Continue</button><button class="ghost" id="bhow">How to play</button><button class="ghost" id="bcred">Credits</button></div>
+   <p class="by">A Finister Global Trust game</p></div>
+  <div id="panel" class="panel" hidden></div>
+  <div id="end" class="ov" hidden></div>
+  <div id="fade" class="ov"></div>
+ </div>
+ <div class="ctrls">
+  <div class="pad" id="pad"><button class="u" data-d="up" aria-label="Up">▲</button><button class="l" data-d="left" aria-label="Left">◀</button><button class="r" data-d="right" aria-label="Right">▶</button><button class="d" data-d="down" aria-label="Down">▼</button></div>
+  <div class="acts" id="acts"><button class="abtn" id="ba" aria-label="Act">A</button><button class="ghost" id="bbag">Bag</button></div>
+  <div id="bact" hidden></div>
+ </div>
+ <p class="hint">Arrows or WASD to walk · Space/Enter to talk and act · X or Esc for your bag</p>
+</div>
+<script>
+{
+const T=32,MW=16,MH=12,SAVE='hobnail-save-v1';
+const $=id=>document.getElementById(id);
+const cv=$('cv'),c=cv.getContext('2d');
+const MAPS=[[
+"################","#ff....hhhh..ff#","#.....hhhhhh...#","#.....hhdhhh...#","#..,,,,,,,,,,,,,","#..,..........,,",
+"#..,.hhh..hhh..,","#..,.hdh..hdh..#","#c.,..........f#","#ww,ww...f.....#","#ww,ww.........#","################"],[
+"################","#..##....##...##","#.....##.....f.#","##..#....#..#..#",",,,,,,,,,,,,,,T,",",,.......#..,,T,",
+"#..##..#..##...#","#.f....#.....#.#","#..#.......c...#","#....ww..#.....#","#...wwww....f..#","################"],[
+"#######GG#######","#ssss..,,..sss.#","#ss.....,,....s#","#s...rr.,,.rr..#",",,,,,,,,,,..ss.#",",,ss....,,...c.#",
+"#ss..rr.,,..ss.#","#s...B..,,...s.#","#ss.....,,ss...#","#sss..s......ss#","#ssss....ssssss#","################"],[
+"################","#kkkkkkkkkkkkkk#","#kpkkkkkkkkkkpk#","#kkkkkkkkkkkkkk#","#kpkkkkkkkkkkpk#","#kkkkkk,,kkkkkk#",
+"#kpkkkk,,kkkkpk#","####kkk,,kkk####","#ww#kkk,,kkk#ww#","#ww#kkk,,kkk#ww#","#ww#kkk,,kkk#ww#","#######,,#######"]];
+const ZN=['Cobblestead','Thornpass','Saltflat Road','Barefoot Keep'];
+const LOOK={player:{hair:'#5a3018',skin:'#d9a57a',shirt:'#efe2c4',apron:'#7a4a28',hat:'#b8382a',leg:'#3a2a20'},
+ pell:{hair:'#d8d2c8',skin:'#c99473',shirt:'#4f6b8a',apron:'#6a4024',beard:'#e8e3da',leg:'#2c2a33'},
+ mira:{hair:'#2b1a12',skin:'#8d5a3b',shirt:'#c0563c',apron:'#f2ead8',leg:'#4a2c1a'},
+ pip:{hair:'#e0a84a',skin:'#e3b48c',shirt:'#5d8f4a',leg:'#3a2a20',small:1},
+ bram:{hair:'#3a2618',beard:'#3a2618',skin:'#c48a62',shirt:'#3f6b3a',apron:'#5a3a22',leg:'#2a2018'},
+ oona:{hair:'#1c1c2a',skin:'#b57a52',shirt:'#3e7f8a',scarf:'#e8c25a',leg:'#5a4a3a'}};
+const OBJ=[[{id:'pell',x:10,y:4},{id:'mira',x:6,y:8},{id:'pip',x:12,y:9}],
+ [{id:'hound',x:9,y:4,boss:1,show:()=>!G.f.hound},{id:'bram',x:13,y:3}],
+ [{id:'oona',x:10,y:2},{id:'queen',x:13,y:9,boss:1,show:()=>!G.f.queen}],
+ [{id:'baron',x:7,y:2,boss:1,show:()=>!G.f.baron}]];
+const EN={fray:{n:'Fraywight',hp:18,atk:5,xp:6,pen:[3,6],drop:'thread',draw:'ghost',c:'#ddd4c0'},
+ lace:{n:'Lacesnake',hp:15,atk:6,xp:6,pen:[2,5],drop:'leather',draw:'snake',c:'#9a5530'},
+ grub:{n:'Mudgrub',hp:22,atk:4,xp:7,pen:[3,7],drop:'nails',draw:'grub',c:'#7a6440'},
+ mite:{n:'Salt Mite',hp:28,atk:8,xp:12,pen:[5,9],drop:'nails',draw:'mite',c:'#ece6d8'},
+ hollow:{n:'Hollow Boot',hp:34,atk:7,xp:13,pen:[6,10],drop:'leather',draw:'boot',c:'#6a4228'},
+ guard:{n:'Bootless Guard',hp:44,atk:11,xp:22,pen:[8,14],drop:'thread',draw:'knight',c:'#7f8590'},
+ shade:{n:'Sole Shade',hp:36,atk:13,xp:22,pen:[8,14],drop:'leather',draw:'ghost',c:'#5a4d70'},
+ hound:{n:'Bramble Hound',hp:60,atk:8,xp:30,pen:[20,20],draw:'hound',c:'#4d6b2f',boss:1},
+ queen:{n:'Saltgrub Queen',hp:120,atk:12,xp:60,pen:[40,40],draw:'grub',c:'#f1eadc',boss:1,crown:1,sc:1.35},
+ baron:{n:'Baron Bramblesole',hp:240,atk:15,xp:0,pen:[0,0],draw:'baron',c:'#3a2440',boss:1}};
+const ZEN=[[],['fray','lace','grub'],['mite','hollow','lace'],['guard','shade']];
+const NM={leather:'Leather',thread:'Waxed Thread',nails:'Hobnails',bread:'Rye Bread',kit:'Mend Kit',salt:'Salt Crystal',walk:"Mira's Walking Boots",stout:"Bram's Stout Boots",saltb:"Oona's Salt-Sealed Boots"};
+const BOOT={patched:{n:'Patched Boots',def:1},hob:{n:'Hobnail Boots',def:3},pil:{n:'Pilgrim Boots',def:6,hp:15}};
+const CHEST={'0-1-8':{leather:2,thread:2},'1-11-8':{leather:2,nails:4,pen:15},'2-13-5':{thread:2,leather:2,kit:2}};
+const REC=[{id:'kit',n:'Mend Kit',d:'Heals 35 HP in or out of battle',need:{thread:1},give:()=>G.inv.kit++},
+ {id:'walk',n:"Walking Boots",d:'For Mira the baker',need:{leather:1,thread:1},show:()=>G.f.miraQ===1&&!G.inv.walk,give:()=>G.inv.walk=1},
+ {id:'stout',n:"Stout Boots",d:'For Bram the woodcutter',need:{leather:2,thread:1,nails:2},show:()=>G.f.bramQ===1&&!G.inv.stout,give:()=>G.inv.stout=1},
+ {id:'saltb',n:"Salt-Sealed Boots",d:'For Oona the salt-trader',need:{leather:2,thread:2,salt:1},show:()=>G.f.oonaQ===1&&!G.inv.saltb,give:()=>G.inv.saltb=1},
+ {id:'hob',n:'Hobnail Boots',d:'Your boots · DEF 3',need:{leather:2,nails:4,thread:1},show:()=>!G.own.hob,give:()=>{G.own.hob=1;if(G.gear.boots==='patched')G.gear.boots='hob'}},
+ {id:'brass',n:'Brass Awl',d:'Your awl · ATK +3',need:{leather:1,nails:3},show:()=>!G.own.brass,give:()=>{G.own.brass=1}},
+ {id:'pil',n:'Pilgrim Boots',d:'Your boots · DEF 6 and +15 max HP',need:{leather:4,thread:3,nails:4},show:()=>G.own.hob&&!G.own.pil,give:()=>{G.own.pil=1;G.gear.boots='pil';G.hp+=15}}];
+const SHOP=[{k:'thread',p:6,q:1},{k:'leather',p:10,q:1},{k:'nails',p:5,q:2},{k:'bread',p:8,q:1}];
+
+function fresh(){return{z:0,x:9,y:5,px:9,py:5,dir:'down',hp:40,mhp:40,atk:7,lv:1,xp:0,pen:15,inv:{leather:0,thread:1,nails:0,bread:1,kit:1,salt:0,walk:0,stout:0,saltb:0},gear:{boots:'patched'},own:{},f:{miraQ:0,bramQ:0,oonaQ:0},chests:{},steps:0,enc:12}}
+let G=fresh(),mode='title',mv=null,dirty=true,B=null,stepN=0;
+const atk=()=>G.atk+(G.own.brass?3:0), def=()=>BOOT[G.gear.boots].def, mhp=()=>G.mhp+(BOOT[G.gear.boots].hp||0), need=lv=>lv*lv*12+8;
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+
+function tile(z,x,y){if(x<0||y<0||x>=MW||y>=MH)return null;let ch=MAPS[z][y][x];if(ch==='T'&&G.f.gate1)ch=',';if(ch==='G'&&G.f.seal)ch=',';return ch}
+function objAt(z,x,y){return OBJ[z].find(o=>o.x===x&&o.y===y&&(!o.show||o.show()))}
+function canWalk(z,x,y){const ch=tile(z,x,y);return ch!==null&&'.,fsk'.includes(ch)&&!objAt(z,x,y)}
+
+/* ---------- drawing ---------- */
+const mc=document.createElement('canvas');mc.width=512;mc.height=384;const m=mc.getContext('2d');
+function rnd(x,y,k){const s=Math.sin(x*127.1+y*311.7+k*74.7)*43758.5453;return s-Math.floor(s)}
+function sh(h,a){const n=parseInt(h.slice(1),16),cl=v=>Math.max(0,Math.min(255,v));return`rgb(${cl((n>>16)+a)},${cl((n>>8&255)+a)},${cl((n&255)+a)})`}
+const GR=['#5f8f3c','#4a7a34','#a39d5c','#3d3844'];
+function drawTile(g,ch,x,y,z){
+ const X=x*T,Y=y*T,F=(a,b,w,h,col)=>{g.fillStyle=col;g.fillRect(X+a,Y+b,w,h)};
+ const grass=()=>{F(0,0,T,T,GR[z]);for(let i=0;i<4;i++)F(rnd(x,y,i)*28|0,rnd(x,y,i+9)*28|0,2,4,sh(GR[z],-22))};
+ const sand=()=>{F(0,0,T,T,'#e2cf9c');for(let i=0;i<5;i++)F(rnd(x,y,i)*30|0,rnd(x,y,i+5)*30|0,2,2,'#c9b07a')};
+ const flag=()=>{F(0,0,T,T,'#3d3844');F(0,15,T,2,'#4c4655');F((y%2?8:22),0,2,15,'#4c4655');F((y%2?24:6),17,2,15,'#4c4655')};
+ const under=()=>z===2?sand():z===3?flag():grass();
+ const above=y>0?MAPS[z][y-1][x]:'#';
+ switch(ch){
+ case '.':grass();break;
+ case 'f':grass();for(let i=0;i<4;i++){const a=4+rnd(x,y,i+20)*22|0,b=4+rnd(x,y,i+30)*22|0;F(a,b,4,4,['#e8574a','#f2d14b','#fff6e8','#d77ac9'][i]);F(a+1,b+1,2,2,'#7a4a20')}break;
+ case ',':if(z===3){F(0,0,T,T,'#5d5566');F(0,0,T,1,'#6e6677');F(15,0,2,T,'#4c4655')}else{F(0,0,T,T,'#c39d6c');for(let i=0;i<4;i++)F(rnd(x,y,i)*28|0,rnd(x,y,i+3)*28|0,3,2,'#a7845a')}break;
+ case 's':sand();break;
+ case 'r':sand();g.fillStyle='#8a7f70';g.beginPath();g.ellipse(X+16,Y+19,12,10,0,0,7);g.fill();g.fillStyle='#b2a796';g.beginPath();g.ellipse(X+13,Y+15,6,4,0,0,7);g.fill();break;
+ case 'w':F(0,0,T,T,'#3f7fa8');F(4+(x*7%10),8,10,2,'#73aed0');F(14-(y*5%8),20,12,2,'#73aed0');break;
+ case 'k':flag();break;
+ case 'p':flag();F(7,0,18,30,'#6d6577');F(7,0,4,30,'#8a8294');F(5,26,22,6,'#55505f');break;
+ case '#':
+  if(z===2){F(0,0,T,T,'#9c7a52');F(0,8,T,3,'#82623f');F(0,20,T,3,'#82623f');F(rnd(x,y,1)*20|0,12,8,6,'#b38f62')}
+  else if(z===3){F(0,0,T,T,'#2c2832');for(let r=0;r<4;r++){F(r%2?16:0,r*8,15,7,'#3a3542');F(r%2?0:17,r*8,15,7,'#353040')}}
+  else{grass();F(13,18,6,12,'#5a3a22');g.fillStyle=z?'#2c5a28':'#3a7032';g.beginPath();g.arc(X+16,Y+13,13,0,7);g.fill();g.fillStyle=z?'#3b7334':'#4c8a40';g.beginPath();g.arc(X+12,Y+9,6,0,7);g.fill()}break;
+ case 'h':case 'd':
+  F(0,0,T,T,'#e8d9b8');F(0,0,3,T,'#6a4428');F(29,0,3,T,'#6a4428');F(0,26,T,6,'#6a4428');
+  if(above!=='h'&&above!=='d'){F(-1,0,T+2,14,'#a8432f');for(let i=0;i<4;i++)F(0,i*4,T,1,'#83301f')}
+  else if(ch==='h'){F(10,8,12,10,'#6aa0c4');F(15,8,2,10,'#6a4428');F(10,12,12,2,'#6a4428')}
+  if(ch==='d'){F(9,10,14,22,'#6a3f22');F(11,12,10,18,'#7d4c2a');F(18,21,2,2,'#e0b052');if(z===0&&x===8){F(24,4,8,2,'#3a2417');F(25,6,6,7,'#e0b052');F(25,11,8,3,'#e0b052')}}break;
+ case 'c':{under();const o=G.chests[`${z}-${x}-${y}`];F(6,12,20,14,'#7a4a24');F(6,12,20,3,'#5a3418');F(6,18,20,2,'#e0b052');F(14,17,4,5,'#e0b052');if(o){F(6,6,20,6,'#3a2010');F(8,8,16,4,'#1a0d06')}break}
+ case 'B':under();F(3,14,26,6,'#7a4e2c');F(5,20,3,10,'#5a3820');F(24,20,3,10,'#5a3820');F(8,9,8,5,'#3a2417');F(18,10,7,4,'#c0c0c8');F(20,8,2,3,'#e0b052');break;
+ case 'T':grass();g.strokeStyle='#264d22';g.lineWidth=3;for(let i=0;i<5;i++){g.beginPath();g.moveTo(X,Y+4+i*6);g.quadraticCurveTo(X+16,Y-4+i*9,X+32,Y+6+i*5);g.stroke()}for(let i=0;i<8;i++)F(rnd(x,y,i)*28|0,rnd(x,y,i+2)*28|0,3,3,'#d9d1ad');break;
+ case 'G':F(0,0,T,T,'#2c2832');F(0,0,T,4,'#55505f');for(let i=0;i<4;i++)F(3+i*8,4,3,28,'#6a6a72');F(0,12,T,3,'#6a6a72');F(0,24,T,3,'#6a6a72');break;
+ default:grass();
+ }
+}
+function drawMap(){for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)drawTile(m,tile(G.z,x,y),x,y,G.z);dirty=false}
+function person(g,px,py,o,dir,step){
+ const k=o.small?.8:1,P=(x,y,w,h,col)=>{if(!col)return;g.fillStyle=col;g.fillRect(Math.round(px+16+x*k),Math.round(py+32-(32-y)*k),Math.ceil(w*k),Math.ceil(h*k))};
+ P(-8,29,16,3,'rgba(0,0,0,.28)');
+ P(-5,22,4,7-(step===1?1:0),o.leg);P(1,22,4,7-(step===2?1:0),o.leg);P(-6,28-(step===1?1:0),5,2,'#24150c');P(1,28-(step===2?1:0),5,2,'#24150c');
+ P(-7,13,14,10,o.shirt);if(dir!=='up')P(-5,15,10,9,o.apron);
+ P(-9,14,2,8,o.shirt);P(7,14,2,8,o.shirt);P(-9,21,2,2,o.skin);P(7,21,2,2,o.skin);
+ P(-6,3,12,11,o.skin);
+ if(dir==='up')P(-6,2,12,11,o.hair);else{P(-6,2,12,4,o.hair);P(-6,4,2,5,o.hair);P(4,4,2,5,o.hair);
+  const ex=dir==='left'?[-4]:dir==='right'?[2]:[-3,1];ex.forEach(e=>P(e,8,2,2,'#1a1008'));if(o.beard)P(-5,10,10,5,o.beard)}
+ if(o.scarf)P(-7,13,14,3,o.scarf);
+ if(o.hat){P(-7,1,14,3,o.hat);P(-5,-2,10,4,o.hat)}
+}
+function drawEnemy(g,e,cx,cy,s,now){
+ const col=e.c,E=(x,y,rx,ry,f)=>{g.fillStyle=f;g.beginPath();g.ellipse(cx+x*s,cy+y*s,rx*s,ry*s,0,0,7);g.fill()},
+ Pg=(pts,f)=>{g.fillStyle=f;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(cx+p[0]*s,cy+p[1]*s):g.moveTo(cx+p[0]*s,cy+p[1]*s));g.closePath();g.fill()},
+ L=(pts,w,f)=>{g.strokeStyle=f;g.lineWidth=w*s;g.lineCap='round';g.beginPath();pts.forEach((p,i)=>i?g.lineTo(cx+p[0]*s,cy+p[1]*s):g.moveTo(cx+p[0]*s,cy+p[1]*s));g.stroke()};
+ const w=Math.sin(now/300);
+ E(0,0,12,3,'rgba(0,0,0,.3)');
+ switch(e.draw){
+ case 'ghost':Pg([[-10,-14],[10,-14],[9,0],[5,-3],[1,1],[-3,-3],[-8,1]],col);E(0,-16,10,11,col);L([[-6,0],[-9+w*2,6]],1,col);L([[4,-1],[7-w*2,6]],1,col);E(-4,-17,2,3,'#1a1020');E(4,-17,2,3,'#1a1020');E(0,-10,3,2,'#1a1020');break;
+ case 'snake':L([[-12,-2],[-4,-6],[2,-2],[8,-10],[10,-18]],5,col);[[-8,-4],[-1,-4],[5,-6],[9,-14]].forEach(p=>{L([[p[0]-2,p[1]-2],[p[0]+2,p[1]+2]],.8,'#f2ead8');L([[p[0]+2,p[1]-2],[p[0]-2,p[1]+2]],.8,'#f2ead8')});E(11,-21,5,4,col);E(12,-22,1.3,1.3,'#ffd24a');L([[15,-20],[18,-19+w]],.7,'#d33');break;
+ case 'grub':for(let i=0;i<5;i++)E(-10+i*5,-6-(i===4?2:0)+Math.sin(now/200+i)*.6,6-(i===0?2:0),6-(i===0?1:0),i%2?col:sh(col,-20));E(11,-10,1.5,1.5,'#1a1008');E(8,-10,1.5,1.5,'#1a1008');if(e.crown)Pg([[5,-14],[6,-19],[8,-15],[10,-20],[12,-15],[14,-19],[14,-14]],'#e0b052');break;
+ case 'mite':for(let i=0;i<3;i++){L([[-4,-6+i*2],[-13,-2+i*3]],1,'#8a8278');L([[4,-6+i*2],[13,-2+i*3]],1,'#8a8278')}E(0,-8,10,8,col);E(0,-10,6,4,sh(col,15));E(-3,-12,1.6,1.6,'#c22');E(3,-12,1.6,1.6,'#c22');break;
+ case 'boot':Pg([[-8,-28],[3,-28],[3,-9],[12,-7],[14,0],[-8,0]],col);Pg([[-9,-30],[4,-30],[4,-27],[-9,-27]],sh(col,-25));for(let i=0;i<4;i++)L([[-6,-24+i*4],[1,-21+i*4]],.7,'#e8d9b8');E(-4,-17,1.6,2+w*.3,'#ffd24a');E(1,-17,1.6,2+w*.3,'#ffd24a');L([[2,-4],[5,-2],[8,-4],[11,-2]],.8,'#1a0d06');break;
+ case 'knight':E(-4,-1,3,1.5,'#d9a57a');E(4,-1,3,1.5,'#d9a57a');Pg([[-4,-10],[-2,-10],[-2,-1],[-4,-1]],'#d9a57a');Pg([[2,-10],[4,-10],[4,-1],[2,-1]],'#d9a57a');Pg([[-8,-24],[8,-24],[7,-10],[-7,-10]],col);E(0,-28,6,6,sh(col,20));Pg([[-5,-29],[5,-29],[5,-27],[-5,-27]],'#1a1020');L([[11,-2],[11,-34]],1,'#6a4428');Pg([[9,-34],[13,-34],[11,-39]],'#c0c0c8');break;
+ case 'hound':L([[-12,-12],[-16,-18+w]],2,col);for(let i=0;i<4;i++)Pg([[-8+i*5,-15],[-6+i*5,-22],[-4+i*5,-15]],'#d9d1ad');E(0,-11,12,6,col);[-8,-3,4,8].forEach(x=>Pg([[x-1.5,-8],[x+1.5,-8],[x+1.5,0],[x-1.5,0]],sh(col,-20)));E(12,-15,6,5,col);Pg([[9,-19],[11,-24],[13,-19]],sh(col,-20));E(14,-16,1.4,1.4,'#ff4a3a');L([[15,-12],[18,-12]],.7,'#f2ead8');break;
+ case 'baron':E(-4,-1,3,1.5,'#e3b48c');E(4,-1,3,1.5,'#e3b48c');Pg([[-12,-1],[12,-1],[5,-26],[-5,-26]],col);Pg([[-7,-27],[7,-27],[8,-23],[-8,-23]],'#3e5a2a');for(let i=0;i<5;i++)E(-7+i*3.5,-24,1,1,'#d9d1ad');E(0,-31,5,6,'#e9dcc7');Pg([[-5,-36],[-5,-41],[-2,-38],[0,-42],[2,-38],[5,-41],[5,-36]],'#e0b052');E(-2,-32,1,1.2,'#5a0d14');E(2,-32,1,1.2,'#5a0d14');L([[13,0],[14,-36]],1.2,'#5a3a22');E(14,-38,3,3,'#3e5a2a');break;
+ }
+}
+function render(now){
+ if(mode==='battle'&&B){drawBattle(now);return}
+ if(dirty)drawMap();
+ c.drawImage(mc,0,0);
+ const list=OBJ[G.z].filter(o=>!o.show||o.show()).map(o=>({y:o.y,f:()=>{if(o.boss)drawEnemy(c,EN[o.id],o.x*T+16,o.y*T+30,o.id==='queen'?1.1:1,now);else person(c,o.x*T,o.y*T,LOOK[o.id],'down',0)}}));
+ list.push({y:G.py,f:()=>person(c,G.px*T,G.py*T,LOOK.player,G.dir,mv?(stepN%2?1:2):0)});
+ list.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
+}
+const BG=[['#87b7d8','#5f8f3c'],['#6f9a7a','#3e6a30'],['#f2c98a','#d9c08a'],['#2a2433','#3d3844']];
+function drawBattle(now){
+ const z=G.z,[sky,gr]=BG[z];let ox=0;if(B.shake>now)ox=Math.sin(now/20)*6;
+ c.save();c.translate(ox,0);
+ c.fillStyle=sky;c.fillRect(-10,0,532,384);
+ if(z===3){c.fillStyle='#3a3442';for(let i=0;i<6;i++)c.fillRect(i*90,40,40,190)}else{c.fillStyle=sh(gr,-20);c.beginPath();c.moveTo(-10,230);for(let i=0;i<=8;i++)c.lineTo(i*66,200-Math.sin(i*1.7)*26);c.lineTo(532,230);c.fill()}
+ c.fillStyle=gr;c.fillRect(-10,225,532,160);c.fillStyle=sh(gr,-14);c.beginPath();c.ellipse(256,270,150,26,0,0,7);c.fill();
+ const s=4.4*(B.e.sc||1),bob=Math.sin(now/400)*4;
+ if(!(B.flash>now&&Math.floor(now/60)%2))drawEnemy(c,B.e,256,268+bob*.3,s,now);
+ if(B.charge){c.strokeStyle='#ff5a3a';c.lineWidth=3;c.globalAlpha=.5+.5*Math.sin(now/90);c.beginPath();c.ellipse(256,200,120,90,0,0,7);c.stroke();c.globalAlpha=1}
+ B.fx=B.fx.filter(f=>now-f.t<900);
+ B.fx.forEach(f=>{const k=(now-f.t)/900;c.globalAlpha=1-k;c.font='700 30px "Pixelify Sans",sans-serif';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#140c07';c.strokeText(f.s,f.x,f.y-k*40);c.fillStyle=f.col;c.fillText(f.s,f.x,f.y-k*40);c.globalAlpha=1});
+ c.restore();
+}
+
+/* ---------- loop & movement ---------- */
+const held=[];const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+function loop(now){
+ if(mode==='walk'){
+  if(mv){const k=Math.min(1,(now-mv.t)/150);G.px=mv.fx+(mv.tx-mv.fx)*k;G.py=mv.fy+(mv.ty-mv.fy)*k;if(k>=1){mv=null;G.px=G.x;G.py=G.y;arrive()}}
+  else if(held.length)tryMove(held[held.length-1],now)}
+ if(B&&B.st)stitchTick(now);
+ render(now);requestAnimationFrame(loop)}
+function tryMove(d,now){
+ G.dir=d;const nx=G.x+DIRS[d][0],ny=G.y+DIRS[d][1];
+ if(nx<0||ny<0||nx>=MW||ny>=MH){edge(nx,ny);return}
+ if(canWalk(G.z,nx,ny)){mv={fx:G.x,fy:G.y,tx:nx,ty:ny,t:now};G.x=nx;G.y=ny;stepN++}}
+function edge(nx,ny){
+ const z=G.z,horiz=nx<0||nx>=MW;let tz,tx=nx,ty=ny;
+ if(nx>=MW){tz={0:1,1:2}[z];tx=0}else if(nx<0){tz={1:0,2:1}[z];tx=MW-1}else if(ny<0){tz=z===2?3:undefined;ty=MH-1}else{tz=z===3?2:undefined;ty=0}
+ if(tz===undefined)return;
+ for(const d of [0,-1,1,-2,2,-3,3]){const ax=horiz?tx:tx+d,ay=horiz?ty+d:ty;if(canWalk(tz,ax,ay)){go(tz,ax,ay);return}}}
+let banT;
+function go(z,x,y,cb){mode='fade';$('fade').classList.add('on');
+ setTimeout(()=>{G.z=z;G.x=G.px=x;G.y=G.py=y;dirty=true;mv=null;G.steps=0;save();hud();$('fade').classList.remove('on');mode='walk';banner(ZN[z]);cb&&cb()},230)}
+function banner(t){const b=$('zoneb');b.textContent=t;b.classList.add('on');clearTimeout(banT);banT=setTimeout(()=>b.classList.remove('on'),1600)}
+function arrive(){
+ if(G.z>0&&'.fsk'.includes(tile(G.z,G.x,G.y))){G.steps++;if(G.steps>=G.enc){G.steps=0;G.enc=R(9,17);const p=ZEN[G.z];startBattle(p[R(0,p.length-1)])}}}
+function facing(){return[G.x+DIRS[G.dir][0],G.y+DIRS[G.dir][1]]}
+function act(){
+ if(mv)return;const[fx,fy]=facing(),o=objAt(G.z,fx,fy);
+ if(o){talk(o.id);return}
+ const ch=tile(G.z,fx,fy),k=`${G.z}-${fx}-${fy}`;
+ if(ch==='c'){if(G.chests[k]){say(['The chest is empty — just the smell of old leather.']);return}
+  G.chests[k]=1;dirty=true;const loot=CHEST[k],got=[];for(const i in loot){if(i==='pen')G.pen+=loot[i];else G.inv[i]+=loot[i];got.push(`${loot[i]} ${i==='pen'?'pennies':NM[i]}`)}hud();save();say([`You open the chest: ${got.join(', ')}.`]);return}
+ if(ch==='d'){if(G.z===0&&fx===8)openPanel('shop');else if(fx===6)say([["Mira's Bakery","The door is warm. Rye and honey drift through the cracks."]]);else say([["Pip's house","A row of tiny shoes waits on the step, each with a hole in the toe."]]);return}
+ if(ch==='B'){openPanel('bench');return}
+ if(ch==='T')say(['A wall of thornbriar chokes the road east. Bram the woodcutter could cut it — if he had boots.']);
+ if(ch==='G')say(['The iron gate of Barefoot Keep. A seal-shaped hollow sits in its lock.'])}
+
+/* ---------- dialogue ---------- */
+let DQ=[],dcb=null;
+function say(lines,cb){DQ=lines.slice();dcb=cb||null;mode='dialog';$('dlg').hidden=false;nextLine()}
+function nextLine(){
+ if(!DQ.length){$('dlg').hidden=true;mode='walk';const f=dcb;dcb=null;hud();f&&f();return}
+ const l=DQ.shift();if(Array.isArray(l)){$('dn').textContent=l[0];$('dt').textContent=l[1]}else{$('dn').textContent='';$('dt').textContent=l}}
+function hint(){const f=G.f;
+ if(f.miraQ<2)return"Mira the baker has walked clean through her boots. A pair of Walking Boots would set her right — the chest by the west hedge has leather.";
+ if(!f.hound)return"East is Thornpass. Something with thorns for fur has been prowling the road there.";
+ if(!f.gate1)return"Bram the woodcutter can clear the thorn wall in Thornpass if you mend him some Stout Boots.";
+ if(!f.queen)return"Past the thorns lies Saltflat Road. A Saltgrub Queen sits on the only Salt Crystal for miles.";
+ if(!f.seal)return"Oona the salt-trader holds the Road Seal. She'll trade it for Salt-Sealed Boots — there's a campfire bench on the flats.";
+ return"The Keep gate stands open. Mend your own boots first — Pilgrim Boots if you can manage them — and bring Mend Kits.";}
+function xp(n){G.xp+=n;const ups=[];while(G.xp>=need(G.lv)){G.xp-=need(G.lv);G.lv++;G.mhp+=10;G.atk+=2;G.hp=mhp();ups.push(`Level ${G.lv}! Max HP +10, ATK +2.`)}return ups}
+function talk(id){const f=G.f,I=G.inv;
+ switch(id){
+ case 'pell':
+  if(!f.met){f.met=1;G.pen+=10;say([["Master Pell","There you are, Tam. Have you heard? Baron Bramblesole has stolen the road's footsteps."],["Master Pell","Travelers set out and forget the way. Their boots wear through, and the road forgets them back."],["Master Pell","But a mended boot remembers. Every pair you stitch gives a stretch of road its footsteps again."],["Master Pell","My bench and stock are through the door behind me. Here's ten pennies to start. And mind your stitching — pull when the needle hits the gold."],["Master Pell",hint()]],save);return}
+  if(f.baron){say([["Master Pell","Listen. Hear that? Feet on the road again, all the way to the hills. I always said you had good hands, Tam."]]);return}
+  say([["Master Pell",hint()]]);return;
+ case 'mira':
+  if(f.miraQ===0){f.miraQ=1;say([["Mira","Tam! Look at these — I've walked clean through both soles delivering loaves."],["Mira","Could you make me Walking Boots? One leather and one thread at Pell's bench. There's a chest of leather by the west hedge."]],save);return}
+  if(f.miraQ===1&&I.walk){I.walk=0;f.miraQ=2;I.bread+=3;const u=xp(10);say([["Mira","Oh, they fit like butter fits bread! Here — three loaves of rye. They mend more than hunger."],"You receive 3 Rye Bread. (+10 XP)",...u,"Somewhere east, a stretch of road remembers its footsteps."],save);return}
+  if(f.miraQ===1){say([["Mira","Walking Boots: one leather, one thread. Pell's bench is through his door."]]);return}
+  say([["Mira","Every loaf I deliver now, I walk a little slower. On purpose. The road's nice again."]]);return;
+ case 'pip':say([["Pip","Master Pell says shoes remember every step they ever took. Is that true?"],["Pip","If you fight something, try Stitch! Pull when the needle's on the gold and it hits way harder."]]);return;
+ case 'hound':say(["A hound made of bramble and burr bares its thorns. It will not let you pass in peace."],()=>startBattle('hound',()=>{f.hound=1;dirty=true;say([["Bram","(from up the bank) Is it gone? Bless your boots! Come here, cobbler!"]],save)}));return;
+ case 'bram':
+  if(!f.hound){say([["Bram","Psst! That hound's been on my heels for days. I can't cut thorns with it prowling and my boots in shreds."]]);return}
+  if(f.bramQ===0){f.bramQ=1;say([["Bram","You beat that brute! Now — I'll cut the thorn wall east, but not in these rags."],["Bram","Stout Boots: two leather, one thread, two hobnails. Pell's bench can make them."]],save);return}
+  if(f.bramQ===1&&I.stout){I.stout=0;f.bramQ=2;f.gate1=1;dirty=true;const u=xp(20);say([["Bram","Now THESE are boots. Stand back!"],"Bram swings. The thornbriar falls, and the road east remembers its way. (+20 XP)",...u],save);return}
+  if(f.bramQ===1){say([["Bram","Two leather, one thread, two hobnails. Stout Boots. I'll wait."]]);return}
+  say([["Bram","Road's open to the salt flats. Watch for mites — they bite through cheap soles."]]);return;
+ case 'oona':
+  if(f.oonaQ===0){f.oonaQ=1;say([["Oona","A cobbler, out here? The salt eats boots in a week. Mine are dust."],["Oona","Make me Salt-Sealed Boots — two leather, two thread, and a Salt Crystal to seal the seams."],["Oona","The only crystal is under the Saltgrub Queen, south-east. There's a campfire bench just west of the road."],["Oona","Do this and I'll give you the Road Seal. It opens the gate north — to the Keep."]],save);return}
+  if(f.oonaQ===1&&I.saltb){I.saltb=0;f.oonaQ=2;f.seal=1;dirty=true;const u=xp(25);say([["Oona","Sealed tight. You've a gift, cobbler. Take the Road Seal — and give the Baron a sore heel from me."],"The Road Seal clicks into the north gate. It swings open. (+25 XP)",...u],save);return}
+  if(f.oonaQ===1){say([["Oona",f.queen||I.salt?"You have the crystal! Two leather, two thread, at the campfire bench.":"The Saltgrub Queen sits on the crystal, south-east of here. Bring Mend Kits."]]);return}
+  say([["Oona","The salt flats hum with travelers again. Listen — footsteps."]]);return;
+ case 'queen':say(['The Saltgrub Queen rears up from a glittering crust of salt.'],()=>startBattle('queen',()=>{f.queen=1;I.salt+=1;dirty=true;say(['Beneath the Queen lies a Salt Crystal, bright as a lamp. You take it.'],save)}));return;
+ case 'baron':say([["Baron Bramblesole","A cobbler. How quaint. Do you hear how quiet my road is? No footsteps. No leaving."],["Baron Bramblesole","I walked barefoot through thorn and salt my whole life. Why should anyone else walk easy?"],["Tam","Because a mended boot is a kindness you can stand in. Give the road back."],["Baron Bramblesole","Then take it from my bare, bleeding feet."]],()=>startBattle('baron',ending));return;
+ }}
+
+/* ---------- battle ---------- */
+const bact=$('bact');
+function startBattle(k,onWin){const e=EN[k];B={k,e,hp:e.hp,turn:0,guard:0,charge:0,rage:0,onWin,lock:0,fx:[],sub:'main',st:null,shake:0,flash:0};
+ mode='battle';held.length=0;$('bat').hidden=false;$('pad').hidden=true;$('acts').hidden=true;bact.hidden=false;
+ log(`${e.n} ${e.boss?'blocks your way!':'appears!'}`);bupd();bmenu()}
+function log(t){$('blog').textContent=t}
+function bupd(){$('ename').textContent=B.e.n;$('ehp').style.width=Math.max(0,B.hp/B.e.hp*100)+'%';hud()}
+function bmenu(){
+ if(B.st){bact.innerHTML='<button class="big" data-b="pull">Pull!</button>';return}
+ if(B.sub==='items')bact.innerHTML=`<button data-b="kit" ${G.inv.kit?'':'disabled'}>Mend Kit ×${G.inv.kit}</button><button data-b="bread" ${G.inv.bread?'':'disabled'}>Rye Bread ×${G.inv.bread}</button><button class="ghost" data-b="back">Back</button>`;
+ else bact.innerHTML='<button data-b="strike">Strike</button><button data-b="stitch">Stitch</button><button data-b="guard">Guard</button><button data-b="items">Items</button><button class="ghost" data-b="flee">Flee</button>';
+ if(B.lock)bact.querySelectorAll('button').forEach(b=>b.disabled=true)}
+function fx(s,col,x,y){B.fx.push({s:String(s),col,x:x||256,y:y||150,t:performance.now()})}
+function hitE(d,note){B.hp-=d;B.flash=performance.now()+300;fx(d,'#fff');bupd();log(note);B.lock=1;bmenu();setTimeout(()=>B.hp<=0?win():enemyTurn(),850)}
+bact.addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b||!B)return;const a=b.dataset.b;
+ if(a==='pull'){pull();return}if(B.lock)return;
+ if(a==='strike'){const crit=Math.random()<.1,d=Math.max(1,Math.round(atk()*(.9+Math.random()*.25)*(crit?1.6:1)));hitE(d,crit?`A clean awl strike — critical! ${d} damage.`:`You jab with your awl for ${d}.`)}
+ else if(a==='stitch'){B.st={i:0,t:performance.now(),res:[],sp:[1.1,1.45,1.85]};$('stitch').hidden=false;log('Pull each stitch as the needle crosses the gold!');bmenu()}
+ else if(a==='guard'){B.guard=1;G.hp=Math.min(mhp(),G.hp+4);log('You plant your heels and brace. (+4 HP)');B.lock=1;bmenu();hud();setTimeout(enemyTurn,700)}
+ else if(a==='items'){B.sub='items';bmenu()}
+ else if(a==='back'){B.sub='main';bmenu()}
+ else if(a==='kit'||a==='bread'){if(G.inv[a]<1)return;G.inv[a]--;const h=a==='kit'?35:20;G.hp=Math.min(mhp(),G.hp+h);fx('+'+h,'#9fe07a',256,330);B.sub='main';log(a==='kit'?`You patch yourself up with a Mend Kit. (+${h} HP)`:`You eat rye bread. (+${h} HP)`);hud();B.lock=1;bmenu();setTimeout(enemyTurn,800)}
+ else if(a==='flee'){if(B.e.boss){log("You can't run from this one.");return}if(Math.random()<.65){log('You slip away down the road.');B.lock=1;bmenu();setTimeout(endBattle,700)}else{log('Your laces snag — no escape!');B.lock=1;bmenu();setTimeout(enemyTurn,700)}}
+});
+function npos(now){const s=B.st,p=((now-s.t)/1000*s.sp[s.i])%2;return p<1?p:2-p}
+function stitchTick(now){const s=B.st,p=npos(now);$('needle').style.left=(p*100)+'%';$('stq').textContent=`Stitch ${s.i+1} of 3 ${s.res.map(r=>r>.6?'★':r>.3?'✓':'✗').join(' ')}`;if(now-s.t>2600)pull(true)}
+function pull(timeout){if(!B||!B.st)return;const s=B.st,now=performance.now(),d=Math.abs(npos(now)-.5),q=timeout===true?.12:d<.05?.75:d<.16?.5:.12;s.res.push(q);
+ fx(q>.6?'Perfect!':q>.3?'Good':'Miss',q>.6?'#ffd24a':q>.3?'#fff':'#ff8a6e',256,110);
+ if(s.res.length<3){s.i++;s.t=now;return}
+ const sum=s.res.reduce((a,b)=>a+b,0),dmg=Math.max(1,Math.round(atk()*sum));B.st=null;$('stitch').hidden=true;
+ hitE(dmg,`Three stitches pulled tight: ${s.res.map(r=>r>.6?'perfect':r>.3?'good':'loose').join(', ')} — ${dmg} damage!`)}
+function enemyTurn(){if(!B)return;B.turn++;const e=B.e;let mult=1,msg;
+ if(B.k==='baron'&&!B.rage&&B.hp<e.hp/2){B.rage=1;log('The Baron stamps a bare foot. Every stolen footstep thunders around him! His blows grow heavier.');setTimeout(()=>{if(B){B.lock=0;bmenu()}},1300);return}
+ if(B.charge){mult=2.2;B.charge=0;msg=`${e.n} unleashes everything it gathered!`}
+ else if(e.boss&&B.turn%3===0){B.charge=1;log(`${e.n} gathers itself for a crushing blow… Guard now!`);B.lock=0;bmenu();return}
+ let d=Math.max(1,Math.round(e.atk*(B.rage?1.2:1)*mult*(.85+Math.random()*.3)-def()));
+ if(B.guard)d=Math.max(1,Math.ceil(d*.35));
+ G.hp=Math.max(0,G.hp-d);B.shake=performance.now()+300;fx('-'+d,'#ff6a4e',256,330);
+ log(`${msg||e.n+' attacks!'} You take ${d}${B.guard?' (guarded)':''}.`);B.guard=0;hud();
+ if(G.hp<=0){B.lock=1;bmenu();setTimeout(lose,1000);return}
+ B.lock=0;bmenu()}
+function win(){const e=B.e,p=R(e.pen[0],e.pen[1]);G.pen+=p;const got=[];
+ if(e.drop&&Math.random()<.55){G.inv[e.drop]++;got.push(NM[e.drop])}
+ if(!e.boss&&Math.random()<.15){const k=['leather','thread','nails'][R(0,2)];G.inv[k]++;got.push(NM[k])}
+ const u=xp(e.xp);log(`${e.n} is undone! +${e.xp} XP, +${p} pennies${got.length?', '+got.join(', '):''}. ${u.join(' ')}`);hud();
+ const cb=B.onWin;B.lock=1;bmenu();setTimeout(()=>{endBattle();save();cb&&cb()},u.length?2400:1700)}
+function endBattle(){$('bat').hidden=true;$('stitch').hidden=true;bact.hidden=true;$('pad').hidden=false;$('acts').hidden=false;B=null;mode='walk';hud()}
+function lose(){endBattle();G.pen=Math.floor(G.pen/2);G.hp=mhp();go(0,9,5,()=>{G.dir='up';say([["Master Pell","Found you face-down on the road, Tam. Half your pennies spilled somewhere."],["Master Pell","Rest is free. Mend your boots, make a few kits, and try again."]],save)})}
+
+/* ---------- panels ---------- */
+const pnl=$('panel');
+function needStr(nd){return Object.entries(nd).map(([k,v])=>`<span class="${G.inv[k]>=v?'ok':'no'}">${NM[k]} ${G.inv[k]}/${v}</span>`).join(' · ')}
+function benchHTML(){return"<h3>Cobbler's bench</h3>"+REC.filter(r=>!r.show||r.show()).map(r=>{const ok=Object.entries(r.need).every(([k,v])=>G.inv[k]>=v);return`<div class="row"><div class="n">${r.n}<small>${r.d}</small><span class="need">${needStr(r.need)}</span></div><button data-a="craft:${r.id}" ${ok?'':'disabled'}>Craft</button></div>`}).join('')}
+function openPanel(kind,msg){mode='menu';held.length=0;pnl.dataset.k=kind;let h='<button class="x ghost" data-a="close">Close</button>';
+ if(kind==='bag'){const b=BOOT[G.gear.boots];
+  h+=`<h2>Tam the Cobbler</h2><div class="stats"><div><span>Level</span> ${G.lv}</div><div><span>HP</span> ${G.hp}/${mhp()}</div><div><span>ATK</span> ${atk()}</div><div><span>DEF</span> ${def()}</div><div><span>XP</span> ${G.xp}/${need(G.lv)}</div><div><span>Pennies</span> ${G.pen}</div></div>
+  <p><span style="color:var(--mute)">Wearing</span> ${b.n} · <span style="color:var(--mute)">Tool</span> ${G.own.brass?'Brass Awl':'Iron Awl'}</p>
+  ${G.own.pil&&G.own.hob?`<p><button class="ghost" data-a="swap">Switch to ${G.gear.boots==='pil'?'Hobnail':'Pilgrim'} Boots</button></p>`:''}
+  <h3>Bag</h3>${Object.keys(NM).filter(k=>G.inv[k]>0).map(k=>`<div class="row"><div class="n">${NM[k]}</div><b>×${G.inv[k]}</b>${k==='kit'||k==='bread'?`<button data-a="use:${k}">Use</button>`:''}</div>`).join('')||'<p>Empty.</p>'}
+  <h3>Road ahead</h3><p>${hint()}</p><p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button data-a="save">Save</button><button class="ghost" data-a="title">Title screen</button></p>`}
+ else if(kind==='shop')h+=`<h2>Pell's Cobblery</h2><p>Pennies: <b>${G.pen}</b></p>${benchHTML()}<h3>Pell's stock</h3>`+SHOP.map(s=>`<div class="row"><div class="n">${s.q>1?s.q+' ':''}${NM[s.k]}<small>You have ${G.inv[s.k]}</small></div><button data-a="buy:${s.k}" ${G.pen>=s.p?'':'disabled'}>${s.p} ¤</button></div>`).join('')+`<div class="row"><div class="n">Rest by the stove<small>Restores all HP</small></div><button data-a="rest">Free</button></div>`;
+ else if(kind==='bench')h+=`<h2>Campfire bench</h2>${benchHTML()}<div class="row"><div class="n">Rest by the fire<small>Restores all HP</small></div><button data-a="rest">Rest</button></div>`;
+ else if(kind==='how')h+=`<h2>How to play</h2><p>You are Tam, apprentice cobbler of Cobblestead. Baron Bramblesole stole the road's footsteps — mend travelers' boots to give the road its way back.</p><h3>Walking</h3><p>Arrows or WASD, or the pad. Face someone and press A (Space/Enter) to talk, open chests and use benches and doors.</p><h3>Battle</h3><p><b>Strike</b> is steady damage. <b>Stitch</b> pulls three stitches — tap Pull (or Space) as the needle crosses the gold. Three perfect stitches deal over double damage. <b>Guard</b> blocks most of the next blow and recovers 4 HP. Bosses glow red before a crushing blow — Guard!</p><h3>Cobbling</h3><p>Gather leather, thread and hobnails from chests, battles and Pell's shop. Craft quest boots, Mend Kits, and better boots and awls for yourself. Progress saves automatically.</p>`;
+ else if(kind==='cred')h+=credits();
+ if(msg)h+=`<p style="color:var(--brass)">${msg}</p>`;
+ pnl.innerHTML=h;pnl.hidden=false;pnl.scrollTop=0}
+function closePanel(){pnl.hidden=true;mode=G.started?'walk':'title';hud()}
+pnl.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const[a,v]=b.dataset.a.split(':'),k=pnl.dataset.k;let msg='';
+ if(a==='close'){closePanel();return}
+ if(a==='craft'){const r=REC.find(x=>x.id===v);if(!r||!Object.entries(r.need).every(([i,n])=>G.inv[i]>=n))return;for(const i in r.need)G.inv[i]-=r.need[i];r.give();msg=`Crafted ${r.n}.`;save()}
+ if(a==='buy'){const s=SHOP.find(x=>x.k===v);if(!s||G.pen<s.p)return;G.pen-=s.p;G.inv[s.k]+=s.q;msg=`Bought ${NM[s.k]}.`;save()}
+ if(a==='rest'){G.hp=mhp();msg='Rested. HP fully restored.';save()}
+ if(a==='use'){if(G.inv[v]<1)return;G.inv[v]--;const h=v==='kit'?35:20;G.hp=Math.min(mhp(),G.hp+h);msg=`+${h} HP.`;save()}
+ if(a==='swap'){G.gear.boots=G.gear.boots==='pil'?'hob':'pil';G.hp=Math.min(G.hp,mhp());save()}
+ if(a==='save')msg=save()?'Saved.':'Saving is unavailable in this browser.';
+ if(a==='title'){pnl.hidden=true;toTitle();return}
+ hud();openPanel(k,msg)});
+function credits(){return`<h2>Credits</h2><p><b>Hobnail: The Cobbler's Road</b><br>A Finister Global Trust game</p><p>Created by Marque Treyvaughn Finister</p><h3>Finister Global Trust</h3><p>Billy Earl Bell Junior<br>Gretta Janeen Marshall<br>Vandre Lequan Pendergrass<br>Mar'Kayla Jataun Wheat-Finister<br>Alonzo James Coleman Junior</p><p style="font-style:italic;color:var(--mute)">"And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work."<br>— 2 Corinthians 9:8 (KJV)</p>`}
+function ending(){G.f.baron=1;dirty=true;save();
+ say(["The Baron staggers. From his bare feet spill a thousand footsteps — every traveler's, every road's — scattering home like sparrows.",["Baron Bramblesole","…Nobody ever mended anything for me."],["Tam","Then sit down. I'll start with yours."],"Tam stitches a plain pair of boots by the Keep's cold hearth. The Baron puts them on, and for the first time in his life, walks without bleeding."],
+ ()=>{mode='end';const el=$('end');el.innerHTML=`<h2>The Road Remembers</h2><p>From Cobblestead to the salt flats, the road hums with footsteps again. Mira's loaves arrive warm. Bram's axe rings in Thornpass. And in the Keep, a former baron learns to cobble.</p><p>Level ${G.lv} · ${G.pen} pennies</p>${credits()}<p><button id="bkeep">Keep exploring</button> <button class="ghost" id="btitle">Title screen</button></p>`;el.hidden=false;
+  $('bkeep').onclick=()=>{el.hidden=true;mode='walk'};$('btitle').onclick=()=>{el.hidden=true;toTitle()}})}
+
+/* ---------- state, hud, input ---------- */
+function hud(){$('hzone').textContent=ZN[G.z];$('hlv').textContent=G.lv;$('hhp').style.width=(G.hp/mhp()*100)+'%';$('hhpt').textContent=`${G.hp}/${mhp()}`;$('hpen').textContent=G.pen}
+function save(){if(!G.started)return false;try{localStorage.setItem(SAVE,JSON.stringify(G));return true}catch(e){return false}}
+function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVE)||'null');if(!s||typeof s!=='object'||!ZN[s.z])return null;const g=fresh();Object.assign(g,s);g.inv=Object.assign(fresh().inv,s.inv);g.f=Object.assign(fresh().f,s.f);g.own=s.own||{};g.chests=s.chests||{};g.gear=BOOT[(s.gear||{}).boots]?s.gear:{boots:'patched'};g.px=g.x;g.py=g.y;return g}catch(e){return null}}
+let armNew=false;
+function toTitle(){mode='title';const s=loadSave();$('bcont').disabled=!s;$('bnew').textContent='New journey';armNew=false;G=s||fresh();G.started=false;dirty=true;$('title').hidden=false;hud()}
+function begin(g,isNew){G=g;G.started=true;dirty=true;mv=null;$('title').hidden=true;mode='walk';hud();banner(ZN[G.z]);if(isNew){save();say(["Cobblestead, at the foot of the long road. The morning is strangely quiet — no footsteps on the cobbles at all.","Master Pell is waiting outside his shop. Walk up to him and press A to talk."])}}
+$('bnew').onclick=()=>{if(loadSave()&&!armNew){armNew=true;$('bnew').textContent='Tap again to overwrite save';return}begin(fresh(),true)};
+$('bcont').onclick=()=>{const s=loadSave();if(s)begin(s,false)};
+$('bhow').onclick=()=>openPanel('how');$('bcred').onclick=()=>openPanel('cred');
+function press(){if(mode==='dialog')nextLine();else if(mode==='walk')act();else if(mode==='battle'&&B&&B.st)pull()}
+$('dlg').addEventListener('click',()=>{if(mode==='dialog')nextLine()});
+$('screen').addEventListener('pointerdown',e=>{if(mode==='battle'&&B&&B.st){e.preventDefault();pull()}});
+$('ba').addEventListener('click',press);
+$('bbag').addEventListener('click',()=>{if(mode==='walk'&&!mv)openPanel('bag')});
+document.querySelectorAll('[data-d]').forEach(b=>{const d=b.dataset.d,off=()=>{const i=held.indexOf(d);if(i>=0)held.splice(i,1)};
+ b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}if(!held.includes(d))held.push(d);if(mode==='dialog')nextLine()});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,off));b.addEventListener('contextmenu',e=>e.preventDefault())});
+const KD={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase(),d=KD[k];
+ if(d){if(mode==='walk'||mode==='dialog'||mode==='fade'){e.preventDefault();if(!held.includes(d))held.push(d)}return}
+ if(e.repeat)return;
+ if(k===' '||k==='enter'||k==='z'){const ae=document.activeElement,onBtn=ae&&ae.tagName==='BUTTON';
+  if(mode==='menu'||mode==='title'||mode==='end'||(mode==='battle'&&!(B&&B.st)&&onBtn))return;
+  e.preventDefault();if(onBtn)ae.blur();press()}
+ if(k==='x'||k==='escape'){if(mode==='walk'&&!mv)openPanel('bag');else if(mode==='menu')closePanel()}});
+addEventListener('keyup',e=>{const d=KD[e.key.toLowerCase()];if(d){const i=held.indexOf(d);if(i>=0)held.splice(i,1)}});
+addEventListener('blur',()=>{held.length=0});
+toTitle();requestAnimationFrame(loop);
+}
+</script></body></html>

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finister Price Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a money tool — calm, exact, newspaper-desk clarity.
+   IDEA: an atlas plate of prices — one axis of time, prices plotted on it.
+   PICTURE: the live price table itself, with the coming-changes strip.
+   COLOUR and TYPE: deep sea ground, sky and white, signal pink for what changes next; Hanken Grotesk.
+   LAYOUT: three strips on one axis — prices (tallest), schedule, currencies & export. */
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f52;--line:#1f4a75;--ink:#ffffff;--mute:#a9c4e0;--sky:#8fd3ff;--pink:#ff5c8a}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-weight:600;font-size:22px;margin:0 0 14px}
+p{margin:0 0 10px}.mute{color:var(--mute)}.small{font-size:13px}
+.top{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:44px}
+textarea{width:100%;min-height:120px;font-size:13px}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+button{font:inherit;font-weight:600;min-height:44px;padding:9px 16px;border-radius:8px;border:1px solid var(--sky);background:var(--sky);color:#0a2540;cursor:pointer}
+button.ghost{background:transparent;color:var(--sky)}
+button.warn{border-color:var(--pink);background:transparent;color:var(--pink)}
+button:disabled{opacity:.45;cursor:default}
+.status{font-size:13px;color:var(--mute);min-height:20px}.status.bad{color:var(--pink)}
+table{width:100%;border-collapse:collapse}
+th{font-weight:600;font-size:13px;color:var(--mute);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.price{font-size:22px;font-weight:600}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.tag.set{border-color:var(--sky);color:var(--sky)}.tag.next{border-color:var(--pink);color:var(--pink)}
+.strip{background:var(--bg2);border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}
+.empty{padding:40px 0;text-align:center}
+.ev{display:grid;grid-template-columns:9.5em minmax(0,1fr) auto;gap:14px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)}
+.ev .when{font-weight:600;color:var(--pink);white-space:nowrap}
+.ov{position:fixed;inset:0;background:rgba(4,16,30,.72);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto;z-index:9}
+.ov.on{display:flex}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:14px;width:min(760px,100%);padding:clamp(18px,3vw,30px);animation:rise .18s ease-out}
+@keyframes rise{from{transform:translateY(8px);opacity:0}}@media(prefers-reduced-motion:reduce){.panel{animation:none}}
+.panel h2{display:flex;justify-content:space-between;gap:12px;align-items:center}
+details summary{cursor:pointer;color:var(--sky);font-weight:600;min-height:44px;display:flex;align-items:center}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.price{font-size:18px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.ev{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Price Book</h1>
+      <p class="mute" id="sub">Set a price in any currency and choose when it takes effect.</p>
+      <div class="status" id="status">Connecting…</div>
+    </div>
+    <div class="ctrls">
+      <label>Show prices in<select id="view"></select></label>
+      <label>As of<input type="datetime-local" id="asof"></label>
+      <button class="ghost" id="now">Now</button>
+      <button class="ghost" id="undo" disabled>Undo</button>
+      <button id="addp">Add product</button>
+    </div>
+  </div>
+  <div id="table"></div>
+  <p class="small mute">Finister Global Trust · prices switch automatically when their time arrives; this page re-checks every 30 seconds.</p>
+</div></section>
+
+<section class="band strip"><div class="wrap grid">
+  <div>
+    <h2>Coming changes</h2>
+    <div id="tl"></div>
+  </div>
+  <div>
+    <h2>Currencies</h2>
+    <p class="small mute">A price you set directly always wins. Other currencies are converted from the base currency using your rate and rounding.</p>
+    <div id="curs"></div>
+    <div class="row" style="margin-top:12px">
+      <label>Add currency<input id="newcur" list="isolist" placeholder="EUR, JPY, NGN…" maxlength="12" style="width:11em"></label>
+      <button class="ghost" id="addcur">Add</button>
+    </div>
+    <datalist id="isolist"></datalist>
+    <details>
+      <summary>Add a custom currency (credits, tokens, crypto)</summary>
+      <div class="row">
+        <label>Code<input id="ccode" maxlength="12" placeholder="CRED" style="width:7em"></label>
+        <label>Symbol<input id="csym" maxlength="6" placeholder="◈" style="width:5em"></label>
+        <label>Decimals<input id="cdec" type="number" min="0" max="8" value="0" style="width:6em"></label>
+        <button class="ghost" id="addcc">Add custom</button>
+      </div>
+    </details>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Export and backup</h2>
+  <div class="row">
+    <button class="ghost" id="cpjson">Copy price list (JSON)</button>
+    <button class="ghost" id="cpcsv">Copy price list (CSV)</button>
+    <button class="ghost" id="cpbak">Copy full backup</button>
+  </div>
+  <p class="small mute">The price list uses the "As of" time and every currency above, ready to drop into an app.</p>
+  <details>
+    <summary>Restore from a backup</summary>
+    <textarea id="restore" placeholder="Paste a full backup here"></textarea>
+    <div class="row" style="margin-top:10px"><button class="warn" id="dorestore">Replace everything with this backup</button></div>
+  </details>
+</div></section>
+
+<div class="ov" id="ov"><div class="panel" role="dialog" aria-modal="true" aria-labelledby="ptitle">
+  <h2><span id="ptitle">Product</span><button class="ghost" id="close">Close</button></h2>
+  <div class="row">
+    <label style="flex:2 1 14em">Name<input id="pname" maxlength="80"></label>
+    <label style="flex:1 1 8em">SKU / ID<input id="psku" maxlength="40"></label>
+    <label style="flex:1 1 9em">Billed<select id="punit"><option>one-time</option><option>per month</option><option>per year</option><option>per user / month</option><option>per unit</option><option>per credit pack</option></select></label>
+  </div>
+  <h2 style="font-size:18px;margin-top:10px">Set a price</h2>
+  <div class="row">
+    <label>Currency<select id="ecur"></select></label>
+    <label>Amount<input id="eamt" inputmode="decimal" placeholder="0.00" style="width:9em"></label>
+    <label>Takes effect<select id="ewhen"><option value="now">Right now</option><option value="at">On a date and time</option></select></label>
+    <label id="eatl" hidden>When<input type="datetime-local" id="eat"></label>
+    <button id="eadd">Set price</button>
+  </div>
+  <div class="status" id="emsg"></div>
+  <div id="entries"></div>
+  <div class="row" style="margin-top:16px;justify-content:space-between">
+    <button class="warn" id="pdel">Delete product</button>
+    <button id="psave">Save details</button>
+  </div>
+</div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const ROUNDS={none:'Exact',whole:'Whole number',99:'End in .99',95:'End in .95',5:'Nearest 5',10:'Nearest 10'};
+const FALLBACK='USD EUR GBP JPY CNY INR CAD AUD MXN BRL CHF KRW NGN ZAR KES GHS PHP THB SGD HKD AED SAR TRY PLN SEK NOK DKK NZD EGP PKR VND IDR'.split(' ');
+let ISO=FALLBACK;try{ISO=Intl.supportedValuesOf('currency')}catch(e){}
+const names=(()=>{try{return new Intl.DisplayNames(undefined,{type:'currency'})}catch(e){return null}})();
+const curName=c=>c.custom?'Custom currency':(names?.of(c.code)||c.code);
+const fresh=()=>({v:1,base:'USD',currencies:[{code:'USD',custom:false,rate:1,round:'none'}],products:[]});
+let book=fresh(),undoStack=[],ref=null,saving=false,pending=false,asOf=null,editing=null,armed=null,view='USD',lv=null;
+try{lv=window.localStorage;view=lv.getItem('fpb-view')||'USD'}catch(e){lv=null}
+
+const cur=code=>book.currencies.find(c=>c.code===code);
+const dec=code=>{const c=cur(code);if(c&&c.custom)return c.dec|0;try{return new Intl.NumberFormat('en',{style:'currency',currency:code}).resolvedOptions().maximumFractionDigits}catch(e){return 2}};
+const fmt=(amt,code)=>{const c=cur(code),d=dec(code);if(amt==null||!isFinite(amt))return'—';
+  if(c&&c.custom)return(c.sym?c.sym+' ':'')+amt.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d})+(c.sym?'':' '+c.code);
+  try{return new Intl.NumberFormat(undefined,{style:'currency',currency:code,minimumFractionDigits:d,maximumFractionDigits:d}).format(amt)}catch(e){return amt.toFixed(d)+' '+code}};
+const roundTo=(x,rule,d)=>{const f=10**d;
+  if(rule==='whole')return Math.round(x);
+  if(rule==='99'||rule==='95'){const t=rule==='99'?.99:.95;if(d===0)return Math.max(0,Math.ceil((x+1)/100)*100-(rule==='99'?1:5));const w=Math.floor(x);return Math.max(0,Math.round(((x<=w+t?w:w+1)+t)*f)/f)}
+  if(rule==='5'||rule==='10'){const s=+rule;return Math.round(x/s)*s}
+  return Math.round(x*f)/f};
+const T=e=>Date.parse(e.from);
+const nowT=()=>asOf??Date.now();
+function priceAt(p,code,t){
+  const fixed=p.prices.filter(e=>e.cur===code&&T(e)<=t).sort((a,b)=>T(b)-T(a))[0];
+  if(fixed)return{amt:fixed.amount,kind:'set'};
+  if(code!==book.base){const b=priceAt(p,book.base,t),c=cur(code);
+    if(b&&c&&c.rate>0)return{amt:roundTo(b.amt*c.rate,c.round,dec(code)),kind:'converted'}}
+  return null}
+function nextChange(p,code,t){
+  const now=priceAt(p,code,t);
+  const times=[...new Set(p.prices.filter(e=>(e.cur===code||e.cur===book.base)&&T(e)>t).map(T))].sort((a,b)=>a-b);
+  for(const x of times){const n=priceAt(p,code,x);if((n?.amt)!==(now?.amt))return{t:x,amt:n?.amt}}
+  return null}
+const when=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+const until=t=>{const s=Math.round((t-Date.now())/1000);if(s<=0)return'now';const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.ceil(s%3600/60);return d?`in ${d}d ${h}h`:h?`in ${h}h ${m}m`:`in ${m}m`};
+const toLocalInput=t=>{const d=new Date(t);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+const status=(m,bad)=>{const s=$('#status');s.textContent=m;s.classList.toggle('bad',!!bad)};
+
+function valid(b){return !!b&&typeof b==='object'&&typeof b.base==='string'&&Array.isArray(b.currencies)&&Array.isArray(b.products)&&b.currencies.some(c=>c&&c.code===b.base)}
+function commit(mut){undoStack.push(clone(book));if(undoStack.length>40)undoStack.shift();mut(book);render();persist()}
+function saveLocal(){try{lv&&lv.setItem('fpb-book',JSON.stringify(book))}catch(e){}}
+async function persist(){
+  saveLocal();
+  if(!ref){status('Saved on this device only — open it signed in on claude.ai to save everywhere.');return}
+  if(saving){pending=true;return}
+  saving=true;status('Saving…');
+  try{await ref.set(clone(book));status('Saved everywhere')}
+  catch(e){status(e?.code==='quota_exceeded'?'Storage is full — remove old products or prices.':'Save failed ('+(e?.code||'error')+'). Your change is on screen and on this device; edit again to retry.',true)}
+  finally{saving=false;if(pending){pending=false;persist()}}}
+
+function render(){
+  if(!cur(view))view=book.base;
+  $('#view').innerHTML=book.currencies.map(c=>`<option value="${esc(c.code)}"${c.code===view?' selected':''}>${esc(c.code)} — ${esc(curName(c))}</option>`).join('');
+  $('#undo').disabled=!undoStack.length;
+  $('#sub').textContent=asOf?`Previewing prices as they will stand on ${when(asOf)}.`:'Set a price in any currency and choose when it takes effect.';
+  const t=nowT();
+  $('#table').innerHTML=book.products.length?`<table class="stack"><thead><tr><th>Product</th><th>Billed</th><th class="n">Price (${esc(view)})</th><th>Source</th><th>Next change</th><th></th></tr></thead><tbody>${
+    book.products.map(p=>{const pr=priceAt(p,view,t),nx=nextChange(p,view,t);
+      return`<tr><td><strong>${esc(p.name)}</strong>${p.sku?`<div class="small mute">${esc(p.sku)}</div>`:''}</td><td>${esc(p.unit)}</td>
+      <td class="n"><span class="price">${pr?esc(fmt(pr.amt,view)):'<span class="mute">Not set</span>'}</span></td>
+      <td>${pr?`<span class="tag ${pr.kind==='set'?'set':''}">${pr.kind==='set'?'Set directly':'Converted from '+esc(book.base)}</span>`:''}</td>
+      <td>${nx?`<span class="tag next">${esc(fmt(nx.amt,view))} · ${esc(when(nx.t))}</span>`:'<span class="small mute">None scheduled</span>'}</td>
+      <td class="n"><button class="ghost" data-edit="${esc(p.id)}">Edit</button></td></tr>`}).join('')}</tbody></table>`
+    :`<div class="empty"><p class="price">No products yet</p><p class="mute">Add a product, give it a price in any currency, and schedule changes for later.</p><button data-sample="1">Load an example to try it</button></div>`;
+  const evs=[];for(const p of book.products)for(const e of p.prices)if(T(e)>Date.now())evs.push({p,e});
+  evs.sort((a,b)=>T(a.e)-T(b.e));
+  $('#tl').innerHTML=evs.length?evs.slice(0,10).map(({p,e})=>`<div class="ev"><span class="when">${esc(until(T(e)))}</span><span><strong>${esc(p.name)}</strong> becomes ${esc(fmt(e.amount,e.cur))}<div class="small mute">${esc(when(T(e)))}</div></span><button class="ghost" data-edit="${esc(p.id)}">Open</button></div>`).join('')
+    :'<p class="mute">Nothing scheduled. Set a price with a future date and it shows here, then switches on by itself.</p>';
+  $('#curs').innerHTML=`<table class="stack"><thead><tr><th>Currency</th><th>Rate</th><th>Rounding</th><th></th></tr></thead><tbody>${book.currencies.map(c=>{const b=c.code===book.base;
+    return`<tr><td><strong>${esc(c.code)}</strong>${c.custom&&c.sym?' '+esc(c.sym):''}<div class="small mute">${esc(curName(c))}</div></td>
+    <td>${b?'<span class="tag set">Base</span>':`<label>1 ${esc(book.base)} =<input data-rate="${esc(c.code)}" inputmode="decimal" value="${esc(c.rate)}" style="width:8em"></label>`}</td>
+    <td><select data-round="${esc(c.code)}" aria-label="Rounding for ${esc(c.code)}">${Object.entries(ROUNDS).map(([k,v])=>`<option value="${k}"${String(c.round)===k?' selected':''}>${v}</option>`).join('')}</select></td>
+    <td class="n">${b?'':`<button class="ghost" data-base="${esc(c.code)}">Make base</button> <button class="warn" data-rmcur="${esc(c.code)}">${armed==='c:'+c.code?'Confirm':'Remove'}</button>`}</td></tr>`}).join('')}</tbody></table>`;
+  $('#isolist').innerHTML=ISO.filter(c=>!cur(c)).map(c=>`<option value="${esc(c)}">${esc(names?.of(c)||c)}</option>`).join('');
+  if(editing)renderEntries()}
+
+function openEditor(id){
+  const p=book.products.find(x=>x.id===id);if(!p)return;editing=id;armed=null;
+  $('#ptitle').textContent=p.name||'New product';$('#pname').value=p.name;$('#psku').value=p.sku||'';
+  if(![...$('#punit').options].some(o=>o.value===p.unit))$('#punit').add(new Option(p.unit));$('#punit').value=p.unit;
+  $('#ecur').innerHTML=book.currencies.map(c=>`<option${c.code===view?' selected':''}>${esc(c.code)}</option>`).join('');
+  $('#eamt').value='';$('#ewhen').value='now';$('#eatl').hidden=true;$('#eat').value=toLocalInput(Date.now()+864e5);$('#emsg').textContent='';$('#pdel').textContent='Delete product';
+  renderEntries();$('#ov').classList.add('on');$('#pname').focus()}
+function renderEntries(){
+  const p=book.products.find(x=>x.id===editing);if(!p){closeEditor();return}
+  const now=Date.now(),live={};for(const e of p.prices)if(T(e)<=now&&(!live[e.cur]||T(e)>T(live[e.cur])))live[e.cur]=e;
+  const list=[...p.prices].sort((a,b)=>a.cur.localeCompare(b.cur)||T(b)-T(a));
+  $('#entries').innerHTML=list.length?`<table class="stack"><thead><tr><th>Currency</th><th class="n">Amount</th><th>Takes effect</th><th>State</th><th></th></tr></thead><tbody>${list.map(e=>{const st=T(e)>now?'<span class="tag next">Scheduled</span>':live[e.cur]===e?'<span class="tag set">Live</span>':'<span class="tag">Replaced</span>';
+    return`<tr><td>${esc(e.cur)}</td><td class="n">${esc(fmt(e.amount,e.cur))}</td><td>${esc(when(T(e)))}</td><td>${st}</td><td class="n"><button class="warn" data-rme="${esc(e.id)}">${armed==='e:'+e.id?'Confirm':'Remove'}</button></td></tr>`}).join('')}</tbody></table>`
+    :'<p class="mute">No prices yet. Set one above.</p>'}
+function closeEditor(){editing=null;armed=null;$('#ov').classList.remove('on')}
+
+function addCurrency(code,custom){
+  code=String(code||'').trim().toUpperCase();
+  if(!/^[A-Z0-9]{2,12}$/.test(code))return'Use 2–12 letters or digits for the code.';
+  if(cur(code))return code+' is already in the list.';
+  if(!custom&&!ISO.includes(code))return code+' is not a recognised ISO currency — add it as a custom currency instead.';
+  const c={code,custom:!!custom,rate:1,round:'none'};
+  if(custom){c.sym=String(custom.sym||'').slice(0,6);c.dec=Math.min(8,Math.max(0,parseInt(custom.dec,10)||0))}
+  commit(b=>b.currencies.push(c));return''}
+
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.edit)return openEditor(d.edit);
+  if(d.sample)return commit(bk=>{const now=Date.now(),soon=new Date(now+7*864e5).toISOString(),past=new Date(now-864e5).toISOString();
+    if(!bk.currencies.some(c=>c.code==='EUR'))bk.currencies.push({code:'EUR',custom:false,rate:.92,round:'99'});
+    bk.products.push({id:uid(),name:'Rootline Pro',sku:'rootline-pro',unit:'per month',prices:[{id:uid(),cur:bk.base,amount:19,from:past},{id:uid(),cur:bk.base,amount:24,from:soon}]},
+      {id:uid(),name:'Credit pack (500)',sku:'credits-500',unit:'per credit pack',prices:[{id:uid(),cur:bk.base,amount:9.99,from:past}]})});
+  if(d.base)return commit(bk=>{const r=cur(d.base).rate;if(!(r>0))return;for(const c of bk.currencies)c.rate=c.code===d.base?1:+(c.rate/r).toPrecision(8);bk.base=d.base});
+  if(d.rmcur){if(armed!=='c:'+d.rmcur){armed='c:'+d.rmcur;return render()}armed=null;
+    return commit(bk=>{bk.currencies=bk.currencies.filter(c=>c.code!==d.rmcur);for(const p of bk.products)p.prices=p.prices.filter(e=>e.cur!==d.rmcur)})}
+  if(d.rme){if(armed!=='e:'+d.rme){armed='e:'+d.rme;return renderEntries()}armed=null;
+    return commit(bk=>{const p=bk.products.find(x=>x.id===editing);if(p)p.prices=p.prices.filter(e=>e.id!==d.rme)})}});
+
+$('#addp').onclick=()=>{const id=uid();commit(b=>b.products.push({id,name:'New product',sku:'',unit:'one-time',prices:[]}));openEditor(id);$('#pname').select()};
+$('#close').onclick=closeEditor;
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeEditor()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&editing)closeEditor()});
+$('#psave').onclick=()=>{const name=$('#pname').value.trim();if(!name){$('#emsg').textContent='Give the product a name.';return}
+  commit(b=>{const p=b.products.find(x=>x.id===editing);if(p){p.name=name;p.sku=$('#psku').value.trim();p.unit=$('#punit').value}});$('#ptitle').textContent=name;$('#emsg').textContent='Details saved.'};
+$('#pdel').onclick=()=>{if(armed!=='p'){armed='p';$('#pdel').textContent='Tap again to delete';return}const id=editing;closeEditor();commit(b=>{b.products=b.products.filter(x=>x.id!==id)});status('Product deleted — Undo brings it back.')};
+$('#ewhen').onchange=()=>{$('#eatl').hidden=$('#ewhen').value!=='at'};
+$('#eadd').onclick=()=>{const code=$('#ecur').value,raw=$('#eamt').value.replace(/[\s,]/g,''),amt=Number(raw);
+  if(raw===''||!isFinite(amt)||amt<0){$('#emsg').textContent='Enter a price of zero or more, using digits and a decimal point.';return}
+  let from=new Date().toISOString();
+  if($('#ewhen').value==='at'){const t=Date.parse($('#eat').value);if(!isFinite(t)){$('#emsg').textContent='Pick the date and time it should take effect.';return}from=new Date(t).toISOString()}
+  const d=dec(code),a=Math.round(amt*10**d)/10**d,ft=Date.parse(from);
+  commit(b=>{const p=b.products.find(x=>x.id===editing);if(p)p.prices.push({id:uid(),cur:code,amount:a,from})});
+  $('#emsg').textContent=`${fmt(a,code)} ${ft>Date.now()?'scheduled for '+when(ft):'is live now'}.`;$('#eamt').value=''};
+$('#view').onchange=()=>{view=$('#view').value;try{lv&&lv.setItem('fpb-view',view)}catch(e){}render()};
+$('#asof').onchange=()=>{const t=Date.parse($('#asof').value);asOf=isFinite(t)?t:null;render()};
+$('#now').onclick=()=>{asOf=null;$('#asof').value='';render()};
+$('#undo').onclick=()=>{if(!undoStack.length)return;book=undoStack.pop();render();persist()};
+$('#addcur').onclick=()=>{const m=addCurrency($('#newcur').value,null);status(m||'Currency added — set its rate in the list.',!!m);if(!m)$('#newcur').value=''};
+$('#addcc').onclick=()=>{const m=addCurrency($('#ccode').value,{sym:$('#csym').value.trim(),dec:$('#cdec').value});status(m||'Custom currency added.',!!m);if(!m){$('#ccode').value='';$('#csym').value=''}};
+$('#curs').addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.rate){const r=Number(t.value.replace(/[\s,]/g,''));if(!(r>0)){status('A rate must be a number above zero.',true);t.value=cur(t.dataset.rate).rate;return}commit(b=>{b.currencies.find(c=>c.code===t.dataset.rate).rate=r})}
+  if(t.dataset.round)commit(b=>{b.currencies.find(c=>c.code===t.dataset.round).round=t.value})});
+
+function priceList(){const t=nowT();return{asOf:new Date(t).toISOString(),base:book.base,items:book.products.map(p=>({sku:p.sku||p.id,name:p.name,billed:p.unit,prices:Object.fromEntries(book.currencies.map(c=>[c.code,priceAt(p,c.code,t)?.amt??null]))}))}}
+async function copy(text,label){try{await navigator.clipboard.writeText(text);status(label+' copied.')}catch(e){$('#restore').value=text;$('#restore').closest('details').open=true;status('Copy was blocked — the text is in the box at the bottom; select it and copy.',true)}}
+$('#cpjson').onclick=()=>copy(JSON.stringify(priceList(),null,2),'Price list');
+$('#cpcsv').onclick=()=>{const L=priceList(),q=v=>{const s=String(v??'');return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  copy([['sku','name','billed',...book.currencies.map(c=>c.code)].map(q).join(','),...L.items.map(i=>[i.sku,i.name,i.billed,...book.currencies.map(c=>i.prices[c.code])].map(q).join(','))].join('\n'),'CSV')};
+$('#cpbak').onclick=()=>copy(JSON.stringify(book),'Backup');
+$('#dorestore').onclick=()=>{let b;try{b=JSON.parse($('#restore').value)}catch(e){return status('That is not valid backup text.',true)}
+  if(!valid(b))return status('That text is missing the base currency, currencies or products.',true);
+  b.currencies=b.currencies.filter(c=>c&&/^[A-Z0-9]{2,12}$/.test(c.code)).map(c=>({...c,rate:c.code===b.base?1:(+c.rate>0?+c.rate:1),round:ROUNDS[c.round]?String(c.round):'none'}));
+  for(const p of b.products){if(!p||!p.id||!Array.isArray(p.prices))return status('A product in that backup is malformed.',true);p.name=String(p.name||'Untitled');p.unit=String(p.unit||'one-time');p.prices=p.prices.filter(e=>e&&isFinite(e.amount)&&isFinite(Date.parse(e.from))&&b.currencies.some(c=>c.code===e.cur))}
+  commit(bk=>{Object.keys(bk).forEach(k=>delete bk[k]);Object.assign(bk,b)});status('Backup restored. Undo brings back what was here.')};
+
+setInterval(()=>{if(!asOf)render()},30000);
+try{const s=lv&&JSON.parse(lv.getItem('fpb-book')||'null');if(valid(s))book=s}catch(e){}
+render();
+
+const timer=setTimeout(()=>status('Still reaching saved prices… changes stay on this device until then.',true),10000);
+(async()=>{let db=null;try{db=await window.claude?.use?.('db')}catch(e){}
+  if(!db){clearTimeout(timer);status('Saving on this device only — open it signed in on claude.ai to save everywhere.');return}
+  ref=db.doc('pricebook/book');
+  ref.onSnapshot(s=>{if(s.metadata.fromCache&&!s.exists)return;clearTimeout(timer);
+    if(s.metadata.hasPendingWrites||saving)return;
+    const d=s.exists?s.data():null;
+    if(d&&valid(d)){book=clone(d);saveLocal();render();status(s.metadata.fromCache?'Showing your last saved copy…':'Saved everywhere · up to date')}
+    else if(!s.metadata.fromCache){status('Ready — nothing saved yet.');if(book.products.length)persist()}},
+  e=>{clearTimeout(timer);ref=null;status('Saving on this device only ('+(e?.code||'offline')+').',true)})})();
+}
+</script>
+</body>
+</html>
