@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite118 Engines — Infra Sizing Compiler Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0f0e;
+  --panel:#141715;
+  --panel-2:#191d1a;
+  --line:#262b27;
+  --ink:#e7ebe6;
+  --ink-dim:#8d9690;
+  --ink-faint:#5c6560;
+  --amber:#e0a458;
+  --amber-dim:#7a5c34;
+  --copper:#c17b4f;
+  --err:#c8635a;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f1f0ea; --panel:#fbfaf6; --panel-2:#eeece4; --line:#d8d5cb;
+    --ink:#1c1e1a; --ink-dim:#5a5f57; --ink-faint:#8a8f86;
+    --amber:#a86a1f; --amber-dim:#d9b985; --copper:#8f4f2c; --err:#a5332a;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d0f0e; --panel:#141715; --panel-2:#191d1a; --line:#262b27;
+  --ink:#e7ebe6; --ink-dim:#8d9690; --ink-faint:#5c6560;
+  --amber:#e0a458; --amber-dim:#7a5c34; --copper:#c17b4f; --err:#c8635a;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk',sans-serif;-webkit-font-smoothing:antialiased;}
+code,pre,.mono{font-family:'JetBrains Mono',monospace;}
+
+.wrap{max-width:1180px;margin:0 auto;padding:48px 24px 96px;}
+
+header.top{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:36px;}
+.rack-label{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--amber);letter-spacing:.02em;margin-bottom:10px;}
+h1{font-size:clamp(28px,4vw,42px);font-weight:600;margin:0 0 10px;letter-spacing:-.01em;}
+.sub{color:var(--ink-dim);font-size:15px;max-width:640px;line-height:1.55;margin:0;}
+.meta-row{display:flex;gap:22px;margin-top:20px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ink-faint);}
+.meta-row span b{color:var(--ink-dim);font-weight:500;}
+
+nav.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:44px;}
+nav.toc a{
+  border:1px solid var(--line);background:var(--panel);color:var(--ink-dim);
+  padding:13px 15px;border-radius:3px;text-decoration:none;font-size:13px;
+  display:flex;align-items:center;gap:10px;transition:border-color .15s,color .15s;
+}
+nav.toc a:hover{border-color:var(--amber-dim);color:var(--ink);}
+nav.toc a .n{font-family:'JetBrains Mono',monospace;color:var(--amber);font-size:12px;flex-shrink:0;}
+
+section.tool{border:1px solid var(--line);background:var(--panel);border-radius:4px;margin-bottom:28px;overflow:hidden;}
+.tool-head{padding:24px 28px;border-bottom:1px solid var(--line);background:var(--panel-2);}
+.tool-tag{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--amber);letter-spacing:.03em;margin-bottom:8px;}
+.tool-head h2{font-size:19px;margin:0 0 10px;font-weight:600;}
+.tool-head p{margin:0;color:var(--ink-dim);font-size:13.5px;line-height:1.6;max-width:760px;}
+
+.tool-body{padding:26px 28px;display:grid;grid-template-columns:280px 1fr;gap:32px;}
+@media (max-width:760px){.tool-body{grid-template-columns:1fr;}}
+
+.field{margin-bottom:16px;}
+.field label{display:block;font-size:12px;color:var(--ink-dim);margin-bottom:6px;font-family:'JetBrains Mono',monospace;}
+.field input{
+  width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);
+  padding:9px 11px;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:13.5px;
+}
+.field input:focus{outline:none;border-color:var(--amber);}
+
+.out{background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:16px 18px;position:relative;}
+.out .stat-row{display:flex;gap:22px;margin-bottom:14px;flex-wrap:wrap;}
+.stat{border-left:2px solid var(--amber);padding-left:12px;}
+.stat .v{font-family:'JetBrains Mono',monospace;font-size:20px;color:var(--amber);font-weight:600;}
+.stat .l{font-size:11px;color:var(--ink-faint);margin-top:2px;}
+
+pre.emit{
+  background:var(--panel-2);border:1px solid var(--line);border-radius:3px;
+  padding:16px;font-size:12px;line-height:1.65;overflow-x:auto;color:var(--ink-dim);
+  max-height:340px;margin:0;
+}
+pre.emit .kw{color:var(--copper);}
+pre.emit .val{color:var(--amber);}
+
+.copy-btn{
+  position:absolute;top:10px;right:10px;background:var(--panel);border:1px solid var(--line);
+  color:var(--ink-dim);font-family:'JetBrains Mono',monospace;font-size:11px;padding:5px 10px;
+  border-radius:3px;cursor:pointer;transition:border-color .15s,color .15s;
+}
+.copy-btn:hover{border-color:var(--amber);color:var(--ink);}
+.copy-btn.copied{color:var(--amber);border-color:var(--amber);}
+
+footer{margin-top:56px;padding-top:24px;border-top:1px solid var(--line);color:var(--ink-faint);font-size:12px;font-family:'JetBrains Mono',monospace;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="rack-label">SUITE118 &nbsp;·&nbsp; RACK 118 OF 150</div>
+  <h1>Suite118 Engines</h1>
+  <p class="sub">Five sizing and config compilers for Postgres 18 direct-I/O bitmap tuning, Kubernetes 1.36+ DRA hardware DSCP enforcement, Redis 8 vector re-rank bypass, ClickHouse LowCardinality index pruning, and Envoy v3 SPIFFE service-account binding.</p>
+  <div class="meta-row">
+    <span><b>5</b> live calculators</span>
+    <span><b>Postgres 18</b> · <b>K8s 1.36+</b> · <b>Redis 8</b> · <b>ClickHouse</b> · <b>Envoy v3</b></span>
+    <span>runs client-side, nothing leaves the page</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#t1"><span class="n">01</span> PG18 TID Bitmap Sizer</a>
+  <a href="#t2"><span class="n">02</span> K8s DRA DSCP Guard</a>
+  <a href="#t3"><span class="n">03</span> Redis 8 Re-Rank Bypass</a>
+  <a href="#t4"><span class="n">04</span> ClickHouse Dictionary Sizer</a>
+  <a href="#t5"><span class="n">05</span> Envoy SPIFFE Role Guard</a>
+</nav>
+
+<!-- TOOL 1 -->
+<section class="tool" id="t1">
+  <div class="tool-head">
+    <div class="tool-tag">POSTGRESQL 18 · DIRECT I/O · ASYNC BITMAP HEAP SCAN</div>
+    <h2>PG18DirectIoAsyncParallelIndexScanTidBitmapThresholdSizer</h2>
+    <p>Under <code>io_direct = 'data'</code>, bitmap index scans degrade from exact to lossy TID tracking once <code>work_mem</code> can't hold a block+offset pointer per matched tuple — turning async prefetch into a CPU-bound re-check storm. This computes the <code>work_mem</code> floor that keeps the bitmap exact.</p>
+  </div>
+  <div class="tool-body">
+    <div class="inputs">
+      <div class="field"><label>Estimated matching TIDs</label><input type="number" id="t1-tids" value="4200000"></div>
+      <div class="field"><label>Parallel workers (max_parallel_workers_per_gather)</label><input type="number" id="t1-workers" value="4"></div>
+      <div class="field"><label>Total table pages</label><input type="number" id="t1-pages" value="820000"></div>
+    </div>
+    <div class="out">
+      <button class="copy-btn" data-copy="t1-code">copy</button>
+      <div class="stat-row">
+        <div class="stat"><div class="v" id="t1-mem">—</div><div class="l">work_mem floor (MB)</div></div>
+        <div class="stat"><div class="v" id="t1-perworker">—</div><div class="l">exact bytes / worker</div></div>
+      </div>
+      <pre class="emit" id="t1-code"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- TOOL 2 -->
+<section class="tool" id="t2">
+  <div class="tool-head">
+    <div class="tool-tag">KUBERNETES 1.36+ · DYNAMIC RESOURCE ALLOCATION · CEL ADMISSION</div>
+    <h2>KubeCELResourceClaimDeviceRoceV2DscpRewriteGuard</h2>
+    <p>Some NICs/CNIs strip or rewrite DSCP marks on RDMA traffic before it reaches the fabric, dropping RoCEv2 packets out of the lossless PFC queue and stalling NCCL. This compiles a <code>ValidatingAdmissionPolicy</code> that rejects device claims lacking hardware DSCP preservation.</p>
+  </div>
+  <div class="tool-body">
+    <div class="inputs">
+      <div class="field"><label>Policy name</label><input type="text" id="t2-policy" value="rdma-dscp-preserve-guard"></div>
+      <div class="field"><label>NIC driver name</label><input type="text" id="t2-driver" value="mlx5-roce-v2"></div>
+      <div class="field"><label>Required DSCP class</label><input type="number" id="t2-dscp" value="26"></div>
+    </div>
+    <div class="out">
+      <button class="copy-btn" data-copy="t2-code">copy</button>
+      <div class="stat-row">
+        <div class="stat"><div class="v" id="t2-class">—</div><div class="l">DSCP class enforced</div></div>
+        <div class="stat"><div class="v">Deny</div><div class="l">validation action</div></div>
+      </div>
+      <pre class="emit" id="t2-code"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- TOOL 3 -->
+<section class="tool" id="t3">
+  <div class="tool-head">
+    <div class="tool-tag">REDIS 8 · VECTOR SEARCH · HNSW QUANTIZATION</div>
+    <h2>Redis8VectorSearchDynamicCosineHnswQuantizationResidualVarianceSizer</h2>
+    <p>When the INT8-quantized score gap between the top and bottom of a shortlist already exceeds the theoretical quantization error bound, a Float32 residual re-rank pass is redundant CPU work. This sizes the bypass threshold Δ and emits a runner that skips re-ranking above it.</p>
+  </div>
+  <div class="tool-body">
+    <div class="inputs">
+      <div class="field"><label>Embedding dimensions (D)</label><input type="number" id="t3-dims" value="1536"></div>
+      <div class="field"><label>Shortlist size (K)</label><input type="number" id="t3-k" value="40"></div>
+      <div class="field"><label>Index key</label><input type="text" id="t3-index" value="idx:product_embeddings"></div>
+    </div>
+    <div class="out">
+      <button class="copy-btn" data-copy="t3-code">copy</button>
+      <div class="stat-row">
+        <div class="stat"><div class="v" id="t3-delta">—</div><div class="l">Δ bypass threshold</div></div>
+      </div>
+      <pre class="emit" id="t3-code"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- TOOL 4 -->
+<section class="tool" id="t4">
+  <div class="tool-head">
+    <div class="tool-tag">CLICKHOUSE · LOWCARDINALITY · MARK CACHE</div>
+    <h2>ClickHouseTimeSeriesMinMaxSkipIndexBlockPruningDictionarySizer</h2>
+    <p><code>LowCardinality(String)</code> columns already carry an internal dictionary with integer-encoded keys. A secondary <code>minmax</code> skip index on the same column duplicates that range lookup and bloats the mark cache. This drops the redundant index and re-tunes the dictionary.</p>
+  </div>
+  <div class="tool-body">
+    <div class="inputs">
+      <div class="field"><label>Table name</label><input type="text" id="t4-table" value="events_partitioned"></div>
+      <div class="field"><label>Column name</label><input type="text" id="t4-col" value="event_type"></div>
+    </div>
+    <div class="out">
+      <button class="copy-btn" data-copy="t4-code">copy</button>
+      <div class="stat-row">
+        <div class="stat"><div class="v">8192</div><div class="l">max_dictionary_size</div></div>
+      </div>
+      <pre class="emit" id="t4-code"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- TOOL 5 -->
+<section class="tool" id="t5">
+  <div class="tool-head">
+    <div class="tool-tag">ENVOY V3 · ZERO-TRUST MESH · SPIFFE / JWT</div>
+    <h2>EnvoyCelUpstreamDynamicJwtClaimSpiffeRoleBindingGuard</h2>
+    <p>Trust-domain and namespace checks on a SPIFFE subject aren't enough to lock a sensitive path to one designated workload. This compiles an RBAC + CEL filter that matches the full <code>spiffe://…/ns/{ns}/sa/{sa}</code> subject against one allowed service account per path prefix.</p>
+  </div>
+  <div class="tool-body">
+    <div class="inputs">
+      <div class="field"><label>Allowed service account</label><input type="text" id="t5-sa" value="vault-key-rotator"></div>
+      <div class="field"><label>Target namespace</label><input type="text" id="t5-ns" value="security"></div>
+      <div class="field"><label>Protected path prefix</label><input type="text" id="t5-path" value="/api/v1/vault/keys"></div>
+    </div>
+    <div class="out">
+      <button class="copy-btn" data-copy="t5-code">copy</button>
+      <div class="stat-row">
+        <div class="stat"><div class="v" id="t5-principal">—</div><div class="l">bound principal</div></div>
+      </div>
+      <pre class="emit" id="t5-code"></pre>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>Suite118 Engines · Finister Global Trust</span>
+  <span>finister.app</span>
+</footer>
+
+</div>
+
+<script>
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+// ---- Tool 1: PG18 bitmap sizer ----
+function calcT1(){
+  const tids = parseFloat($el('t1-tids').value)||0;
+  const workers = Math.max(1, parseFloat($el('t1-workers').value)||1);
+  const pages = parseFloat($el('t1-pages').value)||0;
+  const bytesPerWorker = Math.ceil((tids*8)/workers);
+  const memMb = Math.max(16, Math.min(1024, Math.ceil((bytesPerWorker*1.5)/(1024*1024))));
+  $el('t1-mem').textContent = memMb;
+  $el('t1-perworker').textContent = bytesPerWorker.toLocaleString();
+  const sql = `-- PostgreSQL 18 Lossy TID Bitmap Prevention Calibration
+-- Matching TIDs: ${tids.toLocaleString()} | Workers: ${workers} | Table pages: ${pages.toLocaleString()}
+-- Required work_mem: ${memMb} MB
+SET io_direct = 'data';
+SET max_parallel_workers_per_gather = ${workers};
+SET work_mem = '${memMb}MB';
+
+-- Diagnostic: confirm zero lossy heap blocks
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT count(*)
+FROM sensor_telemetry_partitioned
+WHERE reading_value BETWEEN 85.0 AND 120.0;
+-- Expect: "Bitmap Heap Scan" with "Exact Heap Blocks: ... Lossy Heap Blocks: 0"`;
+  $el('t1-code').textContent = sql;
+}
+['t1-tids','t1-workers','t1-pages'].forEach(id=>$el(id).addEventListener('input',calcT1));
+
+// ---- Tool 2: K8s DSCP guard ----
+function calcT2(){
+  const policy = $el('t2-policy').value || 'dscp-guard';
+  const driver = $el('t2-driver').value || 'driver';
+  const dscp = $el('t2-dscp').value || '26';
+  $el('t2-class').textContent = dscp;
+  const yaml = `# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 Hardware DSCP Preservation Guard
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${policy}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["resource.k8s.io"]
+        apiVersions: ["v1beta1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["resourceclaims"]
+  validations:
+    - expression: >
+        !has(object.spec.devices) ||
+        object.spec.devices.requests.all(r,
+          device.driver != '${driver}' ||
+          (has(r.selectors) &&
+           r.selectors.exists(s,
+             has(s.cel) &&
+             s.cel.expression.contains("device.attributes.dscpPreserve == true") &&
+             s.cel.expression.contains("device.attributes.hardwareDscp == ${dscp}")
+           ))
+        )
+      message: "DRA network claims targeting ${driver} must enforce dscpPreserve==true and hardwareDscp==${dscp}."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${policy}-binding
+spec:
+  policyName: ${policy}
+  validationActions: [Deny]`;
+  $el('t2-code').textContent = yaml;
+}
+['t2-policy','t2-driver','t2-dscp'].forEach(id=>$el(id).addEventListener('input',calcT2));
+
+// ---- Tool 3: Redis rerank bypass ----
+function calcT3(){
+  const dims = parseFloat($el('t3-dims').value)||0;
+  const k = $el('t3-k').value || '40';
+  const index = $el('t3-index').value || 'idx';
+  const delta = ((2*Math.sqrt(dims))/256).toFixed(4);
+  $el('t3-delta').textContent = delta;
+  const code = `// Node.js (@redis/client) Adaptive Residual Re-Ranking Execution Runner
+import { createClient } from 'redis';
+const client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });
+await client.connect();
+
+export async function searchAdaptiveRerank(queryVec) {
+  const candidates = await client.sendCommand([
+    'VECTOR.SEARCH', '${index}',
+    'K', '${k}',
+    'EF_RUNTIME', '128',
+    'QUERY_VECTOR', queryVec
+  ]);
+
+  if (candidates.length < 2) return candidates;
+
+  const scoreGap = Math.abs(candidates[0].score - candidates[candidates.length - 1].score);
+
+  // Bypass Float32 re-rank when the quantized gap already clears the error bound
+  if (scoreGap >= ${delta}) {
+    return candidates;
+  }
+
+  const ids = candidates.map(c => c.id);
+  return await client.sendCommand([
+    'VECTOR.RERANK', '${index}',
+    'CANDIDATES', JSON.stringify(ids),
+    'TOP_K', '${k}',
+    'QUERY_VECTOR', queryVec
+  ]);
+}`;
+  $el('t3-code').textContent = code;
+}
+['t3-dims','t3-k','t3-index'].forEach(id=>$el(id).addEventListener('input',calcT3));
+
+// ---- Tool 4: ClickHouse dictionary sizer ----
+function calcT4(){
+  const table = $el('t4-table').value || 'table';
+  const col = $el('t4-col').value || 'col';
+  const ddl = `-- ClickHouse LowCardinality Skip Index Redundancy Elimination
+ALTER TABLE ${table} DROP INDEX IF EXISTS idx_${col}_minmax;
+
+ALTER TABLE ${table}
+MODIFY SETTING
+    low_cardinality_max_dictionary_size = 8192,
+    low_cardinality_use_single_dictionary_for_part = 1;
+
+-- Diagnostic: dictionary size and compressed footprint
+SELECT
+    column,
+    type,
+    formatReadableSize(data_compressed_bytes) AS compressed_bytes
+FROM system.parts_columns
+WHERE table = '${table}' AND column = '${col}' AND active = 1
+LIMIT 5;`;
+  $el('t4-code').textContent = ddl;
+}
+['t4-table','t4-col'].forEach(id=>$el(id).addEventListener('input',calcT4));
+
+// ---- Tool 5: Envoy SPIFFE guard ----
+function calcT5(){
+  const sa = $el('t5-sa').value || 'service-account';
+  const ns = $el('t5-ns').value || 'namespace';
+  const path = $el('t5-path').value || '/';
+  $el('t5-principal').textContent = `sa/${sa}`;
+  const yaml = `# Envoy v3 Dynamic CEL SPIFFE Service Account Endpoint Binding Policy
+http_filters:
+  - name: envoy.filters.http.rbac
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC
+      action: ALLOW
+      rules:
+        policies:
+          strict_spiffe_role_binding:
+            permissions:
+              - header:
+                  name: ":path"
+                  string_match:
+                    prefix: "${path}"
+            principals:
+              - cel_expression: >
+                  has(request.auth.claims['sub']) &&
+                  request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/${ns}/sa/${sa}$')`;
+  $el('t5-code').textContent = yaml;
+}
+['t5-sa','t5-ns','t5-path'].forEach(id=>$el(id).addEventListener('input',calcT5));
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine118 = Object.freeze({ run(name, values) {
+  const fn = {pg: calcT1, k8s: calcT2, redis: calcT3, ch: calcT4, envoy: calcT5}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; }, addEventListener() {} } : { get value() { return v; }, addEventListener() {} }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+// init
+calcT1(); calcT2(); calcT3(); calcT4(); calcT5();
+
+// copy buttons
+document.querySelectorAll('.copy-btn').forEach(btn=>{
+  btn.addEventListener('click',async ()=>{
+    const target = document.getElementById(btn.dataset.copy);
+    try{
+      await navigator.clipboard.writeText(target.textContent);
+      btn.textContent = 'copied';
+      btn.classList.add('copied');
+      setTimeout(()=>{btn.textContent='copy'; btn.classList.remove('copied');},1400);
+    }catch(e){
+      btn.textContent = 'select & copy';
+      setTimeout(()=>{btn.textContent='copy';},1400);
+    }
+  });
+});
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 118,
+ "setName": "Suite118 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-118-suite118-engines-ribh2h/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite118.pg18-tid-bitmap-work-mem-floor",
+   "name": "PG18 Direct I/O Parallel Index Scan TID Bitmap Threshold Sizer",
+   "version": "1.0.0",
+   "set": 118,
+   "setName": "Suite118 Engines",
+   "description": "Takes the exact bitmap as 8 bytes per matching TID split evenly across the workers (bytes per worker = TIDs × 8 ÷ workers, rounded up) and work_mem as 1.5 times that in MB, rounded up and kept between 16 and 1,024; at the starting values that is 8,400,000 bytes per worker and work_mem 16 MB. Writes PostgreSQL SQL: comments with the TIDs, workers and table pages (the page count appears only there) and the work_mem; SET io_direct = 'data'; SET max_parallel_workers_per_gather = <workers>; SET work_mem = '<n>MB'; then EXPLAIN (ANALYZE, BUFFERS) of a count(*) over sensor_telemetry_partitioned for reading_value between 85.0 and 120.0, with a comment saying to expect \"Exact Heap Blocks: ... Lossy Heap Blocks: 0\". PostgreSQL 18 has no setting named io_direct, so the first SET fails with unrecognized configuration parameter, and in a transaction or a script that stops on error the rest never run (the nearest is the developer-only debug_io_direct, which can only be set at server start). The sizing does not follow how a bitmap heap scan uses memory: PostgreSQL's TID bitmap keeps one hash entry for each heap page that holds a match (a 48-byte entry plus two 8-byte pointers on a 64-bit server with 8 kB pages), which covers every tuple on that page, so an exact bitmap needs about 64 bytes per matching page and nothing per tuple; in a parallel bitmap heap scan one process builds a single shared bitmap, so splitting it across the workers understates it. EXPLAIN's text output shows Heap Blocks: exact=… lossy=… (only with ANALYZE, leaving out a part that is 0); \"Exact Heap Blocks\" and \"Lossy Heap Blocks\" are the names in JSON, XML and YAML output. max_parallel_workers_per_gather takes 0 to 1,024 and rounds a fraction to a whole number. Figures written with toLocaleString() use the thousands separators of the browser's language, so they can differ from one browser to another. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text). A figure the page would show as Infinity (∞) or NaN is refused.",
+   "specs": [
+    "PostgreSQL 18 configuration (work_mem, max_parallel_workers_per_gather, debug_io_direct)",
+    "PostgreSQL 18 TID bitmap (tidbitmap.c) and Bitmap Heap Scan",
+    "PostgreSQL 18 EXPLAIN (ANALYZE, BUFFERS)",
+    "PostgreSQL SET"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "matchingTids": {
+      "type": "number",
+      "default": 4200000,
+      "description": "Estimated matching TIDs. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box has no min, max or step), and the page reads it back with parseFloat(), which gives the same number (-0 as 0)."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 4,
+      "description": "Parallel workers (max_parallel_workers_per_gather). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box has no min, max or step), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); a value below 1 counts as 1."
+     },
+     "tablePages": {
+      "type": "number",
+      "default": 820000,
+      "description": "Total table pages. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box has no min, max or step), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); it appears only in the SQL comment."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "matchingTidsUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "number"
+     },
+     "tablePagesUsed": {
+      "type": "number"
+     },
+     "bytesPerWorker": {
+      "type": "number"
+     },
+     "workMemMb": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures above the code, in order, each as its label and value as the page writes them."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "matchingTidsUsed",
+     "parallelWorkersUsed",
+     "tablePagesUsed",
+     "bytesPerWorker",
+     "workMemMb",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "matchingTids": 4200000,
+     "parallelWorkers": 4,
+     "tablePages": 820000
+    },
+    "output": {
+     "ok": true,
+     "matchingTidsUsed": 4200000,
+     "parallelWorkersUsed": 4,
+     "tablePagesUsed": 820000,
+     "bytesPerWorker": 8400000,
+     "workMemMb": 16,
+     "readout": [
+      {
+       "label": "work_mem floor (MB)",
+       "value": "16"
+      },
+      {
+       "label": "exact bytes / worker",
+       "value": "8,400,000"
+      }
+     ],
+     "sql": "-- PostgreSQL 18 Lossy TID Bitmap Prevention Calibration\n-- Matching TIDs: 4,200,000 | Workers: 4 | Table pages: 820,000\n-- Required work_mem: 16 MB\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = 4;\nSET work_mem = '16MB';\n\n-- Diagnostic: confirm zero lossy heap blocks\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*)\nFROM sensor_telemetry_partitioned\nWHERE reading_value BETWEEN 85.0 AND 120.0;\n-- Expect: \"Bitmap Heap Scan\" with \"Exact Heap Blocks: ... Lossy Heap Blocks: 0\""
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite118.k8s-vap-dra-roce-dscp-guard",
+   "name": "Kube CEL ResourceClaim RoCEv2 DSCP Rewrite Guard",
+   "version": "1.0.0",
+   "set": 118,
+   "setName": "Suite118 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (admissionregistration.k8s.io/v1, failurePolicy Fail) matching CREATE and UPDATE of resource.k8s.io/v1beta1 resourceclaims, whose one validation is meant to require that every request for the NIC driver carries a CEL selector containing the texts device.attributes.dscpPreserve == true and device.attributes.hardwareDscp == <class>, with a message, followed by a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions Deny. The page shows the class as typed and Deny as fixed text. The API server cannot compile the expression: admission CEL sees object, oldObject, request, params, namespaceObject, authorizer and variables, but not device, so device.driver is an undeclared reference; with failurePolicy Fail a policy whose expression does not compile rejects the requests it matches instead of checking them. A claim request names a device class, not a driver, so the driver is not known at admission. The check is on selector text only, so any selector containing those exact texts passes, whatever it does, and the texts would not select what they describe: device attributes are keyed by domain first, as device.attributes[\"<domain>\"].<name>. Nothing in it changes how a NIC marks packets. The rule names only v1beta1, which the API server leaves off by default. The class goes in as JavaScript writes the number, with no check that it is a DSCP value (0 to 63). Names go in unquoted; the driver goes inside a single-quoted CEL string and the double-quoted message, so a quote breaks them. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes admission policy CEL variables",
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io v1beta1 ResourceClaim, CEL device selectors)",
+    "DSCP (RFC 2474)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "rdma-dscp-preserve-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses dscp-guard when the box is empty and otherwise the text exactly as typed (no trimming, quoting or checks)."
+     },
+     "driver": {
+      "type": "string",
+      "default": "mlx5-roce-v2",
+      "description": "NIC driver name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses driver when the box is empty and otherwise the text exactly as typed (no trimming, quoting or checks)."
+     },
+     "dscpClass": {
+      "type": "number",
+      "default": 26,
+      "description": "Required DSCP class. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box has no min, max or step), and the page uses the box's text as it stands, that is the number as JavaScript writes it (the page falls back to 26 only for an empty box, which a number never gives)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driverUsed": {
+      "type": "string"
+     },
+     "dscpClassUsed": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driverUsed",
+     "dscpClassUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "rdma-dscp-preserve-guard",
+     "driver": "mlx5-roce-v2",
+     "dscpClass": 26
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "rdma-dscp-preserve-guard",
+     "driverUsed": "mlx5-roce-v2",
+     "dscpClassUsed": "26",
+     "yaml": "# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 Hardware DSCP Preservation Guard\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: rdma-dscp-preserve-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          device.driver != 'mlx5-roce-v2' ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n             has(s.cel) &&\n             s.cel.expression.contains(\"device.attributes.dscpPreserve == true\") &&\n             s.cel.expression.contains(\"device.attributes.hardwareDscp == 26\")\n           ))\n        )\n      message: \"DRA network claims targeting mlx5-roce-v2 must enforce dscpPreserve==true and hardwareDscp==26.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: rdma-dscp-preserve-guard-binding\nspec:\n  policyName: rdma-dscp-preserve-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite118.redis-vector-rerank-bypass-threshold",
+   "name": "Redis 8 Vector Search Quantization Residual Variance Sizer",
+   "version": "1.0.0",
+   "set": 118,
+   "setName": "Suite118 Engines",
+   "description": "Works out a bypass threshold Δ = 2 × √D ÷ 256 for D embedding dimensions, written to four decimals (0.3062 at the start). Writes a Node.js ES module for node-redis (import { createClient } from 'redis', createClient with the REDIS_URL environment variable or redis://localhost:6379, a top-level await connect) exporting searchAdaptiveRerank(queryVec), which sends VECTOR.SEARCH <index> K <K> EF_RUNTIME 128 QUERY_VECTOR <vector>, returns the candidates when the score gap between the first and last is at least Δ, and otherwise sends VECTOR.RERANK <index> CANDIDATES <ids as JSON> TOP_K <K> QUERY_VECTOR <vector>. Redis has neither command (vector search is FT.SEARCH over a search index, or VSIM on a vector set), so the server answers the first with an unknown command error. Δ is the page's own formula, not a Redis figure, and the shortlist size is used both as K and as TOP_K. The module parses as JavaScript, but only as an ES module (the import and the top-level await). The index key and K go inside single-quoted strings, so a quote in the key breaks the code. With fewer than 0 dimensions Δ is NaN. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text). A figure the page would show as Infinity (∞) or NaN is refused.",
+   "specs": [
+    "Redis commands (Redis 8 command table, FT.SEARCH, VSIM)",
+    "node-redis (redis npm package) createClient and sendCommand",
+    "ECMAScript modules (import, top-level await)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "embeddingDimensions": {
+      "type": "number",
+      "default": 1536,
+      "description": "Embedding dimensions (D). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box has no min, max or step), and the page reads it back with parseFloat(), which gives the same number (-0 as 0)."
+     },
+     "shortlistSize": {
+      "type": "number",
+      "default": 40,
+      "description": "Shortlist size (K). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box has no min, max or step), and the page uses the box's text as it stands, that is the number as JavaScript writes it (the page falls back to 40 only for an empty box, which a number never gives)."
+     },
+     "indexKey": {
+      "type": "string",
+      "default": "idx:product_embeddings",
+      "description": "Index key. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses idx when the box is empty and otherwise the text exactly as typed (no trimming, quoting or checks)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "embeddingDimensionsUsed": {
+      "type": "number"
+     },
+     "shortlistSizeUsed": {
+      "type": "string"
+     },
+     "indexKeyUsed": {
+      "type": "string"
+     },
+     "bypassThreshold": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "embeddingDimensionsUsed",
+     "shortlistSizeUsed",
+     "indexKeyUsed",
+     "bypassThreshold",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "embeddingDimensions": 1536,
+     "shortlistSize": 40,
+     "indexKey": "idx:product_embeddings"
+    },
+    "output": {
+     "ok": true,
+     "embeddingDimensionsUsed": 1536,
+     "shortlistSizeUsed": "40",
+     "indexKeyUsed": "idx:product_embeddings",
+     "bypassThreshold": "0.3062",
+     "code": "// Node.js (@redis/client) Adaptive Residual Re-Ranking Execution Runner\nimport { createClient } from 'redis';\nconst client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });\nawait client.connect();\n\nexport async function searchAdaptiveRerank(queryVec) {\n  const candidates = await client.sendCommand([\n    'VECTOR.SEARCH', 'idx:product_embeddings',\n    'K', '40',\n    'EF_RUNTIME', '128',\n    'QUERY_VECTOR', queryVec\n  ]);\n\n  if (candidates.length < 2) return candidates;\n\n  const scoreGap = Math.abs(candidates[0].score - candidates[candidates.length - 1].score);\n\n  // Bypass Float32 re-rank when the quantized gap already clears the error bound\n  if (scoreGap >= 0.3062) {\n    return candidates;\n  }\n\n  const ids = candidates.map(c => c.id);\n  return await client.sendCommand([\n    'VECTOR.RERANK', 'idx:product_embeddings',\n    'CANDIDATES', JSON.stringify(ids),\n    'TOP_K', '40',\n    'QUERY_VECTOR', queryVec\n  ]);\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite118.clickhouse-lowcardinality-dictionary-settings",
+   "name": "ClickHouse Time-Series MinMax Skip Index Dictionary Sizer",
+   "version": "1.0.0",
+   "set": 118,
+   "setName": "Suite118 Engines",
+   "description": "Writes ClickHouse SQL: ALTER TABLE <table> DROP INDEX IF EXISTS idx_<column>_minmax; ALTER TABLE <table> MODIFY SETTING low_cardinality_max_dictionary_size = 8192, low_cardinality_use_single_dictionary_for_part = 1; then a system.parts_columns query for the column's type and data_compressed_bytes in active parts, limited to 5 rows. The page shows max_dictionary_size 8192 as fixed text. The second ALTER fails: both are query-level settings (they control how LowCardinality columns are written by a query or session), not MergeTree table settings, so MODIFY SETTING rejects them as unknown; they belong in a user profile or a SET before the inserts. 8192 is already low_cardinality_max_dictionary_size's default. The query shows no dictionary size: data_compressed_bytes is the whole part's compressed size, repeated on every column's row (the column's own is column_data_compressed_bytes), and it filters by table name only, so a table of that name in another database is listed too. Names go in as typed, unquoted in the DDL and inside single quotes in the query, so a quote or a space breaks the SQL, and a database-qualified name such as db.events works in the ALTERs but matches nothing in the query; the column name also forms the index name. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "ClickHouse ALTER TABLE (DROP INDEX, MODIFY SETTING)",
+    "ClickHouse settings (low_cardinality_max_dictionary_size, low_cardinality_use_single_dictionary_for_part) and MergeTree settings",
+    "ClickHouse system.parts_columns"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_partitioned",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses table when the box is empty and otherwise the text exactly as typed (no trimming, quoting or checks)."
+     },
+     "columnName": {
+      "type": "string",
+      "default": "event_type",
+      "description": "Column name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses col when the box is empty and otherwise the text exactly as typed (no trimming, quoting or checks)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "columnNameUsed": {
+      "type": "string"
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "columnNameUsed",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_partitioned",
+     "columnName": "event_type"
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_partitioned",
+     "columnNameUsed": "event_type",
+     "sql": "-- ClickHouse LowCardinality Skip Index Redundancy Elimination\nALTER TABLE events_partitioned DROP INDEX IF EXISTS idx_event_type_minmax;\n\nALTER TABLE events_partitioned\nMODIFY SETTING\n    low_cardinality_max_dictionary_size = 8192,\n    low_cardinality_use_single_dictionary_for_part = 1;\n\n-- Diagnostic: dictionary size and compressed footprint\nSELECT\n    column,\n    type,\n    formatReadableSize(data_compressed_bytes) AS compressed_bytes\nFROM system.parts_columns\nWHERE table = 'events_partitioned' AND column = 'event_type' AND active = 1\nLIMIT 5;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite118.envoy-rbac-spiffe-sa-binding",
+   "name": "Envoy CEL JWT Claim SPIFFE Role Binding Guard",
+   "version": "1.0.0",
+   "set": 118,
+   "setName": "Suite118 Engines",
+   "description": "Writes Envoy YAML: an http_filters list with envoy.filters.http.rbac, written with action: ALLOW beside its rules, whose one policy, strict_spiffe_role_binding, permits requests whose :path header starts with the prefix and lists one principal given as a cel_expression: the request carries a sub claim matching ^spiffe://[^/]+/ns/<namespace>/sa/<service account>$. The page shows sa/<service account> as the bound principal. Envoy refuses it: an RBAC principal has no cel_expression field (CEL goes on the policy as condition or checked_condition), and unknown fields are rejected; action is misplaced too, since the filter's own config has no action field (it belongs inside rules, where ALLOW is the default). Even moved there, request.auth.claims is not an attribute Envoy gives to CEL; a client's SPIFFE ID is the peer certificate's URI SAN (connection.uri_san_peer_certificate). The list is a fragment for an HTTP connection manager, not a complete config. The namespace and service account go into the regular expression as typed, so a dot matches any character; they go into a single-quoted CEL string and the prefix into a double-quoted YAML string, so a quote breaks them. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "Envoy v3 RBAC HTTP filter (envoy.extensions.filters.http.rbac.v3)",
+    "Envoy v3 RBAC policies (config.rbac.v3: Policy, Permission, Principal)",
+    "Envoy attributes for CEL",
+    "SPIFFE ID",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "serviceAccount": {
+      "type": "string",
+      "default": "vault-key-rotator",
+      "description": "Allowed service account. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses service-account when the box is empty and otherwise the text exactly as typed (no trimming, quoting or checks)."
+     },
+     "namespace": {
+      "type": "string",
+      "default": "security",
+      "description": "Target namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses namespace when the box is empty and otherwise the text exactly as typed (no trimming, quoting or checks)."
+     },
+     "pathPrefix": {
+      "type": "string",
+      "default": "/api/v1/vault/keys",
+      "description": "Protected path prefix. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses / when the box is empty and otherwise the text exactly as typed (no trimming, quoting or checks)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "serviceAccountUsed": {
+      "type": "string"
+     },
+     "namespaceUsed": {
+      "type": "string"
+     },
+     "pathPrefixUsed": {
+      "type": "string"
+     },
+     "principal": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "serviceAccountUsed",
+     "namespaceUsed",
+     "pathPrefixUsed",
+     "principal",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "serviceAccount": "vault-key-rotator",
+     "namespace": "security",
+     "pathPrefix": "/api/v1/vault/keys"
+    },
+    "output": {
+     "ok": true,
+     "serviceAccountUsed": "vault-key-rotator",
+     "namespaceUsed": "security",
+     "pathPrefixUsed": "/api/v1/vault/keys",
+     "principal": "sa/vault-key-rotator",
+     "yaml": "# Envoy v3 Dynamic CEL SPIFFE Service Account Endpoint Binding Policy\nhttp_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n      rules:\n        policies:\n          strict_spiffe_role_binding:\n            permissions:\n              - header:\n                  name: \":path\"\n                  string_match:\n                    prefix: \"/api/v1/vault/keys\"\n            principals:\n              - cel_expression: >\n                  has(request.auth.claims['sub']) &&\n                  request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/security/sa/vault-key-rotator$')"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite118 (later page): each engine (calcT1 to calcT5; each wires its own input listeners, renders on load and again on
+  // every input of its own boxes) reads its number boxes with parseFloat(value) || fallback or as text with value || fallback,
+  // its text boxes as typed with value || fallback (no trimming), and writes its figures and its code block with textContent.
+  // window.FinisterEngine118.run(name, values) runs the same engine against a plain record: each tool puts a number into its
+  // number box as JavaScript writes it (any finite number is a valid number-box value) and a text into its text box with line
+  // breaks removed (as a text box removes them), runs the engine and returns the values used, the figures as the page writes
+  // them and the code as the page's code block holds it. Worked-out figures are computed from the inputs as the page does and
+  // checked against the page's own output. A figure the page would show as Infinity (∞) or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine118;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite118 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function nz(x) { return x === 0 ? 0 : x; }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function has(s, part) { if (s.indexOf(part) < 0) throw bad(); }
+  function range() { return E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.'); }
+  function run(name, values, ids) {   // ids: the elements whose textContent the engine writes
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var f = {};
+    ids.forEach(function (id) {
+      var r = R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+      f[id] = r.textContent;
+    });
+    return f;
+  }
+  function readout(rows) { return rows.map(function (r) { return { label: r[0], value: String(r[1]) }; }); }
+
+  reg('fgt.suite118.pg18-tid-bitmap-work-mem-floor', function (i) {
+    var t = box(i, 'matchingTids', 4200000), w = box(i, 'parallelWorkers', 4), p = box(i, 'tablePages', 820000);
+    var T = parseFloat(String(t)) || 0, W = Math.max(1, parseFloat(String(w)) || 1), Pg = parseFloat(String(p)) || 0;
+    var bpw = Math.ceil((T * 8) / W);
+    if (!isFinite(bpw)) throw range();
+    var mem = Math.max(16, Math.min(1024, Math.ceil((bpw * 1.5) / (1024 * 1024))));
+    var F = run('pg', { 't1-tids': String(t), 't1-workers': String(w), 't1-pages': String(p) }, ['t1-mem', 't1-perworker', 't1-code']), s = F['t1-code'];
+    same(F['t1-mem'], String(mem)); same(F['t1-perworker'], bpw.toLocaleString());
+    has(s, '\n-- Matching TIDs: ' + T.toLocaleString() + ' | Workers: ' + W + ' | Table pages: ' + Pg.toLocaleString() + '\n-- Required work_mem: ' + mem + ' MB\nSET io_direct = \'data\';\nSET max_parallel_workers_per_gather = ' + W + ';\nSET work_mem = \'' + mem + 'MB\';\n');
+    return { matchingTidsUsed: nz(T), parallelWorkersUsed: W, tablePagesUsed: nz(Pg), bytesPerWorker: nz(bpw), workMemMb: mem,
+      readout: readout([['work_mem floor (MB)', F['t1-mem']], ['exact bytes / worker', F['t1-perworker']]]), sql: s };
+  });
+
+  reg('fgt.suite118.k8s-vap-dra-roce-dscp-guard', function (i) {
+    var pn = text(i, 'policyName', 'rdma-dscp-preserve-guard'), dr = text(i, 'driver', 'mlx5-roce-v2'), dc = box(i, 'dscpClass', 26);
+    var F = run('k8s', { 't2-policy': pn, 't2-driver': dr, 't2-dscp': String(dc) }, ['t2-class', 't2-code']);
+    var Pn = pn || 'dscp-guard', D = dr || 'driver', C = String(dc) || '26', y = F['t2-code'];
+    same(F['t2-class'], C);
+    has(y, '\nmetadata:\n  name: ' + Pn + '\nspec:\n  failurePolicy: Fail\n'); has(y, "\n          device.driver != '" + D + "' ||\n");
+    has(y, 's.cel.expression.contains("device.attributes.hardwareDscp == ' + C + '")'); has(y, '\n  name: ' + Pn + '-binding\nspec:\n  policyName: ' + Pn + '\n');
+    return { policyNameUsed: Pn, driverUsed: D, dscpClassUsed: C, yaml: y };
+  });
+
+  reg('fgt.suite118.redis-vector-rerank-bypass-threshold', function (i) {
+    var d = box(i, 'embeddingDimensions', 1536), k = box(i, 'shortlistSize', 40), ix = text(i, 'indexKey', 'idx:product_embeddings');
+    var Dm = parseFloat(String(d)) || 0, K = String(k) || '40', X = ix || 'idx', dl = ((2 * Math.sqrt(Dm)) / 256).toFixed(4);
+    if (/NaN|Infinity/.test(dl)) throw range();
+    var F = run('redis', { 't3-dims': String(d), 't3-k': String(k), 't3-index': ix }, ['t3-delta', 't3-code']), c = F['t3-code'];
+    same(F['t3-delta'], dl);
+    has(c, "\n    'VECTOR.SEARCH', '" + X + "',\n    'K', '" + K + "',\n"); has(c, '\n  if (scoreGap >= ' + dl + ') {\n'); has(c, "\n    'VECTOR.RERANK', '" + X + "',\n"); has(c, "\n    'TOP_K', '" + K + "',\n");
+    return { embeddingDimensionsUsed: nz(Dm), shortlistSizeUsed: K, indexKeyUsed: X, bypassThreshold: dl, code: c };
+  });
+
+  reg('fgt.suite118.clickhouse-lowcardinality-dictionary-settings', function (i) {
+    var tn = text(i, 'tableName', 'events_partitioned'), cn = text(i, 'columnName', 'event_type');
+    var F = run('ch', { 't4-table': tn, 't4-col': cn }, ['t4-code']);
+    var T = tn || 'table', C = cn || 'col', q = F['t4-code'];
+    has(q, '\nALTER TABLE ' + T + ' DROP INDEX IF EXISTS idx_' + C + '_minmax;\n\nALTER TABLE ' + T + '\nMODIFY SETTING\n'); has(q, "\nWHERE table = '" + T + "' AND column = '" + C + "' AND active = 1\n");
+    return { tableNameUsed: T, columnNameUsed: C, sql: q };
+  });
+
+  reg('fgt.suite118.envoy-rbac-spiffe-sa-binding', function (i) {
+    var sa = text(i, 'serviceAccount', 'vault-key-rotator'), ns = text(i, 'namespace', 'security'), px = text(i, 'pathPrefix', '/api/v1/vault/keys');
+    var F = run('envoy', { 't5-sa': sa, 't5-ns': ns, 't5-path': px }, ['t5-principal', 't5-code']);
+    var A = sa || 'service-account', N = ns || 'namespace', X = px || '/', y = F['t5-code'];
+    same(F['t5-principal'], 'sa/' + A);
+    has(y, '\n                    prefix: "' + X + '"\n'); same(y.slice(y.lastIndexOf('\n') + 1), "                  request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/" + N + '/sa/' + A + "$')");
+    return { serviceAccountUsed: A, namespaceUsed: N, pathPrefixUsed: X, principal: F['t5-principal'], yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

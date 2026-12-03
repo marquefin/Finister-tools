@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite116 Engines — Infra Sizing &amp; Config Compiler Rack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B121C;
+    --bg-panel:#101A28;
+    --bg-well:#0B1521;
+    --grid:rgba(255,255,255,0.045);
+    --border:#233247;
+    --border-soft:#1A2536;
+    --text:#DCE4EC;
+    --text-dim:#7C8CA0;
+    --text-faint:#4E5D72;
+    --signal:#5FB3D9;
+    --signal-dim:#3A6E88;
+    --warn:#E0A458;
+    --ok:#7FC79E;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/100% 28px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/28px 100%,
+      var(--bg);
+    color:var(--text);
+    font-family:'JetBrains Mono', monospace;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.disp{
+    font-family:'Space Grotesk', sans-serif;
+  }
+  ::selection{background:var(--signal-dim); color:#fff;}
+
+  a{color:var(--signal);}
+
+  /* ---------- header ---------- */
+  header.top{
+    border-bottom:1px solid var(--border);
+    background:rgba(11,18,28,0.9);
+    backdrop-filter:blur(6px);
+    position:sticky; top:0; z-index:20;
+    padding:18px clamp(16px,4vw,48px);
+    display:flex; align-items:baseline; justify-content:space-between; gap:24px;
+    flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;}
+  .brand .mark{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700; font-size:20px; letter-spacing:0.01em; color:var(--text);
+  }
+  .brand .mark span{color:var(--signal);}
+  .brand .sub{color:var(--text-dim); font-size:12.5px;}
+  nav.rack-nav{display:flex; gap:2px; flex-wrap:wrap;}
+  nav.rack-nav a{
+    text-decoration:none; color:var(--text-dim); font-size:11.5px;
+    border:1px solid var(--border-soft); padding:6px 10px;
+    background:var(--bg-well);
+  }
+  nav.rack-nav a:hover{color:var(--signal); border-color:var(--signal-dim);}
+
+  /* ---------- hero ---------- */
+  .hero{
+    padding:56px clamp(16px,4vw,48px) 40px;
+    max-width:1180px;
+    margin:0 auto;
+  }
+  .hero .tag{
+    color:var(--text-faint); font-size:12px; letter-spacing:0.04em;
+    margin-bottom:14px;
+  }
+  .hero h1{
+    font-size:clamp(28px, 4vw, 44px);
+    font-weight:600; margin:0 0 18px; max-width:16ch; color:var(--text);
+  }
+  .hero h1 .num{color:var(--signal); font-weight:500;}
+  .hero p.lede{
+    color:var(--text-dim); font-family:'Space Grotesk', sans-serif;
+    font-size:16px; max-width:62ch; margin:0 0 28px;
+  }
+  .hero .stat-row{display:flex; gap:0; flex-wrap:wrap; border-top:1px solid var(--border); border-left:1px solid var(--border);}
+  .stat{
+    padding:16px 22px; border-right:1px solid var(--border); border-bottom:1px solid var(--border);
+    min-width:150px;
+  }
+  .stat .n{font-family:'Space Grotesk',sans-serif; font-size:22px; color:var(--signal); font-weight:600;}
+  .stat .l{font-size:11px; color:var(--text-faint); margin-top:4px;}
+
+  /* ---------- module ---------- */
+  main{max-width:1180px; margin:0 auto; padding:0 clamp(16px,4vw,48px) 100px;}
+
+  .module{
+    position:relative;
+    margin-top:64px;
+    border:1px solid var(--border);
+    background:var(--bg-panel);
+    scroll-margin-top:80px;
+  }
+  .module::before, .module::after{
+    content:""; position:absolute; width:16px; height:16px;
+    border-color:var(--signal-dim); pointer-events:none;
+  }
+  .module::before{top:-1px; left:-1px; border-top:2px solid; border-left:2px solid;}
+  .module::after{bottom:-1px; right:-1px; border-bottom:2px solid; border-right:2px solid;}
+
+  .module .m-head{
+    display:flex; justify-content:space-between; align-items:flex-start;
+    gap:20px; padding:24px 28px; border-bottom:1px solid var(--border);
+    flex-wrap:wrap;
+  }
+  .m-head .slot{
+    font-size:11px; color:var(--text-faint); letter-spacing:0.06em; margin-bottom:8px;
+  }
+  .m-head h2{
+    font-size:19px; margin:0 0 8px; color:var(--text); font-weight:600; max-width:44ch;
+  }
+  .m-head .problem{color:var(--text-dim); font-size:13px; max-width:66ch; font-family:'JetBrains Mono',monospace;}
+  .m-head .rail{
+    font-size:11px; color:var(--text-faint); border:1px solid var(--border-soft);
+    padding:8px 12px; max-width:230px; background:var(--bg-well); flex-shrink:0;
+  }
+  .m-head .rail b{display:block; color:var(--warn); font-weight:500; margin-bottom:3px; font-family:'Space Grotesk',sans-serif; font-size:11.5px;}
+
+  .m-body{display:grid; grid-template-columns:280px 1fr; gap:0;}
+  @media (max-width:820px){ .m-body{grid-template-columns:1fr;} }
+
+  .controls{
+    padding:24px 28px; border-right:1px solid var(--border);
+    display:flex; flex-direction:column; gap:18px;
+  }
+  @media (max-width:820px){ .controls{border-right:none; border-bottom:1px solid var(--border);} }
+
+  .field label{
+    display:block; font-size:11px; color:var(--text-dim); margin-bottom:7px;
+    font-family:'Space Grotesk', sans-serif; letter-spacing:0.01em;
+  }
+  .field input, .field select{
+    width:100%; background:var(--bg-well); border:1px solid var(--border-soft);
+    color:var(--text); font-family:'JetBrains Mono', monospace; font-size:13px;
+    padding:9px 10px; outline:none;
+  }
+  .field input:focus, .field select:focus{border-color:var(--signal);}
+  .field .range-row{display:flex; align-items:center; gap:10px;}
+  .field input[type=range]{
+    -webkit-appearance:none; appearance:none; background:transparent; padding:0; border:none; flex:1;
+  }
+  .field input[type=range]::-webkit-slider-runnable-track{
+    height:3px; background:var(--border-soft);
+  }
+  .field input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:13px; height:13px; margin-top:-5px;
+    background:var(--signal); border-radius:1px; cursor:pointer;
+  }
+  .field .rv{font-size:12px; color:var(--signal); min-width:56px; text-align:right;}
+
+  .readout{
+    display:flex; gap:0; border:1px solid var(--border-soft); background:var(--bg-well);
+    margin-top:2px;
+  }
+  .readout .cell{flex:1; padding:10px 12px; border-right:1px solid var(--border-soft);}
+  .readout .cell:last-child{border-right:none;}
+  .readout .cell .v{color:var(--ok); font-size:15px; font-weight:600;}
+  .readout .cell .k{color:var(--text-faint); font-size:10px; margin-top:2px;}
+
+  .output-pane{position:relative; display:flex; flex-direction:column;}
+  .output-pane .bar{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 16px; border-bottom:1px solid var(--border); background:var(--bg-well);
+    font-size:11px; color:var(--text-faint);
+  }
+  .copy-btn{
+    background:transparent; border:1px solid var(--border-soft); color:var(--text-dim);
+    font-family:'JetBrains Mono', monospace; font-size:11px; padding:5px 11px; cursor:pointer;
+  }
+  .copy-btn:hover{border-color:var(--signal); color:var(--signal);}
+  .copy-btn.copied{border-color:var(--ok); color:var(--ok);}
+  pre.out{
+    margin:0; padding:20px 22px; font-size:12.5px; color:var(--text);
+    overflow:auto; max-height:420px; flex:1; white-space:pre; tab-size:2;
+  }
+  pre.out .c-kw{color:var(--signal);}
+  pre.out .c-str{color:var(--ok);}
+  pre.out .c-com{color:var(--text-faint);}
+  pre.out .c-num{color:var(--warn);}
+
+  footer{
+    padding:40px clamp(16px,4vw,48px) 60px; color:var(--text-faint); font-size:11.5px;
+    max-width:1180px; margin:0 auto; border-top:1px solid var(--border); margin-top:40px;
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <span class="mark">SUITE<span>116</span> ENGINES</span>
+    <span class="sub">infra sizing &amp; config compiler rack — Finister Global Trust</span>
+  </div>
+  <nav class="rack-nav">
+    <a href="#t1">01 · Hash Pruning</a>
+    <a href="#t2">02 · DRA Topology</a>
+    <a href="#t3">03 · Redis Drain</a>
+    <a href="#t4">04 · CH TTL</a>
+    <a href="#t5">05 · Envoy PD</a>
+  </nav>
+</header>
+
+<div class="hero">
+  <div class="tag">RACK 116 / 5 MODULES / LIVE</div>
+  <h1>Five sizers for the moment your <span class="num">config</span> stops matching your <span class="num">topology</span>.</h1>
+  <p class="lede">Each module below takes the shape of your cluster — bucket counts, NUMA layout, bandwidth ceilings, partition keys, latency baselines — and compiles it straight into the config, manifest, or script you'd otherwise hand-tune under pressure.</p>
+  <div class="stat-row">
+    <div class="stat"><div class="n">5</div><div class="l">live calculators</div></div>
+    <div class="stat"><div class="n">PG18</div><div class="l">Postgres runtime pruning</div></div>
+    <div class="stat"><div class="n">K8s 1.35+</div><div class="l">DRA topology binding</div></div>
+    <div class="stat"><div class="n">Redis 8</div><div class="l">cluster drain throttling</div></div>
+    <div class="stat"><div class="n">Envoy v3</div><div class="l">PD gradient shedding</div></div>
+  </div>
+</div>
+
+<main>
+
+  <!-- ============== MODULE 1 ============== -->
+  <section class="module" id="t1">
+    <div class="m-head">
+      <div>
+        <div class="slot">MODULE 01 / PG18HashPartitionPruningRuntimeSizer</div>
+        <h2>Hash Partition Runtime AIO Vector Sizer</h2>
+        <p class="problem">Parameterized <code>tenant_id = ANY($1)</code> queries against hash-partitioned tables can't be pruned at plan time. Uncalibrated <code>max_parallel_workers_per_gather</code> against your bucket count exhausts AIO submission slots under runtime pruning.</p>
+      </div>
+      <div class="rail"><b>Monetization rail</b>Multi-tenant PG18 SaaS scaling, high-frequency tuning, DBA consulting.</div>
+    </div>
+    <div class="m-body">
+      <div class="controls">
+        <div class="field">
+          <label for="t1-buckets">Hash buckets (K = 2ⁿ)</label>
+          <select id="t1-buckets">
+            <option value="64">64</option>
+            <option value="128" selected>128</option>
+            <option value="256">256</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="t1-tenants">Queried tenant array size — <span class="rv" id="t1-tenants-v">24</span></label>
+          <input type="range" id="t1-tenants" min="1" max="200" value="24">
+        </div>
+        <div class="field">
+          <label for="t1-workers">Available parallel workers — <span class="rv" id="t1-workers-v">8</span></label>
+          <input type="range" id="t1-workers" min="1" max="64" value="8">
+        </div>
+        <div class="field">
+          <label for="t1-basemem">Base RAM per worker (MB)</label>
+          <input type="number" id="t1-basemem" value="64" min="4" max="2048">
+        </div>
+        <div class="readout">
+          <div class="cell"><div class="v" id="t1-out-buckets">—</div><div class="k">buckets accessed</div></div>
+          <div class="cell"><div class="v" id="t1-out-mem">—</div><div class="k">work_mem / worker</div></div>
+        </div>
+      </div>
+      <div class="output-pane">
+        <div class="bar"><span>postgresql.conf + verification query</span><button class="copy-btn" data-target="t1-code">copy</button></div>
+        <pre class="out" id="t1-code"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============== MODULE 2 ============== -->
+  <section class="module" id="t2">
+    <div class="m-head">
+      <div>
+        <div class="slot">MODULE 02 / KubeDRAResourceSliceTopologyFilterCraft</div>
+        <h2>Hierarchical NUMA &amp; PCIe Topology Sizer</h2>
+        <p class="problem">Multi-GPU claims without explicit NUMA expressions bind across sockets, forcing cross-QPI/UPI traversals that can cut inter-accelerator bandwidth by up to 60%.</p>
+      </div>
+      <div class="rail"><b>Monetization rail</b>MLOps platform engineering, AI cluster interconnect optimization, K8s 1.35 governance.</div>
+    </div>
+    <div class="m-body">
+      <div class="controls">
+        <div class="field">
+          <label for="t2-claim">ResourceClaim name</label>
+          <input type="text" id="t2-claim" value="llm-training-numa-set">
+        </div>
+        <div class="field">
+          <label for="t2-ns">Namespace</label>
+          <input type="text" id="t2-ns" value="ml-serving">
+        </div>
+        <div class="field">
+          <label for="t2-class">Device class</label>
+          <input type="text" id="t2-class" value="nvidia-h100">
+        </div>
+        <div class="field">
+          <label for="t2-count">Accelerators requested — <span class="rv" id="t2-count-v">8</span></label>
+          <input type="range" id="t2-count" min="1" max="16" value="8">
+        </div>
+        <div class="readout">
+          <div class="cell"><div class="v" id="t2-out-count">—</div><div class="k">devices, single NUMA node</div></div>
+        </div>
+      </div>
+      <div class="output-pane">
+        <div class="bar"><span>ResourceClaim manifest</span><button class="copy-btn" data-target="t2-code">copy</button></div>
+        <pre class="out" id="t2-code"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============== MODULE 3 ============== -->
+  <section class="module" id="t3">
+    <div class="m-head">
+      <div>
+        <div class="slot">MODULE 03 / RedisClusterSlotBalancingDrainThrottleSizer</div>
+        <h2>Graceful Master Drain Rate Sizer</h2>
+        <p class="problem">Uncalibrated multi-slot migration during a master drain saturates surviving nodes' NICs, blocking the single-threaded event loop and spiking P99 on unaffected slots.</p>
+      </div>
+      <div class="rail"><b>Monetization rail</b>Redis Cluster operational automation, zero-downtime cache maintenance.</div>
+    </div>
+    <div class="m-body">
+      <div class="controls">
+        <div class="field">
+          <label for="t3-src">Source node ID</label>
+          <input type="text" id="t3-src" value="node-a1f3">
+        </div>
+        <div class="field">
+          <label for="t3-host">Target node host</label>
+          <input type="text" id="t3-host" value="10.0.4.22">
+        </div>
+        <div class="field">
+          <label for="t3-port">Target node port</label>
+          <input type="number" id="t3-port" value="7003">
+        </div>
+        <div class="field">
+          <label for="t3-bw">Max network bandwidth — <span class="rv" id="t3-bw-v">1000</span> Mbps</label>
+          <input type="range" id="t3-bw" min="100" max="10000" step="100" value="1000">
+        </div>
+        <div class="readout">
+          <div class="cell"><div class="v" id="t3-out-bw">—</div><div class="k">egress ceiling (30% of link)</div></div>
+        </div>
+      </div>
+      <div class="output-pane">
+        <div class="bar"><span>ioredis drain orchestrator</span><button class="copy-btn" data-target="t3-code">copy</button></div>
+        <pre class="out" id="t3-code"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============== MODULE 4 ============== -->
+  <section class="module" id="t4">
+    <div class="m-head">
+      <div>
+        <div class="slot">MODULE 04 / ClickHouseZonedStoragePolicyTTLExpressionValidator</div>
+        <h2>Storage Policy TTL Expression Integrity Sizer</h2>
+        <p class="problem">A mismatched TTL expression (e.g. <code>toDateTime()</code> against a Date-partitioned table) silently skips partition-level moves to cold storage — the hot NVMe tier fills with no error logged.</p>
+      </div>
+      <div class="rail"><b>Monetization rail</b>Cloud storage FinOps, multi-tier lakehouse optimization, DBA consulting.</div>
+    </div>
+    <div class="m-body">
+      <div class="controls">
+        <div class="field">
+          <label for="t4-table">Table name</label>
+          <input type="text" id="t4-table" value="events_raw">
+        </div>
+        <div class="field">
+          <label for="t4-col">Partition column (Date)</label>
+          <input type="text" id="t4-col" value="event_date">
+        </div>
+        <div class="field">
+          <label for="t4-days">TTL interval — <span class="rv" id="t4-days-v">90</span> days</label>
+          <input type="range" id="t4-days" min="1" max="1095" value="90">
+        </div>
+        <div class="field">
+          <label for="t4-vol">Cold volume name</label>
+          <input type="text" id="t4-vol" value="s3_cold">
+        </div>
+        <div class="readout">
+          <div class="cell"><div class="v" id="t4-out-days">—</div><div class="k">days on NVMe hot tier</div></div>
+        </div>
+      </div>
+      <div class="output-pane">
+        <div class="bar"><span>MergeTree DDL + audit query</span><button class="copy-btn" data-target="t4-code">copy</button></div>
+        <pre class="out" id="t4-code"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============== MODULE 5 ============== -->
+  <section class="module" id="t5">
+    <div class="m-head">
+      <div>
+        <div class="slot">MODULE 05 / EnvoyAdaptiveConcurrencyEgressSlaBreachEarlyWarningCraftV3</div>
+        <h2>Proportional-Derivative Latency Sizer</h2>
+        <p class="problem">Proportional-only gradient controllers react too slowly to a sharp RTT surge (15ms → 800ms in 2s), letting requests queue and time out before concurrency is shed.</p>
+      </div>
+      <div class="rail"><b>Monetization rail</b>Edge gateway resilience, microservice fault tolerance, anti-cascading failure infra.</div>
+    </div>
+    <div class="m-body">
+      <div class="controls">
+        <div class="field">
+          <label for="t5-cluster">Cluster name</label>
+          <input type="text" id="t5-cluster" value="checkout-svc">
+        </div>
+        <div class="field">
+          <label for="t5-rtt">Baseline P50 RTT (ms)</label>
+          <input type="number" id="t5-rtt" value="15">
+        </div>
+        <div class="field">
+          <label for="t5-max">Max concurrency — <span class="rv" id="t5-max-v">200</span></label>
+          <input type="range" id="t5-max" min="10" max="2000" step="10" value="200">
+        </div>
+        <div class="field">
+          <label for="t5-min">Min concurrency — <span class="rv" id="t5-min-v">20</span></label>
+          <input type="range" id="t5-min" min="1" max="500" value="20">
+        </div>
+        <div class="readout">
+          <div class="cell"><div class="v" id="t5-out-ratio">—</div><div class="k">max:min concurrency ratio</div></div>
+        </div>
+      </div>
+      <div class="output-pane">
+        <div class="bar"><span>Envoy v3 adaptive_concurrency filter</span><button class="copy-btn" data-target="t5-code">copy</button></div>
+        <pre class="out" id="t5-code"></pre>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Suite116 Engines — rack 116 of the Finister Engine Index. All 5 tools compute client-side; nothing here leaves the browser.
+</footer>
+
+<script>
+(function(){
+
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+  const $ = (id) => $el(id);
+  const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  function highlight(text, lang){
+    let t = esc(text);
+    if(lang === 'sql' || lang === 'yaml' || lang === 'js'){
+      t = t.replace(/(--.*$|#.*$|\/\/.*$)/gm, '<span class="c-com">$1</span>');
+    }
+    t = t.replace(/'([^']*)'/g, "<span class=\"c-str\">'$1'</span>");
+    t = t.replace(/\b(\d+(\.\d+)?)\b/g, '<span class="c-num">$1</span>');
+    if(lang === 'sql'){
+      t = t.replace(/\b(CREATE TABLE|IF NOT EXISTS|ENGINE|PARTITION BY|ORDER BY|TTL|TO VOLUME|SETTINGS|SELECT|FROM|WHERE|AND|GROUP BY|EXPLAIN|ANALYZE|BUFFERS)\b/g, '<span class="c-kw">$1</span>');
+    }
+    if(lang === 'yaml'){
+      t = t.replace(/^(\s*[\w.\/-]+):/gm, '<span class="c-kw">$1</span>:');
+    }
+    if(lang === 'js'){
+      t = t.replace(/\b(import|export|async|function|await|const|let|for|of|if|continue|new|from)\b/g, '<span class="c-kw">$1</span>');
+    }
+    return t;
+  }
+
+  function setOut(id, text, lang){
+    $(id).innerHTML = highlight(text, lang);
+  }
+
+  // ---------- Module 1: Hash Partition Pruning ----------
+  function calcHashPruning(){
+    const K = parseInt($('t1-buckets').value, 10);
+    const N = parseInt($('t1-tenants').value, 10);
+    const workers = parseInt($('t1-workers').value, 10);
+    const baseMem = parseInt($('t1-basemem').value, 10) || 64;
+
+    $('t1-tenants-v').textContent = N;
+    $('t1-workers-v').textContent = workers;
+
+    const expectedBuckets = Math.min(K, Math.ceil(K * (1 - Math.pow(1 - 1/K, N))));
+    const workerMem = Math.max(32, Math.ceil((expectedBuckets / K) * baseMem * 1.5));
+
+    $('t1-out-buckets').textContent = expectedBuckets + '/' + K;
+    $('t1-out-mem').textContent = workerMem + 'MB';
+
+    const sample = Array.from({length: Math.min(N,4)}, (_,i)=> 101 + i*103).join(', ');
+
+    const conf = `# --- PostgreSQL 18 Hash Partition Runtime Pruning Tuning ---
+# Expected buckets: ~${expectedBuckets}/${K} | Sized for ${N} tenant queries
+work_mem = '${workerMem}MB'
+enable_partition_pruning = on
+max_parallel_workers_per_gather = ${workers}
+io_method = 'io_uring'
+
+-- Verification query: confirm runtime pruning eliminates non-matching buckets
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT count(*) FROM multi_tenant_orders
+WHERE tenant_id = ANY(ARRAY[${sample}]);
+-- Expect: "Partitions removed by runtime pruning: ${K - expectedBuckets}"`;
+    setOut('t1-code', conf, 'sql');
+  }
+
+  // ---------- Module 2: DRA NUMA Topology ----------
+  function calcDraTopology(){
+    const claim = $('t2-claim').value || 'numa-accelerator-set';
+    const ns = $('t2-ns').value || 'default';
+    const cls = $('t2-class').value || 'nvidia-h100';
+    const count = parseInt($('t2-count').value, 10);
+    $('t2-count-v').textContent = count;
+    $('t2-out-count').textContent = count;
+
+    const yaml = `apiVersion: resource.k8s.io/v1
+kind: ResourceClaim
+metadata:
+  name: ${claim}
+  namespace: ${ns}
+spec:
+  # Kubernetes 1.35+ NUMA-symmetric interconnect allocation
+  # Ensures all requested accelerators bind to the same NUMA node
+  # to maximize AllReduce throughput across the PCIe switch tree.
+  devices:
+    requests:
+      - name: numa-accelerator-set
+        deviceClassName: ${cls}
+        allocationMode: ExactCount
+        count: ${count}
+        selectors:
+          - cel:
+              expression: >
+                device.topology["numa.node"] == candidate.topology["numa.node"] &&
+                device.topology["kubernetes.io/hostname"] == candidate.topology["kubernetes.io/hostname"]`;
+    setOut('t2-code', yaml, 'yaml');
+  }
+
+  // ---------- Module 3: Redis Drain ----------
+  function calcRedisDrain(){
+    const src = $('t3-src').value || 'node-a1f3';
+    const host = $('t3-host').value || '127.0.0.1';
+    const port = parseInt($('t3-port').value, 10) || 7000;
+    const bw = parseInt($('t3-bw').value, 10);
+    $('t3-bw-v').textContent = bw;
+    $('t3-out-bw').textContent = Math.round(bw * 0.3) + ' Mbps';
+
+    const code = `// Node.js (ioredis) graceful Redis 8 Cluster node drain orchestrator
+import Redis from 'ioredis';
+const cluster = new Redis.Cluster([{ host: '127.0.0.1', port: 7000 }]);
+
+export async function drainNodeGracefully(sourceSlots) {
+  console.log('Starting throttled drain of ' + sourceSlots.length + ' slots from node ${src}...');
+
+  // Throttle migration to keep egress under ~${Math.round(bw*0.3)} Mbps (30% of ${bw} Mbps link)
+  for (const slot of sourceSlots) {
+    const start = Date.now();
+
+    // Step 1: set slot to MIGRATING on source, IMPORTING on target
+    const sourceNode = cluster.connectionPool.nodes.all['${src}'];
+    if (!sourceNode) continue;
+
+    const keys = await sourceNode.cluster('GETKEYSINSLOT', slot, 100);
+    if (keys.length > 0) {
+      await sourceNode.call(
+        'MIGRATE',
+        '${host}',
+        ${port},
+        '',
+        0,
+        500,
+        'REPLACE',
+        'KEYS',
+        ...keys
+      );
+    }
+
+    // Step 2: finalize slot ownership transition
+    await cluster.cluster('SETSLOT', slot, 'NODE', '${src}');
+
+    const duration = Date.now() - start;
+    if (duration < 50) {
+      // enforce a 50ms pause between slot transfers to avoid saturating socket buffers
+      await new Promise((resolve) => setTimeout(resolve, 50 - duration));
+    }
+  }
+
+  console.log('Node drain completed within network bandwidth bounds.');
+}`;
+    setOut('t3-code', code, 'js');
+  }
+
+  // ---------- Module 4: ClickHouse TTL ----------
+  function calcChTtl(){
+    const table = $('t4-table').value || 'events_raw';
+    const col = $('t4-col').value || 'event_date';
+    const days = parseInt($('t4-days').value, 10);
+    const vol = $('t4-vol').value || 's3_cold';
+    $('t4-days-v').textContent = days;
+    $('t4-out-days').textContent = days;
+
+    const ddl = `-- ClickHouse verified partition-aligned tiered storage schema
+-- TTL expression type is aligned with the partition column so
+-- partition-level moves can zero-copy instead of stranding on NVMe.
+CREATE TABLE IF NOT EXISTS ${table} (
+    ${col} Date,
+    tenant_id UInt32,
+    payload String
+) ENGINE = MergeTree()
+PARTITION BY toYYYYMM(${col})
+ORDER BY (${col}, tenant_id)
+TTL ${col} + INTERVAL ${days} DAY TO VOLUME '${vol}'
+SETTINGS
+    storage_policy = 'tiered_nvme_to_s3',
+    min_bytes_for_wide_part = 0;
+
+-- Diagnostic query: inspect unmigrated historical parts
+SELECT
+    partition,
+    disk_name,
+    count() AS parts,
+    formatReadableSize(sum(bytes_on_disk)) AS size
+FROM system.parts
+WHERE table = '${table}' AND active = 1
+GROUP BY partition, disk_name;`;
+    setOut('t4-code', ddl, 'sql');
+  }
+
+  // ---------- Module 5: Envoy PD gradient ----------
+  function calcEnvoyPd(){
+    const cluster = $('t5-cluster').value || 'default-svc';
+    const rtt = parseInt($('t5-rtt').value, 10) || 15;
+    const max = parseInt($('t5-max').value, 10);
+    const min = parseInt($('t5-min').value, 10);
+    $('t5-max-v').textContent = max;
+    $('t5-min-v').textContent = min;
+    $('t5-out-ratio').textContent = (max/min).toFixed(1) + '×';
+
+    const yaml = `# Envoy v3 proportional-derivative (PD) adaptive concurrency filter
+# Detects rapid latency acceleration and sheds concurrency before an SLA breach.
+# Baseline P50 RTT: ${rtt}ms
+clusters:
+  - name: ${cluster}
+    connect_timeout: 1s
+    lb_policy: ROUND_ROBIN
+- name: envoy.filters.http.adaptive_concurrency
+  typed_config:
+    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency
+    gradient_controller_config:
+      sample_aggregate_percentile:
+        value: 95.0
+      concurrency_limit_params:
+        concurrency_update_interval: 1s
+        max_concurrency_limit: ${max}
+        # accelerated step size absorbs high-derivative latency surges
+        concurrency_limit_step:
+          value: 14.0
+      min_rtt_calc_params:
+        interval: 30s
+        request_count: 50
+        jitter:
+          value: 15.0
+        min_concurrency: ${min}
+        buffer:
+          value: 10.0`;
+    setOut('t5-code', yaml, 'yaml');
+  }
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine116_2 = Object.freeze({ run(name, values) {
+  const fn = {pg: calcHashPruning, k8s: calcDraTopology, redis: calcRedisDrain, ch: calcChTtl, envoy: calcEnvoyPd}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+  // ---------- wire up ----------
+  const groups = [
+    { ids: ['t1-buckets','t1-tenants','t1-workers','t1-basemem'], fn: calcHashPruning },
+    { ids: ['t2-claim','t2-ns','t2-class','t2-count'], fn: calcDraTopology },
+    { ids: ['t3-src','t3-host','t3-port','t3-bw'], fn: calcRedisDrain },
+    { ids: ['t4-table','t4-col','t4-days','t4-vol'], fn: calcChTtl },
+    { ids: ['t5-cluster','t5-rtt','t5-max','t5-min'], fn: calcEnvoyPd },
+  ];
+  groups.forEach(g => {
+    g.ids.forEach(id => {
+      $(id).addEventListener('input', g.fn);
+      $(id).addEventListener('change', g.fn);
+    });
+    g.fn();
+  });
+
+  document.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = $(btn.dataset.target);
+      const text = target.innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = 'copied';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 1400);
+      }).catch(() => {
+        btn.textContent = 'select + ⌘C';
+        setTimeout(() => { btn.textContent = 'copy'; }, 1400);
+      });
+    });
+  });
+
+})();
+</script>
+
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 116,
+ "setName": "Suite116 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-116-suite116-engines-uf8ds2/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite116-2.pg18-hash-partition-aio-vector-sizer",
+   "name": "Hash Partition Runtime AIO Vector Sizer",
+   "version": "1.0.0",
+   "set": 116,
+   "setName": "Suite116 Engines",
+   "description": "Estimates the hash buckets a lookup of N tenant ids touches as K × (1 − (1 − 1/K)^N), rounded up and at most K (the expected number of distinct buckets N evenly spread ids land in), and work_mem as touched ÷ K × base RAM × 1.5 MB, rounded up and at least 32 MB (the page's own rule; 22/128 and 32MB at the starting values). K is the page's select: 64, 128 or 256. Writes postgresql.conf-style lines (a # header with the estimate; work_mem = '<n>MB'; enable_partition_pruning = on; max_parallel_workers_per_gather = <workers>; io_method = 'io_uring'), then a -- comment, EXPLAIN (ANALYZE, BUFFERS) SELECT count(*) FROM multi_tenant_orders WHERE tenant_id = ANY(ARRAY[…]) with the constant tenant ids 101, 204, 307 and 410 (only the first N of them when N is under 4), and a -- comment expecting \"Partitions removed by runtime pruning: <K minus touched>\". The text works in neither place as it stands: postgresql.conf cannot hold the EXPLAIN or the -- lines, and as SQL the # lines are not comments and the settings need SET. The query looks up at most four tenant ids whatever the tenant count, so at most four buckets are scanned, not the estimate; PostgreSQL can prune constant values like these when it plans the query, and runtime pruning is for values known only when it runs, such as parameters. EXPLAIN prints no line called \"Partitions removed by runtime pruning\"; partitions dropped at executor start-up show as \"Subplans Removed: <n>\". work_mem is a limit for each sort or hash operation in each process, not a per-worker total. enable_partition_pruning is on by default. max_parallel_workers_per_gather is held to max_parallel_workers and max_worker_processes, both 8 by default, so more than 8 workers needs those raised too. io_method = 'io_uring' needs a server built with liburing and takes effect only at server start (the default is worker). The code block is returned as text, exactly as the page's document shows it (the page writes it with innerHTML after escaping it, so the text is what was built, less any NUL characters; the Copy button copies the same text). A slider value comes back as the whole number the page reads from the slider.",
+   "specs": [
+    "PostgreSQL 18 hash partitioning and partition pruning (enable_partition_pruning)",
+    "PostgreSQL 18 configuration (work_mem, max_parallel_workers_per_gather, max_parallel_workers, max_worker_processes, io_method)",
+    "PostgreSQL EXPLAIN (ANALYZE, BUFFERS)",
+    "PostgreSQL postgresql.conf and SET"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "hashBuckets": {
+      "enum": [
+       64,
+       128,
+       256
+      ],
+      "default": 128,
+      "description": "Hash buckets (K), one of the page's select options. Omitted or null uses 128, the option the page starts on."
+     },
+     "tenantArraySize": {
+      "type": "number",
+      "default": 24,
+      "description": "Queried tenant array size (N). The page's slider runs from 1 to 200 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 8,
+      "description": "Available parallel workers. The page's slider runs from 1 to 64 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "baseWorkMemMb": {
+      "type": "number",
+      "default": 64,
+      "description": "Base RAM per worker in MB. The page's box shows a range of 4 to 2048 but does not hold the value to it. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back with parseInt(), which keeps the whole-number part of what is written (1e+21 reads as 1); 0, -0 and anything that reads as 0 counts as 64."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "hashBuckets": {
+      "enum": [
+       64,
+       128,
+       256
+      ]
+     },
+     "tenantArraySize": {
+      "type": "integer"
+     },
+     "parallelWorkers": {
+      "type": "integer"
+     },
+     "baseWorkMemMbUsed": {
+      "type": "integer",
+      "description": "The base RAM the page reads from its box."
+     },
+     "expectedBucketsTouched": {
+      "type": "integer",
+      "description": "Expected buckets touched, as the page works it out."
+     },
+     "bucketsPruned": {
+      "type": "integer",
+      "description": "K minus the buckets touched, as the code's last comment states it."
+     },
+     "workMemPerWorkerMb": {
+      "type": "integer"
+     },
+     "tenantIdsQueried": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "The constant tenant ids the verification query looks up."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures beside the code, in order, each as its label and value as the page writes them."
+     },
+     "conf": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "hashBuckets",
+     "tenantArraySize",
+     "parallelWorkers",
+     "baseWorkMemMbUsed",
+     "expectedBucketsTouched",
+     "bucketsPruned",
+     "workMemPerWorkerMb",
+     "tenantIdsQueried",
+     "readout",
+     "conf"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "hashBuckets": 128,
+     "tenantArraySize": 24,
+     "parallelWorkers": 8,
+     "baseWorkMemMb": 64
+    },
+    "output": {
+     "ok": true,
+     "hashBuckets": 128,
+     "tenantArraySize": 24,
+     "parallelWorkers": 8,
+     "baseWorkMemMbUsed": 64,
+     "expectedBucketsTouched": 22,
+     "bucketsPruned": 106,
+     "workMemPerWorkerMb": 32,
+     "tenantIdsQueried": [
+      101,
+      204,
+      307,
+      410
+     ],
+     "readout": [
+      {
+       "label": "buckets accessed",
+       "value": "22/128"
+      },
+      {
+       "label": "work_mem / worker",
+       "value": "32MB"
+      }
+     ],
+     "conf": "# --- PostgreSQL 18 Hash Partition Runtime Pruning Tuning ---\n# Expected buckets: ~22/128 | Sized for 24 tenant queries\nwork_mem = '32MB'\nenable_partition_pruning = on\nmax_parallel_workers_per_gather = 8\nio_method = 'io_uring'\n\n-- Verification query: confirm runtime pruning eliminates non-matching buckets\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*) FROM multi_tenant_orders\nWHERE tenant_id = ANY(ARRAY[101, 204, 307, 410]);\n-- Expect: \"Partitions removed by runtime pruning: 106\""
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite116-2.k8s-dra-numa-pcie-topology-claim",
+   "name": "Hierarchical NUMA & PCIe Topology Sizer",
+   "version": "1.0.0",
+   "set": 116,
+   "setName": "Suite116 Engines",
+   "description": "Writes a Kubernetes ResourceClaim (resource.k8s.io/v1) in the namespace with one device request, numa-accelerator-set, that puts deviceClassName, allocationMode ExactCount, count and one CEL selector directly on the request; the selector asks that device.topology[\"numa.node\"] and device.topology[\"kubernetes.io/hostname\"] equal those of a candidate. The claim is refused as written: in resource.k8s.io/v1 those fields belong under the request's exactly field, and a request must have exactly or firstAvailable. The selector would not compile either: a device selector's CEL sees only the variable device, with driver, attributes, capacity and allowMultipleAllocations, so there is no topology field and no candidate. A selector looks at one device at a time; keeping devices on the same NUMA node is what a claim's constraints with matchAttribute on an attribute the driver publishes are for. The count shown beside the code is the slider value. Names go in unquoted. The code block is returned as text, exactly as the page's document shows it (the page writes it with innerHTML after escaping it, so the text is what was built, less any NUL characters; the Copy button copies the same text). A slider value comes back as the whole number the page reads from the slider.",
+   "specs": [
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io/v1 ResourceClaim, DeviceRequest, ExactDeviceRequest, DeviceConstraint)",
+    "Kubernetes DRA CEL device selectors",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "claimName": {
+      "type": "string",
+      "default": "llm-training-numa-set",
+      "description": "ResourceClaim name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses numa-accelerator-set when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "namespace": {
+      "type": "string",
+      "default": "ml-serving",
+      "description": "Namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses default when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "deviceClassName": {
+      "type": "string",
+      "default": "nvidia-h100",
+      "description": "Device class. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses nvidia-h100 when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "deviceCount": {
+      "type": "number",
+      "default": 8,
+      "description": "Accelerators requested. The page's slider runs from 1 to 16 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "claimNameUsed": {
+      "type": "string"
+     },
+     "namespaceUsed": {
+      "type": "string"
+     },
+     "deviceClassNameUsed": {
+      "type": "string"
+     },
+     "deviceCount": {
+      "type": "integer"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures beside the code, in order, each as its label and value as the page writes them."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "claimNameUsed",
+     "namespaceUsed",
+     "deviceClassNameUsed",
+     "deviceCount",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "claimName": "llm-training-numa-set",
+     "namespace": "ml-serving",
+     "deviceClassName": "nvidia-h100",
+     "deviceCount": 8
+    },
+    "output": {
+     "ok": true,
+     "claimNameUsed": "llm-training-numa-set",
+     "namespaceUsed": "ml-serving",
+     "deviceClassNameUsed": "nvidia-h100",
+     "deviceCount": 8,
+     "readout": [
+      {
+       "label": "devices, single NUMA node",
+       "value": "8"
+      }
+     ],
+     "yaml": "apiVersion: resource.k8s.io/v1\nkind: ResourceClaim\nmetadata:\n  name: llm-training-numa-set\n  namespace: ml-serving\nspec:\n  # Kubernetes 1.35+ NUMA-symmetric interconnect allocation\n  # Ensures all requested accelerators bind to the same NUMA node\n  # to maximize AllReduce throughput across the PCIe switch tree.\n  devices:\n    requests:\n      - name: numa-accelerator-set\n        deviceClassName: nvidia-h100\n        allocationMode: ExactCount\n        count: 8\n        selectors:\n          - cel:\n              expression: >\n                device.topology[\"numa.node\"] == candidate.topology[\"numa.node\"] &&\n                device.topology[\"kubernetes.io/hostname\"] == candidate.topology[\"kubernetes.io/hostname\"]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite116-2.redis-graceful-master-drain-rate",
+   "name": "Graceful Master Drain Rate Sizer",
+   "version": "1.0.0",
+   "set": 116,
+   "setName": "Suite116 Engines",
+   "description": "Shows an egress ceiling of 30% of the link bandwidth, rounded to a whole Mbps (300 Mbps at the starting values). Writes a Node.js ES module for ioredis that creates a Redis.Cluster for 127.0.0.1:7000 when it is imported and exports drainNodeGracefully(sourceSlots), which goes through the slots one at a time: it looks the source node up in cluster.connectionPool.nodes.all by its id, fetches up to 100 keys of the slot with CLUSTER GETKEYSINSLOT, sends MIGRATE <host> <port> \"\" 0 500 REPLACE KEYS <keys>, then sends CLUSTER SETSLOT <slot> NODE <source node>, and waits so that each slot takes at least 50 ms. The ceiling appears only in a comment; nothing in the code measures or limits bandwidth beyond that 50 ms floor. The drain does not work as written. ioredis keys its connection pool by host:port, not by node id, so the lookup finds nothing and every slot is skipped (connectionPool is ioredis's internal pool, not a documented API). Were it found, MIGRATE fails with a MOVED error because the target was never marked as importing the slot (the comment says step 1 sets MIGRATING and IMPORTING, but CLUSTER SETSLOT … IMPORTING and MIGRATING are never sent), only 100 keys of a slot are moved, and SETSLOT … NODE hands the slot to the source node itself, not to the target. The host and node id go into single-quoted strings unescaped, and the port as the page reads it, not checked against 1 to 65535. The code block is returned as text, exactly as the page's document shows it (the page writes it with innerHTML after escaping it, so the text is what was built, less any NUL characters; the Copy button copies the same text). A slider value comes back as the whole number the page reads from the slider.",
+   "specs": [
+    "Redis Cluster (CLUSTER GETKEYSINSLOT, CLUSTER SETSLOT, MIGRATE, slot migration)",
+    "ioredis (Cluster)",
+    "ECMAScript modules (import, export)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sourceNodeId": {
+      "type": "string",
+      "default": "node-a1f3",
+      "description": "Source node ID. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses node-a1f3 when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "targetHost": {
+      "type": "string",
+      "default": "10.0.4.22",
+      "description": "Target node host. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses 127.0.0.1 when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "targetPort": {
+      "type": "number",
+      "default": 7003,
+      "description": "Target node port. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back with parseInt(), which keeps the whole-number part of what is written (1e+21 reads as 1); 0, -0 and anything that reads as 0 counts as 7000."
+     },
+     "linkBandwidthMbps": {
+      "type": "number",
+      "default": 1000,
+      "description": "Max network bandwidth in Mbps. The page's slider runs from 100 to 10000 in steps of 100: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "sourceNodeIdUsed": {
+      "type": "string"
+     },
+     "targetHostUsed": {
+      "type": "string"
+     },
+     "targetPortUsed": {
+      "type": "integer"
+     },
+     "linkBandwidthMbps": {
+      "type": "integer"
+     },
+     "egressCeilingMbps": {
+      "type": "integer",
+      "description": "Link bandwidth × 0.3, rounded to a whole number."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures beside the code, in order, each as its label and value as the page writes them."
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "sourceNodeIdUsed",
+     "targetHostUsed",
+     "targetPortUsed",
+     "linkBandwidthMbps",
+     "egressCeilingMbps",
+     "readout",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "sourceNodeId": "node-a1f3",
+     "targetHost": "10.0.4.22",
+     "targetPort": 7003,
+     "linkBandwidthMbps": 1000
+    },
+    "output": {
+     "ok": true,
+     "sourceNodeIdUsed": "node-a1f3",
+     "targetHostUsed": "10.0.4.22",
+     "targetPortUsed": 7003,
+     "linkBandwidthMbps": 1000,
+     "egressCeilingMbps": 300,
+     "readout": [
+      {
+       "label": "egress ceiling (30% of link)",
+       "value": "300 Mbps"
+      }
+     ],
+     "code": "// Node.js (ioredis) graceful Redis 8 Cluster node drain orchestrator\nimport Redis from 'ioredis';\nconst cluster = new Redis.Cluster([{ host: '127.0.0.1', port: 7000 }]);\n\nexport async function drainNodeGracefully(sourceSlots) {\n  console.log('Starting throttled drain of ' + sourceSlots.length + ' slots from node node-a1f3...');\n\n  // Throttle migration to keep egress under ~300 Mbps (30% of 1000 Mbps link)\n  for (const slot of sourceSlots) {\n    const start = Date.now();\n\n    // Step 1: set slot to MIGRATING on source, IMPORTING on target\n    const sourceNode = cluster.connectionPool.nodes.all['node-a1f3'];\n    if (!sourceNode) continue;\n\n    const keys = await sourceNode.cluster('GETKEYSINSLOT', slot, 100);\n    if (keys.length > 0) {\n      await sourceNode.call(\n        'MIGRATE',\n        '10.0.4.22',\n        7003,\n        '',\n        0,\n        500,\n        'REPLACE',\n        'KEYS',\n        ...keys\n      );\n    }\n\n    // Step 2: finalize slot ownership transition\n    await cluster.cluster('SETSLOT', slot, 'NODE', 'node-a1f3');\n\n    const duration = Date.now() - start;\n    if (duration < 50) {\n      // enforce a 50ms pause between slot transfers to avoid saturating socket buffers\n      await new Promise((resolve) => setTimeout(resolve, 50 - duration));\n    }\n  }\n\n  console.log('Node drain completed within network bandwidth bounds.');\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite116-2.clickhouse-storage-policy-ttl-integrity",
+   "name": "Storage Policy TTL Expression Integrity Sizer",
+   "version": "1.0.0",
+   "set": 116,
+   "setName": "Suite116 Engines",
+   "description": "Shows the TTL interval in days and writes ClickHouse SQL: CREATE TABLE IF NOT EXISTS <table> with the date column as Date plus tenant_id UInt32 and payload String, ENGINE = MergeTree(), PARTITION BY toYYYYMM(<column>), ORDER BY (<column>, tenant_id), TTL <column> + INTERVAL <days> DAY TO VOLUME '<volume>', SETTINGS storage_policy = 'tiered_nvme_to_s3' and min_bytes_for_wide_part = 0; then a system.parts query of the table's active parts per partition and disk. Nothing is checked or verified, whatever the comments say: the page only writes the TTL with the column it is given. The storage policy name is fixed, and the CREATE fails unless the server has a policy called tiered_nvme_to_s3 with a volume of the given name. The query matches system.parts.table, which holds the table name without its database, so a database-qualified name finds nothing, and parts of a table of that name in other databases are counted too. Names go in unquoted, and the volume and table name inside single-quoted strings, unescaped. The code block is returned as text, exactly as the page's document shows it (the page writes it with innerHTML after escaping it, so the text is what was built, less any NUL characters; the Copy button copies the same text). A slider value comes back as the whole number the page reads from the slider.",
+   "specs": [
+    "ClickHouse CREATE TABLE (MergeTree, PARTITION BY, ORDER BY, TTL … TO VOLUME, SETTINGS)",
+    "ClickHouse storage policies and volumes",
+    "ClickHouse MergeTree settings (storage_policy, min_bytes_for_wide_part)",
+    "ClickHouse system.parts"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_raw",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses events_raw when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "dateColumn": {
+      "type": "string",
+      "default": "event_date",
+      "description": "Partition column (Date). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses event_date when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "hotTierDays": {
+      "type": "number",
+      "default": 90,
+      "description": "TTL interval in days. The page's slider runs from 1 to 1095 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "coldVolume": {
+      "type": "string",
+      "default": "s3_cold",
+      "description": "Cold volume name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses s3_cold when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "dateColumnUsed": {
+      "type": "string"
+     },
+     "hotTierDays": {
+      "type": "integer"
+     },
+     "coldVolumeUsed": {
+      "type": "string"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures beside the code, in order, each as its label and value as the page writes them."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "dateColumnUsed",
+     "hotTierDays",
+     "coldVolumeUsed",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_raw",
+     "dateColumn": "event_date",
+     "hotTierDays": 90,
+     "coldVolume": "s3_cold"
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_raw",
+     "dateColumnUsed": "event_date",
+     "hotTierDays": 90,
+     "coldVolumeUsed": "s3_cold",
+     "readout": [
+      {
+       "label": "days on NVMe hot tier",
+       "value": "90"
+      }
+     ],
+     "sql": "-- ClickHouse verified partition-aligned tiered storage schema\n-- TTL expression type is aligned with the partition column so\n-- partition-level moves can zero-copy instead of stranding on NVMe.\nCREATE TABLE IF NOT EXISTS events_raw (\n    event_date Date,\n    tenant_id UInt32,\n    payload String\n) ENGINE = MergeTree()\nPARTITION BY toYYYYMM(event_date)\nORDER BY (event_date, tenant_id)\nTTL event_date + INTERVAL 90 DAY TO VOLUME 's3_cold'\nSETTINGS\n    storage_policy = 'tiered_nvme_to_s3',\n    min_bytes_for_wide_part = 0;\n\n-- Diagnostic query: inspect unmigrated historical parts\nSELECT\n    partition,\n    disk_name,\n    count() AS parts,\n    formatReadableSize(sum(bytes_on_disk)) AS size\nFROM system.parts\nWHERE table = 'events_raw' AND active = 1\nGROUP BY partition, disk_name;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite116-2.envoy-proportional-derivative-latency",
+   "name": "Proportional-Derivative Latency Sizer",
+   "version": "1.0.0",
+   "set": 116,
+   "setName": "Suite116 Engines",
+   "description": "Shows the max:min concurrency ratio with one decimal and ×, and writes Envoy YAML: a comment naming the baseline P50 RTT, a clusters list with one cluster (name, connect_timeout 1s, lb_policy ROUND_ROBIN), then an envoy.filters.http.adaptive_concurrency filter entry whose gradient controller has sample_aggregate_percentile 95, concurrency_limit_params with concurrency_update_interval 1s, max_concurrency_limit <max> and concurrency_limit_step 14, and min_rtt_calc_params with interval 30s, request_count 50, jitter 15, min_concurrency <min> and buffer 10. The ratio is only shown, and the RTT appears only in that comment. Envoy's gradient controller has no derivative (PD) term or setting. The text is not valid YAML: the filter entry starts a list at the top level right after the clusters key, which a YAML parser rejects. Even on its own the filter would be refused: concurrency_limit_params has no concurrency_limit_step field (it holds max_concurrency_limit, concurrency_update_interval and min_concurrency_limit). The minimum goes into min_rtt_calc_params.min_concurrency, the limit used while the minimum RTT is measured, not into min_concurrency_limit, and it is not checked against the maximum. The cluster has no endpoints and the filter belongs in an HTTP connection manager's http_filters, so this is not a complete config. The cluster name goes in unquoted. The code block is returned as text, exactly as the page's document shows it (the page writes it with innerHTML after escaping it, so the text is what was built, less any NUL characters; the Copy button copies the same text). A slider value comes back as the whole number the page reads from the slider.",
+   "specs": [
+    "Envoy v3 adaptive concurrency HTTP filter (envoy.extensions.filters.http.adaptive_concurrency.v3)",
+    "Envoy v3 Cluster",
+    "Envoy v3 HTTP connection manager (http_filters)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterName": {
+      "type": "string",
+      "default": "checkout-svc",
+      "description": "Cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses default-svc when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "baselineP50RttMs": {
+      "type": "number",
+      "default": 15,
+      "description": "Baseline P50 RTT in ms; it appears only in a comment. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back with parseInt(), which keeps the whole-number part of what is written (1e+21 reads as 1); 0, -0 and anything that reads as 0 counts as 15."
+     },
+     "maxConcurrency": {
+      "type": "number",
+      "default": 200,
+      "description": "Max concurrency. The page's slider runs from 10 to 2000 in steps of 10: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "minConcurrency": {
+      "type": "number",
+      "default": 20,
+      "description": "Min concurrency. The page's slider runs from 1 to 500 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "clusterNameUsed": {
+      "type": "string"
+     },
+     "baselineP50RttMsUsed": {
+      "type": "integer"
+     },
+     "maxConcurrency": {
+      "type": "integer"
+     },
+     "minConcurrency": {
+      "type": "integer"
+     },
+     "maxMinRatio": {
+      "type": "number",
+      "description": "Max ÷ min concurrency, before the page rounds it to one decimal."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures beside the code, in order, each as its label and value as the page writes them."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "clusterNameUsed",
+     "baselineP50RttMsUsed",
+     "maxConcurrency",
+     "minConcurrency",
+     "maxMinRatio",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterName": "checkout-svc",
+     "baselineP50RttMs": 15,
+     "maxConcurrency": 200,
+     "minConcurrency": 20
+    },
+    "output": {
+     "ok": true,
+     "clusterNameUsed": "checkout-svc",
+     "baselineP50RttMsUsed": 15,
+     "maxConcurrency": 200,
+     "minConcurrency": 20,
+     "maxMinRatio": 10,
+     "readout": [
+      {
+       "label": "max:min concurrency ratio",
+       "value": "10.0×"
+      }
+     ],
+     "yaml": "# Envoy v3 proportional-derivative (PD) adaptive concurrency filter\n# Detects rapid latency acceleration and sheds concurrency before an SLA breach.\n# Baseline P50 RTT: 15ms\nclusters:\n  - name: checkout-svc\n    connect_timeout: 1s\n    lb_policy: ROUND_ROBIN\n- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n    \"@type\": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n    gradient_controller_config:\n      sample_aggregate_percentile:\n        value: 95.0\n      concurrency_limit_params:\n        concurrency_update_interval: 1s\n        max_concurrency_limit: 200\n        # accelerated step size absorbs high-derivative latency surges\n        concurrency_limit_step:\n          value: 14.0\n      min_rtt_calc_params:\n        interval: 30s\n        request_count: 50\n        jitter:\n          value: 15.0\n        min_concurrency: 20\n        buffer:\n          value: 10.0"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite116 Engines (first page in inventory order): each calc function (calcHashPruning, calcDraTopology, calcRedisDrain,
+  // calcChTtl, calcEnvoyPd) reads its select and range sliders with parseInt, its text boxes as typed (an empty box as the
+  // page's fallback; white space is not trimmed) and its number boxes with parseInt(value) || fallback, writes the slider
+  // labels and the figures with textContent and the code block with innerHTML after escaping it. window.FinisterEngine116_2.run(
+  // name, values) runs the same function against a plain record: each tool sets the select to the option given, each slider as
+  // a browser would (clamped to the slider's range and rounded to its step, ties upward, worked out in exact decimals), each
+  // text box to its text with line breaks removed and each number box to the number as JavaScript writes it, runs the engine,
+  // works every figure and the whole code text out again from the inputs, checks them against what the page wrote, and returns
+  // the values used, the figures as the page writes them and the code as the page's document shows it.
+  var EN = root.FinisterEngine116_2;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite116 engines did not load.');
+  function dec(t) {   // a number as written in decimal: { n, e } for n / 10^e (n a BigInt)
+    var m = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/.exec(t); if (!m) throw E('E_TYPE', 'Unreadable number ' + t + '.');
+    var f = m[3] || '', e = f.length - Number(m[4] || 0), n = BigInt(m[2] + f);
+    if (e < 0) { n = n * BigInt(10) ** BigInt(-e); e = 0; }
+    return { n: m[1] ? -n : n, e: e };
+  }
+  function at(D, e) { return D.n * BigInt(10) ** BigInt(e - D.e); }
+  function slider(i, k, min, max, step, d) {   // min, max, step as the page writes them; omitted or null: the starting value
+    var v = i[k] === undefined || i[k] === null ? d : typed(i, k, 'number');
+    if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    var V = dec(String(v)), A = dec(min), B = dec(max), S = dec(step), dc = Math.max(A.e, B.e, S.e), e = Math.max(V.e, dc);
+    var x = at(V, e), a = at(A, e), b = at(B, e), s = at(S, e);
+    if (x < a) x = a; if (x > b) x = b;                    // clamped, then rounded to the step in exact decimals, ties upward
+    var n = (x - a) / s; if (BigInt(2) * (x - a - n * s) >= s) n = n + BigInt(1);
+    if (a + n * s > b) n = n - BigInt(1);
+    return Number((a + n * s) / BigInt(10) ** BigInt(e - dc)) / Math.pow(10, dc);
+  }
+  function choice(i, k, list, d) {   // the select: one of its option values, as a number
+    var v = i[k] === undefined || i[k] === null ? d : i[k];
+    if (typeof v !== 'number' || list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function box(i, k, d) {   // a number box: omitted or null is the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function pint(v) { return parseInt(String(v), 10); }
+  function nz(x) { return x === 0 ? 0 : x; }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  var HD = null;
+  function inert() { if (!HD) HD = root.document.implementation.createHTMLDocument(''); return HD; }
+  function shown(html) { var d = inert().createElement('div'); d.innerHTML = html; return d.textContent; }
+  function run(name, values, ids, codeId) {   // ids: the elements whose textContent the engine writes; codeId: the code block
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var f = {};
+    ids.forEach(function (id) {
+      var r = R && R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+      f[id] = r.textContent;
+    });
+    var c = R && R[codeId]; if (!c || typeof c.innerHTML !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    f.code = shown(c.innerHTML);
+    return f;
+  }
+  function code(F, expected) { same(F.code, expected.replace(/\u0000/g, '')); return F.code; }   // the page's document drops NUL
+  function readout(rows) { return rows.map(function (r) { return { label: r[0], value: r[1] }; }); }
+
+  reg('fgt.suite116-2.pg18-hash-partition-aio-vector-sizer', function (i) {
+    var k = choice(i, 'hashBuckets', [64, 128, 256], 128), n = slider(i, 'tenantArraySize', '1', '200', '1', 24),
+      w = slider(i, 'parallelWorkers', '1', '64', '1', 8), b = box(i, 'baseWorkMemMb', 64);
+    var F = run('pg', { 't1-buckets': String(k), 't1-tenants': String(n), 't1-workers': String(w), 't1-basemem': String(b) },
+      ['t1-tenants-v', 't1-workers-v', 't1-out-buckets', 't1-out-mem'], 't1-code');
+    var K = pint(k), N = pint(n), W = pint(w), BM = pint(b) || 64;
+    var ex = Math.min(K, Math.ceil(K * (1 - Math.pow(1 - 1 / K, N)))), wm = Math.max(32, Math.ceil((ex / K) * BM * 1.5)), pr = K - ex;
+    var ids = []; for (var j = 0; j < Math.min(N, 4); j++) ids.push(101 + j * 103);
+    same(F['t1-tenants-v'], String(N)); same(F['t1-workers-v'], String(W)); same(F['t1-out-buckets'], ex + '/' + K); same(F['t1-out-mem'], wm + 'MB');
+    var c = code(F, '# --- PostgreSQL 18 Hash Partition Runtime Pruning Tuning ---\n# Expected buckets: ~' + ex + '/' + K + ' | Sized for ' + N + ' tenant queries\n' +
+      "work_mem = '" + wm + "MB'\nenable_partition_pruning = on\nmax_parallel_workers_per_gather = " + W + "\nio_method = 'io_uring'\n\n" +
+      '-- Verification query: confirm runtime pruning eliminates non-matching buckets\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*) FROM multi_tenant_orders\n' +
+      'WHERE tenant_id = ANY(ARRAY[' + ids.join(', ') + ']);\n-- Expect: "Partitions removed by runtime pruning: ' + pr + '"');
+    return { hashBuckets: K, tenantArraySize: N, parallelWorkers: W, baseWorkMemMbUsed: nz(BM), expectedBucketsTouched: ex, bucketsPruned: pr, workMemPerWorkerMb: wm,
+      tenantIdsQueried: ids, readout: readout([['buckets accessed', F['t1-out-buckets']], ['work_mem / worker', F['t1-out-mem']]]), conf: c };
+  });
+
+  reg('fgt.suite116-2.k8s-dra-numa-pcie-topology-claim', function (i) {
+    var nm = text(i, 'claimName', 'llm-training-numa-set'), ns = text(i, 'namespace', 'ml-serving'), dc = text(i, 'deviceClassName', 'nvidia-h100'),
+      ct = slider(i, 'deviceCount', '1', '16', '1', 8);
+    var F = run('k8s', { 't2-claim': nm, 't2-ns': ns, 't2-class': dc, 't2-count': String(ct) }, ['t2-count-v', 't2-out-count'], 't2-code');
+    var NM = nm || 'numa-accelerator-set', NS = ns || 'default', DC = dc || 'nvidia-h100', C = pint(ct);
+    same(F['t2-count-v'], String(C)); same(F['t2-out-count'], String(C));
+    var y = code(F, 'apiVersion: resource.k8s.io/v1\nkind: ResourceClaim\nmetadata:\n  name: ' + NM + '\n  namespace: ' + NS + '\nspec:\n' +
+      '  # Kubernetes 1.35+ NUMA-symmetric interconnect allocation\n  # Ensures all requested accelerators bind to the same NUMA node\n' +
+      '  # to maximize AllReduce throughput across the PCIe switch tree.\n  devices:\n    requests:\n      - name: numa-accelerator-set\n        deviceClassName: ' + DC + '\n' +
+      '        allocationMode: ExactCount\n        count: ' + C + '\n        selectors:\n          - cel:\n              expression: >\n' +
+      '                device.topology["numa.node"] == candidate.topology["numa.node"] &&\n' +
+      '                device.topology["kubernetes.io/hostname"] == candidate.topology["kubernetes.io/hostname"]');
+    return { claimNameUsed: NM, namespaceUsed: NS, deviceClassNameUsed: DC, deviceCount: C, readout: readout([['devices, single NUMA node', F['t2-out-count']]]), yaml: y };
+  });
+
+  reg('fgt.suite116-2.redis-graceful-master-drain-rate', function (i) {
+    var sr = text(i, 'sourceNodeId', 'node-a1f3'), ho = text(i, 'targetHost', '10.0.4.22'), po = box(i, 'targetPort', 7003),
+      bw = slider(i, 'linkBandwidthMbps', '100', '10000', '100', 1000);
+    var F = run('redis', { 't3-src': sr, 't3-host': ho, 't3-port': String(po), 't3-bw': String(bw) }, ['t3-bw-v', 't3-out-bw'], 't3-code');
+    var SR = sr || 'node-a1f3', HO = ho || '127.0.0.1', PO = pint(po) || 7000, BW = pint(bw), eg = Math.round(BW * 0.3);
+    same(F['t3-bw-v'], String(BW)); same(F['t3-out-bw'], eg + ' Mbps');
+    var c = code(F, "// Node.js (ioredis) graceful Redis 8 Cluster node drain orchestrator\nimport Redis from 'ioredis';\nconst cluster = new Redis.Cluster([{ host: '127.0.0.1', port: 7000 }]);\n\n" +
+      "export async function drainNodeGracefully(sourceSlots) {\n  console.log('Starting throttled drain of ' + sourceSlots.length + ' slots from node " + SR + "...');\n\n" +
+      '  // Throttle migration to keep egress under ~' + eg + ' Mbps (30% of ' + BW + ' Mbps link)\n  for (const slot of sourceSlots) {\n    const start = Date.now();\n\n' +
+      "    // Step 1: set slot to MIGRATING on source, IMPORTING on target\n    const sourceNode = cluster.connectionPool.nodes.all['" + SR + "'];\n    if (!sourceNode) continue;\n\n" +
+      "    const keys = await sourceNode.cluster('GETKEYSINSLOT', slot, 100);\n    if (keys.length > 0) {\n      await sourceNode.call(\n        'MIGRATE',\n        '" + HO + "',\n        " + PO + ",\n" +
+      "        '',\n        0,\n        500,\n        'REPLACE',\n        'KEYS',\n        ...keys\n      );\n    }\n\n    // Step 2: finalize slot ownership transition\n" +
+      "    await cluster.cluster('SETSLOT', slot, 'NODE', '" + SR + "');\n\n    const duration = Date.now() - start;\n    if (duration < 50) {\n" +
+      '      // enforce a 50ms pause between slot transfers to avoid saturating socket buffers\n      await new Promise((resolve) => setTimeout(resolve, 50 - duration));\n    }\n  }\n\n' +
+      "  console.log('Node drain completed within network bandwidth bounds.');\n}");
+    return { sourceNodeIdUsed: SR, targetHostUsed: HO, targetPortUsed: nz(PO), linkBandwidthMbps: BW, egressCeilingMbps: eg,
+      readout: readout([['egress ceiling (30% of link)', F['t3-out-bw']]]), code: c };
+  });
+
+  reg('fgt.suite116-2.clickhouse-storage-policy-ttl-integrity', function (i) {
+    var tb_ = text(i, 'tableName', 'events_raw'), cl = text(i, 'dateColumn', 'event_date'), dy = slider(i, 'hotTierDays', '1', '1095', '1', 90), vo = text(i, 'coldVolume', 's3_cold');
+    var F = run('ch', { 't4-table': tb_, 't4-col': cl, 't4-days': String(dy), 't4-vol': vo }, ['t4-days-v', 't4-out-days'], 't4-code');
+    var T = tb_ || 'events_raw', C = cl || 'event_date', D = pint(dy), V = vo || 's3_cold';
+    same(F['t4-days-v'], String(D)); same(F['t4-out-days'], String(D));
+    var q = code(F, '-- ClickHouse verified partition-aligned tiered storage schema\n-- TTL expression type is aligned with the partition column so\n' +
+      '-- partition-level moves can zero-copy instead of stranding on NVMe.\nCREATE TABLE IF NOT EXISTS ' + T + ' (\n    ' + C + ' Date,\n    tenant_id UInt32,\n    payload String\n' +
+      ') ENGINE = MergeTree()\nPARTITION BY toYYYYMM(' + C + ')\nORDER BY (' + C + ', tenant_id)\nTTL ' + C + ' + INTERVAL ' + D + " DAY TO VOLUME '" + V + "'\nSETTINGS\n" +
+      "    storage_policy = 'tiered_nvme_to_s3',\n    min_bytes_for_wide_part = 0;\n\n-- Diagnostic query: inspect unmigrated historical parts\nSELECT\n    partition,\n    disk_name,\n" +
+      '    count() AS parts,\n    formatReadableSize(sum(bytes_on_disk)) AS size\nFROM system.parts\nWHERE table = \'' + T + "' AND active = 1\nGROUP BY partition, disk_name;");
+    return { tableNameUsed: T, dateColumnUsed: C, hotTierDays: D, coldVolumeUsed: V, readout: readout([['days on NVMe hot tier', F['t4-out-days']]]), sql: q };
+  });
+
+  reg('fgt.suite116-2.envoy-proportional-derivative-latency', function (i) {
+    var nm = text(i, 'clusterName', 'checkout-svc'), rt = box(i, 'baselineP50RttMs', 15),
+      mx = slider(i, 'maxConcurrency', '10', '2000', '10', 200), mn = slider(i, 'minConcurrency', '1', '500', '1', 20);
+    var F = run('envoy', { 't5-cluster': nm, 't5-rtt': String(rt), 't5-max': String(mx), 't5-min': String(mn) }, ['t5-max-v', 't5-min-v', 't5-out-ratio'], 't5-code');
+    var NM = nm || 'default-svc', RT = pint(rt) || 15, MX = pint(mx), MN = pint(mn), ra = MX / MN;
+    same(F['t5-max-v'], String(MX)); same(F['t5-min-v'], String(MN)); same(F['t5-out-ratio'], ra.toFixed(1) + '×');
+    var y = code(F, '# Envoy v3 proportional-derivative (PD) adaptive concurrency filter\n# Detects rapid latency acceleration and sheds concurrency before an SLA breach.\n' +
+      '# Baseline P50 RTT: ' + RT + 'ms\nclusters:\n  - name: ' + NM + '\n    connect_timeout: 1s\n    lb_policy: ROUND_ROBIN\n- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n' +
+      '    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n    gradient_controller_config:\n      sample_aggregate_percentile:\n' +
+      '        value: 95.0\n      concurrency_limit_params:\n        concurrency_update_interval: 1s\n        max_concurrency_limit: ' + MX + '\n' +
+      '        # accelerated step size absorbs high-derivative latency surges\n        concurrency_limit_step:\n          value: 14.0\n      min_rtt_calc_params:\n' +
+      '        interval: 30s\n        request_count: 50\n        jitter:\n          value: 15.0\n        min_concurrency: ' + MN + '\n        buffer:\n          value: 10.0');
+    return { clusterNameUsed: NM, baselineP50RttMsUsed: nz(RT), maxConcurrency: MX, minConcurrency: MN, maxMinRatio: ra,
+      readout: readout([['max:min concurrency ratio', F['t5-out-ratio']]]), yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

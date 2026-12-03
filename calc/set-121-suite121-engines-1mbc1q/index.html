@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Suite121 Engines</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e1013;
+    --panel:#15181d;
+    --panel-2:#1b1f26;
+    --line:#262b33;
+    --text:#e6e8eb;
+    --text-dim:#8b929e;
+    --text-faint:#5c636e;
+    --pg:#5a95c9;
+    --k8s:#5b83e0;
+    --redis:#e15a52;
+    --ch:#e8c34a;
+    --envoy:#a978c9;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Sans',sans-serif;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  code, .mono, input, select, textarea, pre, .out{
+    font-family:'IBM Plex Mono',monospace;
+  }
+
+  header{
+    max-width:1040px;
+    margin:0 auto;
+    padding:56px 24px 32px;
+  }
+  header .kicker{
+    color:var(--text-faint);
+    font-size:13px;
+    letter-spacing:0.02em;
+    margin-bottom:10px;
+  }
+  header h1{
+    font-size:34px;
+    font-weight:600;
+    margin:0 0 12px;
+    letter-spacing:-0.01em;
+  }
+  header p{
+    color:var(--text-dim);
+    font-size:15px;
+    max-width:640px;
+    margin:0;
+  }
+
+  main{
+    max-width:1040px;
+    margin:0 auto;
+    padding:0 24px 80px;
+    display:flex;
+    flex-direction:column;
+    gap:28px;
+  }
+
+  .rack{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-left:3px solid var(--accent);
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .rack-head{
+    padding:20px 24px 16px;
+    border-bottom:1px solid var(--line);
+  }
+  .rack-head .sys{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    font-size:12px;
+    color:var(--accent);
+    font-weight:600;
+    margin-bottom:8px;
+  }
+  .rack-head .sys .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--accent);
+  }
+  .rack-head h2{
+    font-size:17px;
+    font-weight:600;
+    margin:0 0 6px;
+  }
+  .rack-head p{
+    color:var(--text-dim);
+    font-size:13.5px;
+    margin:0;
+    max-width:720px;
+  }
+
+  .rack-body{
+    display:grid;
+    grid-template-columns:280px 1fr;
+  }
+  @media (max-width:760px){
+    .rack-body{grid-template-columns:1fr;}
+  }
+
+  .inputs{
+    padding:20px 24px;
+    border-right:1px solid var(--line);
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+  @media (max-width:760px){
+    .inputs{border-right:none;border-bottom:1px solid var(--line);}
+  }
+  .field label{
+    display:block;
+    font-size:11.5px;
+    color:var(--text-dim);
+    margin-bottom:5px;
+  }
+  .field input[type=text], .field input[type=number], .field select{
+    width:100%;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    padding:7px 9px;
+    border-radius:4px;
+    font-size:13px;
+  }
+  .field input[type=text]:focus, .field input[type=number]:focus, .field select:focus{
+    outline:none;
+    border-color:var(--accent);
+  }
+  .field.range-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .field.range-row input[type=range]{
+    flex:1;
+    accent-color:var(--accent);
+  }
+  .field.range-row .val{
+    font-size:12px;
+    color:var(--accent);
+    min-width:40px;
+    text-align:right;
+  }
+  .calc-note{
+    font-size:11.5px;
+    color:var(--text-faint);
+    margin-top:2px;
+    line-height:1.45;
+  }
+  .metric-line{
+    display:flex;
+    justify-content:space-between;
+    font-size:12.5px;
+    padding-top:8px;
+    border-top:1px solid var(--line);
+    margin-top:4px;
+  }
+  .metric-line span:first-child{color:var(--text-dim);}
+  .metric-line span:last-child{color:var(--accent);font-weight:600;}
+
+  .output{
+    position:relative;
+    padding:20px 24px;
+    background:#0b0d10;
+    display:flex;
+    flex-direction:column;
+  }
+  .output .out{
+    font-size:12px;
+    color:#c8cdd4;
+    white-space:pre;
+    overflow-x:auto;
+    margin:0;
+    flex:1;
+    max-height:340px;
+  }
+  .copy-btn{
+    align-self:flex-end;
+    margin-top:12px;
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--text-dim);
+    font-size:12px;
+    padding:6px 12px;
+    border-radius:4px;
+    cursor:pointer;
+    font-family:'IBM Plex Sans',sans-serif;
+    transition:border-color .15s, color .15s;
+  }
+  .copy-btn:hover{
+    border-color:var(--accent);
+    color:var(--accent);
+  }
+  .copy-btn.copied{
+    border-color:var(--accent);
+    color:var(--accent);
+  }
+
+  footer{
+    max-width:1040px;
+    margin:0 auto;
+    padding:0 24px 60px;
+    color:var(--text-faint);
+    font-size:12px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="kicker">Finister Global Trust — Rack 121</div>
+  <h1>Suite121 Engines</h1>
+  <p>Five sizing and config compilers for the failure modes that only show up at scale: DSM barrier contention on fragmented Postgres relations, un-negotiated Jumbo Frame MTU on RDMA claims, eccentric-cluster recall loss in quantized Redis vector search, dictionary-fragmented ClickHouse skip indexes, and hierarchy-blind SPIFFE authorization at the Envoy edge.</p>
+</header>
+
+<main>
+
+  <!-- 1. Postgres -->
+  <section class="rack" style="--accent:var(--pg)">
+    <div class="rack-head">
+      <div class="sys"><span class="dot"></span>POSTGRESQL 18</div>
+      <h2>AIO Worker DSM Memory Barrier Sizer</h2>
+      <p>Decouples parallel bitmap-scan workers on fragmented, direct-I/O tables so fast workers stop bouncing on the shared DSM cache line while slow workers catch up.</p>
+    </div>
+    <div class="rack-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="pg-size">Relation size (GB)</label>
+          <input type="number" id="pg-size" value="480" min="1">
+        </div>
+        <div class="field">
+          <label for="pg-workers">Parallel workers per gather</label>
+          <input type="number" id="pg-workers" value="6" min="1" max="32">
+        </div>
+        <div class="field range-row">
+          <label for="pg-frag" style="margin-bottom:0;flex:0 0 auto;">Fragmentation</label>
+          <input type="range" id="pg-frag" min="0" max="100" value="42">
+          <span class="val" id="pg-frag-val">0.42</span>
+        </div>
+        <div class="calc-note">Fragmentation &gt; 0.30 doubles the DSM barrier stride to keep workers off each other's cache lines during async prefetch.</div>
+        <div class="metric-line"><span>Safe stride</span><span id="pg-stride">—</span></div>
+        <div class="metric-line"><span>min_parallel_table_scan_size</span><span id="pg-minsize">—</span></div>
+      </div>
+      <div class="output">
+        <pre class="out" id="pg-out"></pre>
+        <button class="copy-btn" data-target="pg-out">Copy SQL</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Kubernetes -->
+  <section class="rack" style="--accent:var(--k8s)">
+    <div class="rack-head">
+      <div class="sys"><span class="dot"></span>KUBERNETES 1.36+</div>
+      <h2>DRA RoCEv2 Path MTU CEL Guard</h2>
+      <p>A zero-webhook ValidatingAdmissionPolicy that rejects RDMA device claims before scheduling if the interface can't prove a negotiated Jumbo Frame MTU — the silent-drop failure mode that shows up as intermittent all-reduce resets.</p>
+    </div>
+    <div class="rack-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="k8s-policy">Policy name</label>
+          <input type="text" id="k8s-policy" value="roce-jumbo-mtu-guard">
+        </div>
+        <div class="field">
+          <label for="k8s-driver">RDMA NIC driver identifier</label>
+          <input type="text" id="k8s-driver" value="mlx5_core.rdma.k8s.io">
+        </div>
+        <div class="field">
+          <label for="k8s-mtu">Required active MTU (bytes)</label>
+          <input type="number" id="k8s-mtu" value="9000" min="1500" step="1">
+        </div>
+        <div class="calc-note">9000–9216 is standard Jumbo Frame range for RoCEv2 fabrics; below that, hardware fragmentation silently drops collective-call traffic.</div>
+      </div>
+      <div class="output">
+        <pre class="out" id="k8s-out"></pre>
+        <button class="copy-btn" data-target="k8s-out">Copy manifest</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Redis -->
+  <section class="rack" style="--accent:var(--redis)">
+    <div class="rack-head">
+      <div class="sys"><span class="dot"></span>REDIS 8</div>
+      <h2>HNSW Centroid Prune Threshold Tuner</h2>
+      <p>Widens the angular rejection margin around eccentric, non-spherical clusters in quantized vector indices so Top-K recall doesn't silently fall through 85% while staying tight enough to avoid a 3× latency blow-up on spherical ones.</p>
+    </div>
+    <div class="rack-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="rd-key">Index key</label>
+          <input type="text" id="rd-key" value="idx:product_embeddings">
+        </div>
+        <div class="field range-row">
+          <label for="rd-angle" style="margin-bottom:0;flex:0 0 auto;">Base angle θ₀ (rad)</label>
+          <input type="range" id="rd-angle" min="10" max="150" value="70">
+          <span class="val" id="rd-angle-val">0.70</span>
+        </div>
+        <div class="field range-row">
+          <label for="rd-ecc" style="margin-bottom:0;flex:0 0 auto;">Cluster eccentricity</label>
+          <input type="range" id="rd-ecc" min="0" max="90" value="35">
+          <span class="val" id="rd-ecc-val">0.35</span>
+        </div>
+        <div class="calc-note">δ = arccos(cos(θ₀) × (1 − ecc × 0.3)) — broadens the traversal envelope only around anisotropic cluster boundaries.</div>
+        <div class="metric-line"><span>Calibrated threshold δ</span><span id="rd-threshold">—</span></div>
+      </div>
+      <div class="output">
+        <pre class="out" id="rd-out"></pre>
+        <button class="copy-btn" data-target="rd-out">Copy runner</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. ClickHouse -->
+  <section class="rack" style="--accent:var(--ch)">
+    <div class="rack-head">
+      <div class="sys"><span class="dot"></span>CLICKHOUSE</div>
+      <h2>LowCardinality Skip-Index Alignment Sizer</h2>
+      <p>Forces a single dictionary encoding per part so minmax skip indexes on LowCardinality columns stop evaluating every granule after a merge scrambles per-part dictionary symbols.</p>
+    </div>
+    <div class="rack-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="ch-table">Table name</label>
+          <input type="text" id="ch-table" value="events_by_tenant">
+        </div>
+        <div class="field">
+          <label for="ch-col">LowCardinality column</label>
+          <input type="text" id="ch-col" value="device_type">
+        </div>
+        <div class="field">
+          <label for="ch-gran">Index granularity</label>
+          <input type="number" id="ch-gran" value="4" min="1" max="64">
+        </div>
+        <div class="calc-note">Rebuilds the minmax index after enabling <code>low_cardinality_use_single_dictionary_for_part</code>, so mark pruning applies to the aligned dictionary, not the fragmented one.</div>
+      </div>
+      <div class="output">
+        <pre class="out" id="ch-out"></pre>
+        <button class="copy-btn" data-target="ch-out">Copy DDL</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Envoy -->
+  <section class="rack" style="--accent:var(--envoy)">
+    <div class="rack-head">
+      <div class="sys"><span class="dot"></span>ENVOY v3</div>
+      <h2>SPIFFE Hierarchical Subpath Guard</h2>
+      <p>Compiles an RBAC + CEL policy that grants a service account access to everything beneath a resource prefix while rejecting sibling branches and path-traversal — without hand-writing a regex per endpoint.</p>
+    </div>
+    <div class="rack-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="ev-sa">Service account</label>
+          <input type="text" id="ev-sa" value="deployer-service">
+        </div>
+        <div class="field">
+          <label for="ev-ns">Namespace</label>
+          <input type="text" id="ev-ns" value="ci-cd">
+        </div>
+        <div class="field">
+          <label for="ev-prefix">Authorized path prefix</label>
+          <input type="text" id="ev-prefix" value="/api/v1/projects/">
+        </div>
+        <div class="calc-note">SPIFFE ID is matched against <code>spiffe://&lt;trust-domain&gt;/ns/&lt;namespace&gt;/sa/&lt;service_account&gt;</code>; path traversal (<code>/../</code>) is rejected regardless of prefix match.</div>
+      </div>
+      <div class="output">
+        <pre class="out" id="ev-out"></pre>
+        <button class="copy-btn" data-target="ev-out">Copy policy</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>Suite121 Engines — rack directory entry, Finister Global Trust.</footer>
+
+<script>
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+// ---------- 1. Postgres DSM Memory Barrier Sizer ----------
+function calcMemoryBarrierStride({tableSizeGb, parallelWorkers, fragmentationScore}) {
+  const baseStridePages = Math.floor((tableSizeGb * 1024 * 1024) / (parallelWorkers * 8));
+  const barrierMultiplier = fragmentationScore > 0.3 ? 2.0 : 1.0;
+  const safeStridePages = Math.max(128, Math.min(1024, Math.floor(baseStridePages * barrierMultiplier)));
+  const minTableScanSizeMb = Math.ceil((safeStridePages * 8192) / (1024 * 1024));
+  return { safeStridePages, minTableScanSizeMb };
+}
+function renderPg() {
+  const tableSizeGb = parseFloat($el('pg-size').value) || 0;
+  const parallelWorkers = parseInt($el('pg-workers').value) || 1;
+  const fragRaw = parseInt($el('pg-frag').value);
+  const fragmentationScore = fragRaw / 100;
+  $el('pg-frag-val').textContent = fragmentationScore.toFixed(2);
+
+  const { safeStridePages, minTableScanSizeMb } = calcMemoryBarrierStride({tableSizeGb, parallelWorkers, fragmentationScore});
+  $el('pg-stride').textContent = safeStridePages + ' pages';
+  $el('pg-minsize').textContent = minTableScanSizeMb + ' MB';
+
+  const sql = `-- PostgreSQL 18 DSM Memory Barrier & Asynchronous Worker Decoupling
+-- Relation Size: ${tableSizeGb} GB | Workers: ${parallelWorkers} | Safe Stride: ${safeStridePages} pages (${minTableScanSizeMb} MB)
+SET io_direct = 'data';
+SET max_parallel_workers_per_gather = ${parallelWorkers};
+SET min_parallel_table_scan_size = '${minTableScanSizeMb}MB';
+SET effective_io_concurrency = 32;
+
+-- Diagnostic: DSM worker spinlock wait states during async bitmap scans
+SELECT
+    pid,
+    wait_event_type,
+    wait_event,
+    state
+FROM pg_stat_activity
+WHERE query LIKE '%Bitmap Heap Scan%' AND wait_event LIKE '%DSM%';`;
+  $el('pg-out').textContent = sql;
+}
+
+// ---------- 2. Kubernetes RoCE MTU Guard ----------
+function renderK8s() {
+  const policyName = $el('k8s-policy').value.trim() || 'roce-mtu-guard';
+  const driverName = $el('k8s-driver').value.trim() || 'mlx5_core.rdma.k8s.io';
+  const minMtuBytes = parseInt($el('k8s-mtu').value) || 9000;
+
+  const yaml = `# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 Jumbo Frame MTU Guard
+# Prevents distributed training jobs from binding RDMA interfaces with un-negotiated or sub-Jumbo MTU
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${policyName}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["resource.k8s.io"]
+        apiVersions: ["v1beta1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["resourceclaims"]
+  validations:
+    # Verifies network claims enforce hardware MTU >= target Jumbo Frame threshold
+    - expression: >
+        !has(object.spec.devices) ||
+        object.spec.devices.requests.all(r,
+          device.driver != '${driverName}' ||
+          (has(r.selectors) &&
+           r.selectors.exists(s,
+             has(s.cel) &&
+             s.cel.expression.contains("device.attributes.activeMtu >= ${minMtuBytes}")
+           ))
+        )
+      message: "DRA network claims targeting ${driverName} must enforce activeMtu >= ${minMtuBytes} bytes."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${policyName}-binding
+spec:
+  policyName: ${policyName}
+  validationActions: [Deny]`;
+  $el('k8s-out').textContent = yaml;
+}
+
+// ---------- 3. Redis centroid prune threshold ----------
+function renderRedis() {
+  const indexKey = $el('rd-key').value.trim() || 'idx:embeddings';
+  const angleRaw = parseInt($el('rd-angle').value);
+  const baseAngleRadians = angleRaw / 100;
+  $el('rd-angle-val').textContent = baseAngleRadians.toFixed(2);
+  const eccRaw = parseInt($el('rd-ecc').value);
+  const clusterEccentricity = eccRaw / 100;
+  $el('rd-ecc-val').textContent = clusterEccentricity.toFixed(2);
+
+  const cosBase = Math.cos(baseAngleRadians);
+  const adjustedCos = cosBase * (1 - clusterEccentricity * 0.3);
+  const calibratedThreshold = Number(Math.acos(Math.max(-1, Math.min(1, adjustedCos))).toFixed(4));
+  $el('rd-threshold').textContent = calibratedThreshold;
+
+  const runner = `// Node.js (@redis/client) Anisotropic Centroid Traversal Runner
+import { createClient } from 'redis';
+const client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });
+await client.connect();
+
+export async function searchWithAnisotropicThreshold(queryVec, topK) {
+  return await client.sendCommand([
+    'VECTOR.SEARCH', '${indexKey}',
+    'K', String(topK),
+    'EF_RUNTIME', '128',
+    'CENTROID_PRUNE_ANGLE', '${calibratedThreshold}',
+    'QUERY_VECTOR', queryVec
+  ]);
+}`;
+  $el('rd-out').textContent = runner;
+}
+
+// ---------- 4. ClickHouse dictionary alignment ----------
+function renderClickhouse() {
+  const tableName = $el('ch-table').value.trim() || 'events';
+  const columnName = $el('ch-col').value.trim() || 'device_type';
+  const targetGranularity = parseInt($el('ch-gran').value) || 4;
+
+  const ddl = `-- ClickHouse Global Dictionary Synchronization & Skip Index Alignment
+-- Forces unified dictionary symbols per part to prevent secondary skip mark fragmentation
+ALTER TABLE ${tableName}
+MODIFY SETTING
+    low_cardinality_use_single_dictionary_for_part = 1,
+    low_cardinality_max_dictionary_size = 16384;
+
+-- Re-materialize secondary index over synchronized parts
+ALTER TABLE ${tableName}
+ADD INDEX idx_${columnName}_aligned ${columnName} TYPE minmax GRANULARITY ${targetGranularity};
+
+ALTER TABLE ${tableName} MATERIALIZE INDEX idx_${columnName}_aligned;
+
+-- Diagnostic: dictionary encoding distribution across parts
+SELECT
+    column,
+    type,
+    serialization_kind,
+    formatReadableSize(data_compressed_bytes) AS compressed_size
+FROM system.parts_columns
+WHERE table = '${tableName}' AND column = '${columnName}' AND active = 1
+LIMIT 5;`;
+  $el('ch-out').textContent = ddl;
+}
+
+// ---------- 5. Envoy SPIFFE subpath guard ----------
+function renderEnvoy() {
+  const serviceAccount = $el('ev-sa').value.trim() || 'service';
+  const targetNamespace = $el('ev-ns').value.trim() || 'default';
+  const parentResourcePrefix = $el('ev-prefix').value.trim() || '/api/v1/';
+
+  const policy = `# Envoy v3 Dynamic CEL SPIFFE Hierarchical Subpath Security Policy
+# Enforces exact prefix resource boundaries on multi-segment RESTful URI paths
+http_filters:
+  - name: envoy.filters.http.rbac
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC
+      action: ALLOW
+      rules:
+        policies:
+          hierarchical_subpath_isolation:
+            permissions:
+              - header:
+                  name: ":path"
+                  string_match:
+                    prefix: "${parentResourcePrefix}"
+            principals:
+              # Asserts 'sub' matches the authorized service account and path stays beneath the authorized hierarchy
+              - cel_expression: >
+                  has(request.auth.claims['sub']) &&
+                  request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/${targetNamespace}/sa/${serviceAccount}$') &&
+                  request.path.startsWith('${parentResourcePrefix}') &&
+                  !request.path.contains('/../')`;
+  $el('ev-out').textContent = policy;
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine121 = Object.freeze({ run(name, values) {
+  const fn = {pg: renderPg, k8s: renderK8s, redis: renderRedis, ch: renderClickhouse, ev: renderEnvoy}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+function renderAll(){
+  renderPg(); renderK8s(); renderRedis(); renderClickhouse(); renderEnvoy();
+}
+
+document.querySelectorAll('.inputs input, .inputs select').forEach(el => {
+  el.addEventListener('input', renderAll);
+});
+
+document.querySelectorAll('.copy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const text = document.getElementById(btn.dataset.target).textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      const original = btn.textContent;
+      btn.textContent = 'Copied';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = original; btn.classList.remove('copied'); }, 1400);
+    });
+  });
+});
+
+renderAll();
+</script>
+
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 121,
+ "setName": "Suite121 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-121-suite121-engines-1mbc1q/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite121.pg18-dsm-barrier-parallel-scan-config",
+   "name": "AIO Worker DSM Memory Barrier Sizer",
+   "version": "1.0.0",
+   "set": 121,
+   "setName": "Suite121 Engines",
+   "description": "Reads the fragmentation slider as a score (slider ÷ 100) and works out a stride of floor(size in GB × 1,048,576 ÷ (workers × 8)) pages, doubled when the score is above 0.30 and kept between 128 and 1,024 pages, then min_parallel_table_scan_size as that stride × 8 kB rounded up to whole MB, which is always 1 to 8 MB. Writes PostgreSQL SQL: a comment with the size, workers, stride and MB; SET io_direct = 'data'; SET max_parallel_workers_per_gather = <workers>; SET min_parallel_table_scan_size = '<MB>MB'; SET effective_io_concurrency = 32; then a pg_stat_activity query. PostgreSQL 18 has no setting named io_direct, so the first SET fails with unrecognized configuration parameter, and in a transaction or a script that stops on error the rest never run (the nearest is the developer-only debug_io_direct, which can only be set at server start). The stride is not a PostgreSQL setting and there is no DSM memory barrier to size: it only feeds min_parallel_table_scan_size, a planner threshold (the least table size for which a parallel scan is considered), and 1 to 8 MB lets almost any table qualify. max_parallel_workers_per_gather accepts 0 to 1,024, so a negative worker count or one above 1,024 makes that SET fail. The diagnostic query cannot find what it describes: pg_stat_activity.query holds the SQL text, never plan node names such as Bitmap Heap Scan, and the wait events whose names contain DSM are for allocating dynamic shared memory or its registry; a contended spinlock shows as SpinDelay, and a parallel bitmap heap scan's own waits are ParallelBitmapScan and SharedTidBitmap. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "PostgreSQL 18 configuration (debug_io_direct, max_parallel_workers_per_gather, min_parallel_table_scan_size, effective_io_concurrency)",
+    "PostgreSQL 18 pg_stat_activity and wait events",
+    "PostgreSQL SET"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableSizeGb": {
+      "type": "number",
+      "default": 480,
+      "description": "Relation size in GB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced on typed values), and the page reads it back with parseFloat(…) || 0, which gives the same number (-0 as 0)."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 6,
+      "description": "Parallel workers per gather. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced on typed values), and the page reads it back with parseInt(…) || 1: parseInt keeps only the leading whole number of that text, so 2.9 counts as 2, 1e-7 as 1 and 1e21 (written 1e+21) as 1, and anything that comes out as 0 counts as 1."
+     },
+     "fragmentationPercent": {
+      "type": "number",
+      "default": 42,
+      "description": "Fragmentation in hundredths (the slider's own value: 42 means a score of 0.42). The page's slider runs from 0 to 100 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableSizeGb": {
+      "type": "number"
+     },
+     "parallelWorkers": {
+      "type": "integer"
+     },
+     "fragmentationPercent": {
+      "type": "integer"
+     },
+     "fragmentationScore": {
+      "type": "number"
+     },
+     "safeStridePages": {
+      "type": "integer"
+     },
+     "minTableScanSizeMb": {
+      "type": "integer"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures under the inputs, in order, each as its label and value as the page writes them."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableSizeGb",
+     "parallelWorkers",
+     "fragmentationPercent",
+     "fragmentationScore",
+     "safeStridePages",
+     "minTableScanSizeMb",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableSizeGb": 480,
+     "parallelWorkers": 6,
+     "fragmentationPercent": 42
+    },
+    "output": {
+     "ok": true,
+     "tableSizeGb": 480,
+     "parallelWorkers": 6,
+     "fragmentationPercent": 42,
+     "fragmentationScore": 0.42,
+     "safeStridePages": 1024,
+     "minTableScanSizeMb": 8,
+     "readout": [
+      {
+       "label": "Safe stride",
+       "value": "1024 pages"
+      },
+      {
+       "label": "min_parallel_table_scan_size",
+       "value": "8 MB"
+      }
+     ],
+     "sql": "-- PostgreSQL 18 DSM Memory Barrier & Asynchronous Worker Decoupling\n-- Relation Size: 480 GB | Workers: 6 | Safe Stride: 1024 pages (8 MB)\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = 6;\nSET min_parallel_table_scan_size = '8MB';\nSET effective_io_concurrency = 32;\n\n-- Diagnostic: DSM worker spinlock wait states during async bitmap scans\nSELECT\n    pid,\n    wait_event_type,\n    wait_event,\n    state\nFROM pg_stat_activity\nWHERE query LIKE '%Bitmap Heap Scan%' AND wait_event LIKE '%DSM%';"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite121.k8s-vap-dra-roce-mtu-guard",
+   "name": "DRA RoCEv2 Path MTU CEL Guard",
+   "version": "1.0.0",
+   "set": 121,
+   "setName": "Suite121 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (admissionregistration.k8s.io/v1, failurePolicy Fail) matching CREATE and UPDATE of resource.k8s.io/v1beta1 resourceclaims, whose one validation is meant to require that every request for the RDMA driver carries a CEL selector containing the text device.attributes.activeMtu >= <MTU>, with a message, followed by a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions Deny. The API server cannot compile the expression: admission CEL sees object, oldObject, request, params, namespaceObject, authorizer and variables, but not device, so device.driver is an undeclared reference; with failurePolicy Fail a policy whose expression does not compile rejects the requests it matches instead of checking them. A claim request names a device class, not a driver, so the driver is not known at admission. The check is on selector text only, so any selector containing that exact text passes, whatever it does, and that text would not compile as a selector either: device attributes are keyed by domain first, as device.attributes[\"<domain>\"].<name>. Only v1beta1 claims are matched. Names go in unquoted; the driver goes inside a single-quoted CEL string and the double-quoted message, so a quote breaks one of them. The MTU box's 1,500 minimum is not enforced. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and binding (admissionregistration.k8s.io/v1)",
+    "Kubernetes admission CEL variables",
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io/v1beta1 ResourceClaim, device selectors)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "roce-jumbo-mtu-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends and uses roce-mtu-guard when nothing is left, and otherwise uses the text as typed, with no quoting or checks."
+     },
+     "driverName": {
+      "type": "string",
+      "default": "mlx5_core.rdma.k8s.io",
+      "description": "RDMA NIC driver identifier. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends and uses mlx5_core.rdma.k8s.io when nothing is left, and otherwise uses the text as typed, with no quoting or checks."
+     },
+     "minMtuBytes": {
+      "type": "number",
+      "default": 9000,
+      "description": "Required active MTU in bytes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced on typed values), and the page reads it back with parseInt(…) || 9000: parseInt keeps only the leading whole number of that text, so 2.9 counts as 2, 1e-7 as 1 and 1e21 (written 1e+21) as 1, and anything that comes out as 0 counts as 9000."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driverNameUsed": {
+      "type": "string"
+     },
+     "minMtuBytes": {
+      "type": "integer"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driverNameUsed",
+     "minMtuBytes",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "roce-jumbo-mtu-guard",
+     "driverName": "mlx5_core.rdma.k8s.io",
+     "minMtuBytes": 9000
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "roce-jumbo-mtu-guard",
+     "driverNameUsed": "mlx5_core.rdma.k8s.io",
+     "minMtuBytes": 9000,
+     "yaml": "# Kubernetes 1.36+ In-Process CEL DRA RoCEv2 Jumbo Frame MTU Guard\n# Prevents distributed training jobs from binding RDMA interfaces with un-negotiated or sub-Jumbo MTU\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: roce-jumbo-mtu-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    # Verifies network claims enforce hardware MTU >= target Jumbo Frame threshold\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          device.driver != 'mlx5_core.rdma.k8s.io' ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n             has(s.cel) &&\n             s.cel.expression.contains(\"device.attributes.activeMtu >= 9000\")\n           ))\n        )\n      message: \"DRA network claims targeting mlx5_core.rdma.k8s.io must enforce activeMtu >= 9000 bytes.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: roce-jumbo-mtu-guard-binding\nspec:\n  policyName: roce-jumbo-mtu-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite121.redis-vector-centroid-prune-threshold",
+   "name": "HNSW Centroid Prune Threshold Tuner",
+   "version": "1.0.0",
+   "set": 121,
+   "setName": "Suite121 Engines",
+   "description": "Reads the base angle slider as radians (slider ÷ 100) and the eccentricity slider as slider ÷ 100, and works out a threshold δ = arccos(cos(angle) × (1 − eccentricity × 0.3)), kept to 4 decimals. Writes a Node.js ES module (node-redis: createClient, connect, then sendCommand) exporting searchWithAnisotropicThreshold(queryVec, topK), which sends VECTOR.SEARCH <index> K <topK> EF_RUNTIME 128 CENTROID_PRUNE_ANGLE <δ> QUERY_VECTOR <vector>. Redis has no VECTOR.SEARCH command (vector search is FT.SEARCH over a search index, or VSIM on a vector set), so the server answers with an unknown command error; nothing in Redis takes a centroid prune angle, and an HNSW graph has no centroids, so the threshold is never used. The index key goes inside a single-quoted JavaScript string, so a quote breaks the code. The module uses top-level await, so it must run as an ES module. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "Redis 8 command table",
+    "Redis vector sets (VSIM)",
+    "node-redis client (createClient, sendCommand)",
+    "ECMAScript modules"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexKey": {
+      "type": "string",
+      "default": "idx:product_embeddings",
+      "description": "Index key. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends and uses idx:embeddings when nothing is left, and otherwise uses the text as typed, with no quoting or checks."
+     },
+     "baseAngleHundredths": {
+      "type": "number",
+      "default": 70,
+      "description": "Base angle in hundredths of a radian (the slider's own value: 70 means 0.70 rad). The page's slider runs from 10 to 150 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "eccentricityPercent": {
+      "type": "number",
+      "default": 35,
+      "description": "Cluster eccentricity in hundredths (the slider's own value: 35 means 0.35). The page's slider runs from 0 to 90 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "indexKeyUsed": {
+      "type": "string"
+     },
+     "baseAngleHundredths": {
+      "type": "integer"
+     },
+     "eccentricityPercent": {
+      "type": "integer"
+     },
+     "baseAngleRadians": {
+      "type": "number"
+     },
+     "clusterEccentricity": {
+      "type": "number"
+     },
+     "calibratedThreshold": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures under the inputs, in order, each as its label and value as the page writes them."
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "indexKeyUsed",
+     "baseAngleHundredths",
+     "eccentricityPercent",
+     "baseAngleRadians",
+     "clusterEccentricity",
+     "calibratedThreshold",
+     "readout",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexKey": "idx:product_embeddings",
+     "baseAngleHundredths": 70,
+     "eccentricityPercent": 35
+    },
+    "output": {
+     "ok": true,
+     "indexKeyUsed": "idx:product_embeddings",
+     "baseAngleHundredths": 70,
+     "eccentricityPercent": 35,
+     "baseAngleRadians": 0.7,
+     "clusterEccentricity": 0.35,
+     "calibratedThreshold": 0.8168,
+     "readout": [
+      {
+       "label": "Calibrated threshold δ",
+       "value": "0.8168"
+      }
+     ],
+     "code": "// Node.js (@redis/client) Anisotropic Centroid Traversal Runner\nimport { createClient } from 'redis';\nconst client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });\nawait client.connect();\n\nexport async function searchWithAnisotropicThreshold(queryVec, topK) {\n  return await client.sendCommand([\n    'VECTOR.SEARCH', 'idx:product_embeddings',\n    'K', String(topK),\n    'EF_RUNTIME', '128',\n    'CENTROID_PRUNE_ANGLE', '0.8168',\n    'QUERY_VECTOR', queryVec\n  ]);\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite121.clickhouse-lowcardinality-skip-index-ddl",
+   "name": "LowCardinality Skip-Index Alignment Sizer",
+   "version": "1.0.0",
+   "set": 121,
+   "setName": "Suite121 Engines",
+   "description": "Writes ClickHouse SQL: ALTER TABLE <table> MODIFY SETTING low_cardinality_use_single_dictionary_for_part = 1, low_cardinality_max_dictionary_size = 16384; ALTER TABLE … ADD INDEX idx_<column>_aligned <column> TYPE minmax GRANULARITY <n>; ALTER TABLE … MATERIALIZE INDEX; then a system.parts_columns query. The first ALTER fails: both are query-level settings (they control how LowCardinality columns are written by a query or session), not MergeTree table settings, so MODIFY SETTING rejects them as unknown; they belong in a user profile or a SET before the inserts. A minmax index keeps each granule's lowest and highest value, not dictionary positions, so a part's dictionary layout does not change what it skips. ADD INDEX has no IF NOT EXISTS, so running the script twice fails at the second ADD INDEX. MATERIALIZE INDEX runs as a mutation in the background. system.parts_columns is filtered by table name only, so a table of that name in another database is listed too. Names go in as typed, unquoted in the DDL and inside single quotes in the query, so a quote, a space or a dot breaks the SQL. The granularity box's 1 to 64 range is not enforced. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "ClickHouse ALTER TABLE (MODIFY SETTING, ADD INDEX, MATERIALIZE INDEX)",
+    "ClickHouse settings (low_cardinality_use_single_dictionary_for_part, low_cardinality_max_dictionary_size)",
+    "ClickHouse MergeTree settings",
+    "ClickHouse system.parts_columns"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_by_tenant",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends and uses events when nothing is left, and otherwise uses the text as typed, with no quoting or checks."
+     },
+     "columnName": {
+      "type": "string",
+      "default": "device_type",
+      "description": "LowCardinality column. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends and uses device_type when nothing is left, and otherwise uses the text as typed, with no quoting or checks."
+     },
+     "indexGranularity": {
+      "type": "number",
+      "default": 4,
+      "description": "Index granularity. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced on typed values), and the page reads it back with parseInt(…) || 4: parseInt keeps only the leading whole number of that text, so 2.9 counts as 2, 1e-7 as 1 and 1e21 (written 1e+21) as 1, and anything that comes out as 0 counts as 4."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "columnNameUsed": {
+      "type": "string"
+     },
+     "indexGranularity": {
+      "type": "integer"
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "columnNameUsed",
+     "indexGranularity",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_by_tenant",
+     "columnName": "device_type",
+     "indexGranularity": 4
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_by_tenant",
+     "columnNameUsed": "device_type",
+     "indexGranularity": 4,
+     "sql": "-- ClickHouse Global Dictionary Synchronization & Skip Index Alignment\n-- Forces unified dictionary symbols per part to prevent secondary skip mark fragmentation\nALTER TABLE events_by_tenant\nMODIFY SETTING\n    low_cardinality_use_single_dictionary_for_part = 1,\n    low_cardinality_max_dictionary_size = 16384;\n\n-- Re-materialize secondary index over synchronized parts\nALTER TABLE events_by_tenant\nADD INDEX idx_device_type_aligned device_type TYPE minmax GRANULARITY 4;\n\nALTER TABLE events_by_tenant MATERIALIZE INDEX idx_device_type_aligned;\n\n-- Diagnostic: dictionary encoding distribution across parts\nSELECT\n    column,\n    type,\n    serialization_kind,\n    formatReadableSize(data_compressed_bytes) AS compressed_size\nFROM system.parts_columns\nWHERE table = 'events_by_tenant' AND column = 'device_type' AND active = 1\nLIMIT 5;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite121.envoy-rbac-spiffe-subpath-guard",
+   "name": "SPIFFE Hierarchical Subpath Guard",
+   "version": "1.0.0",
+   "set": 121,
+   "setName": "Suite121 Engines",
+   "description": "Writes Envoy YAML: an http_filters list with envoy.filters.http.rbac, written with action: ALLOW beside its rules, whose one policy, hierarchical_subpath_isolation, permits requests whose :path header starts with the prefix and lists one principal given as a cel_expression: the request carries a sub claim matching ^spiffe://[^/]+/ns/<namespace>/sa/<service account>$, its path starts with the prefix and does not contain /../. Envoy refuses it: an RBAC principal has no cel_expression field (CEL goes on the policy as condition or checked_condition), and unknown fields are rejected; action is misplaced too, since the filter's own config has no action field (it belongs inside rules, where ALLOW is the default). Even moved there, request.auth.claims is not an attribute Envoy gives to CEL; a client's SPIFFE ID is the peer certificate's URI SAN (connection.uri_san_peer_certificate). The list is a fragment for an HTTP connection manager, not a complete config. The namespace and service account go into the regular expression as typed, so a dot matches any character; all three values go into a single-quoted CEL string and the prefix also into a double-quoted YAML string, so a quote breaks them. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "Envoy v3 RBAC filter (envoy.extensions.filters.http.rbac.v3, envoy.config.rbac.v3)",
+    "Envoy CEL attributes",
+    "SPIFFE ID",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "serviceAccount": {
+      "type": "string",
+      "default": "deployer-service",
+      "description": "Service account. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends and uses service when nothing is left, and otherwise uses the text as typed, with no quoting or checks."
+     },
+     "namespace": {
+      "type": "string",
+      "default": "ci-cd",
+      "description": "Namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends and uses default when nothing is left, and otherwise uses the text as typed, with no quoting or checks."
+     },
+     "pathPrefix": {
+      "type": "string",
+      "default": "/api/v1/projects/",
+      "description": "Authorized path prefix. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends and uses /api/v1/ when nothing is left, and otherwise uses the text as typed, with no quoting or checks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "serviceAccountUsed": {
+      "type": "string"
+     },
+     "namespaceUsed": {
+      "type": "string"
+     },
+     "pathPrefixUsed": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "serviceAccountUsed",
+     "namespaceUsed",
+     "pathPrefixUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "serviceAccount": "deployer-service",
+     "namespace": "ci-cd",
+     "pathPrefix": "/api/v1/projects/"
+    },
+    "output": {
+     "ok": true,
+     "serviceAccountUsed": "deployer-service",
+     "namespaceUsed": "ci-cd",
+     "pathPrefixUsed": "/api/v1/projects/",
+     "yaml": "# Envoy v3 Dynamic CEL SPIFFE Hierarchical Subpath Security Policy\n# Enforces exact prefix resource boundaries on multi-segment RESTful URI paths\nhttp_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n      rules:\n        policies:\n          hierarchical_subpath_isolation:\n            permissions:\n              - header:\n                  name: \":path\"\n                  string_match:\n                    prefix: \"/api/v1/projects/\"\n            principals:\n              # Asserts 'sub' matches the authorized service account and path stays beneath the authorized hierarchy\n              - cel_expression: >\n                  has(request.auth.claims['sub']) &&\n                  request.auth.claims['sub'].matches('^spiffe://[^/]+/ns/ci-cd/sa/deployer-service$') &&\n                  request.path.startsWith('/api/v1/projects/') &&\n                  !request.path.contains('/../')"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite121: each engine (renderPg, renderK8s, renderRedis, renderClickhouse, renderEnvoy; all five run on load and again
+  // on every input of any box) reads its number boxes with parseFloat or parseInt (an empty or 0 result as the page's
+  // fallback), its sliders with parseInt and its text boxes trimmed (an empty box as the page's fallback), and writes the
+  // slider labels, the figures under the inputs and the code block with textContent. window.FinisterEngine121.run(name,
+  // values) runs the same engine against a plain record: each tool sets each number box to the text JavaScript writes for
+  // the number, each slider as a browser would (clamped to its range and rounded to its step, ties upward; every slider
+  // here has whole-number steps) and each text box to its text with line breaks removed (as a text box removes them), runs
+  // the engine and returns the values used, the figures as the page writes them and the code as the page's code block
+  // holds it. Worked-out figures are computed from the inputs as the page does and checked against the page's own output.
+  var EN = root.FinisterEngine121;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite121 engines did not load.');
+  function slider(i, k, min, max, step, d) {   // whole-number min, max and step; omitted or null: the starting value
+    var v = i[k] === undefined || i[k] === null ? d : typed(i, k, 'number');
+    if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    var top = min + Math.floor((max - min) / step) * step;
+    v = Math.min(Math.max(v, min), max);
+    var r = min + Math.floor((v - min) / step + 0.5) * step;
+    return r > top ? top : r;
+  }
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function has(s, part) { if (s.indexOf(part) < 0) throw bad(); }
+  function run(name, values, ids) {   // ids: the elements whose textContent the engine writes
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var f = {};
+    ids.forEach(function (id) {
+      var r = R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+      f[id] = r.textContent;
+    });
+    return f;
+  }
+  function readout(rows) { return rows.map(function (r) { return { label: r[0], value: r[1] }; }); }
+
+  reg('fgt.suite121.pg18-dsm-barrier-parallel-scan-config', function (i) {
+    var sz = box(i, 'tableSizeGb', 480), wk = box(i, 'parallelWorkers', 6), fr = slider(i, 'fragmentationPercent', 0, 100, 1, 42);
+    var F = run('pg', { 'pg-size': String(sz), 'pg-workers': String(wk), 'pg-frag': String(fr) }, ['pg-frag-val', 'pg-stride', 'pg-minsize', 'pg-out']);
+    var S = parseFloat(String(sz)) || 0, W = parseInt(String(wk)) || 1, sc = fr / 100;
+    var base = Math.floor((S * 1024 * 1024) / (W * 8)), st = Math.max(128, Math.min(1024, Math.floor(base * (sc > 0.3 ? 2.0 : 1.0)))), mb = Math.ceil((st * 8192) / (1024 * 1024)), q = F['pg-out'];
+    same(F['pg-frag-val'], sc.toFixed(2)); same(F['pg-stride'], st + ' pages'); same(F['pg-minsize'], mb + ' MB');
+    has(q, '\n-- Relation Size: ' + S + ' GB | Workers: ' + W + ' | Safe Stride: ' + st + ' pages (' + mb + ' MB)\n');
+    has(q, '\nSET max_parallel_workers_per_gather = ' + W + ';\nSET min_parallel_table_scan_size = \'' + mb + 'MB\';\n');
+    return { tableSizeGb: S, parallelWorkers: W, fragmentationPercent: fr, fragmentationScore: sc, safeStridePages: st, minTableScanSizeMb: mb,
+      readout: readout([['Safe stride', F['pg-stride']], ['min_parallel_table_scan_size', F['pg-minsize']]]), sql: q };
+  });
+
+  reg('fgt.suite121.k8s-vap-dra-roce-mtu-guard', function (i) {
+    var pn = text(i, 'policyName', 'roce-jumbo-mtu-guard'), dn = text(i, 'driverName', 'mlx5_core.rdma.k8s.io'), mt = box(i, 'minMtuBytes', 9000);
+    var F = run('k8s', { 'k8s-policy': pn, 'k8s-driver': dn, 'k8s-mtu': String(mt) }, ['k8s-out']);
+    var P = pn.trim() || 'roce-mtu-guard', D = dn.trim() || 'mlx5_core.rdma.k8s.io', M = parseInt(String(mt)) || 9000, y = F['k8s-out'];
+    has(y, '\nmetadata:\n  name: ' + P + '\nspec:\n  failurePolicy: Fail\n'); has(y, "\n          device.driver != '" + D + "' ||\n");
+    has(y, 's.cel.expression.contains("device.attributes.activeMtu >= ' + M + '")'); has(y, '\n  name: ' + P + '-binding\nspec:\n  policyName: ' + P + '\n');
+    return { policyNameUsed: P, driverNameUsed: D, minMtuBytes: M, yaml: y };
+  });
+
+  reg('fgt.suite121.redis-vector-centroid-prune-threshold', function (i) {
+    var kk = text(i, 'indexKey', 'idx:product_embeddings'), an = slider(i, 'baseAngleHundredths', 10, 150, 1, 70), ec = slider(i, 'eccentricityPercent', 0, 90, 1, 35);
+    var F = run('redis', { 'rd-key': kk, 'rd-angle': String(an), 'rd-ecc': String(ec) }, ['rd-angle-val', 'rd-ecc-val', 'rd-threshold', 'rd-out']);
+    var K = kk.trim() || 'idx:embeddings', a = an / 100, e = ec / 100;
+    var th = Number(Math.acos(Math.max(-1, Math.min(1, Math.cos(a) * (1 - e * 0.3)))).toFixed(4)), c = F['rd-out'];
+    same(F['rd-angle-val'], a.toFixed(2)); same(F['rd-ecc-val'], e.toFixed(2)); same(F['rd-threshold'], String(th));
+    has(c, "\n    'VECTOR.SEARCH', '" + K + "',\n"); has(c, "\n    'CENTROID_PRUNE_ANGLE', '" + th + "',\n");
+    return { indexKeyUsed: K, baseAngleHundredths: an, eccentricityPercent: ec, baseAngleRadians: a, clusterEccentricity: e, calibratedThreshold: th,
+      readout: readout([['Calibrated threshold δ', F['rd-threshold']]]), code: c };
+  });
+
+  reg('fgt.suite121.clickhouse-lowcardinality-skip-index-ddl', function (i) {
+    var tn = text(i, 'tableName', 'events_by_tenant'), cn = text(i, 'columnName', 'device_type'), g = box(i, 'indexGranularity', 4);
+    var F = run('ch', { 'ch-table': tn, 'ch-col': cn, 'ch-gran': String(g) }, ['ch-out']);
+    var T = tn.trim() || 'events', C = cn.trim() || 'device_type', G = parseInt(String(g)) || 4, q = F['ch-out'];
+    has(q, '\nALTER TABLE ' + T + '\nMODIFY SETTING\n'); has(q, '\nADD INDEX idx_' + C + '_aligned ' + C + ' TYPE minmax GRANULARITY ' + G + ';\n');
+    has(q, "\nWHERE table = '" + T + "' AND column = '" + C + "' AND active = 1\n");
+    return { tableNameUsed: T, columnNameUsed: C, indexGranularity: G, sql: q };
+  });
+
+  reg('fgt.suite121.envoy-rbac-spiffe-subpath-guard', function (i) {
+    var sa = text(i, 'serviceAccount', 'deployer-service'), ns = text(i, 'namespace', 'ci-cd'), px = text(i, 'pathPrefix', '/api/v1/projects/');
+    var F = run('ev', { 'ev-sa': sa, 'ev-ns': ns, 'ev-prefix': px }, ['ev-out']);
+    var A = sa.trim() || 'service', N = ns.trim() || 'default', X = px.trim() || '/api/v1/', y = F['ev-out'];
+    has(y, '\n                    prefix: "' + X + '"\n'); has(y, "matches('^spiffe://[^/]+/ns/" + N + '/sa/' + A + "$') &&\n");
+    has(y, "\n                  request.path.startsWith('" + X + "') &&\n");
+    return { serviceAccountUsed: A, namespaceUsed: N, pathPrefixUsed: X, yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

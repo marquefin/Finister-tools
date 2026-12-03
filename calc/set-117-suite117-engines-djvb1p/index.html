@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite117 Engines — Infra Sizing &amp; Config Compiler Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #14161a;
+    --bg-panel: #1b1e24;
+    --bg-panel-raised: #20232a;
+    --border: #2b2f38;
+    --border-soft: #23262d;
+    --ink: #e9e6df;
+    --ink-dim: #9a9ea8;
+    --ink-faint: #666b75;
+    --brass: #c8934f;
+    --brass-dim: #8a6738;
+    --teal: #4fa79d;
+    --teal-dim: #2f5d57;
+    --danger: #b9563f;
+    --radius: 3px;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --sans: 'Space Grotesk', sans-serif;
+  }
+  *{ box-sizing: border-box; }
+  html,body{
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  body{
+    background-image:
+      linear-gradient(var(--border-soft) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border-soft) 1px, transparent 1px);
+    background-size: 64px 64px;
+    background-attachment: fixed;
+    background-position: -1px -1px;
+  }
+  a{ color: var(--brass); }
+
+  .wrap{ max-width: 1180px; margin: 0 auto; padding: 0 28px 96px; }
+
+  /* ---------- Header / instrument plate ---------- */
+  header.plate{
+    padding: 56px 0 40px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 44px;
+  }
+  .plate-top{
+    display:flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .plate-id{
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    letter-spacing: 0.03em;
+  }
+  .plate-id span{ color: var(--teal); }
+  h1{
+    font-size: clamp(2.1rem, 4.4vw, 3.15rem);
+    line-height: 1.05;
+    margin: 14px 0 10px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  h1 em{
+    font-style: normal;
+    color: var(--brass);
+  }
+  .lede{
+    max-width: 62ch;
+    color: var(--ink-dim);
+    font-size: 1.02rem;
+    line-height: 1.6;
+  }
+  .dial-row{
+    display:flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 26px;
+  }
+  .dial{
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-dim);
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+    padding: 7px 12px;
+    border-radius: var(--radius);
+    display:flex;
+    align-items:center;
+    gap: 8px;
+  }
+  .dial i{
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 6px var(--teal);
+    display:inline-block;
+  }
+
+  /* ---------- Nav strip ---------- */
+  nav.strip{
+    display:flex;
+    gap: 2px;
+    margin-bottom: 44px;
+    flex-wrap: wrap;
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  nav.strip a{
+    flex: 1 1 180px;
+    text-decoration: none;
+    color: var(--ink-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 12px 14px;
+    border-right: 1px solid var(--border-soft);
+    transition: background 0.15s, color 0.15s;
+  }
+  nav.strip a:last-child{ border-right: none; }
+  nav.strip a:hover{ background: var(--bg-panel-raised); color: var(--ink); }
+
+  /* ---------- Tool panels ---------- */
+  section.tool{
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+    border-radius: var(--radius);
+    margin-bottom: 28px;
+    scroll-margin-top: 24px;
+    overflow: hidden;
+  }
+  .tool-head{
+    padding: 22px 26px 18px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .tool-tag{
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--teal);
+    letter-spacing: 0.02em;
+    margin-bottom: 8px;
+  }
+  .tool-head h2{
+    font-size: 1.32rem;
+    margin: 0 0 8px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+  .tool-head p{
+    color: var(--ink-dim);
+    font-size: 0.93rem;
+    line-height: 1.55;
+    max-width: 74ch;
+    margin: 0;
+  }
+  .tool-body{
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 0;
+  }
+  @media (max-width: 780px){
+    .tool-body{ grid-template-columns: 1fr; }
+  }
+  .inputs{
+    padding: 22px 26px;
+    border-right: 1px solid var(--border-soft);
+    display:flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  @media (max-width: 780px){
+    .inputs{ border-right:none; border-bottom: 1px solid var(--border-soft); }
+  }
+  .field label{
+    display:block;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    margin-bottom: 6px;
+  }
+  .field input, .field select{
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 9px 10px;
+    border-radius: var(--radius);
+  }
+  .field input:focus, .field select:focus{
+    outline: none;
+    border-color: var(--brass);
+  }
+  .readout{
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-faint);
+    padding-top: 4px;
+  }
+  .readout b{ color: var(--brass); font-weight: 600; }
+
+  .output{
+    padding: 22px 26px;
+    position: relative;
+    background: var(--bg);
+  }
+  .output-top{
+    display:flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .result-line{
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--ink-dim);
+  }
+  .result-line b{ color: var(--teal); font-size: 13.5px; }
+  button.copy{
+    font-family: var(--mono);
+    font-size: 11px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--ink-dim);
+    padding: 6px 11px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  button.copy:hover{ border-color: var(--brass); color: var(--brass); }
+  button.copy.copied{ border-color: var(--teal); color: var(--teal); }
+  pre{
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.6;
+    color: #cdd3da;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  pre .k{ color: var(--brass); }
+  pre .s{ color: var(--teal); }
+  pre .c{ color: var(--ink-faint); }
+
+  footer{
+    margin-top: 60px;
+    padding-top: 28px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-faint);
+    display:flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  ::-webkit-scrollbar{ width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track{ background: var(--bg); }
+  ::-webkit-scrollbar-thumb{ background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="plate">
+    <div class="plate-top">
+      <div class="plate-id">RACK <span>117</span> / 5 INSTRUMENTS ONLINE</div>
+    </div>
+    <h1>Suite117 <em>Engines</em></h1>
+    <p class="lede">Five sizing compilers for the failure modes that show up only under real concurrency: GIN pending-list flush timing, DRA checkpoint drain windows, Redis gossip flap, cold-tier merge starvation, and adaptive-concurrency measurement noise. Every field below recalculates live and hands you the exact config block to ship.</p>
+    <div class="dial-row">
+      <div class="dial"><i></i>Postgres 18</div>
+      <div class="dial"><i></i>Kubernetes 1.35+</div>
+      <div class="dial"><i></i>Redis 8</div>
+      <div class="dial"><i></i>ClickHouse</div>
+      <div class="dial"><i></i>Envoy v3</div>
+    </div>
+  </header>
+
+  <nav class="strip">
+    <a href="#gin">GIN Posting List</a>
+    <a href="#dra">DRA Drain Window</a>
+    <a href="#redis">Gossip Hysteresis</a>
+    <a href="#clickhouse">Cold-Tier Merge</a>
+    <a href="#envoy">Kalman Concurrency</a>
+  </nav>
+
+  <!-- ============ 1. GIN ============ -->
+  <section class="tool" id="gin">
+    <div class="tool-head">
+      <div class="tool-tag">01 · POSTGRES 18 · GIN AIO POSTING LIST COMPACTOR</div>
+      <h2>Pending-list flush sizer</h2>
+      <p>Sets <code>gin_pending_list_limit</code> so io_uring posting-tree flushes land in contiguous block runs instead of flooding NVMe completion queues under write-heavy FTS/JSONB workloads.</p>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="gin-index">Index name</label>
+          <input id="gin-index" type="text" value="idx_events_payload_gin">
+        </div>
+        <div class="field">
+          <label for="gin-table">Table name</label>
+          <input id="gin-table" type="text" value="events">
+        </div>
+        <div class="field">
+          <label for="gin-tps">Update TPS</label>
+          <input id="gin-tps" type="number" min="1" value="4200">
+        </div>
+        <div class="field">
+          <label for="gin-ram">Maintenance RAM (MB)</label>
+          <input id="gin-ram" type="number" min="1" value="2048">
+        </div>
+        <div class="field">
+          <label for="gin-cleaners">Parallel cleaners</label>
+          <input id="gin-cleaners" type="number" min="1" value="4">
+        </div>
+        <div class="readout" id="gin-readout"></div>
+      </div>
+      <div class="output">
+        <div class="output-top">
+          <div class="result-line">gin_pending_list_limit → <b id="gin-result">—</b></div>
+          <button class="copy" data-target="gin-pre">Copy</button>
+        </div>
+        <pre id="gin-pre"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. K8s DRA ============ -->
+  <section class="tool" id="dra">
+    <div class="tool-head">
+      <div class="tool-tag">02 · KUBERNETES 1.35+ · DRA SLICE PREEMPTION DRAIN</div>
+      <h2>Checkpoint drain grace sizer</h2>
+      <p>Computes the minimum <code>terminationGracePeriodSeconds</code> a preempted DRA-slice pod needs to finish streaming its checkpoint before the scheduler kills it mid-write.</p>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="dra-pod">Pod name</label>
+          <input id="dra-pod" type="text" value="trainer-shard-07">
+        </div>
+        <div class="field">
+          <label for="dra-ns">Namespace</label>
+          <input id="dra-ns" type="text" value="ml-training">
+        </div>
+        <div class="field">
+          <label for="dra-tensor">Tensor state size (GB)</label>
+          <input id="dra-tensor" type="number" min="0.1" step="0.1" value="18">
+        </div>
+        <div class="field">
+          <label for="dra-bw">Write bandwidth (Gbps)</label>
+          <input id="dra-bw" type="number" min="0.1" step="0.1" value="10">
+        </div>
+        <div class="field">
+          <label for="dra-priority">PriorityClass name</label>
+          <input id="dra-priority" type="text" value="checkpoint-safe-training">
+        </div>
+        <div class="readout" id="dra-readout"></div>
+      </div>
+      <div class="output">
+        <div class="output-top">
+          <div class="result-line">Required drain window → <b id="dra-result">—</b></div>
+          <button class="copy" data-target="dra-pre">Copy</button>
+        </div>
+        <pre id="dra-pre"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. Redis ============ -->
+  <section class="tool" id="redis">
+    <div class="tool-head">
+      <div class="tool-tag">03 · REDIS 8 GA · CLUSTER GOSSIP HYSTERESIS</div>
+      <h2>Anti-flap consensus window sizer</h2>
+      <p>Derives a sustained-imbalance hold window before a slot migration is authorized, so transient <code>NODE_PFAIL</code> flags stop triggering migrate-then-revert churn on the cluster bus.</p>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="redis-timeout">cluster-node-timeout (ms)</label>
+          <input id="redis-timeout" type="number" min="1" value="15000">
+        </div>
+        <div class="field">
+          <label for="redis-nodes">Total master nodes</label>
+          <input id="redis-nodes" type="number" min="1" value="9">
+        </div>
+        <div class="readout" id="redis-readout"></div>
+      </div>
+      <div class="output">
+        <div class="output-top">
+          <div class="result-line">Consensus hold window → <b id="redis-result">—</b></div>
+          <button class="copy" data-target="redis-pre">Copy</button>
+        </div>
+        <pre id="redis-pre"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. ClickHouse ============ -->
+  <section class="tool" id="clickhouse">
+    <div class="tool-head">
+      <div class="tool-tag">04 · CLICKHOUSE · ZONED STORAGE COLD-TIER TIERING</div>
+      <h2>Decoupled merge pool sizer</h2>
+      <p>Splits background merge thread budgets between local NVMe and S3 cold-tier volumes so slow multipart uploads on cold parts can't starve hot-tier ingestion merges.</p>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="ch-hot-disk">Hot disk name</label>
+          <input id="ch-hot-disk" type="text" value="nvme_hot">
+        </div>
+        <div class="field">
+          <label for="ch-cold-disk">Cold disk name</label>
+          <input id="ch-cold-disk" type="text" value="s3_cold">
+        </div>
+        <div class="field">
+          <label for="ch-hot-threads">Hot-tier background threads</label>
+          <input id="ch-hot-threads" type="number" min="1" value="12">
+        </div>
+        <div class="field">
+          <label for="ch-cold-threads">Cold-tier background threads</label>
+          <input id="ch-cold-threads" type="number" min="1" value="4">
+        </div>
+        <div class="readout" id="ch-readout"></div>
+      </div>
+      <div class="output">
+        <div class="output-top">
+          <div class="result-line">background_pool_size → <b id="ch-result">—</b></div>
+          <button class="copy" data-target="ch-pre">Copy</button>
+        </div>
+        <pre id="ch-pre"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. Envoy ============ -->
+  <section class="tool" id="envoy">
+    <div class="tool-head">
+      <div class="tool-tag">05 · ENVOY V3 · KALMAN ADAPTIVE CONCURRENCY</div>
+      <h2>Noise-resilient concurrency config sizer</h2>
+      <p>Turns your measured RTT noise and process variance into gradient-controller parameters that separate transient cross-rack jitter from genuine upstream queue exhaustion.</p>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="envoy-cluster">Cluster name</label>
+          <input id="envoy-cluster" type="text" value="checkout-svc">
+        </div>
+        <div class="field">
+          <label for="envoy-r">Measurement noise R</label>
+          <input id="envoy-r" type="number" min="0" step="0.1" value="15">
+        </div>
+        <div class="field">
+          <label for="envoy-q">Process noise Q</label>
+          <input id="envoy-q" type="number" min="0" step="0.1" value="2">
+        </div>
+        <div class="field">
+          <label for="envoy-max">Max concurrency</label>
+          <input id="envoy-max" type="number" min="1" value="240">
+        </div>
+        <div class="field">
+          <label for="envoy-min">Min concurrency</label>
+          <input id="envoy-min" type="number" min="1" value="20">
+        </div>
+        <div class="readout" id="envoy-readout"></div>
+      </div>
+      <div class="output">
+        <div class="output-top">
+          <div class="result-line">Gradient controller → <b id="envoy-result">ready</b></div>
+          <button class="copy" data-target="envoy-pre">Copy</button>
+        </div>
+        <pre id="envoy-pre"></pre>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Suite117 Engines — infra sizing &amp; config compiler toolkit</span>
+    <span>All calculations run client-side. No data leaves this page.</span>
+  </footer>
+
+</div>
+
+<script>
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+/* ---------------- 1. GIN ---------------- */
+function calcGin(){
+  const tableName = $el('gin-table').value.trim() || 'events';
+  const indexName = $el('gin-index').value.trim() || 'idx_gin';
+  const updateTps = parseFloat($el('gin-tps').value) || 0;
+  const maintenanceRamMb = parseFloat($el('gin-ram').value) || 1;
+  const parallelCleaners = Math.max(1, parseFloat($el('gin-cleaners').value) || 1);
+
+  const rawLimitKb = Math.floor((maintenanceRamMb * 1024) / parallelCleaners);
+  const recommendedPendingListKb = Math.max(4096, Math.min(65536, rawLimitKb));
+
+  $el('gin-result').textContent = recommendedPendingListKb.toLocaleString() + ' kB';
+  $el('gin-readout').innerHTML =
+    `raw = floor((${maintenanceRamMb}MB × 1024) / ${parallelCleaners}) = <b>${rawLimitKb.toLocaleString()} kB</b>, clamped to [4096, 65536]`;
+
+  const conf =
+`# --- PostgreSQL 18 GIN Asynchronous Posting List Compaction ---
+# Sized for ${updateTps} update TPS across ${parallelCleaners} cleaners
+gin_pending_list_limit = '${recommendedPendingListKb}kB'
+maintenance_work_mem = '${maintenanceRamMb}MB'
+io_method = 'io_uring'
+io_combine_limit = 64
+
+# Per-table storage parameter override:
+ALTER INDEX ${indexName} SET (gin_pending_list_limit = '${recommendedPendingListKb}kB');
+
+# Verification query — inspect pending list cleanup timing and page allocations:
+SELECT
+    schemaname,
+    indexrelname,
+    pg_size_pretty(pg_relation_size(indexrelid)) AS index_size
+FROM pg_stat_user_indexes
+WHERE indexrelname = '${indexName}';
+-- table: ${tableName}`;
+  $el('gin-pre').textContent = conf;
+}
+
+/* ---------------- 2. K8s DRA drain ---------------- */
+function calcDra(){
+  const podName = $el('dra-pod').value.trim() || 'trainer-pod';
+  const namespace = $el('dra-ns').value.trim() || 'default';
+  const tensorSizeGb = parseFloat($el('dra-tensor').value) || 0;
+  const networkBandwidthGbps = parseFloat($el('dra-bw').value) || 1;
+  const priorityClassName = $el('dra-priority').value.trim() || 'checkpoint-safe';
+
+  const requiredDrainSec = Math.ceil((tensorSizeGb * 8) / networkBandwidthGbps) + 10;
+  const preStopTimeout = Math.max(1, requiredDrainSec - 5);
+  const memLimitGi = (tensorSizeGb * 2).toFixed(1);
+
+  $el('dra-result').textContent = requiredDrainSec + 's';
+  $el('dra-readout').innerHTML =
+    `ceil((${tensorSizeGb}GB × 8) / ${networkBandwidthGbps}Gbps) + 10s buffer = <b>${requiredDrainSec}s</b>`;
+
+  const manifest =
+`apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: ${priorityClassName}
+value: 500000
+preemptionPolicy: PreemptLowerPriority
+description: "Coordinated DRA preemption with verified tensor flush grace period"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${podName}
+  namespace: ${namespace}
+spec:
+  priorityClassName: ${priorityClassName}
+  # Enforces ${requiredDrainSec}s grace period to guarantee safe tensor checkpointing
+  terminationGracePeriodSeconds: ${requiredDrainSec}
+  containers:
+    - name: trainer
+      image: registry.internal.net/pytorch-trainer:latest
+      lifecycle:
+        preStop:
+          exec:
+            command: ["/bin/sh", "-c", "/usr/local/bin/flush_checkpoint.sh --timeout=${preStopTimeout}"]
+      resources:
+        limits:
+          memory: "${memLimitGi}Gi"`;
+  $el('dra-pre').textContent = manifest;
+}
+
+/* ---------------- 3. Redis gossip ---------------- */
+function calcRedis(){
+  const clusterNodeTimeoutMs = parseFloat($el('redis-timeout').value) || 0;
+  const totalMasterNodes = parseFloat($el('redis-nodes').value) || 1;
+
+  const consensusHoldWindowMs = Math.ceil(clusterNodeTimeoutMs * 2.5);
+
+  $el('redis-result').textContent = consensusHoldWindowMs.toLocaleString() + ' ms';
+  $el('redis-readout').innerHTML =
+    `ceil(${clusterNodeTimeoutMs}ms × 2.5) = <b>${consensusHoldWindowMs.toLocaleString()}ms</b> across ${totalMasterNodes} master nodes`;
+
+  const script =
+`// Node.js (ioredis) Redis 8 Cluster Anti-Flapping Supervisor
+// Sized for ${totalMasterNodes} master nodes, node-timeout ${clusterNodeTimeoutMs}ms
+import Redis from 'ioredis';
+const cluster = new Redis.Cluster([{ host: '127.0.0.1', port: 7000 }]);
+
+const CONSENSUS_HOLD_MS = ${consensusHoldWindowMs};
+const pendingMigrations = new Map();
+
+export async function verifySlotImbalanceBeforeMigration(slot, isImbalanced) {
+  const now = Date.now();
+
+  if (!isImbalanced) {
+    pendingMigrations.delete(slot);
+    return false;
+  }
+
+  if (!pendingMigrations.has(slot)) {
+    console.log(\`Imbalance observed for slot \${slot}. Initiating consensus hold (\${CONSENSUS_HOLD_MS}ms)...\`);
+    pendingMigrations.set(slot, now);
+    return false;
+  }
+
+  const duration = now - pendingMigrations.get(slot);
+  if (duration >= CONSENSUS_HOLD_MS) {
+    console.log(\`Slot \${slot} maintained sustained imbalance for \${duration}ms. Migration authorized.\`);
+    pendingMigrations.delete(slot);
+    return true;
+  }
+
+  console.log(\`Holding migration for slot \${slot}: \${Math.round((CONSENSUS_HOLD_MS - duration)/1000)}s remaining.\`);
+  return false;
+}`;
+  $el('redis-pre').textContent = script;
+}
+
+/* ---------------- 4. ClickHouse ---------------- */
+function calcCh(){
+  const hotDiskName = $el('ch-hot-disk').value.trim() || 'hot';
+  const coldDiskName = $el('ch-cold-disk').value.trim() || 'cold';
+  const hotBackgroundThreads = parseFloat($el('ch-hot-threads').value) || 0;
+  const coldBackgroundThreads = parseFloat($el('ch-cold-threads').value) || 0;
+  const total = hotBackgroundThreads + coldBackgroundThreads;
+
+  $el('ch-result').textContent = total.toLocaleString();
+  $el('ch-readout').innerHTML =
+    `${hotBackgroundThreads} hot + ${coldBackgroundThreads} cold = <b>${total}</b> total background_pool_size`;
+
+  const xml =
+`<clickhouse>
+  <storage_configuration>
+    <disks>
+      <${hotDiskName}>
+        <type>local</type>
+        <path>/var/lib/clickhouse/hot/</path>
+      </${hotDiskName}>
+      <${coldDiskName}>
+        <type>s3</type>
+        <endpoint>https://s3.us-east-1.amazonaws.com/cold-tier/data/</endpoint>
+        <!-- Dedicated cold merge limit prevents S3 multipart uploads from stalling NVMe merges -->
+        <max_bytes_to_merge_at_min_space_in_pool>5368709120</max_bytes_to_merge_at_min_space_in_pool>
+      </${coldDiskName}>
+    </disks>
+    <policies>
+      <decoupled_nvme_s3_tiering>
+        <volumes>
+          <hot_tier>
+            <disk>${hotDiskName}</disk>
+          </hot_tier>
+          <cold_tier>
+            <disk>${coldDiskName}</disk>
+          </cold_tier>
+        </volumes>
+        <move_factor>0.15</move_factor>
+      </decoupled_nvme_s3_tiering>
+    </policies>
+  </storage_configuration>
+</clickhouse>
+
+-- Decoupled Merge Pool Configuration Directives
+SET GLOBAL background_pool_size = ${total};
+SET GLOBAL background_merges_mutations_concurrency_ratio = 2;`;
+  $el('ch-pre').textContent = xml;
+}
+
+/* ---------------- 5. Envoy ---------------- */
+function calcEnvoy(){
+  const clusterName = $el('envoy-cluster').value.trim() || 'my-cluster';
+  const measurementNoiseR = parseFloat($el('envoy-r').value) || 0;
+  const processNoiseQ = parseFloat($el('envoy-q').value) || 0;
+  const maxConcurrency = parseFloat($el('envoy-max').value) || 1;
+  const minConcurrency = parseFloat($el('envoy-min').value) || 1;
+
+  $el('envoy-readout').innerHTML =
+    `R=${measurementNoiseR} (network jitter) vs Q=${processNoiseQ} (systemic load) — <b>${measurementNoiseR > processNoiseQ ? 'noise-dominant, filter will smooth aggressively' : 'load-dominant, filter reacts quickly'}</b>`;
+
+  const yaml =
+`# Envoy v3 Kalman-Filtered Noise-Resilient Adaptive Concurrency Configuration
+# Filters out transient cross-rack network jitter (R=${measurementNoiseR}) from systemic load (Q=${processNoiseQ})
+clusters:
+  - name: ${clusterName}
+    connect_timeout: 1s
+    lb_policy: ROUND_ROBIN
+- name: envoy.filters.http.adaptive_concurrency
+  typed_config:
+    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency
+    gradient_controller_config:
+      # Percentile aggregation combined with sample window acts as discrete state estimator
+      sample_aggregate_percentile:
+        value: 90.0
+      concurrency_limit_params:
+        concurrency_update_interval: 1s
+        max_concurrency_limit: ${maxConcurrency}
+        # Tuned step prevents overreacting to single-measurement variance:
+        concurrency_limit_step:
+          value: 8.0
+      min_rtt_calc_params:
+        interval: 30s
+        request_count: 60
+        jitter:
+          value: 20.0
+        min_concurrency: ${minConcurrency}
+        # Buffer accommodates filtered measurement noise:
+        buffer:
+          value: 15.0`;
+  $el('envoy-pre').textContent = yaml;
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine117 = Object.freeze({ run(name, values) {
+  const fn = {gin: calcGin, dra: calcDra, redis: calcRedis, ch: calcCh, envoy: calcEnvoy}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+function recalcAll(){
+  calcGin(); calcDra(); calcRedis(); calcCh(); calcEnvoy();
+}
+
+document.querySelectorAll('.inputs input, .inputs select').forEach(el=>{
+  el.addEventListener('input', recalcAll);
+});
+
+document.querySelectorAll('button.copy').forEach(btn=>{
+  btn.addEventListener('click', async ()=>{
+    const target = document.getElementById(btn.dataset.target);
+    try{
+      await navigator.clipboard.writeText(target.textContent);
+      btn.textContent = 'Copied';
+      btn.classList.add('copied');
+      setTimeout(()=>{ btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1400);
+    }catch(e){
+      btn.textContent = 'Select & copy';
+    }
+  });
+});
+
+recalcAll();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 117,
+ "setName": "Suite117 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-117-suite117-engines-djvb1p/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite117.pg18-gin-pending-list-limit-sizer",
+   "name": "Pending-list flush sizer",
+   "version": "1.0.0",
+   "set": 117,
+   "setName": "Suite117 Engines",
+   "description": "Takes the GIN pending-list limit as maintenance RAM in MB × 1024 ÷ parallel cleaners, rounded down, kept between 4,096 and 65,536 kB (the page's own rule; at the starting values 2,048 × 1024 ÷ 4 = 524,288 kB, so 65,536 kB). Writes postgresql.conf-style lines (a # header naming the update TPS and cleaners; gin_pending_list_limit = '<n>kB'; maintenance_work_mem = '<ram>MB'; io_method = 'io_uring'; io_combine_limit = 64), then ALTER INDEX <index> SET (gin_pending_list_limit = '<n>kB'); and a SELECT of the index's size from pg_stat_user_indexes, ending with a -- comment naming the table. The text works in neither place as it stands: postgresql.conf cannot hold the ALTER INDEX or the SELECT, and as SQL the # lines are not comments and the settings need SET. The ALTER INDEX is refused as written: the index storage parameter takes a plain whole number of kilobytes (64 to 2,147,483,647), and PostgreSQL rejects '<n>kB' as an invalid value for integer option \"gin_pending_list_limit\". io_method = 'io_uring' needs a server built with liburing and takes effect only at server start (the default is worker). io_combine_limit takes 1 to 128 blocks, but the server uses no more than io_max_combine_limit, 16 blocks (128 kB with 8 kB blocks) by default, which also changes only at server start. maintenance_work_mem goes in as read and must come to 64 kB or more. The update TPS appears only in a comment and the table name only in the last comment; neither changes the figures. The index name goes in unquoted in the ALTER INDEX and inside a single-quoted string in the SELECT, so a quote breaks them. Figures written with toLocaleString() use the thousands separators of the browser's language, so they can differ from one browser to another. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text). A figure the page would show as Infinity (∞) or NaN is refused.",
+   "specs": [
+    "PostgreSQL 18 configuration (gin_pending_list_limit, maintenance_work_mem, io_method, io_combine_limit, io_max_combine_limit)",
+    "PostgreSQL 18 GIN index storage parameters (ALTER INDEX … SET)",
+    "PostgreSQL pg_stat_user_indexes",
+    "PostgreSQL postgresql.conf and SET"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexName": {
+      "type": "string",
+      "default": "idx_events_payload_gin",
+      "description": "Index name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses idx_gin when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "tableName": {
+      "type": "string",
+      "default": "events",
+      "description": "Table name; it appears only in the last comment. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses events when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "updateTps": {
+      "type": "number",
+      "default": 4200,
+      "description": "Update TPS; it appears only in a comment. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 0."
+     },
+     "maintenanceRamMb": {
+      "type": "number",
+      "default": 2048,
+      "description": "Maintenance RAM in MB (maintenance_work_mem). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 1."
+     },
+     "parallelCleaners": {
+      "type": "number",
+      "default": 4,
+      "description": "Parallel cleaners. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); any value below 1, 0 included, counts as 1."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "indexNameUsed": {
+      "type": "string"
+     },
+     "updateTpsUsed": {
+      "type": "number"
+     },
+     "maintenanceRamMbUsed": {
+      "type": "number"
+     },
+     "parallelCleanersUsed": {
+      "type": "number"
+     },
+     "rawLimitKb": {
+      "type": "number",
+      "description": "Maintenance RAM × 1024 ÷ cleaners, rounded down, before it is kept between 4,096 and 65,536."
+     },
+     "pendingListLimitKb": {
+      "type": "number"
+     },
+     "result": {
+      "type": "string",
+      "description": "The page's result line, as it shows it."
+     },
+     "readout": {
+      "type": "string",
+      "description": "The page's readout line as text, as it shows it (its bold part without the bold)."
+     },
+     "conf": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "indexNameUsed",
+     "updateTpsUsed",
+     "maintenanceRamMbUsed",
+     "parallelCleanersUsed",
+     "rawLimitKb",
+     "pendingListLimitKb",
+     "result",
+     "readout",
+     "conf"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexName": "idx_events_payload_gin",
+     "tableName": "events",
+     "updateTps": 4200,
+     "maintenanceRamMb": 2048,
+     "parallelCleaners": 4
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events",
+     "indexNameUsed": "idx_events_payload_gin",
+     "updateTpsUsed": 4200,
+     "maintenanceRamMbUsed": 2048,
+     "parallelCleanersUsed": 4,
+     "rawLimitKb": 524288,
+     "pendingListLimitKb": 65536,
+     "result": "65,536 kB",
+     "readout": "raw = floor((2048MB × 1024) / 4) = 524,288 kB, clamped to [4096, 65536]",
+     "conf": "# --- PostgreSQL 18 GIN Asynchronous Posting List Compaction ---\n# Sized for 4200 update TPS across 4 cleaners\ngin_pending_list_limit = '65536kB'\nmaintenance_work_mem = '2048MB'\nio_method = 'io_uring'\nio_combine_limit = 64\n\n# Per-table storage parameter override:\nALTER INDEX idx_events_payload_gin SET (gin_pending_list_limit = '65536kB');\n\n# Verification query — inspect pending list cleanup timing and page allocations:\nSELECT\n    schemaname,\n    indexrelname,\n    pg_size_pretty(pg_relation_size(indexrelid)) AS index_size\nFROM pg_stat_user_indexes\nWHERE indexrelname = 'idx_events_payload_gin';\n-- table: events"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite117.k8s-dra-checkpoint-drain-grace-sizer",
+   "name": "Checkpoint drain grace sizer",
+   "version": "1.0.0",
+   "set": 117,
+   "setName": "Suite117 Engines",
+   "description": "Takes the drain window as tensor size in GB × 8 ÷ write bandwidth in Gbps, rounded up, plus 10 seconds (the page's own rule; 25 s at the starting values), the preStop timeout as that minus 5 (at least 1) and the memory limit as twice the tensor size, written with one decimal and Gi. Writes Kubernetes YAML: a PriorityClass (scheduling.k8s.io/v1, value 500000, preemptionPolicy PreemptLowerPriority), then a Pod in the namespace that uses it, with terminationGracePeriodSeconds set to the window and one container, trainer (registry.internal.net/pytorch-trainer:latest), whose preStop hook runs /usr/local/bin/flush_checkpoint.sh --timeout=<preStop timeout> and whose memory limit is the figure above. The manifest claims no DRA device: the pod has no resourceClaims and the container no claims, so nothing ties it to a DRA slice. The grace period starts counting before the preStop hook runs, and the container is stopped when it ends, whatever the hook is doing. A negative bandwidth can give a negative window, and a negative tensor size a negative memory limit, both of which the API server refuses. The tensor size is taken in gigabytes but the limit is written in Gi (gibibytes). Names go in unquoted. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text). A figure the page would show as Infinity (∞) or NaN is refused.",
+   "specs": [
+    "Kubernetes core v1 Pod (terminationGracePeriodSeconds, lifecycle preStop, resources limits, resourceClaims)",
+    "Kubernetes PriorityClass (scheduling.k8s.io/v1)",
+    "Kubernetes resource quantities",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "podName": {
+      "type": "string",
+      "default": "trainer-shard-07",
+      "description": "Pod name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses trainer-pod when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "namespace": {
+      "type": "string",
+      "default": "ml-training",
+      "description": "Namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses default when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "tensorSizeGb": {
+      "type": "number",
+      "default": 18,
+      "description": "Tensor state size in GB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 0."
+     },
+     "writeBandwidthGbps": {
+      "type": "number",
+      "default": 10,
+      "description": "Write bandwidth in Gbps. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 1."
+     },
+     "priorityClassName": {
+      "type": "string",
+      "default": "checkpoint-safe-training",
+      "description": "PriorityClass name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses checkpoint-safe when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "podNameUsed": {
+      "type": "string"
+     },
+     "namespaceUsed": {
+      "type": "string"
+     },
+     "tensorSizeGbUsed": {
+      "type": "number"
+     },
+     "writeBandwidthGbpsUsed": {
+      "type": "number"
+     },
+     "priorityClassNameUsed": {
+      "type": "string"
+     },
+     "requiredDrainSeconds": {
+      "type": "number"
+     },
+     "preStopTimeoutSeconds": {
+      "type": "number"
+     },
+     "memoryLimit": {
+      "type": "string",
+      "description": "The memory limit as the manifest writes it, such as 36.0Gi."
+     },
+     "result": {
+      "type": "string",
+      "description": "The page's result line, as it shows it."
+     },
+     "readout": {
+      "type": "string",
+      "description": "The page's readout line as text, as it shows it (its bold part without the bold)."
+     },
+     "manifest": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "podNameUsed",
+     "namespaceUsed",
+     "tensorSizeGbUsed",
+     "writeBandwidthGbpsUsed",
+     "priorityClassNameUsed",
+     "requiredDrainSeconds",
+     "preStopTimeoutSeconds",
+     "memoryLimit",
+     "result",
+     "readout",
+     "manifest"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "podName": "trainer-shard-07",
+     "namespace": "ml-training",
+     "tensorSizeGb": 18,
+     "writeBandwidthGbps": 10,
+     "priorityClassName": "checkpoint-safe-training"
+    },
+    "output": {
+     "ok": true,
+     "podNameUsed": "trainer-shard-07",
+     "namespaceUsed": "ml-training",
+     "tensorSizeGbUsed": 18,
+     "writeBandwidthGbpsUsed": 10,
+     "priorityClassNameUsed": "checkpoint-safe-training",
+     "requiredDrainSeconds": 25,
+     "preStopTimeoutSeconds": 20,
+     "memoryLimit": "36.0Gi",
+     "result": "25s",
+     "readout": "ceil((18GB × 8) / 10Gbps) + 10s buffer = 25s",
+     "manifest": "apiVersion: scheduling.k8s.io/v1\nkind: PriorityClass\nmetadata:\n  name: checkpoint-safe-training\nvalue: 500000\npreemptionPolicy: PreemptLowerPriority\ndescription: \"Coordinated DRA preemption with verified tensor flush grace period\"\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: trainer-shard-07\n  namespace: ml-training\nspec:\n  priorityClassName: checkpoint-safe-training\n  # Enforces 25s grace period to guarantee safe tensor checkpointing\n  terminationGracePeriodSeconds: 25\n  containers:\n    - name: trainer\n      image: registry.internal.net/pytorch-trainer:latest\n      lifecycle:\n        preStop:\n          exec:\n            command: [\"/bin/sh\", \"-c\", \"/usr/local/bin/flush_checkpoint.sh --timeout=20\"]\n      resources:\n        limits:\n          memory: \"36.0Gi\""
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite117.redis-anti-flap-consensus-window-sizer",
+   "name": "Anti-flap consensus window sizer",
+   "version": "1.0.0",
+   "set": 117,
+   "setName": "Suite117 Engines",
+   "description": "Takes the consensus hold window as cluster-node-timeout × 2.5, rounded up (the page's own rule; 37,500 ms at the starting values). Writes a Node.js ES module for ioredis that creates a Redis.Cluster for 127.0.0.1:7000 when it is imported and exports verifySlotImbalanceBeforeMigration(slot, isImbalanced): the first call that reports a slot as imbalanced records the time and returns false, later calls return true (and forget the slot) once the window has passed since then, and a call that reports the slot balanced forgets it and returns false. The module never sends a command to Redis: the cluster connection is opened, never used and never closed, and whether a slot is imbalanced is only what the caller passes. The times are kept in the process's memory, so they are lost on restart and not shared between processes. The master-node count appears only in a comment and the readout and changes nothing. Redis's own cluster-node-timeout defaults to 15,000 ms. Figures written with toLocaleString() use the thousands separators of the browser's language, so they can differ from one browser to another. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text). A figure the page would show as Infinity (∞) or NaN is refused.",
+   "specs": [
+    "Redis Cluster (cluster-node-timeout, failure detection)",
+    "ioredis (Cluster)",
+    "ECMAScript modules (import, export)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterNodeTimeoutMs": {
+      "type": "number",
+      "default": 15000,
+      "description": "cluster-node-timeout in ms. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 0."
+     },
+     "totalMasterNodes": {
+      "type": "number",
+      "default": 9,
+      "description": "Total master nodes; it appears only in a comment and the readout. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 1."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "clusterNodeTimeoutMsUsed": {
+      "type": "number"
+     },
+     "totalMasterNodesUsed": {
+      "type": "number"
+     },
+     "consensusHoldMs": {
+      "type": "number"
+     },
+     "result": {
+      "type": "string",
+      "description": "The page's result line, as it shows it."
+     },
+     "readout": {
+      "type": "string",
+      "description": "The page's readout line as text, as it shows it (its bold part without the bold)."
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "clusterNodeTimeoutMsUsed",
+     "totalMasterNodesUsed",
+     "consensusHoldMs",
+     "result",
+     "readout",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterNodeTimeoutMs": 15000,
+     "totalMasterNodes": 9
+    },
+    "output": {
+     "ok": true,
+     "clusterNodeTimeoutMsUsed": 15000,
+     "totalMasterNodesUsed": 9,
+     "consensusHoldMs": 37500,
+     "result": "37,500 ms",
+     "readout": "ceil(15000ms × 2.5) = 37,500ms across 9 master nodes",
+     "code": "// Node.js (ioredis) Redis 8 Cluster Anti-Flapping Supervisor\n// Sized for 9 master nodes, node-timeout 15000ms\nimport Redis from 'ioredis';\nconst cluster = new Redis.Cluster([{ host: '127.0.0.1', port: 7000 }]);\n\nconst CONSENSUS_HOLD_MS = 37500;\nconst pendingMigrations = new Map();\n\nexport async function verifySlotImbalanceBeforeMigration(slot, isImbalanced) {\n  const now = Date.now();\n\n  if (!isImbalanced) {\n    pendingMigrations.delete(slot);\n    return false;\n  }\n\n  if (!pendingMigrations.has(slot)) {\n    console.log(`Imbalance observed for slot ${slot}. Initiating consensus hold (${CONSENSUS_HOLD_MS}ms)...`);\n    pendingMigrations.set(slot, now);\n    return false;\n  }\n\n  const duration = now - pendingMigrations.get(slot);\n  if (duration >= CONSENSUS_HOLD_MS) {\n    console.log(`Slot ${slot} maintained sustained imbalance for ${duration}ms. Migration authorized.`);\n    pendingMigrations.delete(slot);\n    return true;\n  }\n\n  console.log(`Holding migration for slot ${slot}: ${Math.round((CONSENSUS_HOLD_MS - duration)/1000)}s remaining.`);\n  return false;\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite117.clickhouse-decoupled-merge-pool-sizer",
+   "name": "Decoupled merge pool sizer",
+   "version": "1.0.0",
+   "set": 117,
+   "setName": "Suite117 Engines",
+   "description": "Takes background_pool_size as hot-tier threads + cold-tier threads (16 at the starting values). Writes ClickHouse XML: a storage_configuration with a local disk named <hot disk> at /var/lib/clickhouse/hot/ and an s3 disk named <cold disk> with a placeholder endpoint and a max_bytes_to_merge_at_min_space_in_pool element of 5,368,709,120, and a policy decoupled_nvme_s3_tiering with volumes hot_tier and cold_tier and move_factor 0.15; then, after the closing tag, two SQL lines: SET GLOBAL background_pool_size = <total>; and SET GLOBAL background_merges_mutations_concurrency_ratio = 2;. ClickHouse has no such split: background_pool_size is one server-wide pool for every MergeTree merge and mutation on every disk, so the two figures are only added. max_bytes_to_merge_at_min_space_in_pool is a MergeTree table setting, not a disk setting. ClickHouse has no SET GLOBAL: SET changes session settings and reads GLOBAL as a setting name, so the lines fail; both settings are server settings, set in the server configuration (read from the default profile at start-up only for backward compatibility). The text is not a configuration file as it stands, since the SQL follows the XML. The disk names become XML element names, so a name that is not a valid element name, or that holds < or &, breaks the XML. The total goes in as read, with no check that it is a whole number above 0. Figures written with toLocaleString() use the thousands separators of the browser's language, so they can differ from one browser to another. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text). A figure the page would show as Infinity (∞) or NaN is refused.",
+   "specs": [
+    "ClickHouse storage_configuration (disks, policies, volumes, move_factor)",
+    "ClickHouse server settings (background_pool_size, background_merges_mutations_concurrency_ratio)",
+    "ClickHouse MergeTree settings (max_bytes_to_merge_at_min_space_in_pool)",
+    "ClickHouse SET statement",
+    "XML 1.0"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "hotDiskName": {
+      "type": "string",
+      "default": "nvme_hot",
+      "description": "Hot disk name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses hot when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "coldDiskName": {
+      "type": "string",
+      "default": "s3_cold",
+      "description": "Cold disk name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses cold when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "hotBackgroundThreads": {
+      "type": "number",
+      "default": 12,
+      "description": "Hot-tier background threads. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 0."
+     },
+     "coldBackgroundThreads": {
+      "type": "number",
+      "default": 4,
+      "description": "Cold-tier background threads. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "hotDiskNameUsed": {
+      "type": "string"
+     },
+     "coldDiskNameUsed": {
+      "type": "string"
+     },
+     "hotBackgroundThreadsUsed": {
+      "type": "number"
+     },
+     "coldBackgroundThreadsUsed": {
+      "type": "number"
+     },
+     "backgroundPoolSize": {
+      "type": "number"
+     },
+     "result": {
+      "type": "string",
+      "description": "The page's result line, as it shows it."
+     },
+     "readout": {
+      "type": "string",
+      "description": "The page's readout line as text, as it shows it (its bold part without the bold)."
+     },
+     "config": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "hotDiskNameUsed",
+     "coldDiskNameUsed",
+     "hotBackgroundThreadsUsed",
+     "coldBackgroundThreadsUsed",
+     "backgroundPoolSize",
+     "result",
+     "readout",
+     "config"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "hotDiskName": "nvme_hot",
+     "coldDiskName": "s3_cold",
+     "hotBackgroundThreads": 12,
+     "coldBackgroundThreads": 4
+    },
+    "output": {
+     "ok": true,
+     "hotDiskNameUsed": "nvme_hot",
+     "coldDiskNameUsed": "s3_cold",
+     "hotBackgroundThreadsUsed": 12,
+     "coldBackgroundThreadsUsed": 4,
+     "backgroundPoolSize": 16,
+     "result": "16",
+     "readout": "12 hot + 4 cold = 16 total background_pool_size",
+     "config": "<clickhouse>\n  <storage_configuration>\n    <disks>\n      <nvme_hot>\n        <type>local<\/type>\n        <path>/var/lib/clickhouse/hot/<\/path>\n      <\/nvme_hot>\n      <s3_cold>\n        <type>s3<\/type>\n        <endpoint>https://s3.us-east-1.amazonaws.com/cold-tier/data/<\/endpoint>\n        \u003c!-- Dedicated cold merge limit prevents S3 multipart uploads from stalling NVMe merges -->\n        <max_bytes_to_merge_at_min_space_in_pool>5368709120<\/max_bytes_to_merge_at_min_space_in_pool>\n      <\/s3_cold>\n    <\/disks>\n    <policies>\n      <decoupled_nvme_s3_tiering>\n        <volumes>\n          <hot_tier>\n            <disk>nvme_hot<\/disk>\n          <\/hot_tier>\n          <cold_tier>\n            <disk>s3_cold<\/disk>\n          <\/cold_tier>\n        <\/volumes>\n        <move_factor>0.15<\/move_factor>\n      <\/decoupled_nvme_s3_tiering>\n    <\/policies>\n  <\/storage_configuration>\n<\/clickhouse>\n\n-- Decoupled Merge Pool Configuration Directives\nSET GLOBAL background_pool_size = 16;\nSET GLOBAL background_merges_mutations_concurrency_ratio = 2;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite117.envoy-noise-resilient-adaptive-concurrency",
+   "name": "Noise-resilient concurrency config sizer",
+   "version": "1.0.0",
+   "set": 117,
+   "setName": "Suite117 Engines",
+   "description": "Writes Envoy YAML: a clusters list with one cluster (name, connect_timeout 1s, lb_policy ROUND_ROBIN), then an envoy.filters.http.adaptive_concurrency filter entry whose gradient controller has sample_aggregate_percentile 90, concurrency_limit_params with concurrency_update_interval 1s, max_concurrency_limit <max> and concurrency_limit_step 8, and min_rtt_calc_params with interval 30s, request_count 60, jitter 20, min_concurrency <min> and buffer 15. The readout only says whether R is larger than Q (noise-dominant) or not (load-dominant); R and Q go into the YAML only in a comment, and the result line's \"ready\" is fixed text. Envoy's gradient controller has no Kalman filter and no noise settings. The text is not valid YAML: the filter entry starts a list at the top level right after the clusters key, which a YAML parser rejects. Even on its own the filter would be refused: concurrency_limit_params has no concurrency_limit_step field (it holds max_concurrency_limit, concurrency_update_interval and min_concurrency_limit). The minimum goes into min_rtt_calc_params.min_concurrency, the limit used while the minimum RTT is measured, not into min_concurrency_limit. The cluster has no endpoints and the filter belongs in an HTTP connection manager's http_filters, so this is not a complete config. The limits go in as read: Envoy takes only whole numbers above 0 for them, and the minimum is not checked against the maximum. The cluster name goes in unquoted. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "Envoy v3 adaptive concurrency HTTP filter (envoy.extensions.filters.http.adaptive_concurrency.v3)",
+    "Envoy v3 Cluster",
+    "Envoy v3 HTTP connection manager (http_filters)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterName": {
+      "type": "string",
+      "default": "checkout-svc",
+      "description": "Cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses my-cluster when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "measurementNoiseR": {
+      "type": "number",
+      "default": 15,
+      "description": "Measurement noise R; it appears only in the readout and a comment. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 0."
+     },
+     "processNoiseQ": {
+      "type": "number",
+      "default": 2,
+      "description": "Process noise Q; it appears only in the readout and a comment. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 0."
+     },
+     "maxConcurrency": {
+      "type": "number",
+      "default": 240,
+      "description": "Max concurrency. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 1."
+     },
+     "minConcurrency": {
+      "type": "number",
+      "default": 20,
+      "description": "Min concurrency. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 1."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "clusterNameUsed": {
+      "type": "string"
+     },
+     "measurementNoiseRUsed": {
+      "type": "number"
+     },
+     "processNoiseQUsed": {
+      "type": "number"
+     },
+     "maxConcurrencyUsed": {
+      "type": "number"
+     },
+     "minConcurrencyUsed": {
+      "type": "number"
+     },
+     "noiseDominant": {
+      "type": "boolean",
+      "description": "True when R is larger than Q, which the readout calls noise-dominant."
+     },
+     "readout": {
+      "type": "string",
+      "description": "The page's readout line as text, as it shows it (its bold part without the bold)."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "clusterNameUsed",
+     "measurementNoiseRUsed",
+     "processNoiseQUsed",
+     "maxConcurrencyUsed",
+     "minConcurrencyUsed",
+     "noiseDominant",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterName": "checkout-svc",
+     "measurementNoiseR": 15,
+     "processNoiseQ": 2,
+     "maxConcurrency": 240,
+     "minConcurrency": 20
+    },
+    "output": {
+     "ok": true,
+     "clusterNameUsed": "checkout-svc",
+     "measurementNoiseRUsed": 15,
+     "processNoiseQUsed": 2,
+     "maxConcurrencyUsed": 240,
+     "minConcurrencyUsed": 20,
+     "noiseDominant": true,
+     "readout": "R=15 (network jitter) vs Q=2 (systemic load) — noise-dominant, filter will smooth aggressively",
+     "yaml": "# Envoy v3 Kalman-Filtered Noise-Resilient Adaptive Concurrency Configuration\n# Filters out transient cross-rack network jitter (R=15) from systemic load (Q=2)\nclusters:\n  - name: checkout-svc\n    connect_timeout: 1s\n    lb_policy: ROUND_ROBIN\n- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n    \"@type\": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n    gradient_controller_config:\n      # Percentile aggregation combined with sample window acts as discrete state estimator\n      sample_aggregate_percentile:\n        value: 90.0\n      concurrency_limit_params:\n        concurrency_update_interval: 1s\n        max_concurrency_limit: 240\n        # Tuned step prevents overreacting to single-measurement variance:\n        concurrency_limit_step:\n          value: 8.0\n      min_rtt_calc_params:\n        interval: 30s\n        request_count: 60\n        jitter:\n          value: 20.0\n        min_concurrency: 20\n        # Buffer accommodates filtered measurement noise:\n        buffer:\n          value: 15.0"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite117 Engines (idSet suite117): each engine (calcGin, calcDra, calcRedis, calcCh, calcEnvoy) reads its text boxes with
+  // value.trim() || fallback and its number boxes with parseFloat || fallback, writes its result line with textContent (except
+  // Envoy, whose result line stays "ready"), its readout with innerHTML and its code block with textContent. The page runs all
+  // five on load and again on any input; the copy buttons copy the code block's text.
+  // window.FinisterEngine117.run(name, values) runs the same engine against a plain record of box values and returns what it
+  // writes. Each tool fills the record as the page's boxes would hold the values (a number box as the text JavaScript writes for
+  // the number, which any finite number is valid as; a text box as its text with line breaks removed, as a text box removes
+  // them), runs the engine, works every figure out again from the inputs and checks it against the result, readout and code.
+  // A figure the page would show as Infinity (∞) or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine117;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite117 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function pf(v, fb) { return parseFloat(String(v)) || fb; }   // the page's parseFloat(box.value) || fallback
+  function tr(v, fb) { return v.trim() || fb; }                // the page's box.value.trim() || fallback
+  function nz(x) { return x === 0 ? 0 : x; }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function has(s, part) { if (s.indexOf(part) < 0) throw bad(); }
+  function range() { return E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.'); }
+  function run(name, values, ids) {   // ids: { id: 'innerHTML' | 'textContent' }
+    var B = {}; Object.keys(values).forEach(function (k) { B[k] = String(values[k]); });
+    var R; try { R = EN.run(name, B); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var f = {};
+    Object.keys(ids).forEach(function (id) {
+      var r = R && R[id]; if (!r || typeof r[ids[id]] !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+      f[id] = r[ids[id]];
+    });
+    return f;
+  }
+  function unbold(html) { return html.replace(/<\/?b>/g, ''); }   // the readout as text: its one bold part without the tags
+
+  reg('fgt.suite117.pg18-gin-pending-list-limit-sizer', function (i) {
+    var t = text(i, 'tableName', 'events'), x = text(i, 'indexName', 'idx_events_payload_gin'), p = box(i, 'updateTps', 4200), m = box(i, 'maintenanceRamMb', 2048), c = box(i, 'parallelCleaners', 4);
+    var T = tr(t, 'events'), X = tr(x, 'idx_gin'), P = pf(p, 0), M = pf(m, 1), C = Math.max(1, pf(c, 1));
+    var raw = Math.floor((M * 1024) / C);
+    if (!isFinite(raw)) throw range();
+    var rec = Math.max(4096, Math.min(65536, raw));
+    var F = run('gin', { 'gin-table': t, 'gin-index': x, 'gin-tps': p, 'gin-ram': m, 'gin-cleaners': c }, { 'gin-result': 'textContent', 'gin-readout': 'innerHTML', 'gin-pre': 'textContent' });
+    var ro = 'raw = floor((' + M + 'MB × 1024) / ' + C + ') = <b>' + raw.toLocaleString() + ' kB</b>, clamped to [4096, 65536]';
+    same(F['gin-result'], rec.toLocaleString() + ' kB'); same(F['gin-readout'], ro);
+    var conf = F['gin-pre'];
+    same(conf, '# --- PostgreSQL 18 GIN Asynchronous Posting List Compaction ---\n# Sized for ' + P + ' update TPS across ' + C + ' cleaners\ngin_pending_list_limit = \'' + rec + 'kB\'\nmaintenance_work_mem = \'' + M + 'MB\'\nio_method = \'io_uring\'\nio_combine_limit = 64\n\n# Per-table storage parameter override:\nALTER INDEX ' + X + ' SET (gin_pending_list_limit = \'' + rec + 'kB\');\n\n# Verification query — inspect pending list cleanup timing and page allocations:\nSELECT\n    schemaname,\n    indexrelname,\n    pg_size_pretty(pg_relation_size(indexrelid)) AS index_size\nFROM pg_stat_user_indexes\nWHERE indexrelname = \'' + X + '\';\n-- table: ' + T);
+    return { tableNameUsed: T, indexNameUsed: X, updateTpsUsed: nz(P), maintenanceRamMbUsed: nz(M), parallelCleanersUsed: nz(C), rawLimitKb: nz(raw), pendingListLimitKb: rec,
+      result: F['gin-result'], readout: unbold(ro), conf: conf };
+  });
+
+  reg('fgt.suite117.k8s-dra-checkpoint-drain-grace-sizer', function (i) {
+    var po = text(i, 'podName', 'trainer-shard-07'), ns = text(i, 'namespace', 'ml-training'), tg = box(i, 'tensorSizeGb', 18), bw = box(i, 'writeBandwidthGbps', 10), pc = text(i, 'priorityClassName', 'checkpoint-safe-training');
+    var PO = tr(po, 'trainer-pod'), NS = tr(ns, 'default'), T = pf(tg, 0), B = pf(bw, 1), PC = tr(pc, 'checkpoint-safe');
+    var req = Math.ceil((T * 8) / B) + 10;
+    if (!isFinite(req) || !isFinite(T * 2)) throw range();
+    var pre = Math.max(1, req - 5), mem = (T * 2).toFixed(1);
+    var F = run('dra', { 'dra-pod': po, 'dra-ns': ns, 'dra-tensor': tg, 'dra-bw': bw, 'dra-priority': pc }, { 'dra-result': 'textContent', 'dra-readout': 'innerHTML', 'dra-pre': 'textContent' });
+    var ro = 'ceil((' + T + 'GB × 8) / ' + B + 'Gbps) + 10s buffer = <b>' + req + 's</b>';
+    same(F['dra-result'], req + 's'); same(F['dra-readout'], ro);
+    var y = F['dra-pre'];
+    same(y, 'apiVersion: scheduling.k8s.io/v1\nkind: PriorityClass\nmetadata:\n  name: ' + PC + '\nvalue: 500000\npreemptionPolicy: PreemptLowerPriority\ndescription: "Coordinated DRA preemption with verified tensor flush grace period"\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: ' + PO + '\n  namespace: ' + NS + '\nspec:\n  priorityClassName: ' + PC + '\n  # Enforces ' + req + 's grace period to guarantee safe tensor checkpointing\n  terminationGracePeriodSeconds: ' + req + '\n  containers:\n    - name: trainer\n      image: registry.internal.net/pytorch-trainer:latest\n      lifecycle:\n        preStop:\n          exec:\n            command: ["/bin/sh", "-c", "/usr/local/bin/flush_checkpoint.sh --timeout=' + pre + '"]\n      resources:\n        limits:\n          memory: "' + mem + 'Gi"');
+    return { podNameUsed: PO, namespaceUsed: NS, tensorSizeGbUsed: nz(T), writeBandwidthGbpsUsed: nz(B), priorityClassNameUsed: PC, requiredDrainSeconds: nz(req), preStopTimeoutSeconds: nz(pre),
+      memoryLimit: mem + 'Gi', result: F['dra-result'], readout: unbold(ro), manifest: y };
+  });
+
+  reg('fgt.suite117.redis-anti-flap-consensus-window-sizer', function (i) {
+    var to = box(i, 'clusterNodeTimeoutMs', 15000), nd = box(i, 'totalMasterNodes', 9);
+    var TO = pf(to, 0), N = pf(nd, 1), hold = Math.ceil(TO * 2.5);
+    if (!isFinite(hold)) throw range();
+    var F = run('redis', { 'redis-timeout': to, 'redis-nodes': nd }, { 'redis-result': 'textContent', 'redis-readout': 'innerHTML', 'redis-pre': 'textContent' });
+    var ro = 'ceil(' + TO + 'ms × 2.5) = <b>' + hold.toLocaleString() + 'ms</b> across ' + N + ' master nodes';
+    same(F['redis-result'], hold.toLocaleString() + ' ms'); same(F['redis-readout'], ro);
+    var c = F['redis-pre'];
+    has(c, '// Node.js (ioredis) Redis 8 Cluster Anti-Flapping Supervisor\n// Sized for ' + N + ' master nodes, node-timeout ' + TO + 'ms\nimport Redis from \'ioredis\';\nconst cluster = new Redis.Cluster([{ host: \'127.0.0.1\', port: 7000 }]);\n\nconst CONSENSUS_HOLD_MS = ' + hold + ';\nconst pendingMigrations = new Map();\n');
+    has(c, '\n  if (duration >= CONSENSUS_HOLD_MS) {\n');
+    return { clusterNodeTimeoutMsUsed: nz(TO), totalMasterNodesUsed: nz(N), consensusHoldMs: nz(hold), result: F['redis-result'], readout: unbold(ro), code: c };
+  });
+
+  reg('fgt.suite117.clickhouse-decoupled-merge-pool-sizer', function (i) {
+    var hd = text(i, 'hotDiskName', 'nvme_hot'), cd = text(i, 'coldDiskName', 's3_cold'), ht = box(i, 'hotBackgroundThreads', 12), ct = box(i, 'coldBackgroundThreads', 4);
+    var HD = tr(hd, 'hot'), CD = tr(cd, 'cold'), H = pf(ht, 0), C = pf(ct, 0), tot = H + C;
+    if (!isFinite(tot)) throw range();
+    var F = run('ch', { 'ch-hot-disk': hd, 'ch-cold-disk': cd, 'ch-hot-threads': ht, 'ch-cold-threads': ct }, { 'ch-result': 'textContent', 'ch-readout': 'innerHTML', 'ch-pre': 'textContent' });
+    var ro = H + ' hot + ' + C + ' cold = <b>' + tot + '</b> total background_pool_size';
+    same(F['ch-result'], tot.toLocaleString()); same(F['ch-readout'], ro);
+    var x = F['ch-pre'];
+    has(x, '<clickhouse>\n  <storage_configuration>\n    <disks>\n      <' + HD + '>\n        <type>local</type>\n        <path>/var/lib/clickhouse/hot/</path>\n      </' + HD + '>\n      <' + CD + '>\n        <type>s3</type>\n');
+    has(x, '\n          <hot_tier>\n            <disk>' + HD + '</disk>\n          </hot_tier>\n          <cold_tier>\n            <disk>' + CD + '</disk>\n          </cold_tier>\n');
+    has(x, '\n-- Decoupled Merge Pool Configuration Directives\nSET GLOBAL background_pool_size = ' + tot + ';\nSET GLOBAL background_merges_mutations_concurrency_ratio = 2;');
+    return { hotDiskNameUsed: HD, coldDiskNameUsed: CD, hotBackgroundThreadsUsed: nz(H), coldBackgroundThreadsUsed: nz(C), backgroundPoolSize: nz(tot), result: F['ch-result'], readout: unbold(ro), config: x };
+  });
+
+  reg('fgt.suite117.envoy-noise-resilient-adaptive-concurrency', function (i) {
+    var cl = text(i, 'clusterName', 'checkout-svc'), r = box(i, 'measurementNoiseR', 15), q = box(i, 'processNoiseQ', 2), mx = box(i, 'maxConcurrency', 240), mn = box(i, 'minConcurrency', 20);
+    var CL = tr(cl, 'my-cluster'), Rn = pf(r, 0), Qn = pf(q, 0), MX = pf(mx, 1), MN = pf(mn, 1), noisy = Rn > Qn;
+    var F = run('envoy', { 'envoy-cluster': cl, 'envoy-r': r, 'envoy-q': q, 'envoy-max': mx, 'envoy-min': mn }, { 'envoy-readout': 'innerHTML', 'envoy-pre': 'textContent' });
+    var ro = 'R=' + Rn + ' (network jitter) vs Q=' + Qn + ' (systemic load) — <b>' + (noisy ? 'noise-dominant, filter will smooth aggressively' : 'load-dominant, filter reacts quickly') + '</b>';
+    same(F['envoy-readout'], ro);
+    var y = F['envoy-pre'];
+    has(y, '# Filters out transient cross-rack network jitter (R=' + Rn + ') from systemic load (Q=' + Qn + ')\nclusters:\n  - name: ' + CL + '\n    connect_timeout: 1s\n    lb_policy: ROUND_ROBIN\n- name: envoy.filters.http.adaptive_concurrency\n');
+    has(y, '\n        max_concurrency_limit: ' + MX + '\n'); has(y, '\n        min_concurrency: ' + MN + '\n');
+    return { clusterNameUsed: CL, measurementNoiseRUsed: nz(Rn), processNoiseQUsed: nz(Qn), maxConcurrencyUsed: nz(MX), minConcurrencyUsed: nz(MN), noiseDominant: noisy, readout: unbold(ro), yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

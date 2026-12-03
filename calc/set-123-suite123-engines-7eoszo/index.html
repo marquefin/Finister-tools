@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite123 Engines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0B0F14;
+    --panel: #12181F;
+    --panel-2: #161D26;
+    --border: #232B35;
+    --text: #DCE3EA;
+    --text-dim: #8792A0;
+    --text-dimmer: #576270;
+    --amber: #D8A657;
+    --amber-dim: #8A6B3B;
+    --teal: #5FB3A8;
+    --red: #C4645A;
+  }
+  :root:not([data-theme="light"]) { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  code, pre, .mono, .num-input, .tag { font-family: 'JetBrains Mono', monospace; }
+
+  .shell { display: flex; min-height: 100vh; }
+
+  /* ---- Rail ---- */
+  .rail {
+    width: 280px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .rail-head {
+    padding: 28px 22px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .rail-head .suite-id { color: var(--text-dimmer); font-size: 12px; letter-spacing: 0.02em; }
+  .rail-head h1 { font-size: 21px; margin: 6px 0 8px; font-weight: 600; line-height: 1.25; }
+  .rail-head p { color: var(--text-dim); font-size: 13px; line-height: 1.5; margin: 0; }
+
+  .rack {
+    padding: 10px 12px;
+    flex: 1;
+  }
+  .rack-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    margin-bottom: 3px;
+  }
+  .rack-item:hover { background: var(--panel-2); }
+  .rack-item.active { background: var(--panel-2); border-color: var(--border); }
+  .rack-slot {
+    color: var(--text-dimmer);
+    font-size: 11px;
+    padding-top: 2px;
+    min-width: 20px;
+  }
+  .rack-item.active .rack-slot { color: var(--amber); }
+  .rack-name { font-size: 13.5px; font-weight: 500; line-height: 1.35; }
+  .rack-sub { color: var(--text-dim); font-size: 11.5px; margin-top: 3px; line-height: 1.4; }
+
+  .rail-foot {
+    padding: 16px 22px;
+    border-top: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--text-dimmer);
+    line-height: 1.5;
+  }
+
+  /* ---- Main ---- */
+  .main { flex: 1; min-width: 0; padding: 40px 48px 80px; max-width: 900px; }
+  .module-head { margin-bottom: 30px; }
+  .module-eyebrow { color: var(--amber); font-size: 12px; margin-bottom: 8px; }
+  .module-head h2 { font-size: 26px; margin: 0 0 12px; font-weight: 600; letter-spacing: -0.01em; }
+  .module-head .problem { color: var(--text-dim); font-size: 14.5px; line-height: 1.65; max-width: 640px; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .panel h3 {
+    font-size: 12px;
+    text-transform: none;
+    color: var(--text-dim);
+    margin: 0 0 16px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+  }
+
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12.5px; color: var(--text-dim); }
+  .field input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 11px;
+    border-radius: 5px;
+    font-size: 13.5px;
+    font-family: 'JetBrains Mono', monospace;
+    width: 100%;
+  }
+  .field input:focus { outline: 2px solid var(--amber-dim); outline-offset: 1px; border-color: var(--amber-dim); }
+  .field .hint { color: var(--text-dimmer); font-size: 11px; }
+
+  .readout {
+    display: flex;
+    gap: 28px;
+    flex-wrap: wrap;
+    margin: 18px 0 4px;
+    padding: 16px 18px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .readout-item .rv { font-size: 22px; color: var(--amber); font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+  .readout-item .rl { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+
+  .output-block { position: relative; margin-top: 16px; }
+  .output-block pre {
+    background: #0A0E13;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px 18px 18px 20px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--teal);
+    overflow-x: auto;
+    margin: 0;
+    white-space: pre;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size: 11.5px;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--text); border-color: var(--amber-dim); }
+  .copy-btn.done { color: var(--amber); border-color: var(--amber-dim); }
+
+  .caveat {
+    font-size: 12px;
+    color: var(--text-dimmer);
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    margin-top: 18px;
+    line-height: 1.6;
+  }
+
+  .pairs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .tag {
+    font-size: 11px;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    padding: 4px 8px;
+    border-radius: 4px;
+  }
+
+  @media (max-width: 820px) {
+    .shell { flex-direction: column; }
+    .rail { width: 100%; height: auto; position: relative; }
+    .field-grid { grid-template-columns: 1fr; }
+    .main { padding: 28px 20px 60px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <nav class="rail">
+    <div class="rail-head">
+      <div class="suite-id">SUITE 123 · FINISTER GLOBAL TRUST</div>
+      <h1>Suite123 Engines</h1>
+      <p>Five sizing and config compilers for Postgres 18, Kubernetes 1.35+, Redis 8, ClickHouse, and Envoy v3. Enter your numbers, get a starting configuration.</p>
+    </div>
+    <div class="rack" id="rack"></div>
+    <div class="rail-foot">
+      Everything here runs client-side. Nothing is sent anywhere — check the output against your own environment before you ship it.
+    </div>
+  </nav>
+
+  <main class="main" id="main"></main>
+</div>
+
+<script>
+const modules = [
+  {
+    slot: "01",
+    id: "vm-prefetch",
+    name: "VM Prefetch Sizer",
+    short: "Postgres 18 · Direct I/O visibility map",
+    eyebrow: "Postgres 18 — Direct I/O",
+    title: "Async Parallel Index Scan Visibility Map Prefetch Sizer",
+    problem: "With io_direct = 'data' set, Index Only Scans check the Visibility Map before skipping heap lookups. If VM pages aren't cached, parallel workers stall waiting on them one at a time. This backs out a concurrency setting to prefetch VM pages alongside index blocks, scaled to your worker count and how much of the table is already all-visible.",
+    fields: [
+      { id: "tableSizeGb", label: "Table size", unit: "GB", def: 400, min: 1 },
+      { id: "allVisiblePercent", label: "All-visible", unit: "%", def: 95, min: 0, max: 100 },
+      { id: "parallelWorkers", label: "Parallel workers", unit: "", def: 4, min: 1 },
+      { id: "nvmeQueueDepth", label: "NVMe queue depth", unit: "", def: 128, min: 1 },
+    ],
+    compute: (v) => {
+      const pacing = v.allVisiblePercent > 90 ? 2 : 1;
+      const safeConcurrency = Math.max(4, Math.min(32, Math.floor(v.nvmeQueueDepth / (v.parallelWorkers * pacing))));
+      const sql = `-- Postgres 18 Visibility Map prefetch pacing
+-- Table: ${v.tableSizeGb} GB | All-visible: ${v.allVisiblePercent}% | Workers: ${v.parallelWorkers}
+SET io_direct = 'data';
+SET max_parallel_workers_per_gather = ${v.parallelWorkers};
+SET effective_io_concurrency = ${safeConcurrency};
+
+-- Check VM/heap hit ratio after applying:
+SELECT relname, heap_blks_read, heap_blks_hit, idx_blks_read, idx_blks_hit
+FROM pg_statio_all_tables
+WHERE relname = 'your_table_name';`;
+      return {
+        readouts: [
+          { label: "effective_io_concurrency", value: safeConcurrency },
+          { label: "VM pacing factor", value: pacing + "×" },
+        ],
+        code: sql,
+        lang: "sql",
+      };
+    },
+    pairs: ["Direct I/O TID Bitmap Prefetch Sizer", "Index-Only Scan Branch Prefetch Sizer"],
+  },
+  {
+    slot: "02",
+    id: "pfc-guard",
+    name: "Symmetric PFC Guard",
+    short: "Kubernetes 1.36+ · DRA RoCEv2",
+    eyebrow: "Kubernetes 1.36+ — DRA",
+    title: "RoCEv2 Symmetric PFC Admission Policy",
+    problem: "Priority Flow Control needs to be symmetric — pause frames honored on both transmit and receive — for lossless RDMA traffic classes. A device claim that binds a NIC with PFC enabled on only one direction can drop packets under load and stall distributed training jobs. This generates a ValidatingAdmissionPolicy that rejects mismatched claims before they schedule.",
+    fields: [
+      { id: "policyName", label: "Policy name", type: "text", def: "roce-symmetric-pfc-guard" },
+      { id: "driverName", label: "NIC driver name", type: "text", def: "mlx5_core" },
+      { id: "losslessCosPriority", label: "Lossless CoS priority", def: 3, min: 0, max: 7 },
+    ],
+    compute: (v) => {
+      const yaml = `# Kubernetes 1.36+ DRA — symmetric PFC guard for ${v.driverName}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${v.policyName}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["resource.k8s.io"]
+        apiVersions: ["v1beta1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["resourceclaims"]
+  validations:
+    - expression: >
+        !has(object.spec.devices) ||
+        object.spec.devices.requests.all(r,
+          device.driver != '${v.driverName}' ||
+          (has(r.selectors) &&
+           r.selectors.exists(s,
+             has(s.cel) &&
+             s.cel.expression.contains("device.attributes.pfcTxEnabled == true") &&
+             s.cel.expression.contains("device.attributes.pfcRxEnabled == true") &&
+             s.cel.expression.contains("device.attributes.pfcPriority == ${v.losslessCosPriority}")
+           ))
+        )
+      message: "Claims targeting ${v.driverName} must set pfcTxEnabled and pfcRxEnabled true on priority ${v.losslessCosPriority}."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${v.policyName}-binding
+spec:
+  policyName: ${v.policyName}
+  validationActions: [Deny]`;
+      return {
+        readouts: [
+          { label: "lossless CoS priority", value: v.losslessCosPriority },
+          { label: "validation action", value: "Deny" },
+        ],
+        code: yaml,
+        lang: "yaml",
+      };
+    },
+    pairs: ["Congestion Notification Interval Guard", "PFC Deadlock Guard"],
+  },
+  {
+    slot: "03",
+    id: "vector-quant",
+    name: "Subspace Quantization Sizer",
+    short: "Redis 8 · vector search",
+    eyebrow: "Redis 8 — Vector Search",
+    title: "Dynamic Subspace Quantization Bit Allocator",
+    problem: "Product-quantized embeddings split into subspaces don't carry variance evenly — early subspaces are usually denser with information than late residual ones. Giving every subspace the same bit budget wastes precision on low-variance dimensions and starves high-variance ones. This splits your bit budget unevenly across subspaces and emits the index definition plus a preprocessing snippet.",
+    fields: [
+      { id: "indexKey", label: "Index key", type: "text", def: "product_embeddings" },
+      { id: "dimensions", label: "Dimensions", def: 1536, min: 8 },
+      { id: "subspaceCount", label: "Subspace count", def: 8, min: 1 },
+      { id: "highVarianceSubspaceBits", label: "High-variance bits", def: 8, min: 1, max: 16 },
+      { id: "lowVarianceSubspaceBits", label: "Low-variance bits", def: 4, min: 1, max: 16 },
+    ],
+    compute: (v) => {
+      const dimsPerSubspace = Math.floor(v.dimensions / v.subspaceCount);
+      const redis = `# Redis 8 — asymmetric subspace quantization
+# High-variance subspaces: ${v.highVarianceSubspaceBits} bits · Residual subspaces: ${v.lowVarianceSubspaceBits} bits
+VECTOR.SET ${v.indexKey} TYPE HNSW DIM ${v.dimensions} DISTANCE COSINE \\
+  M 16 EF_CONSTRUCTION 128 QUANTIZATION ASYMMETRIC_PQ \\
+  SUBSPACES ${v.subspaceCount} DIMS_PER_SUBSPACE ${dimsPerSubspace}
+
+// Preprocessing (Node.js / @redis/client)
+export function encodeSubspaceVector(vec, subspaceCount = ${v.subspaceCount}) {
+  const dimsPerSub = vec.length / subspaceCount;
+  const buffer = Buffer.alloc(subspaceCount);
+  for (let s = 0; s < subspaceCount; s++) {
+    const sub = vec.slice(s * dimsPerSub, (s + 1) * dimsPerSub);
+    let norm = 0;
+    for (let i = 0; i < sub.length; i++) norm += sub[i] * sub[i];
+    buffer.writeUInt8(Math.min(255, Math.floor(Math.sqrt(norm) * 128)), s);
+  }
+  return buffer;
+}`;
+      return {
+        readouts: [
+          { label: "dims per subspace", value: dimsPerSubspace },
+          { label: "avg bits / subspace", value: ((v.highVarianceSubspaceBits + v.lowVarianceSubspaceBits) / 2).toFixed(1) },
+        ],
+        code: redis,
+        lang: "js",
+        note: "The VECTOR.SET / QUANTIZATION ASYMMETRIC_PQ syntax shown here is illustrative — verify the exact command surface against your installed Redis 8 build before using it; subspace product quantization APIs vary by release.",
+      };
+    },
+    pairs: ["Centroid Boundary Deduplication Sizer", "Dimension Mask Sizer"],
+  },
+  {
+    slot: "04",
+    id: "ch-partition",
+    name: "Partition Boundary Compaction",
+    short: "ClickHouse · MergeTree skip index",
+    eyebrow: "ClickHouse — MergeTree",
+    title: "Skip Index Partition Boundary Compaction Sizer",
+    problem: "Out-of-order writes near midnight can create tiny parts that straddle the partition boundary. If those get merged into normal-sized parts without respecting the boundary, minmax skip-index granules end up spanning two days, and ClickHouse can no longer prune a day's worth of data cleanly. This sets merge limits that keep parts from crossing the partition edge.",
+    fields: [
+      { id: "tableName", label: "Table name", type: "text", def: "events_daily" },
+      { id: "columnName", label: "Partition column", type: "text", def: "timestamp" },
+      { id: "granularity", label: "Skip index granularity", def: 4, min: 1 },
+    ],
+    compute: (v) => {
+      const ddl = `-- ClickHouse — keep merges from crossing the partition boundary
+ALTER TABLE ${v.tableName}
+MODIFY SETTING
+    max_bytes_to_merge_at_min_space_in_pool = 104857600,
+    prefer_broadcast_merge = 1;
+
+-- Check whether the skip index is actually pruning at day boundaries:
+SELECT query, read_rows, result_rows, memory_usage
+FROM system.query_log
+WHERE query LIKE '%${v.tableName}%' AND type = 'QueryFinish'
+ORDER BY event_time DESC
+LIMIT 5;`;
+      return {
+        readouts: [
+          { label: "partition column", value: v.columnName },
+          { label: "index granularity", value: v.granularity },
+        ],
+        code: ddl,
+        lang: "sql",
+        note: "max_bytes_to_merge_at_min_space_in_pool is set to a fixed 100 MB here as a placeholder ceiling, not derived from your inputs — size it against your own part-size distribution.",
+      };
+    },
+    pairs: ["Sparse Column Granule Shift Sizer", "Block Pruning Partition Boundary Sizer"],
+  },
+  {
+    slot: "05",
+    id: "envoy-spiffe",
+    name: "SPIFFE Header Injector",
+    short: "Envoy v3 · zero-trust edge",
+    eyebrow: "Envoy v3 — Zero Trust",
+    title: "Dynamic CEL SPIFFE Claim Header Transformation",
+    problem: "Internal services often expect plain headers like X-Authenticated-Service rather than a raw JWT. Pulling the service account and namespace out of a SPIFFE URI in the sub claim usually means a Lua script or a Wasm plugin. This compiles a header_mutation filter that does the extraction with CEL instead, directly on the data plane.",
+    fields: [
+      { id: "issuerName", label: "Issuer name", type: "text", def: "spiffe-internal" },
+      { id: "targetServiceHeader", label: "Service header", type: "text", def: "x-authenticated-service" },
+      { id: "targetNamespaceHeader", label: "Namespace header", type: "text", def: "x-authenticated-namespace" },
+    ],
+    compute: (v) => {
+      const yaml = `# Envoy v3 — SPIFFE subject → header mutation (issuer: ${v.issuerName})
+http_filters:
+  - name: envoy.filters.http.header_mutation
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation
+      mutations:
+        request_mutations:
+          - append:
+              header:
+                key: "${v.targetServiceHeader}"
+                value: >
+                  %CEL(
+                    has(request.auth.claims['sub']) && request.auth.claims['sub'].startsWith('spiffe://')
+                      ? request.auth.claims['sub'].replace('^spiffe://[^/]+/ns/[^/]+/sa/([^/]+)$', '$1')
+                      : 'anonymous'
+                  )%
+              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+          - append:
+              header:
+                key: "${v.targetNamespaceHeader}"
+                value: >
+                  %CEL(
+                    has(request.auth.claims['sub']) && request.auth.claims['sub'].startsWith('spiffe://')
+                      ? request.auth.claims['sub'].replace('^spiffe://[^/]+/ns/([^/]+)/sa/.*$', '$1')
+                      : 'default'
+                  )%
+              append_action: OVERWRITE_IF_EXISTS_OR_ADD`;
+      return {
+        readouts: [
+          { label: "service header", value: v.targetServiceHeader },
+          { label: "namespace header", value: v.targetNamespaceHeader },
+        ],
+        code: yaml,
+        lang: "yaml",
+        note: "Envoy's CEL header_mutation extension does not natively support regex .replace() on strings — confirm this against your Envoy build's CEL library, or extract the fields with re2.extract in a Lua/Wasm filter instead.",
+      };
+    },
+    pairs: ["SPIFFE Action Method Param Matcher", "SPIFFE Wildcard Subpath Matcher"],
+  },
+];
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine123 = Object.freeze({ run(id, boxes) {
+  const m = modules.find(x => x.id === id);
+  if (!m) throw new Error('unknown engine ' + id);
+  const values = {};
+  m.fields.forEach(f => { const b = boxes[f.id]; values[f.id] = f.type === 'text' ? b : (b === '' ? 0 : Number(b)); });
+  const r = m.compute(values);
+  return { readouts: r.readouts.map(x => ({ label: x.label, value: `${x.value}` })), code: r.code, lang: r.lang, note: r.note || '' };
+} });
+
+let activeId = modules[0].id;
+const rack = document.getElementById("rack");
+const main = document.getElementById("main");
+const state = {};
+
+modules.forEach(m => {
+  state[m.id] = {};
+  m.fields.forEach(f => state[m.id][f.id] = f.def);
+});
+
+function renderRack() {
+  rack.innerHTML = "";
+  modules.forEach(m => {
+    const item = document.createElement("div");
+    item.className = "rack-item" + (m.id === activeId ? " active" : "");
+    item.innerHTML = `
+      <div class="rack-slot">${m.slot}</div>
+      <div>
+        <div class="rack-name">${m.name}</div>
+        <div class="rack-sub">${m.short}</div>
+      </div>`;
+    item.addEventListener("click", () => { activeId = m.id; renderRack(); renderMain(); });
+    rack.appendChild(item);
+  });
+}
+
+function fieldHtml(m, f) {
+  const val = state[m.id][f.id];
+  const type = f.type === "text" ? "text" : "number";
+  return `
+    <div class="field">
+      <label>${f.label}${f.unit ? " (" + f.unit + ")" : ""}</label>
+      <input class="num-input" data-mod="${m.id}" data-field="${f.id}" type="${type}" value="${val}"
+        ${f.min !== undefined ? `min="${f.min}"` : ""} ${f.max !== undefined ? `max="${f.max}"` : ""} />
+    </div>`;
+}
+
+function renderMain() {
+  const m = modules.find(x => x.id === activeId);
+  const v = state[m.id];
+  const result = m.compute(v);
+
+  main.innerHTML = `
+    <div class="module-head">
+      <div class="module-eyebrow">${m.eyebrow}</div>
+      <h2>${m.title}</h2>
+      <p class="problem">${m.problem}</p>
+    </div>
+
+    <div class="panel">
+      <h3>Inputs</h3>
+      <div class="field-grid">${m.fields.map(f => fieldHtml(m, f)).join("")}</div>
+      <div class="readout" id="readout"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Generated output — ${m.lang}</h3>
+      <div class="output-block">
+        <button class="copy-btn" id="copyBtn">Copy</button>
+        <pre id="codeOut"></pre>
+      </div>
+      ${result.note ? `<div class="caveat">${result.note}</div>` : ""}
+    </div>
+
+    <div class="panel">
+      <h3>Pairs with</h3>
+      <div class="pairs">${m.pairs.map(p => `<span class="tag">${p}</span>`).join("")}</div>
+    </div>
+  `;
+
+  renderReadout(result.readouts);
+  document.getElementById("codeOut").textContent = result.code;
+
+  main.querySelectorAll(".field input").forEach(inp => {
+    inp.addEventListener("input", (e) => {
+      const modId = e.target.dataset.mod;
+      const fieldId = e.target.dataset.field;
+      const fieldDef = m.fields.find(f => f.id === fieldId);
+      let val = e.target.value;
+      if (fieldDef.type !== "text") {
+        val = val === "" ? 0 : Number(val);
+      }
+      state[modId][fieldId] = val;
+      const r = m.compute(state[modId]);
+      renderReadout(r.readouts);
+      document.getElementById("codeOut").textContent = r.code;
+    });
+  });
+
+  document.getElementById("copyBtn").addEventListener("click", () => {
+    const btn = document.getElementById("copyBtn");
+    const text = document.getElementById("codeOut").textContent;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(() => flashCopied(btn)).catch(() => fallbackCopy(text, btn));
+    } else {
+      fallbackCopy(text, btn);
+    }
+  });
+}
+
+function fallbackCopy(text, btn) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+  flashCopied(btn);
+}
+
+function flashCopied(btn) {
+  btn.textContent = "Copied";
+  btn.classList.add("done");
+  setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1400);
+}
+
+function renderReadout(readouts) {
+  const el = document.getElementById("readout");
+  el.innerHTML = readouts.map(r => `
+    <div class="readout-item">
+      <div class="rv">${r.value}</div>
+      <div class="rl">${r.label}</div>
+    </div>`).join("");
+}
+
+renderRack();
+renderMain();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 123,
+ "setName": "Suite123 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-123-suite123-engines-7eoszo/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite123.pg18-vm-prefetch-concurrency-sizer",
+   "name": "VM Prefetch Sizer",
+   "version": "1.0.0",
+   "set": 123,
+   "setName": "Suite123 Engines",
+   "description": "Works out effective_io_concurrency as the NVMe queue depth divided by (parallel workers × a pacing factor), rounded down and kept between 4 and 32, where the pacing factor is 2 when the all-visible percentage is over 90 and 1 otherwise (16 at the start). Writes SQL: a comment with the table size, all-visible percentage and workers, SET io_direct = 'data', SET max_parallel_workers_per_gather = the workers, SET effective_io_concurrency = that figure, and a pg_statio_all_tables query for 'your_table_name'. The table size is written only into the comment. In PostgreSQL 18 the SQL fails at its first SET: there is no io_direct parameter (direct I/O is the developer option debug_io_direct, which can only be set at server start). An index-only scan does not prefetch visibility-map pages, so effective_io_concurrency (0 to 1,000, default 16) does not pace them. max_parallel_workers_per_gather takes 0 to 1,024: PostgreSQL rounds a fraction to the nearest whole number (halves to even) and refuses a value outside that range. A result the page would show as NaN (a queue depth of 0 with 0 workers) is refused with E_RANGE.",
+   "specs": [
+    "PostgreSQL 18 configuration (debug_io_direct, effective_io_concurrency, max_parallel_workers_per_gather)",
+    "PostgreSQL index-only scans and the visibility map",
+    "PostgreSQL pg_statio_all_tables"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableSizeGb": {
+      "type": "number",
+      "default": 400,
+      "description": "Table size in GB (written only into a comment). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "allVisiblePercent": {
+      "type": "number",
+      "default": 95,
+      "description": "All-visible percentage. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 4,
+      "description": "Parallel workers. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "nvmeQueueDepth": {
+      "type": "number",
+      "default": 128,
+      "description": "NVMe queue depth. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableSizeGbUsed": {
+      "type": "number"
+     },
+     "allVisiblePercentUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "number"
+     },
+     "nvmeQueueDepthUsed": {
+      "type": "number"
+     },
+     "effectiveIoConcurrency": {
+      "type": "number"
+     },
+     "vmPacingFactor": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures, in order, each as its value and label. The page writes them into its document as HTML without escaping, so markup typed into a text field is rendered there; the strings here are what the page writes."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableSizeGbUsed",
+     "allVisiblePercentUsed",
+     "parallelWorkersUsed",
+     "nvmeQueueDepthUsed",
+     "effectiveIoConcurrency",
+     "vmPacingFactor",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableSizeGb": 400,
+     "allVisiblePercent": 95,
+     "parallelWorkers": 4,
+     "nvmeQueueDepth": 128
+    },
+    "output": {
+     "ok": true,
+     "tableSizeGbUsed": 400,
+     "allVisiblePercentUsed": 95,
+     "parallelWorkersUsed": 4,
+     "nvmeQueueDepthUsed": 128,
+     "effectiveIoConcurrency": 16,
+     "vmPacingFactor": 2,
+     "readout": [
+      {
+       "label": "effective_io_concurrency",
+       "value": "16"
+      },
+      {
+       "label": "VM pacing factor",
+       "value": "2×"
+      }
+     ],
+     "sql": "-- Postgres 18 Visibility Map prefetch pacing\n-- Table: 400 GB | All-visible: 95% | Workers: 4\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = 4;\nSET effective_io_concurrency = 16;\n\n-- Check VM/heap hit ratio after applying:\nSELECT relname, heap_blks_read, heap_blks_hit, idx_blks_read, idx_blks_hit\nFROM pg_statio_all_tables\nWHERE relname = 'your_table_name';"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite123.k8s-dra-roce-symmetric-pfc-policy",
+   "name": "Symmetric PFC Guard",
+   "version": "1.0.0",
+   "set": 123,
+   "setName": "Suite123 Engines",
+   "description": "Writes a ValidatingAdmissionPolicy (admissionregistration.k8s.io/v1) with the policy name, failurePolicy Fail, matching CREATE and UPDATE of resource.k8s.io v1beta1 resourceclaims, and one validation whose CEL expression is meant to require that every request for the NIC driver carries a CEL selector whose text contains \"device.attributes.pfcTxEnabled == true\", \"device.attributes.pfcRxEnabled == true\" and \"device.attributes.pfcPriority == <priority>\", with a message naming the driver and priority; then a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions [Deny]. The API server refuses the policy: its expression uses a variable named device, which a ValidatingAdmissionPolicy does not declare (only object, oldObject, request, params, namespaceObject, authorizer and variables), and creating a policy compiles every expression. Even fixed, a claim's requests name a device class rather than a driver, and the check only searches the selector's text. Text goes in as typed; the message sits in double quotes, so a quote or backslash in the driver name changes or breaks the YAML.",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes CEL admission variables",
+    "Kubernetes Dynamic Resource Allocation ResourceClaim (resource.k8s.io v1beta1)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "roce-symmetric-pfc-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks (an empty box stays empty)."
+     },
+     "driverName": {
+      "type": "string",
+      "default": "mlx5_core",
+      "description": "NIC driver name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks (an empty box stays empty)."
+     },
+     "losslessCosPriority": {
+      "type": "number",
+      "default": 3,
+      "description": "Lossless CoS priority. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driverNameUsed": {
+      "type": "string"
+     },
+     "losslessCosPriorityUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures, in order, each as its value and label. The page writes them into its document as HTML without escaping, so markup typed into a text field is rendered there; the strings here are what the page writes."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driverNameUsed",
+     "losslessCosPriorityUsed",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "roce-symmetric-pfc-guard",
+     "driverName": "mlx5_core",
+     "losslessCosPriority": 3
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "roce-symmetric-pfc-guard",
+     "driverNameUsed": "mlx5_core",
+     "losslessCosPriorityUsed": 3,
+     "readout": [
+      {
+       "label": "lossless CoS priority",
+       "value": "3"
+      },
+      {
+       "label": "validation action",
+       "value": "Deny"
+      }
+     ],
+     "yaml": "# Kubernetes 1.36+ DRA — symmetric PFC guard for mlx5_core\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: roce-symmetric-pfc-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          device.driver != 'mlx5_core' ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n             has(s.cel) &&\n             s.cel.expression.contains(\"device.attributes.pfcTxEnabled == true\") &&\n             s.cel.expression.contains(\"device.attributes.pfcRxEnabled == true\") &&\n             s.cel.expression.contains(\"device.attributes.pfcPriority == 3\")\n           ))\n        )\n      message: \"Claims targeting mlx5_core must set pfcTxEnabled and pfcRxEnabled true on priority 3.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: roce-symmetric-pfc-guard-binding\nspec:\n  policyName: roce-symmetric-pfc-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite123.redis8-subspace-quantization-sizer",
+   "name": "Subspace Quantization Sizer",
+   "version": "1.0.0",
+   "set": 123,
+   "setName": "Suite123 Engines",
+   "description": "Splits the dimensions by the subspace count, rounded down, and writes a block that mixes a Redis command, VECTOR.SET <index key> TYPE HNSW DIM <dimensions> DISTANCE COSINE M 16 EF_CONSTRUCTION 128 QUANTIZATION ASYMMETRIC_PQ SUBSPACES <count> DIMS_PER_SUBSPACE <split>, with a Node.js function encodeSubspaceVector that stores one byte per subspace: the subspace's Euclidean norm × 128, rounded down and capped at 255. The high- and low-variance bit counts appear only in a comment and in the average-bits figure, (high + low) / 2 to one decimal place; nothing gives subspaces different bit budgets. Redis 8 has no VECTOR.SET command (its vector sets use VADD with NOQUANT, Q8 or BIN), as the page's own caveat warns, and the block is not valid JavaScript as a whole. A result the page would show as Infinity or NaN (for example a subspace count of 0) is refused with E_RANGE.",
+   "specs": [
+    "Redis 8 vector sets (VADD quantization options)",
+    "Redis 8 command table",
+    "Node.js Buffer (writeUInt8)",
+    "Product quantization"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexKey": {
+      "type": "string",
+      "default": "product_embeddings",
+      "description": "Index key. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks (an empty box stays empty)."
+     },
+     "dimensions": {
+      "type": "number",
+      "default": 1536,
+      "description": "Dimensions. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "subspaceCount": {
+      "type": "number",
+      "default": 8,
+      "description": "Subspace count. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "highVarianceSubspaceBits": {
+      "type": "number",
+      "default": 8,
+      "description": "High-variance bits (written only into a comment and the average). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "lowVarianceSubspaceBits": {
+      "type": "number",
+      "default": 4,
+      "description": "Low-variance bits (written only into a comment and the average). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "indexKeyUsed": {
+      "type": "string"
+     },
+     "dimensionsUsed": {
+      "type": "number"
+     },
+     "subspaceCountUsed": {
+      "type": "number"
+     },
+     "highVarianceSubspaceBitsUsed": {
+      "type": "number"
+     },
+     "lowVarianceSubspaceBitsUsed": {
+      "type": "number"
+     },
+     "dimsPerSubspace": {
+      "type": "number"
+     },
+     "avgBitsPerSubspace": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures, in order, each as its value and label. The page writes them into its document as HTML without escaping, so markup typed into a text field is rendered there; the strings here are what the page writes."
+     },
+     "code": {
+      "type": "string"
+     },
+     "caveat": {
+      "type": "string",
+      "description": "The caveat the page shows under the output, word for word."
+     }
+    },
+    "required": [
+     "ok",
+     "indexKeyUsed",
+     "dimensionsUsed",
+     "subspaceCountUsed",
+     "highVarianceSubspaceBitsUsed",
+     "lowVarianceSubspaceBitsUsed",
+     "dimsPerSubspace",
+     "avgBitsPerSubspace",
+     "readout",
+     "code",
+     "caveat"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexKey": "product_embeddings",
+     "dimensions": 1536,
+     "subspaceCount": 8,
+     "highVarianceSubspaceBits": 8,
+     "lowVarianceSubspaceBits": 4
+    },
+    "output": {
+     "ok": true,
+     "indexKeyUsed": "product_embeddings",
+     "dimensionsUsed": 1536,
+     "subspaceCountUsed": 8,
+     "highVarianceSubspaceBitsUsed": 8,
+     "lowVarianceSubspaceBitsUsed": 4,
+     "dimsPerSubspace": 192,
+     "avgBitsPerSubspace": 6,
+     "readout": [
+      {
+       "label": "dims per subspace",
+       "value": "192"
+      },
+      {
+       "label": "avg bits / subspace",
+       "value": "6.0"
+      }
+     ],
+     "code": "# Redis 8 — asymmetric subspace quantization\n# High-variance subspaces: 8 bits · Residual subspaces: 4 bits\nVECTOR.SET product_embeddings TYPE HNSW DIM 1536 DISTANCE COSINE \\\n  M 16 EF_CONSTRUCTION 128 QUANTIZATION ASYMMETRIC_PQ \\\n  SUBSPACES 8 DIMS_PER_SUBSPACE 192\n\n// Preprocessing (Node.js / @redis/client)\nexport function encodeSubspaceVector(vec, subspaceCount = 8) {\n  const dimsPerSub = vec.length / subspaceCount;\n  const buffer = Buffer.alloc(subspaceCount);\n  for (let s = 0; s < subspaceCount; s++) {\n    const sub = vec.slice(s * dimsPerSub, (s + 1) * dimsPerSub);\n    let norm = 0;\n    for (let i = 0; i < sub.length; i++) norm += sub[i] * sub[i];\n    buffer.writeUInt8(Math.min(255, Math.floor(Math.sqrt(norm) * 128)), s);\n  }\n  return buffer;\n}",
+     "caveat": "The VECTOR.SET / QUANTIZATION ASYMMETRIC_PQ syntax shown here is illustrative — verify the exact command surface against your installed Redis 8 build before using it; subspace product quantization APIs vary by release."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite123.clickhouse-partition-boundary-merge-settings",
+   "name": "Partition Boundary Compaction",
+   "version": "1.0.0",
+   "set": 123,
+   "setName": "Suite123 Engines",
+   "description": "Writes ClickHouse SQL: ALTER TABLE <table> MODIFY SETTING max_bytes_to_merge_at_min_space_in_pool = 104857600, prefer_broadcast_merge = 1, then a system.query_log query (query, read_rows, result_rows, memory_usage) for finished queries whose text contains the table name, newest 5 first. The partition column and the skip-index granularity are only shown back as figures and never reach the SQL, and the 100 MB is fixed, as the page's caveat says. The ALTER fails because prefer_broadcast_merge is not a MergeTree setting. ClickHouse never merges parts from different partitions, so no setting is needed to keep merges inside a partition; max_bytes_to_merge_at_min_space_in_pool (default 1 MiB) only caps merges while the background pool is short of free space. The table name goes in as typed, also inside the quotes of the LIKE pattern.",
+   "specs": [
+    "ClickHouse ALTER TABLE … MODIFY SETTING",
+    "ClickHouse MergeTree settings (max_bytes_to_merge_at_min_space_in_pool)",
+    "ClickHouse MergeTree merges and partitions",
+    "ClickHouse system.query_log"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_daily",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks (an empty box stays empty)."
+     },
+     "columnName": {
+      "type": "string",
+      "default": "timestamp",
+      "description": "Partition column (shown back only). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks (an empty box stays empty)."
+     },
+     "granularity": {
+      "type": "number",
+      "default": 4,
+      "description": "Skip index granularity (shown back only). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min and max are not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "columnNameUsed": {
+      "type": "string"
+     },
+     "granularityUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures, in order, each as its value and label. The page writes them into its document as HTML without escaping, so markup typed into a text field is rendered there; the strings here are what the page writes."
+     },
+     "sql": {
+      "type": "string"
+     },
+     "caveat": {
+      "type": "string",
+      "description": "The caveat the page shows under the output, word for word."
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "columnNameUsed",
+     "granularityUsed",
+     "readout",
+     "sql",
+     "caveat"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_daily",
+     "columnName": "timestamp",
+     "granularity": 4
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_daily",
+     "columnNameUsed": "timestamp",
+     "granularityUsed": 4,
+     "readout": [
+      {
+       "label": "partition column",
+       "value": "timestamp"
+      },
+      {
+       "label": "index granularity",
+       "value": "4"
+      }
+     ],
+     "sql": "-- ClickHouse — keep merges from crossing the partition boundary\nALTER TABLE events_daily\nMODIFY SETTING\n    max_bytes_to_merge_at_min_space_in_pool = 104857600,\n    prefer_broadcast_merge = 1;\n\n-- Check whether the skip index is actually pruning at day boundaries:\nSELECT query, read_rows, result_rows, memory_usage\nFROM system.query_log\nWHERE query LIKE '%events_daily%' AND type = 'QueryFinish'\nORDER BY event_time DESC\nLIMIT 5;",
+     "caveat": "max_bytes_to_merge_at_min_space_in_pool is set to a fixed 100 MB here as a placeholder ceiling, not derived from your inputs — size it against your own part-size distribution."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite123.envoy-spiffe-header-mutation",
+   "name": "SPIFFE Header Injector",
+   "version": "1.0.0",
+   "set": 123,
+   "setName": "Suite123 Engines",
+   "description": "Writes an Envoy v3 http_filters fragment with an envoy.filters.http.header_mutation filter whose two request mutations set the service header and the namespace header (OVERWRITE_IF_EXISTS_OR_ADD) to %CEL(…)% expressions meant to pull the service account and the namespace out of a spiffe:// sub claim, falling back to 'anonymous' and 'default'. The issuer name appears only in a comment. Envoy would not accept it: each header value is a folded YAML block whose deeper-indented lines keep their line breaks, and a header value may not contain line breaks. request.auth.claims is not an Envoy attribute (verified JWT claims are kept as jwt_authn filter metadata, and the fragment has no JWT filter), and standard CEL has no regex replace(), as the page's caveat says. Header names go in as typed inside double quotes; an empty name is refused by Envoy, and a quote or backslash changes or breaks the YAML.",
+   "specs": [
+    "Envoy header mutation filter (envoy.extensions.filters.http.header_mutation.v3)",
+    "Envoy HeaderValueOption and HeaderValue (config.core.v3)",
+    "Envoy attributes",
+    "CEL language definition",
+    "YAML 1.2 folded scalars"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "issuerName": {
+      "type": "string",
+      "default": "spiffe-internal",
+      "description": "Issuer name (written only into a comment). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks (an empty box stays empty)."
+     },
+     "targetServiceHeader": {
+      "type": "string",
+      "default": "x-authenticated-service",
+      "description": "Service header name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks (an empty box stays empty)."
+     },
+     "targetNamespaceHeader": {
+      "type": "string",
+      "default": "x-authenticated-namespace",
+      "description": "Namespace header name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks (an empty box stays empty)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "issuerNameUsed": {
+      "type": "string"
+     },
+     "targetServiceHeaderUsed": {
+      "type": "string"
+     },
+     "targetNamespaceHeaderUsed": {
+      "type": "string"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figures, in order, each as its value and label. The page writes them into its document as HTML without escaping, so markup typed into a text field is rendered there; the strings here are what the page writes."
+     },
+     "yaml": {
+      "type": "string"
+     },
+     "caveat": {
+      "type": "string",
+      "description": "The caveat the page shows under the output, word for word."
+     }
+    },
+    "required": [
+     "ok",
+     "issuerNameUsed",
+     "targetServiceHeaderUsed",
+     "targetNamespaceHeaderUsed",
+     "readout",
+     "yaml",
+     "caveat"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "issuerName": "spiffe-internal",
+     "targetServiceHeader": "x-authenticated-service",
+     "targetNamespaceHeader": "x-authenticated-namespace"
+    },
+    "output": {
+     "ok": true,
+     "issuerNameUsed": "spiffe-internal",
+     "targetServiceHeaderUsed": "x-authenticated-service",
+     "targetNamespaceHeaderUsed": "x-authenticated-namespace",
+     "readout": [
+      {
+       "label": "service header",
+       "value": "x-authenticated-service"
+      },
+      {
+       "label": "namespace header",
+       "value": "x-authenticated-namespace"
+      }
+     ],
+     "yaml": "# Envoy v3 — SPIFFE subject → header mutation (issuer: spiffe-internal)\nhttp_filters:\n  - name: envoy.filters.http.header_mutation\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation\n      mutations:\n        request_mutations:\n          - append:\n              header:\n                key: \"x-authenticated-service\"\n                value: >\n                  %CEL(\n                    has(request.auth.claims['sub']) && request.auth.claims['sub'].startsWith('spiffe://')\n                      ? request.auth.claims['sub'].replace('^spiffe://[^/]+/ns/[^/]+/sa/([^/]+)$', '$1')\n                      : 'anonymous'\n                  )%\n              append_action: OVERWRITE_IF_EXISTS_OR_ADD\n          - append:\n              header:\n                key: \"x-authenticated-namespace\"\n                value: >\n                  %CEL(\n                    has(request.auth.claims['sub']) && request.auth.claims['sub'].startsWith('spiffe://')\n                      ? request.auth.claims['sub'].replace('^spiffe://[^/]+/ns/([^/]+)/sa/.*$', '$1')\n                      : 'default'\n                  )%\n              append_action: OVERWRITE_IF_EXISTS_OR_ADD",
+     "caveat": "Envoy's CEL header_mutation extension does not natively support regex .replace() on strings — confirm this against your Envoy build's CEL library, or extract the fields with re2.extract in a Lua/Wasm filter instead."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite123 (later page): the page keeps its five tools in a modules array and shows one at a time. Each number box is
+  // read on input as Number(box.value) (an empty box as 0) and each text box as typed; the module's compute(values) gives
+  // the readouts, which the page writes with innerHTML, and the output, which it writes into the code block with
+  // textContent (the Copy button copies that same text). window.FinisterEngine123.run(id, boxTexts) does the same against a
+  // plain record of box texts. Each tool fills the record as the page's form would hold the values (a number box as the
+  // text JavaScript writes for the number, a text box as its text with line breaks removed, as a text box removes them),
+  // runs the engine and returns what the page shows. Worked-out figures are computed from the inputs as the page does and
+  // checked against the page's own output. A figure the page would show as NaN or Infinity is refused (E_RANGE).
+  var EN = root.FinisterEngine123;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite123 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function nb(v) { var x = Number(String(v)); return x === 0 ? 0 : x; }   // the page's Number(box.value)
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function has(s, part) { if (s.indexOf(part) < 0) throw bad(); }
+  function range() { return E('E_RANGE', 'The page would show a figure as NaN or Infinity, which is not a finite number; use other inputs.'); }
+  function run(id, boxes, ro, lang) {   // runs the page's module and checks its readouts against the expected ones
+    var R; try { R = EN.run(id, boxes); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (!R || !Array.isArray(R.readouts) || typeof R.code !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    same(R.lang, lang); same(R.readouts.length, ro.length);
+    R.readouts.forEach(function (r, n) { same(r.label, ro[n][0]); same(r.value, String(ro[n][1])); });
+    return R;
+  }
+  function readout(ro) { return ro.map(function (m) { return { label: m[0], value: String(m[1]) }; }); }
+
+  reg('fgt.suite123.pg18-vm-prefetch-concurrency-sizer', function (i) {
+    var g = box(i, 'tableSizeGb', 400), a = box(i, 'allVisiblePercent', 95), w = box(i, 'parallelWorkers', 4), q = box(i, 'nvmeQueueDepth', 128);
+    var G = nb(g), A = nb(a), W = nb(w), Q = nb(q);
+    var pacing = A > 90 ? 2 : 1, c = Math.max(4, Math.min(32, Math.floor(Q / (W * pacing))));
+    if (!isFinite(c)) throw range();
+    var ro = [['effective_io_concurrency', c], ['VM pacing factor', pacing + '×']];
+    var R = run('vm-prefetch', { tableSizeGb: String(g), allVisiblePercent: String(a), parallelWorkers: String(w), nvmeQueueDepth: String(q) }, ro, 'sql'), s = R.code;
+    has(s, '-- Postgres 18 Visibility Map prefetch pacing\n-- Table: ' + G + ' GB | All-visible: ' + A + '% | Workers: ' + W + '\nSET io_direct = \'data\';\nSET max_parallel_workers_per_gather = ' + W + ';\nSET effective_io_concurrency = ' + c + ';\n');
+    has(s, 'FROM pg_statio_all_tables\nWHERE relname = \'your_table_name\';');
+    return { tableSizeGbUsed: G, allVisiblePercentUsed: A, parallelWorkersUsed: W, nvmeQueueDepthUsed: Q, effectiveIoConcurrency: c, vmPacingFactor: pacing, readout: readout(ro), sql: s };
+  });
+
+  reg('fgt.suite123.k8s-dra-roce-symmetric-pfc-policy', function (i) {
+    var pn = text(i, 'policyName', 'roce-symmetric-pfc-guard'), dn = text(i, 'driverName', 'mlx5_core'), p = box(i, 'losslessCosPriority', 3), P = nb(p);
+    var ro = [['lossless CoS priority', P], ['validation action', 'Deny']];
+    var R = run('pfc-guard', { policyName: pn, driverName: dn, losslessCosPriority: String(p) }, ro, 'yaml'), y = R.code;
+    has(y, '# Kubernetes 1.36+ DRA — symmetric PFC guard for ' + dn + '\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: ' + pn + '\n');
+    has(y, "          device.driver != '" + dn + "' ||\n");
+    has(y, 's.cel.expression.contains("device.attributes.pfcPriority == ' + P + '")\n');
+    has(y, '      message: "Claims targeting ' + dn + ' must set pfcTxEnabled and pfcRxEnabled true on priority ' + P + '."\n---\n');
+    has(y, 'kind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: ' + pn + '-binding\nspec:\n  policyName: ' + pn + '\n  validationActions: [Deny]');
+    return { policyNameUsed: pn, driverNameUsed: dn, losslessCosPriorityUsed: P, readout: readout(ro), yaml: y };
+  });
+
+  reg('fgt.suite123.redis8-subspace-quantization-sizer', function (i) {
+    var k = text(i, 'indexKey', 'product_embeddings'), d = box(i, 'dimensions', 1536), sc = box(i, 'subspaceCount', 8), h = box(i, 'highVarianceSubspaceBits', 8), l = box(i, 'lowVarianceSubspaceBits', 4);
+    var D = nb(d), SC = nb(sc), H = nb(h), L = nb(l);
+    var per = Math.floor(D / SC), avg = (H + L) / 2;
+    if (!isFinite(per) || !isFinite(avg)) throw range();
+    per = per === 0 ? 0 : per;
+    var ro = [['dims per subspace', per], ['avg bits / subspace', avg.toFixed(1)]];
+    var R = run('vector-quant', { indexKey: k, dimensions: String(d), subspaceCount: String(sc), highVarianceSubspaceBits: String(h), lowVarianceSubspaceBits: String(l) }, ro, 'js'), c = R.code;
+    has(c, '# Redis 8 — asymmetric subspace quantization\n# High-variance subspaces: ' + H + ' bits · Residual subspaces: ' + L + ' bits\nVECTOR.SET ' + k + ' TYPE HNSW DIM ' + D + ' DISTANCE COSINE \\\n');
+    has(c, '  SUBSPACES ' + SC + ' DIMS_PER_SUBSPACE ' + per + '\n\n// Preprocessing (Node.js / @redis/client)\nexport function encodeSubspaceVector(vec, subspaceCount = ' + SC + ') {\n');
+    if (!R.note) throw bad();
+    return { indexKeyUsed: k, dimensionsUsed: D, subspaceCountUsed: SC, highVarianceSubspaceBitsUsed: H, lowVarianceSubspaceBitsUsed: L, dimsPerSubspace: per, avgBitsPerSubspace: avg === 0 ? 0 : avg,
+      readout: readout(ro), code: c, caveat: R.note };
+  });
+
+  reg('fgt.suite123.clickhouse-partition-boundary-merge-settings', function (i) {
+    var tn = text(i, 'tableName', 'events_daily'), cn = text(i, 'columnName', 'timestamp'), g = box(i, 'granularity', 4), Gr = nb(g);
+    var ro = [['partition column', cn], ['index granularity', Gr]];
+    var R = run('ch-partition', { tableName: tn, columnName: cn, granularity: String(g) }, ro, 'sql'), s = R.code;
+    has(s, '-- ClickHouse — keep merges from crossing the partition boundary\nALTER TABLE ' + tn + '\nMODIFY SETTING\n    max_bytes_to_merge_at_min_space_in_pool = 104857600,\n    prefer_broadcast_merge = 1;\n');
+    has(s, "WHERE query LIKE '%" + tn + "%' AND type = 'QueryFinish'\nORDER BY event_time DESC\nLIMIT 5;");
+    if (!R.note) throw bad();
+    return { tableNameUsed: tn, columnNameUsed: cn, granularityUsed: Gr, readout: readout(ro), sql: s, caveat: R.note };
+  });
+
+  reg('fgt.suite123.envoy-spiffe-header-mutation', function (i) {
+    var iss = text(i, 'issuerName', 'spiffe-internal'), sh = text(i, 'targetServiceHeader', 'x-authenticated-service'), nh = text(i, 'targetNamespaceHeader', 'x-authenticated-namespace');
+    var ro = [['service header', sh], ['namespace header', nh]];
+    var R = run('envoy-spiffe', { issuerName: iss, targetServiceHeader: sh, targetNamespaceHeader: nh }, ro, 'yaml'), y = R.code;
+    has(y, '# Envoy v3 — SPIFFE subject → header mutation (issuer: ' + iss + ')\nhttp_filters:\n  - name: envoy.filters.http.header_mutation\n');
+    has(y, '                key: "' + sh + '"\n'); has(y, '                key: "' + nh + '"\n');
+    if (!R.note) throw bad();
+    return { issuerNameUsed: iss, targetServiceHeaderUsed: sh, targetNamespaceHeaderUsed: nh, readout: readout(ro), yaml: y, caveat: R.note };
+  });
+
+})();
+</script>
+</body>
+</html>

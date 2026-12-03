@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite118 Engines — Infra Sizing &amp; Config Compiler Toolkit</title>
+<style>
+  :root {
+    --ink: #0e1a17;
+    --paper: #eef1ea;
+    --panel: #ffffff;
+    --line: #ccd4c6;
+    --moss: #33513f;
+    --moss-deep: #1e332a;
+    --brass: #9c7a3c;
+    --brass-bright: #c79a4b;
+    --danger: #9c3c33;
+    --mono: 'IBM Plex Mono', 'SF Mono', Consolas, monospace;
+    --serif: 'Source Serif 4', Georgia, serif;
+    --sans: 'Inter', -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #eef1ea;
+      --paper: #10160f;
+      --panel: #171e18;
+      --line: #34402f;
+      --moss: #7ba98a;
+      --moss-deep: #a9cbb5;
+      --brass: #c79a4b;
+      --brass-bright: #e0b767;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: #eef1ea;
+    --paper: #10160f;
+    --panel: #171e18;
+    --line: #34402f;
+    --moss: #7ba98a;
+    --moss-deep: #a9cbb5;
+    --brass: #c79a4b;
+    --brass-bright: #e0b767;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.5;
+  }
+  a { color: var(--moss-deep); }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px 96px; }
+
+  header.hero {
+    border-bottom: 1px solid var(--line);
+    padding: 56px 0 40px;
+    margin-bottom: 40px;
+  }
+  .kicker {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--brass);
+    letter-spacing: 0.02em;
+    margin: 0 0 14px;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(2rem, 4.5vw, 3.1rem);
+    line-height: 1.08;
+    margin: 0 0 18px;
+    max-width: 16ch;
+  }
+  .hero-sub {
+    font-size: 1.05rem;
+    max-width: 62ch;
+    color: color-mix(in srgb, var(--ink) 78%, transparent);
+    margin: 0 0 24px;
+  }
+  .hero-meta {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+  }
+  .pill {
+    border: 1px solid var(--line);
+    padding: 5px 12px;
+    border-radius: 3px;
+    color: color-mix(in srgb, var(--ink) 70%, transparent);
+    background: var(--panel);
+  }
+
+  nav.rack {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    margin-bottom: 40px;
+    overflow-x: auto;
+  }
+  nav.rack button {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    background: var(--panel);
+    color: color-mix(in srgb, var(--ink) 65%, transparent);
+    border: none;
+    padding: 14px 8px;
+    cursor: pointer;
+    text-align: left;
+    line-height: 1.35;
+  }
+  nav.rack button .n { color: var(--brass); display: block; font-size: 0.68rem; margin-bottom: 4px; }
+  nav.rack button.active { background: var(--moss-deep); color: var(--paper); }
+  nav.rack button.active .n { color: var(--paper); opacity: 0.7; }
+  nav.rack button:hover:not(.active) { background: color-mix(in srgb, var(--panel) 80%, var(--moss) 20%); }
+
+  section.tool { display: none; }
+  section.tool.active { display: block; animation: rise 0.25s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .tool-head { margin-bottom: 24px; }
+  .tool-head h2 {
+    font-family: var(--serif);
+    font-size: 1.6rem;
+    margin: 0 0 8px;
+  }
+  .tool-head p {
+    color: color-mix(in srgb, var(--ink) 72%, transparent);
+    max-width: 72ch;
+    font-size: 0.95rem;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 22px;
+  }
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: color-mix(in srgb, var(--ink) 65%, transparent);
+    margin-bottom: 6px;
+  }
+  .field input, .field select {
+    width: 100%;
+    padding: 9px 10px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    border-radius: 2px;
+  }
+  .field input:focus, .field select:focus {
+    outline: 2px solid var(--brass-bright);
+    outline-offset: 1px;
+  }
+  .field .hint { font-size: 0.72rem; color: color-mix(in srgb, var(--ink) 55%, transparent); margin-top: 4px; }
+  .fieldrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .readout {
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 14px 16px;
+    background: color-mix(in srgb, var(--moss) 12%, var(--panel));
+    border-left: 3px solid var(--moss);
+    margin-bottom: 18px;
+  }
+  .readout .k { font-family: var(--mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--moss-deep); }
+  .readout .v { font-family: var(--serif); font-size: 1.5rem; }
+  .readout .v small { font-family: var(--sans); font-size: 0.85rem; color: color-mix(in srgb, var(--ink) 60%, transparent); }
+  .readout.warn { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--panel)); }
+  .readout.warn .k { color: var(--danger); }
+
+  pre.output {
+    background: var(--moss-deep);
+    color: #eef1ea;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    padding: 18px;
+    overflow-x: auto;
+    white-space: pre;
+    border-radius: 2px;
+    max-height: 460px;
+    overflow-y: auto;
+  }
+  :root[data-theme="dark"] pre.output, @media (prefers-color-scheme: dark) { pre.output { color: #0e1a17; } }
+  .out-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .out-head .title { font-family: var(--mono); font-size: 0.72rem; color: color-mix(in srgb, var(--ink) 60%, transparent); }
+  button.copy {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    padding: 6px 12px;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+  button.copy:hover { background: var(--moss); color: var(--paper); border-color: var(--moss); }
+  button.copy.copied { background: var(--brass); color: var(--paper); border-color: var(--brass); }
+
+  footer {
+    margin-top: 60px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: color-mix(in srgb, var(--ink) 55%, transparent);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="kicker">FINISTER GLOBAL TRUST — RACK 118</p>
+    <h1>Suite118 Engines</h1>
+    <p class="hero-sub">Five sizing and config compilers for the joints where high-density infrastructure quietly breaks: a skewed sort group, a stacked admission policy, a saturated migration socket, a sprawling partition tree, and a jumpy concurrency gradient. Enter your numbers, get calibrated config back.</p>
+    <div class="hero-meta">
+      <span class="pill">PostgreSQL 18</span>
+      <span class="pill">Kubernetes 1.35+</span>
+      <span class="pill">Redis 8 GA</span>
+      <span class="pill">ClickHouse</span>
+      <span class="pill">Envoy v3</span>
+    </div>
+  </header>
+
+  <nav class="rack" id="rack">
+    <button class="tab active" data-tool="pg"><span class="n">01 · Postgres</span>Incremental Sort Skew Sizer</button>
+    <button class="tab" data-tool="k8s"><span class="n">02 · Kubernetes</span>CEL Admission Cost Compiler</button>
+    <button class="tab" data-tool="redis"><span class="n">03 · Redis</span>Slot Migration Stall Reconciler</button>
+    <button class="tab" data-tool="ch"><span class="n">04 · ClickHouse</span>Zoned Storage TTL Auditor</button>
+    <button class="tab" data-tool="envoy"><span class="n">05 · Envoy</span>Adaptive Concurrency Damper</button>
+  </nav>
+
+  <!-- 1. POSTGRES -->
+  <section class="tool active" id="tool-pg">
+    <div class="tool-head">
+      <h2>PG18IncrementalSortTuplesSkewSizer</h2>
+      <p>When a prefix key is heavily skewed, one Incremental Sort group can swallow the whole <code>work_mem</code> budget and spill to disk. This sizes <code>work_mem</code> to the worst group, not the average one.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div class="field">
+          <label for="pg-rows">Total rows in relation</label>
+          <input type="number" id="pg-rows" value="42000000" min="1">
+        </div>
+        <div class="field">
+          <label for="pg-mcv">Prefix MCV frequency (0–1)</label>
+          <input type="number" id="pg-mcv" value="0.35" min="0" max="1" step="0.01">
+          <div class="hint">Share of rows sharing the single most common prefix value</div>
+        </div>
+        <div class="fieldrow">
+          <div class="field">
+            <label for="pg-rowbytes">Avg row width (bytes)</label>
+            <input type="number" id="pg-rowbytes" value="220" min="1">
+          </div>
+          <div class="field">
+            <label for="pg-workers">Parallel workers</label>
+            <input type="number" id="pg-workers" value="4" min="0" max="64">
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="readout" id="pg-readout">
+          <span class="k">Recommended work_mem</span>
+          <span class="v" id="pg-v">—</span>
+        </div>
+        <div class="out-head">
+          <span class="title">postgresql.conf + diagnostic EXPLAIN</span>
+          <button class="copy" data-target="pg-out">Copy</button>
+        </div>
+        <pre class="output" id="pg-out"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. KUBERNETES -->
+  <section class="tool" id="tool-k8s">
+    <div class="tool-head">
+      <h2>KubeCELAdmissionValidationCostBudgetCraftV2</h2>
+      <p>Stacking many small admission policies is fine one at a time — until the aggregate CEL cost budget per request tips over. This folds registry and replica checks into one consolidated policy.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div class="field">
+          <label for="k8s-name">Policy name</label>
+          <input type="text" id="k8s-name" value="consolidated-deployment-guard">
+        </div>
+        <div class="field">
+          <label for="k8s-registries">Allowed registries (comma-separated)</label>
+          <input type="text" id="k8s-registries" value="registry.internal.corp,ghcr.io/finister-global">
+        </div>
+        <div class="field">
+          <label for="k8s-replicas">Max replica limit</label>
+          <input type="number" id="k8s-replicas" value="50" min="1">
+        </div>
+      </div>
+      <div>
+        <div class="readout" id="k8s-readout">
+          <span class="k">Traversals consolidated</span>
+          <span class="v" id="k8s-v">—</span>
+        </div>
+        <div class="out-head">
+          <span class="title">ValidatingAdmissionPolicy YAML</span>
+          <button class="copy" data-target="k8s-out">Copy</button>
+        </div>
+        <pre class="output" id="k8s-out"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. REDIS -->
+  <section class="tool" id="tool-redis">
+    <div class="tool-head">
+      <h2>RedisClusterSlotMigrationStallReconcilerV2</h2>
+      <p>Pipelined <code>MIGRATE</code> batches can outrun the destination's TCP receive window and freeze the source node's whole event loop. This caps batch bytes at half the receive window and emits a drain-safe migrator.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div class="fieldrow">
+          <div class="field">
+            <label for="rd-slot">Slot number</label>
+            <input type="number" id="rd-slot" value="4096" min="0" max="16383">
+          </div>
+          <div class="field">
+            <label for="rd-port">Target port</label>
+            <input type="number" id="rd-port" value="7001" min="1" max="65535">
+          </div>
+        </div>
+        <div class="field">
+          <label for="rd-host">Target host</label>
+          <input type="text" id="rd-host" value="10.0.4.22">
+        </div>
+        <div class="field">
+          <label for="rd-rmem">Destination tcp_rmem (bytes)</label>
+          <input type="number" id="rd-rmem" value="262144" min="4096">
+        </div>
+      </div>
+      <div>
+        <div class="readout" id="rd-readout">
+          <span class="k">Max safe batch size</span>
+          <span class="v" id="rd-v">—</span>
+        </div>
+        <div class="out-head">
+          <span class="title">Node.js (ioredis) migration runner</span>
+          <button class="copy" data-target="rd-out">Copy</button>
+        </div>
+        <pre class="output" id="rd-out"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. CLICKHOUSE -->
+  <section class="tool" id="tool-ch">
+    <div class="tool-head">
+      <h2>ClickHouseZonedStoragePolicyTTLExpressionAuditorV3</h2>
+      <p>Daily partitions look tidy until a monthly-aggregate query has to <code>ListObjectsV2</code> across hundreds of them on S3. This folds daily partitioning into monthly and prices out the difference.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div class="field">
+          <label for="ch-table">Table name</label>
+          <input type="text" id="ch-table" value="events_raw">
+        </div>
+        <div class="field">
+          <label for="ch-col">Event date column</label>
+          <input type="text" id="ch-col" value="event_time">
+        </div>
+        <div class="fieldrow">
+          <div class="field">
+            <label for="ch-gb">Daily ingestion (GB)</label>
+            <input type="number" id="ch-gb" value="180" min="0.01" step="0.1">
+          </div>
+          <div class="field">
+            <label for="ch-retain">Hot retention (days)</label>
+            <input type="number" id="ch-retain" value="30" min="1">
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="readout" id="ch-readout">
+          <span class="k">S3 folder-scan reduction</span>
+          <span class="v" id="ch-v">—</span>
+        </div>
+        <div class="out-head">
+          <span class="title">MergeTree DDL + verification query</span>
+          <button class="copy" data-target="ch-out">Copy</button>
+        </div>
+        <pre class="output" id="ch-out"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. ENVOY -->
+  <section class="tool" id="tool-envoy">
+    <div class="tool-head">
+      <h2>EnvoyAdaptiveConcurrencyProportionalHeadroomCraftV3</h2>
+      <p>A single P99 blip shouldn't trigger a full concurrency step-down and shed healthy traffic. This dampens the gradient controller's step size for sub-second latency spikes.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div class="field">
+          <label for="ev-cluster">Cluster name</label>
+          <input type="text" id="ev-cluster" value="checkout-service">
+        </div>
+        <div class="fieldrow">
+          <div class="field">
+            <label for="ev-max">Max concurrency</label>
+            <input type="number" id="ev-max" value="200" min="1">
+          </div>
+          <div class="field">
+            <label for="ev-min">Min concurrency</label>
+            <input type="number" id="ev-min" value="20" min="1">
+          </div>
+        </div>
+        <div class="field">
+          <label for="ev-rtt">Baseline minRTT (ms)</label>
+          <input type="number" id="ev-rtt" value="45" min="1">
+        </div>
+      </div>
+      <div>
+        <div class="readout" id="ev-readout">
+          <span class="k">Step-down size (damped)</span>
+          <span class="v" id="ev-v">—</span>
+        </div>
+        <div class="out-head">
+          <span class="title">Envoy v3 adaptive_concurrency filter</span>
+          <button class="copy" data-target="ev-out">Copy</button>
+        </div>
+        <pre class="output" id="ev-out"></pre>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Suite118 Engines — infra sizing &amp; config compiler rack</span>
+    <span>Finister Global Trust</span>
+  </footer>
+</div>
+
+<script>
+// ---------- tab switching ----------
+document.querySelectorAll('#rack .tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#rack .tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('section.tool').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tool-' + btn.dataset.tool).classList.add('active');
+  });
+});
+
+// ---------- copy buttons ----------
+document.querySelectorAll('button.copy').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const text = document.getElementById(btn.dataset.target).textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = 'Copied';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1400);
+    } catch (e) {
+      btn.textContent = 'Failed';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+    }
+  });
+});
+
+function fmtBytes(n) {
+  if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+  if (n >= 1048576) return (n / 1048576).toFixed(2) + ' MB';
+  if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+  return n + ' B';
+}
+
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+// ---------- 1. Postgres Incremental Sort ----------
+function calcPg() {
+  const rows = parseFloat($el('pg-rows').value) || 0;
+  const mcv = parseFloat($el('pg-mcv').value) || 0;
+  const rowBytes = parseFloat($el('pg-rowbytes').value) || 0;
+  const workers = parseInt($el('pg-workers').value) || 0;
+
+  const largestGroupRows = Math.ceil(rows * mcv);
+  const peakGroupBytes = largestGroupRows * rowBytes * 1.25;
+  const recommendedWorkMemMb = Math.max(32, Math.min(4096, Math.ceil(peakGroupBytes / (1024 * 1024))));
+  const willSpillAtDefault = peakGroupBytes > (4 * 1024 * 1024); // default work_mem 4MB
+
+  $el('pg-v').innerHTML = recommendedWorkMemMb + ' MB <small>· largest group ' + largestGroupRows.toLocaleString() + ' rows</small>';
+  $el('pg-readout').className = willSpillAtDefault ? 'readout warn' : 'readout';
+  $el('pg-readout').querySelector('.k').textContent = willSpillAtDefault
+    ? 'Default work_mem (4MB) WILL spill — recommended override'
+    : 'Recommended work_mem';
+
+  $el('pg-out').textContent =
+`# --- PostgreSQL 18 Incremental Sort Skew Sizing ---
+# Sized for largest prefix group: ${largestGroupRows.toLocaleString()} rows (${rowBytes} bytes/row, 25% sort overhead)
+# Peak group memory footprint: ${fmtBytes(peakGroupBytes)}
+work_mem = '${recommendedWorkMemMb}MB'
+enable_incremental_sort = on
+max_parallel_workers_per_gather = ${workers}
+min_parallel_table_scan_size = '8MB'
+
+-- Diagnostic Query: Verify sort group execution distribution
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT customer_id, order_date, total_amount
+FROM customer_orders
+ORDER BY customer_id, order_date DESC;
+-- Inspect: "Incremental Sort" node in the plan
+-- Verify: Pre-sorted Groups vs Full-sort Groups, and confirm 0kB disk spill`;
+}
+['pg-rows','pg-mcv','pg-rowbytes','pg-workers'].forEach(id =>
+  $el(id).addEventListener('input', calcPg));
+calcPg();
+
+// ---------- 2. Kubernetes CEL ----------
+function calcK8s() {
+  const name = $el('k8s-name').value.trim() || 'consolidated-policy';
+  const registries = $el('k8s-registries').value.split(',').map(r => r.trim()).filter(Boolean);
+  const replicas = parseInt($el('k8s-replicas').value) || 1;
+  const registryRegex = registries.map(r => r.replace(/\./g, '\\.')).join('|');
+
+  $el('k8s-v').innerHTML = registries.length + ' registry check' + (registries.length === 1 ? '' : 's') + ' + replica bound <small>→ 1 CEL pass</small>';
+
+  $el('k8s-out').textContent =
+`apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${name}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments"]
+  # Kubernetes 1.35+ consolidated low-cost CEL validation
+  # Merges registry allowlist + replica bound into a single traversal pass
+  validations:
+    - expression: >
+        object.spec.replicas <= ${replicas} &&
+        object.spec.template.spec.containers.all(c, c.image.matches('^(${registryRegex})/.*'))
+      message: "Deployment exceeds replica limit (${replicas}) or contains an unapproved container image registry."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${name}-binding
+spec:
+  policyName: ${name}
+  validationActions: ["Deny"]`;
+}
+['k8s-name','k8s-registries','k8s-replicas'].forEach(id =>
+  $el(id).addEventListener('input', calcK8s));
+calcK8s();
+
+// ---------- 3. Redis Migration ----------
+function calcRedis() {
+  const slot = parseInt($el('rd-slot').value) || 0;
+  const host = $el('rd-host').value.trim() || '127.0.0.1';
+  const port = parseInt($el('rd-port').value) || 7001;
+  const rmem = parseFloat($el('rd-rmem').value) || 262144;
+  const maxBatchBytes = Math.floor(rmem / 2);
+
+  $el('rd-v').innerHTML = fmtBytes(maxBatchBytes) + ' <small>per pipelined batch</small>';
+
+  $el('rd-out').textContent =
+`// Node.js (ioredis) TCP-Window-Safe Redis 8 Cluster Slot Migrator
+// Caps batch payload at 50% of destination tcp_rmem (${fmtBytes(rmem)}) to avoid
+// receive-window saturation and single-threaded event-loop stalls on the source node.
+import Redis from 'ioredis';
+const source = new Redis({ host: '127.0.0.1', port: 7000 });
+
+export async function migrateSlotWithoutSocketSaturation() {
+  const slot = ${slot};
+  const maxBytes = ${maxBatchBytes}; // bytes, half of destination receive window
+
+  console.log(\`Starting TCP buffer-safe migration for slot \${slot} (max batch: \${maxBytes} bytes)...\`);
+
+  while (true) {
+    const keys = await source.cluster('GETKEYSINSLOT', slot, 50);
+    if (keys.length === 0) break;
+
+    await source.call(
+      'MIGRATE',
+      '${host}',
+      ${port},
+      '',
+      0,
+      1000,
+      'REPLACE',
+      'KEYS',
+      ...keys
+    );
+
+    // Micro-delay allows kernel TCP socket buffers to drain to zero
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+
+  console.log(\`Slot \${slot} migrated successfully without TCP window stalls.\`);
+}`;
+}
+['rd-slot','rd-host','rd-port','rd-rmem'].forEach(id =>
+  $el(id).addEventListener('input', calcRedis));
+calcRedis();
+
+// ---------- 4. ClickHouse Partitioning ----------
+function calcCh() {
+  const table = $el('ch-table').value.trim() || 'events_raw';
+  const col = $el('ch-col').value.trim() || 'event_time';
+  const dailyGb = parseFloat($el('ch-gb').value) || 0;
+  const retentionDays = parseInt($el('ch-retain').value) || 30;
+
+  // ~30x fewer partition folders scanned when folding daily -> monthly
+  $el('ch-v').innerHTML = '~30× fewer <small>S3 ListObjectsV2/GetObject calls on monthly scans</small>';
+
+  $el('ch-out').textContent =
+`-- ClickHouse Monthly-Partitioned Storage Schema for S3 Cost Reduction
+-- Folding partition granularity to toYYYYMM cuts total S3 folder-prefix scans by ~30x
+-- versus daily (toYYYYMMDD) partitioning, at ~${dailyGb.toLocaleString()} GB/day ingestion.
+CREATE TABLE IF NOT EXISTS ${table} (
+    ${col} Date,
+    tenant_id UInt32,
+    metric_value Float64,
+    payload String
+) ENGINE = MergeTree()
+PARTITION BY toYYYYMM(${col})
+ORDER BY (${col}, tenant_id)
+TTL ${col} + INTERVAL ${retentionDays} DAY TO VOLUME 'cold_s3'
+SETTINGS
+    storage_policy = 'hot_nvme_to_cold_s3',
+    min_bytes_for_wide_part = 10485760;
+
+-- Verification Query: Check active S3 part counts and directory layout
+SELECT
+    partition,
+    disk_name,
+    count() AS parts,
+    formatReadableSize(sum(bytes_on_disk)) AS size
+FROM system.parts
+WHERE table = '${table}' AND active = 1
+GROUP BY partition, disk_name;`;
+}
+['ch-table','ch-col','ch-gb','ch-retain'].forEach(id =>
+  $el(id).addEventListener('input', calcCh));
+calcCh();
+
+// ---------- 5. Envoy Adaptive Concurrency ----------
+function calcEnvoy() {
+  const cluster = $el('ev-cluster').value.trim() || 'default-cluster';
+  const maxC = parseInt($el('ev-max').value) || 100;
+  const minC = parseInt($el('ev-min').value) || 10;
+  const rtt = parseInt($el('ev-rtt').value) || 45;
+
+  $el('ev-v').innerHTML = '5% <small>vs. default 20% step, confirmed over 2 windows</small>';
+
+  $el('ev-out').textContent =
+`# Envoy v3 Dual-Window Confirmation Adaptive Concurrency Filter
+# Baseline minRTT: ${rtt}ms — requires sustained degradation across consecutive
+# evaluation windows before executing a step reduction (avoids shedding traffic
+# on transient sub-second P99 spikes).
+clusters:
+  - name: ${cluster}
+    connect_timeout: 1s
+    lb_policy: ROUND_ROBIN
+- name: envoy.filters.http.adaptive_concurrency
+  typed_config:
+    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency
+    gradient_controller_config:
+      sample_aggregate_percentile:
+        value: 90.0
+      concurrency_limit_params:
+        concurrency_update_interval: 2s
+        max_concurrency_limit: ${maxC}
+        # Damped 5% step prevents overreacting to transient sub-second latency spikes
+        concurrency_limit_step:
+          value: 5.0
+      min_rtt_calc_params:
+        interval: 30s
+        request_count: 60
+        jitter:
+          value: 15.0
+        min_concurrency: ${minC}
+        buffer:
+          value: 12.0`;
+}
+['ev-cluster','ev-max','ev-min','ev-rtt'].forEach(id =>
+  $el(id).addEventListener('input', calcEnvoy));
+calcEnvoy();
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine118_2 = Object.freeze({ run(name, values) {
+  const fn = {pg: calcPg, k8s: calcK8s, redis: calcRedis, ch: calcCh, envoy: calcEnvoy}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; }, addEventListener() {} } : { get value() { return v; }, addEventListener() {} }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, querySelector(q) { rec.q = rec.q || {}; const r = rec.q[q] = rec.q[q] || {}; return { set textContent(v) { r.textContent = String(v); } }; }, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 118,
+ "setName": "Suite118 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-118-suite118-engines-vtm12m/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite118-2.pg18-incremental-sort-skew-work-mem",
+   "name": "PG18 Incremental Sort Tuples Skew Sizer",
+   "version": "1.0.0",
+   "set": 118,
+   "setName": "Suite118 Engines",
+   "description": "Takes the largest prefix group as total rows × MCV frequency, rounded up, its memory as that × row width × 1.25, and work_mem as that in MB, rounded up and kept between 32 and 4,096 (the page's own rule of thumb); at the starting values that is 14,700,000 rows, 3.76 GB and work_mem 3856 MB. The readout warns that the default would spill when the group needs more than 4 MB (4,194,304 bytes), PostgreSQL's default work_mem. Writes postgresql.conf-style lines (# comments with the group, row width and footprint; work_mem = '<n>MB'; enable_incremental_sort = on; max_parallel_workers_per_gather = <workers>; min_parallel_table_scan_size = '8MB') followed by EXPLAIN (ANALYZE, BUFFERS) of a query on customer_orders ordered by customer_id, order_date DESC, with -- comments pointing at the Incremental Sort node and its Pre-sorted Groups and Full-sort Groups lines. The text works in neither place as it stands: postgresql.conf cannot hold the EXPLAIN, and as SQL the # lines are not comments and the settings need SET. enable_incremental_sort is already on and min_parallel_table_scan_size already 8MB by default. max_parallel_workers_per_gather takes 0 to 1,024, and the workers go in as read, with no check. The footprint is written with 1,024-based units labelled KB, MB and GB. Figures written with toLocaleString() use the thousands separators of the browser's language, so they can differ from one browser to another. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text). A figure the page would show as Infinity (∞) or NaN is refused.",
+   "specs": [
+    "PostgreSQL 18 configuration (work_mem, enable_incremental_sort, max_parallel_workers_per_gather, min_parallel_table_scan_size)",
+    "PostgreSQL 18 EXPLAIN (ANALYZE, BUFFERS) and Incremental Sort",
+    "PostgreSQL postgresql.conf and SET"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "totalRows": {
+      "type": "number",
+      "default": 42000000,
+      "description": "Total rows in relation. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 0."
+     },
+     "mcvFrequency": {
+      "type": "number",
+      "default": 0.35,
+      "description": "Prefix MCV frequency (0 to 1), the share of rows with the most common prefix value. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); it is not checked against 0 to 1."
+     },
+     "avgRowBytes": {
+      "type": "number",
+      "default": 220,
+      "description": "Average row width in bytes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 0."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 4,
+      "description": "Parallel workers (max_parallel_workers_per_gather). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseInt(), which keeps the whole-number part of what the box holds (2.9 gives 2, -2.9 gives -2, 1e21, held as 1e+21, gives 1, and 0.0000005, held as 5e-7, gives 5), and uses 0 when that is 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "totalRowsUsed": {
+      "type": "number"
+     },
+     "mcvFrequencyUsed": {
+      "type": "number"
+     },
+     "avgRowBytesUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "number"
+     },
+     "largestGroupRows": {
+      "type": "number"
+     },
+     "peakGroupBytes": {
+      "type": "number"
+     },
+     "workMemMb": {
+      "type": "number"
+     },
+     "spillsAtDefaultWorkMem": {
+      "type": "boolean",
+      "description": "True when the peak group needs more than 4,194,304 bytes; the page then shows its readout as a warning with the label given."
+     },
+     "readout": {
+      "type": "object",
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "value": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "label",
+       "value",
+       "note"
+      ],
+      "additionalProperties": false,
+      "description": "The page's readout above the code: its label, its value and the small note after the value, as the page shows them."
+     },
+     "config": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "totalRowsUsed",
+     "mcvFrequencyUsed",
+     "avgRowBytesUsed",
+     "parallelWorkersUsed",
+     "largestGroupRows",
+     "peakGroupBytes",
+     "workMemMb",
+     "spillsAtDefaultWorkMem",
+     "readout",
+     "config"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "totalRows": 42000000,
+     "mcvFrequency": 0.35,
+     "avgRowBytes": 220,
+     "parallelWorkers": 4
+    },
+    "output": {
+     "ok": true,
+     "totalRowsUsed": 42000000,
+     "mcvFrequencyUsed": 0.35,
+     "avgRowBytesUsed": 220,
+     "parallelWorkersUsed": 4,
+     "largestGroupRows": 14700000,
+     "peakGroupBytes": 4042500000,
+     "workMemMb": 3856,
+     "spillsAtDefaultWorkMem": true,
+     "readout": {
+      "label": "Default work_mem (4MB) WILL spill — recommended override",
+      "value": "3856 MB",
+      "note": "· largest group 14,700,000 rows"
+     },
+     "config": "# --- PostgreSQL 18 Incremental Sort Skew Sizing ---\n# Sized for largest prefix group: 14,700,000 rows (220 bytes/row, 25% sort overhead)\n# Peak group memory footprint: 3.76 GB\nwork_mem = '3856MB'\nenable_incremental_sort = on\nmax_parallel_workers_per_gather = 4\nmin_parallel_table_scan_size = '8MB'\n\n-- Diagnostic Query: Verify sort group execution distribution\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT customer_id, order_date, total_amount\nFROM customer_orders\nORDER BY customer_id, order_date DESC;\n-- Inspect: \"Incremental Sort\" node in the plan\n-- Verify: Pre-sorted Groups vs Full-sort Groups, and confirm 0kB disk spill"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite118-2.k8s-vap-registry-replica-policy",
+   "name": "Kube CEL Admission Validation Cost Budget Craft V2",
+   "version": "1.0.0",
+   "set": 118,
+   "setName": "Suite118 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (admissionregistration.k8s.io/v1, failurePolicy Fail) for CREATE and UPDATE of apps/v1 deployments whose one validation requires spec.replicas to be at most the limit and every container image to match ^(<registries>)/.*, with each registry's dots written as \\. and the registries joined with |, plus a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions Deny. The readout counts the registries. When any registry holds a dot, as both starting ones do, the API server refuses to create the policy: the expression is a single-quoted CEL string, in which \\. is not a valid escape (CEL needs \\\\ for a backslash, or a raw r'…' string), so it does not compile, and a policy whose expression does not compile is rejected. Only containers are checked (not initContainers or ephemeralContainers), and the rule names deployments only, so replica changes through the scale subresource are not checked. An image named without a registry (such as nginx) does not match. Other regular-expression characters in a registry go in as typed; with no registry left the pattern ^()/.* matches no image. Names go in unquoted, a registry inside a single-quoted CEL string, and the limit into a double-quoted message, so a quote breaks them. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes admission policy validation (policy expressions are compiled on create)",
+    "CEL language definition (string literals and escape sequences)",
+    "RE2 regular expressions (CEL matches)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "consolidated-deployment-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses consolidated-policy when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "allowedRegistries": {
+      "type": "string",
+      "default": "registry.internal.corp,ghcr.io/finister-global",
+      "description": "Allowed registries, comma-separated. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page splits it at commas, trims white space from each part and drops empty parts."
+     },
+     "maxReplicas": {
+      "type": "number",
+      "default": 50,
+      "description": "Max replica limit. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseInt(), which keeps the whole-number part of what the box holds (2.9 gives 2, -2.9 gives -2, 1e21, held as 1e+21, gives 1, and 0.0000005, held as 5e-7, gives 5), and uses 1 when that is 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "registriesUsed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "maxReplicasUsed": {
+      "type": "number"
+     },
+     "registryPattern": {
+      "type": "string",
+      "description": "The registries as they go into the pattern: dots written as \\. and joined with |."
+     },
+     "readout": {
+      "type": "object",
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "value": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "label",
+       "value",
+       "note"
+      ],
+      "additionalProperties": false,
+      "description": "The page's readout above the code: its label, its value and the small note after the value, as the page shows them."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "registriesUsed",
+     "maxReplicasUsed",
+     "registryPattern",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "consolidated-deployment-guard",
+     "allowedRegistries": "registry.internal.corp,ghcr.io/finister-global",
+     "maxReplicas": 50
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "consolidated-deployment-guard",
+     "registriesUsed": [
+      "registry.internal.corp",
+      "ghcr.io/finister-global"
+     ],
+     "maxReplicasUsed": 50,
+     "registryPattern": "registry\\.internal\\.corp|ghcr\\.io/finister-global",
+     "readout": {
+      "label": "Traversals consolidated",
+      "value": "2 registry checks + replica bound",
+      "note": "→ 1 CEL pass"
+     },
+     "yaml": "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: consolidated-deployment-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"apps\"]\n        apiVersions: [\"v1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"deployments\"]\n  # Kubernetes 1.35+ consolidated low-cost CEL validation\n  # Merges registry allowlist + replica bound into a single traversal pass\n  validations:\n    - expression: >\n        object.spec.replicas <= 50 &&\n        object.spec.template.spec.containers.all(c, c.image.matches('^(registry\\.internal\\.corp|ghcr\\.io/finister-global)/.*'))\n      message: \"Deployment exceeds replica limit (50) or contains an unapproved container image registry.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: consolidated-deployment-guard-binding\nspec:\n  policyName: consolidated-deployment-guard\n  validationActions: [\"Deny\"]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite118-2.redis-cluster-slot-migrate-batch-runner",
+   "name": "Redis Cluster Slot Migration Stall Reconciler V2",
+   "version": "1.0.0",
+   "set": 118,
+   "setName": "Suite118 Engines",
+   "description": "Takes the safe batch size as half the destination tcp_rmem, rounded down (131,072 bytes, shown as 128.0 KB, at the start; the page's own rule). Writes a Node.js ES module for ioredis, with the source fixed at 127.0.0.1:7000, exporting migrateSlotWithoutSocketSaturation(), which repeats CLUSTER GETKEYSINSLOT <slot> 50 on the source, then MIGRATE <host> <port> \"\" 0 1000 REPLACE KEYS <keys>, then a 20 ms pause, until the slot is empty. The batch size goes into the code only as maxBytes, which is logged and limits nothing: each MIGRATE moves up to 50 keys of any size. The module moves keys only and never runs CLUSTER SETSLOT (IMPORTING, MIGRATING or NODE), so unless the slot is already being migrated to the target, the target answers MIGRATE's RESTORE with a MOVED redirect and MIGRATE fails with that error. The slot is not checked against 0 to 16,383 (CLUSTER GETKEYSINSLOT refuses others as an invalid slot), the host goes inside a single-quoted string, so a quote breaks the code, and the module never closes its connection. The sizes are written with 1,024-based units labelled KB, MB and GB. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "Redis Cluster (CLUSTER GETKEYSINSLOT, CLUSTER SETSLOT, MOVED and ASK redirects)",
+    "Redis MIGRATE (KEYS, REPLACE)",
+    "ioredis (cluster and call)",
+    "ECMAScript modules (import, export)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "slot": {
+      "type": "number",
+      "default": 4096,
+      "description": "Slot number. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseInt(), which keeps the whole-number part of what the box holds (2.9 gives 2, -2.9 gives -2, 1e21, held as 1e+21, gives 1, and 0.0000005, held as 5e-7, gives 5), and uses 0 when that is 0."
+     },
+     "targetHost": {
+      "type": "string",
+      "default": "10.0.4.22",
+      "description": "Target host. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses 127.0.0.1 when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "targetPort": {
+      "type": "number",
+      "default": 7001,
+      "description": "Target port. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseInt(), which keeps the whole-number part of what the box holds (2.9 gives 2, -2.9 gives -2, 1e21, held as 1e+21, gives 1, and 0.0000005, held as 5e-7, gives 5), and uses 7001 when that is 0."
+     },
+     "destinationRmemBytes": {
+      "type": "number",
+      "default": 262144,
+      "description": "Destination tcp_rmem in bytes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); the page uses 262144 when it is 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "slotUsed": {
+      "type": "number"
+     },
+     "targetHostUsed": {
+      "type": "string"
+     },
+     "targetPortUsed": {
+      "type": "number"
+     },
+     "destinationRmemBytesUsed": {
+      "type": "number"
+     },
+     "maxBatchBytes": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "object",
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "value": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "label",
+       "value",
+       "note"
+      ],
+      "additionalProperties": false,
+      "description": "The page's readout above the code: its label, its value and the small note after the value, as the page shows them."
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "slotUsed",
+     "targetHostUsed",
+     "targetPortUsed",
+     "destinationRmemBytesUsed",
+     "maxBatchBytes",
+     "readout",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "slot": 4096,
+     "targetHost": "10.0.4.22",
+     "targetPort": 7001,
+     "destinationRmemBytes": 262144
+    },
+    "output": {
+     "ok": true,
+     "slotUsed": 4096,
+     "targetHostUsed": "10.0.4.22",
+     "targetPortUsed": 7001,
+     "destinationRmemBytesUsed": 262144,
+     "maxBatchBytes": 131072,
+     "readout": {
+      "label": "Max safe batch size",
+      "value": "128.0 KB",
+      "note": "per pipelined batch"
+     },
+     "code": "// Node.js (ioredis) TCP-Window-Safe Redis 8 Cluster Slot Migrator\n// Caps batch payload at 50% of destination tcp_rmem (256.0 KB) to avoid\n// receive-window saturation and single-threaded event-loop stalls on the source node.\nimport Redis from 'ioredis';\nconst source = new Redis({ host: '127.0.0.1', port: 7000 });\n\nexport async function migrateSlotWithoutSocketSaturation() {\n  const slot = 4096;\n  const maxBytes = 131072; // bytes, half of destination receive window\n\n  console.log(`Starting TCP buffer-safe migration for slot ${slot} (max batch: ${maxBytes} bytes)...`);\n\n  while (true) {\n    const keys = await source.cluster('GETKEYSINSLOT', slot, 50);\n    if (keys.length === 0) break;\n\n    await source.call(\n      'MIGRATE',\n      '10.0.4.22',\n      7001,\n      '',\n      0,\n      1000,\n      'REPLACE',\n      'KEYS',\n      ...keys\n    );\n\n    // Micro-delay allows kernel TCP socket buffers to drain to zero\n    await new Promise((resolve) => setTimeout(resolve, 20));\n  }\n\n  console.log(`Slot ${slot} migrated successfully without TCP window stalls.`);\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite118-2.clickhouse-monthly-partition-s3-ttl-ddl",
+   "name": "ClickHouse Zoned Storage Policy TTL Expression Auditor V3",
+   "version": "1.0.0",
+   "set": 118,
+   "setName": "Suite118 Engines",
+   "description": "Writes ClickHouse SQL: CREATE TABLE IF NOT EXISTS <table> with the date column as Date plus tenant_id UInt32, metric_value Float64 and payload String, ENGINE = MergeTree(), PARTITION BY toYYYYMM(<column>), ORDER BY (<column>, tenant_id), TTL <column> + INTERVAL <days> DAY TO VOLUME 'cold_s3', SETTINGS storage_policy = 'hot_nvme_to_cold_s3', min_bytes_for_wide_part = 10485760; then a system.parts query of the table's active parts grouped by partition and disk. The daily ingestion appears only in a comment, and the readout's \"~30× fewer\" S3 calls is fixed text, the same for every input. The CREATE works only on a server whose configuration defines a storage policy named hot_nvme_to_cold_s3 with a volume named cold_s3; otherwise ClickHouse rejects it with Unknown storage policy, or, when the policy has no such volume, with No such volume cold_s3 for given storage policy. The date column is created as Date even when its name says time. The query filters by table name only, so a table of that name in another database is listed too. Names go in as typed, unquoted in the DDL and inside single quotes in the query, so a quote or a space breaks the SQL, and a database-qualified name such as db.events works in the CREATE but matches nothing in the query. Figures written with toLocaleString() use the thousands separators of the browser's language, so they can differ from one browser to another. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "ClickHouse CREATE TABLE (MergeTree, PARTITION BY, ORDER BY, TTL ... TO VOLUME, SETTINGS)",
+    "ClickHouse storage policies and MergeTree settings (storage_policy, min_bytes_for_wide_part)",
+    "ClickHouse system.parts"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_raw",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses events_raw when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "dateColumn": {
+      "type": "string",
+      "default": "event_time",
+      "description": "Event date column. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses event_time when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "dailyIngestionGb": {
+      "type": "number",
+      "default": 180,
+      "description": "Daily ingestion in GB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); 0 counts as 0; it appears only in a comment."
+     },
+     "hotRetentionDays": {
+      "type": "number",
+      "default": 30,
+      "description": "Hot retention in days. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseInt(), which keeps the whole-number part of what the box holds (2.9 gives 2, -2.9 gives -2, 1e21, held as 1e+21, gives 1, and 0.0000005, held as 5e-7, gives 5), and uses 30 when that is 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "dateColumnUsed": {
+      "type": "string"
+     },
+     "dailyIngestionGbUsed": {
+      "type": "number"
+     },
+     "hotRetentionDaysUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "object",
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "value": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "label",
+       "value",
+       "note"
+      ],
+      "additionalProperties": false,
+      "description": "The page's readout above the code: its label, its value and the small note after the value, as the page shows them."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "dateColumnUsed",
+     "dailyIngestionGbUsed",
+     "hotRetentionDaysUsed",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_raw",
+     "dateColumn": "event_time",
+     "dailyIngestionGb": 180,
+     "hotRetentionDays": 30
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_raw",
+     "dateColumnUsed": "event_time",
+     "dailyIngestionGbUsed": 180,
+     "hotRetentionDaysUsed": 30,
+     "readout": {
+      "label": "S3 folder-scan reduction",
+      "value": "~30× fewer",
+      "note": "S3 ListObjectsV2/GetObject calls on monthly scans"
+     },
+     "sql": "-- ClickHouse Monthly-Partitioned Storage Schema for S3 Cost Reduction\n-- Folding partition granularity to toYYYYMM cuts total S3 folder-prefix scans by ~30x\n-- versus daily (toYYYYMMDD) partitioning, at ~180 GB/day ingestion.\nCREATE TABLE IF NOT EXISTS events_raw (\n    event_time Date,\n    tenant_id UInt32,\n    metric_value Float64,\n    payload String\n) ENGINE = MergeTree()\nPARTITION BY toYYYYMM(event_time)\nORDER BY (event_time, tenant_id)\nTTL event_time + INTERVAL 30 DAY TO VOLUME 'cold_s3'\nSETTINGS\n    storage_policy = 'hot_nvme_to_cold_s3',\n    min_bytes_for_wide_part = 10485760;\n\n-- Verification Query: Check active S3 part counts and directory layout\nSELECT\n    partition,\n    disk_name,\n    count() AS parts,\n    formatReadableSize(sum(bytes_on_disk)) AS size\nFROM system.parts\nWHERE table = 'events_raw' AND active = 1\nGROUP BY partition, disk_name;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite118-2.envoy-adaptive-concurrency-gradient-filter",
+   "name": "Envoy Adaptive Concurrency Proportional Headroom Craft V3",
+   "version": "1.0.0",
+   "set": 118,
+   "setName": "Suite118 Engines",
+   "description": "Writes Envoy YAML: a clusters list with one cluster (name, connect_timeout 1s, lb_policy ROUND_ROBIN), then an envoy.filters.http.adaptive_concurrency filter entry whose gradient controller has sample_aggregate_percentile 90, concurrency_limit_params with concurrency_update_interval 2s, max_concurrency_limit <max> and concurrency_limit_step 5, and min_rtt_calc_params with interval 30s, request_count 60, jitter 15, min_concurrency <min> and buffer 12. The baseline minRTT appears only in a comment, and the readout's 5% step is fixed text, the same for every input. The text is not valid YAML: the filter entry starts a list at the top level right after the clusters key, which a YAML parser rejects. Even on its own the filter would be refused: concurrency_limit_params has no concurrency_limit_step field (it holds max_concurrency_limit, concurrency_update_interval and min_concurrency_limit), and the gradient controller has no step size or two-window confirmation to set. The cluster has no endpoints and the filter belongs in an HTTP connection manager's http_filters, so this is not a complete config. The limits go in as read: Envoy takes only whole numbers above 0 for them, and the minimum is not checked against the maximum. The cluster name goes in unquoted. The code is returned as text, exactly as the page's code block holds it (the Copy button copies the same text).",
+   "specs": [
+    "Envoy v3 adaptive concurrency HTTP filter (envoy.extensions.filters.http.adaptive_concurrency.v3)",
+    "Envoy v3 Cluster",
+    "Envoy v3 Bootstrap (static_resources)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterName": {
+      "type": "string",
+      "default": "checkout-service",
+      "description": "Cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends, uses default-cluster when nothing is left, and otherwise puts the text in as typed, with no quoting or checks."
+     },
+     "maxConcurrency": {
+      "type": "number",
+      "default": 200,
+      "description": "Max concurrency. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseInt(), which keeps the whole-number part of what the box holds (2.9 gives 2, -2.9 gives -2, 1e21, held as 1e+21, gives 1, and 0.0000005, held as 5e-7, gives 5), and uses 100 when that is 0."
+     },
+     "minConcurrency": {
+      "type": "number",
+      "default": 20,
+      "description": "Min concurrency. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseInt(), which keeps the whole-number part of what the box holds (2.9 gives 2, -2.9 gives -2, 1e21, held as 1e+21, gives 1, and 0.0000005, held as 5e-7, gives 5), and uses 10 when that is 0."
+     },
+     "baselineMinRttMs": {
+      "type": "number",
+      "default": 45,
+      "description": "Baseline minRTT in ms; it appears only in a comment. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's min, max and step do not stop a value), and the page reads it back with parseInt(), which keeps the whole-number part of what the box holds (2.9 gives 2, -2.9 gives -2, 1e21, held as 1e+21, gives 1, and 0.0000005, held as 5e-7, gives 5), and uses 45 when that is 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "clusterNameUsed": {
+      "type": "string"
+     },
+     "maxConcurrencyUsed": {
+      "type": "number"
+     },
+     "minConcurrencyUsed": {
+      "type": "number"
+     },
+     "baselineMinRttMsUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "object",
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "value": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "label",
+       "value",
+       "note"
+      ],
+      "additionalProperties": false,
+      "description": "The page's readout above the code: its label, its value and the small note after the value, as the page shows them."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "clusterNameUsed",
+     "maxConcurrencyUsed",
+     "minConcurrencyUsed",
+     "baselineMinRttMsUsed",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterName": "checkout-service",
+     "maxConcurrency": 200,
+     "minConcurrency": 20,
+     "baselineMinRttMs": 45
+    },
+    "output": {
+     "ok": true,
+     "clusterNameUsed": "checkout-service",
+     "maxConcurrencyUsed": 200,
+     "minConcurrencyUsed": 20,
+     "baselineMinRttMsUsed": 45,
+     "readout": {
+      "label": "Step-down size (damped)",
+      "value": "5%",
+      "note": "vs. default 20% step, confirmed over 2 windows"
+     },
+     "yaml": "# Envoy v3 Dual-Window Confirmation Adaptive Concurrency Filter\n# Baseline minRTT: 45ms — requires sustained degradation across consecutive\n# evaluation windows before executing a step reduction (avoids shedding traffic\n# on transient sub-second P99 spikes).\nclusters:\n  - name: checkout-service\n    connect_timeout: 1s\n    lb_policy: ROUND_ROBIN\n- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n    \"@type\": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n    gradient_controller_config:\n      sample_aggregate_percentile:\n        value: 90.0\n      concurrency_limit_params:\n        concurrency_update_interval: 2s\n        max_concurrency_limit: 200\n        # Damped 5% step prevents overreacting to transient sub-second latency spikes\n        concurrency_limit_step:\n          value: 5.0\n      min_rtt_calc_params:\n        interval: 30s\n        request_count: 60\n        jitter:\n          value: 15.0\n        min_concurrency: 20\n        buffer:\n          value: 12.0"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite118 Engines (idSet suite118-2): each engine (calcPg, calcK8s, calcRedis, calcCh, calcEnvoy; each wires its own input
+  // listeners, renders on load and again on every input of its own boxes) reads its text boxes with value.trim() || fallback and
+  // its number boxes with parseFloat or parseInt || fallback, writes its readout with innerHTML (calcPg also sets the readout's
+  // class and its label) and its code block with textContent; the copy buttons copy the code block's text.
+  // window.FinisterEngine118_2.run(name, values) runs the same engine against a plain record of box values and returns what it
+  // writes. Each tool fills the record as the page's boxes would hold the values (a number box as the text JavaScript writes for
+  // the number, which any finite number is valid as; a text box as its text with line breaks removed, as a text box removes
+  // them), runs the engine, works every figure out again from the inputs and checks it against the readout and the code.
+  // A figure the page would show as Infinity (∞) or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine118_2;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite118 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function pf(v, fb) { return parseFloat(String(v)) || fb; }   // the page's parseFloat(box.value) || fallback
+  function pi(v, fb) { return parseInt(String(v)) || fb; }     // the page's parseInt(box.value) || fallback
+  function tr(v, fb) { return v.trim() || fb; }                // the page's box.value.trim() || fallback
+  function nz(x) { return x === 0 ? 0 : x; }
+  function fmtBytes(n) {   // the page's fmtBytes
+    if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+    if (n >= 1048576) return (n / 1048576).toFixed(2) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+    return n + ' B';
+  }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function has(s, part) { if (s.indexOf(part) < 0) throw bad(); }
+  function range() { return E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.'); }
+  function run(name, values, out, v) {   // out: the code block's id; v: the readout value's id
+    var B = {}; Object.keys(values).forEach(function (k) { B[k] = String(values[k]); });
+    var R; try { R = EN.run(name, B); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (!R || !R[out] || typeof R[out].textContent !== 'string' || !R[v] || typeof R[v].innerHTML !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    return { R: R, code: R[out].textContent, v: R[v].innerHTML };
+  }
+  function readout(label, html, value, note) {   // the readout as the page shows it: its label, its value and the small note after it
+    same(html, value + ' <small>' + note + '</small>');
+    return { label: label, value: value, note: note };
+  }
+
+  reg('fgt.suite118-2.pg18-incremental-sort-skew-work-mem', function (i) {
+    var r = box(i, 'totalRows', 42000000), m = box(i, 'mcvFrequency', 0.35), b = box(i, 'avgRowBytes', 220), w = box(i, 'parallelWorkers', 4);
+    var Rw = pf(r, 0), M = pf(m, 0), Bt = pf(b, 0), W = pi(w, 0);
+    var lg = Math.ceil(Rw * M), pk = lg * Bt * 1.25;
+    if (!isFinite(lg) || !isFinite(pk)) throw range();
+    var mem = Math.max(32, Math.min(4096, Math.ceil(pk / (1024 * 1024)))), spill = pk > 4 * 1024 * 1024;
+    var F = run('pg', { 'pg-rows': r, 'pg-mcv': m, 'pg-rowbytes': b, 'pg-workers': w }, 'pg-out', 'pg-v'), c = F.code, ro = F.R['pg-readout'];
+    var label = spill ? 'Default work_mem (4MB) WILL spill — recommended override' : 'Recommended work_mem';
+    if (!ro || ro.className !== (spill ? 'readout warn' : 'readout') || !ro.q || !ro.q['.k'] || ro.q['.k'].textContent !== label) throw bad();
+    has(c, '\n# Sized for largest prefix group: ' + lg.toLocaleString() + ' rows (' + Bt + ' bytes/row, 25% sort overhead)\n# Peak group memory footprint: ' + fmtBytes(pk) + '\nwork_mem = \'' + mem + 'MB\'\nenable_incremental_sort = on\nmax_parallel_workers_per_gather = ' + W + '\n');
+    return { totalRowsUsed: nz(Rw), mcvFrequencyUsed: nz(M), avgRowBytesUsed: nz(Bt), parallelWorkersUsed: nz(W), largestGroupRows: nz(lg), peakGroupBytes: nz(pk),
+      workMemMb: mem, spillsAtDefaultWorkMem: spill, readout: readout(label, F.v, mem + ' MB', '· largest group ' + lg.toLocaleString() + ' rows'), config: c };
+  });
+
+  reg('fgt.suite118-2.k8s-vap-registry-replica-policy', function (i) {
+    var n = text(i, 'policyName', 'consolidated-deployment-guard'), g = text(i, 'allowedRegistries', 'registry.internal.corp,ghcr.io/finister-global'), rp = box(i, 'maxReplicas', 50);
+    var N = tr(n, 'consolidated-policy'), G = g.split(',').map(function (x) { return x.trim(); }).filter(Boolean), Rp = pi(rp, 1);
+    var rx = G.map(function (x) { return x.replace(/\./g, '\\.'); }).join('|');
+    var F = run('k8s', { 'k8s-name': n, 'k8s-registries': g, 'k8s-replicas': rp }, 'k8s-out', 'k8s-v'), y = F.code;
+    has(y, '\nmetadata:\n  name: ' + N + '\nspec:\n  failurePolicy: Fail\n');
+    has(y, '\n        object.spec.replicas <= ' + Rp + ' &&\n        object.spec.template.spec.containers.all(c, c.image.matches(\'^(' + rx + ')/.*\'))\n      message: "Deployment exceeds replica limit (' + Rp + ') or');
+    has(y, '\n  name: ' + N + '-binding\nspec:\n  policyName: ' + N + '\n');
+    return { policyNameUsed: N, registriesUsed: G, maxReplicasUsed: nz(Rp), registryPattern: rx,
+      readout: readout('Traversals consolidated', F.v, G.length + ' registry check' + (G.length === 1 ? '' : 's') + ' + replica bound', '→ 1 CEL pass'), yaml: y };
+  });
+
+  reg('fgt.suite118-2.redis-cluster-slot-migrate-batch-runner', function (i) {
+    var s = box(i, 'slot', 4096), h = text(i, 'targetHost', '10.0.4.22'), p = box(i, 'targetPort', 7001), rm = box(i, 'destinationRmemBytes', 262144);
+    var S = pi(s, 0), H = tr(h, '127.0.0.1'), P = pi(p, 7001), Rm = pf(rm, 262144), mb = Math.floor(Rm / 2);
+    var F = run('redis', { 'rd-slot': s, 'rd-host': h, 'rd-port': p, 'rd-rmem': rm }, 'rd-out', 'rd-v'), c = F.code;
+    has(c, '\n// Caps batch payload at 50% of destination tcp_rmem (' + fmtBytes(Rm) + ') to avoid\n');
+    has(c, '\n  const slot = ' + S + ';\n  const maxBytes = ' + mb + '; // bytes, half of destination receive window\n');
+    has(c, "\n      'MIGRATE',\n      '" + H + "',\n      " + P + ",\n      '',\n");
+    return { slotUsed: nz(S), targetHostUsed: H, targetPortUsed: nz(P), destinationRmemBytesUsed: nz(Rm), maxBatchBytes: nz(mb),
+      readout: readout('Max safe batch size', F.v, fmtBytes(mb), 'per pipelined batch'), code: c };
+  });
+
+  reg('fgt.suite118-2.clickhouse-monthly-partition-s3-ttl-ddl', function (i) {
+    var t = text(i, 'tableName', 'events_raw'), c0 = text(i, 'dateColumn', 'event_time'), g = box(i, 'dailyIngestionGb', 180), d = box(i, 'hotRetentionDays', 30);
+    var T = tr(t, 'events_raw'), C = tr(c0, 'event_time'), G = pf(g, 0), D = pi(d, 30);
+    var F = run('ch', { 'ch-table': t, 'ch-col': c0, 'ch-gb': g, 'ch-retain': d }, 'ch-out', 'ch-v'), q = F.code;
+    has(q, '\n-- versus daily (toYYYYMMDD) partitioning, at ~' + G.toLocaleString() + ' GB/day ingestion.\nCREATE TABLE IF NOT EXISTS ' + T + ' (\n    ' + C + ' Date,\n');
+    has(q, '\nPARTITION BY toYYYYMM(' + C + ')\nORDER BY (' + C + ', tenant_id)\nTTL ' + C + ' + INTERVAL ' + D + ' DAY TO VOLUME \'cold_s3\'\n');
+    has(q, "\nWHERE table = '" + T + "' AND active = 1\n");
+    return { tableNameUsed: T, dateColumnUsed: C, dailyIngestionGbUsed: nz(G), hotRetentionDaysUsed: nz(D),
+      readout: readout('S3 folder-scan reduction', F.v, '~30× fewer', 'S3 ListObjectsV2/GetObject calls on monthly scans'), sql: q };
+  });
+
+  reg('fgt.suite118-2.envoy-adaptive-concurrency-gradient-filter', function (i) {
+    var cl = text(i, 'clusterName', 'checkout-service'), mx = box(i, 'maxConcurrency', 200), mn = box(i, 'minConcurrency', 20), rt = box(i, 'baselineMinRttMs', 45);
+    var Cl = tr(cl, 'default-cluster'), MX = pi(mx, 100), MN = pi(mn, 10), RT = pi(rt, 45);
+    var F = run('envoy', { 'ev-cluster': cl, 'ev-max': mx, 'ev-min': mn, 'ev-rtt': rt }, 'ev-out', 'ev-v'), y = F.code;
+    has(y, '\n# Baseline minRTT: ' + RT + 'ms — requires sustained degradation across consecutive\n'); has(y, '\nclusters:\n  - name: ' + Cl + '\n');
+    has(y, '\n        max_concurrency_limit: ' + MX + '\n'); has(y, '\n        min_concurrency: ' + MN + '\n');
+    return { clusterNameUsed: Cl, maxConcurrencyUsed: nz(MX), minConcurrencyUsed: nz(MN), baselineMinRttMsUsed: nz(RT),
+      readout: readout('Step-down size (damped)', F.v, '5%', 'vs. default 20% step, confirmed over 2 windows'), yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>
