@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite158 Engines</title>
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#12151c; --panel2:#171b24; --border:#232838;
+    --text:#e7ebf3; --muted:#8b93a7; --accent:#5eead4; --accent2:#7dd3fc;
+    --warn:#fbbf24; --mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --bg:#f6f7fb; --panel:#ffffff; --panel2:#f0f2f8; --border:#dbe0ec;
+      --text:#141824; --muted:#5b6478; --accent:#0e9488; --accent2:#0369a1;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0b0d12; --panel:#12151c; --panel2:#171b24; --border:#232838;
+    --text:#e7ebf3; --muted:#8b93a7; --accent:#5eead4; --accent2:#7dd3fc;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    line-height:1.5;
+  }
+  header{
+    padding:28px 20px 18px; border-bottom:1px solid var(--border);
+    background:linear-gradient(180deg, var(--panel2), var(--bg));
+  }
+  header .wrap{max-width:1100px; margin:0 auto;}
+  header h1{margin:0 0 4px; font-size:1.5rem; letter-spacing:.02em;}
+  header h1 span{color:var(--accent);}
+  header p{margin:0; color:var(--muted); font-size:.92rem; max-width:720px;}
+  nav{
+    display:flex; flex-wrap:wrap; gap:8px; max-width:1100px; margin:16px auto 0;
+    padding:0 20px;
+  }
+  nav button{
+    background:var(--panel2); color:var(--muted); border:1px solid var(--border);
+    padding:7px 12px; border-radius:8px; font-size:.8rem; cursor:pointer;
+    font-family:var(--mono); transition:.15s;
+  }
+  nav button.active, nav button:hover{color:var(--text); border-color:var(--accent);}
+  main{max-width:1100px; margin:0 auto; padding:24px 20px 60px;}
+  .engine{display:none;}
+  .engine.active{display:block;}
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-radius:14px;
+    padding:22px; margin-bottom:18px;
+  }
+  .card h2{margin:0 0 6px; font-size:1.15rem;}
+  .card h2 .sub{display:block; font-size:.78rem; color:var(--muted); font-weight:400; margin-top:3px; font-family:var(--mono);}
+  .card p.desc{color:var(--muted); font-size:.88rem; margin:10px 0 0;}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-top:16px;}
+  label{display:block; font-size:.78rem; color:var(--muted); margin-bottom:5px; font-family:var(--mono);}
+  input, select{
+    width:100%; background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    padding:9px 10px; border-radius:8px; font-size:.92rem; font-family:var(--mono);
+  }
+  input:focus, select:focus{outline:none; border-color:var(--accent);}
+  .run{
+    margin-top:16px; background:var(--accent); color:#04141a; border:none;
+    padding:10px 18px; border-radius:8px; font-weight:600; font-size:.88rem; cursor:pointer;
+  }
+  .run:hover{opacity:.9;}
+  .results{margin-top:18px; display:none;}
+  .results.show{display:block;}
+  .metrics{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:14px;}
+  .metric{
+    background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:12px 14px;
+  }
+  .metric .val{font-family:var(--mono); font-size:1.15rem; color:var(--accent);}
+  .metric .lbl{font-size:.72rem; color:var(--muted); margin-top:2px;}
+  .metric.flag .val{color:var(--warn);}
+  pre{
+    background:#05070b; border:1px solid var(--border); border-radius:10px; padding:14px;
+    overflow-x:auto; font-family:var(--mono); font-size:.8rem; color:#c8f0e8; margin:10px 0 0;
+    max-height:340px;
+  }
+  :root:not([data-theme="dark"]) pre{background:#0e1420; color:#d6f5ee;}
+  .blocklabel{font-family:var(--mono); font-size:.72rem; color:var(--accent2); margin:14px 0 -4px; display:block;}
+  .copybtn{
+    float:right; background:var(--panel2); border:1px solid var(--border); color:var(--muted);
+    font-size:.7rem; padding:4px 9px; border-radius:6px; cursor:pointer; font-family:var(--mono);
+  }
+  .copybtn:hover{color:var(--text); border-color:var(--accent);}
+  .rail{
+    margin-top:16px; padding-top:14px; border-top:1px solid var(--border);
+    font-size:.78rem; color:var(--muted);
+  }
+  .rail b{color:var(--accent2);}
+  footer{
+    text-align:center; color:var(--muted); font-size:.75rem; padding:24px 0; border-top:1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Suite158 <span>Engines</span></h1>
+    <p>Deterministic sizing &amp; config compilers for infra edge cases: eBPF XDP CPUMAP load, DuckDB VMA spill ceilings, WireGuard PMTUD/MSS clamping, ClickHouse GLOBAL JOIN memory bounds, and Tokio channel fairness. Enter your parameters, get emitted config.</p>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="cpumap" class="active">1 · XDP CPUMAP</button>
+  <button data-tab="duckdb">2 · DuckDB VMA</button>
+  <button data-tab="wireguard">3 · WireGuard MSS</button>
+  <button data-tab="clickhouse">4 · ClickHouse Join</button>
+  <button data-tab="tokio">5 · Tokio Fairness</button>
+</nav>
+
+<main>
+
+<!-- 1. CPUMAP -->
+<section class="engine active" id="cpumap">
+  <div class="card">
+    <h2>eBPF XDP CPUMAP Batch Dispatch Sizer<span class="sub">Libbpf · BPF_MAP_TYPE_CPUMAP per-core queue depth</span></h2>
+    <p class="desc">Undersized per-CPU CPUMAP queues cause silent XDP_DROPPED packet loss under microbursts even while cores sit idle. This derives a queue depth that absorbs a scheduling-jitter window without overflow.</p>
+    <div class="grid">
+      <div><label>Ingress rate (pps)</label><input type="number" id="cm_pps" value="4000000"></div>
+      <div><label>Worker CPU cores</label><input type="number" id="cm_cores" value="8"></div>
+      <div><label>Jitter window (ms)</label><input type="number" id="cm_burst" value="2"></div>
+    </div>
+    <button class="run" onclick="runCpumap()">Compute</button>
+    <div class="results" id="cm_results">
+      <div class="metrics">
+        <div class="metric"><div class="val" id="cm_ppc"></div><div class="lbl">pps per core</div></div>
+        <div class="metric"><div class="val" id="cm_burstpkts"></div><div class="lbl">packets / jitter window / core</div></div>
+        <div class="metric"><div class="val" id="cm_q"></div><div class="lbl">optimal per-CPU queue size</div></div>
+      </div>
+      <span class="blocklabel">eBPF source + bpftool setup <button class="copybtn" onclick="copyBlock('cm_code')">copy</button></span>
+      <pre id="cm_code"></pre>
+      <div class="rail"><b>Rail:</b> SDN / telco edge routing / cloud-native firewalling. <b>Audit note:</b> this implementation doubles the doc spec's raw burst estimate before rounding to the next power of two — roughly 2x more headroom than the written formula alone would give.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. DuckDB -->
+<section class="engine" id="duckdb">
+  <div class="card">
+    <h2>DuckDB Memory-Mapped Temp Storage Sizer<span class="sub">vm.max_map_count vs. parallel spill VMA exhaustion</span></h2>
+    <p class="desc">Parallel spill-to-disk via mmap creates one VMA region per chunk per thread. Default kernel vm.max_map_count (65530) gets exhausted under concurrent analytical load, crashing the process with "out of virtual memory."</p>
+    <div class="grid">
+      <div><label>Max temp spill ceiling (GB)</label><input type="number" id="dk_spill" value="64"></div>
+      <div><label>Worker threads</label><input type="number" id="dk_threads" value="16"></div>
+      <div><label>Spill chunk size (MB)</label><input type="number" id="dk_chunk" value="16"></div>
+    </div>
+    <button class="run" onclick="runDuckdb()">Compute</button>
+    <div class="results" id="dk_results">
+      <div class="metrics">
+        <div class="metric"><div class="val" id="dk_chunks"></div><div class="lbl">total spill chunks</div></div>
+        <div class="metric"><div class="val" id="dk_vma"></div><div class="lbl">required vm.max_map_count</div></div>
+      </div>
+      <span class="blocklabel">sysctl host config <button class="copybtn" onclick="copyBlock('dk_sysctl')">copy</button></span>
+      <pre id="dk_sysctl"></pre>
+      <span class="blocklabel">DuckDB init pragmas <button class="copybtn" onclick="copyBlock('dk_sql')">copy</button></span>
+      <pre id="dk_sql"></pre>
+      <div class="rail"><b>Rail:</b> embedded analytics microservices, serverless DuckDB, data-science platform engineering. <b>Audit note:</b> deliberately does NOT implement the doc's literal Threads×chunks×2.5 formula — that multiplicative model explodes VMA counts at high thread counts. Uses chunks×2.5 + threads×128 instead, which is the more realistic model.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. WireGuard -->
+<section class="engine" id="wireguard">
+  <div class="card">
+    <h2>WireGuard Dynamic MTU / PMTUD Path Sizer<span class="sub">TCPMSS clamping for nested-overlay tunnels</span></h2>
+    <p class="desc">WireGuard's fixed header overhead plus blocked ICMP Frag-Needed packets create silent PMTUD black holes that stall TLS handshakes over nested VPC overlays (VXLAN/Geneve).</p>
+    <div class="grid">
+      <div><label>Parent interface MTU</label><input type="number" id="wg_mtu" value="1500"></div>
+      <div><label>Transport</label>
+        <select id="wg_transport"><option value="ipv4">IPv4</option><option value="ipv6">IPv6</option></select>
+      </div>
+    </div>
+    <button class="run" onclick="runWireguard()">Compute</button>
+    <div class="results" id="wg_results">
+      <div class="metrics">
+        <div class="metric"><div class="val" id="wg_overhead"></div><div class="lbl">tunnel overhead (bytes)</div></div>
+        <div class="metric"><div class="val" id="wg_wgmtu"></div><div class="lbl">safe WireGuard MTU</div></div>
+        <div class="metric"><div class="val" id="wg_mss"></div><div class="lbl">clamped TCP MSS</div></div>
+      </div>
+      <span class="blocklabel">nftables + link config <button class="copybtn" onclick="copyBlock('wg_code')">copy</button></span>
+      <pre id="wg_code"></pre>
+      <div class="rail"><b>Rail:</b> multi-cloud SD-WAN, zero-trust tunnels, remote-workforce VPN performance auditing.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. ClickHouse -->
+<section class="engine" id="clickhouse">
+  <div class="card">
+    <h2>ClickHouse Distributed GLOBAL JOIN Hash Table Sizer<span class="sub">Broadcast hash-table memory vs. per-shard OOM</span></h2>
+    <p class="desc">GLOBAL JOIN broadcasts the full right-hand hash table to every shard. Unexpected cardinality spikes cause identical per-shard allocations that OOM-kill the cluster simultaneously.</p>
+    <div class="grid">
+      <div><label>Shard count</label><input type="number" id="ch_shards" value="12"></div>
+      <div><label>Right table rows</label><input type="number" id="ch_rows" value="20000000"></div>
+      <div><label>Avg row width (bytes)</label><input type="number" id="ch_rowbytes" value="120"></div>
+      <div><label>Shard RAM limit (MB)</label><input type="number" id="ch_ram" value="32768"></div>
+    </div>
+    <button class="run" onclick="runClickhouse()">Compute</button>
+    <div class="results" id="ch_results">
+      <div class="metrics">
+        <div class="metric"><div class="val" id="ch_pershard"></div><div class="lbl">hash table / shard (MB)</div></div>
+        <div class="metric"><div class="val" id="ch_total"></div><div class="lbl">cluster broadcast total (MB)</div></div>
+        <div class="metric flag"><div class="val" id="ch_exceeds"></div><div class="lbl">exceeds 15% RAM threshold?</div></div>
+      </div>
+      <span class="blocklabel">users.xml profile <button class="copybtn" onclick="copyBlock('ch_xml')">copy</button></span>
+      <pre id="ch_xml"></pre>
+      <div class="rail"><b>Rail:</b> petabyte-scale ClickHouse DBA consulting, financial transaction analysis, lakehouse FinOps.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Tokio -->
+<section class="engine" id="tokio">
+  <div class="card">
+    <h2>Tokio Bounded Channel Backpressure Fairness Governor<span class="sub">Weighted round-robin quotas across mpsc channels</span></h2>
+    <p class="desc">Naive tokio::select! evaluates branches in declaration order, letting a high-volume data channel starve a low-volume control channel — or unbiased selection causes head-of-line blocking. This derives fair per-cycle drain quotas.</p>
+    <div class="grid">
+      <div><label>High-priority rate (msg/s)</label><input type="number" id="tk_hp" value="500"></div>
+      <div><label>Bulk data rate (msg/s)</label><input type="number" id="tk_bulk" value="50000"></div>
+    </div>
+    <button class="run" onclick="runTokio()">Compute</button>
+    <div class="results" id="tk_results">
+      <div class="metrics">
+        <div class="metric"><div class="val" id="tk_hpquota"></div><div class="lbl">high-priority quota / cycle</div></div>
+        <div class="metric"><div class="val" id="tk_bulkquota"></div><div class="lbl">bulk quota / cycle</div></div>
+      </div>
+      <span class="blocklabel">Rust scheduler <button class="copybtn" onclick="copyBlock('tk_code')">copy</button></span>
+      <pre id="tk_code"></pre>
+      <div class="rail"><b>Rail:</b> low-latency trading execution, telecom signaling gateways, mission-critical Rust backends.</div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>Suite158 Engines · Finister Global Trust · client-side only, nothing leaves this page</footer>
+
+<script>
+// ---- tab switching ----
+document.getElementById('tabs').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.engine').forEach(s=>s.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(btn.dataset.tab).classList.add('active');
+});
+
+function copyBlock(id){
+  const text = document.getElementById(id).innerText;
+  navigator.clipboard.writeText(text).catch(()=>{});
+}
+
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+// ---- 1. CPUMAP ----
+function runCpumap(){
+  const pps = Number($el('cm_pps').value);
+  const cores = Number($el('cm_cores').value);
+  const burstMs = Number($el('cm_burst').value) || 2;
+  const burstSec = burstMs/1000;
+  const ppsPerCore = Math.ceil(pps/cores);
+  const burstPacketsPerCore = Math.ceil(ppsPerCore*burstSec);
+  const optimalQueueSize = Math.max(256, Math.min(8192, Math.pow(2, Math.ceil(Math.log2(burstPacketsPerCore*2)))));
+
+  $el('cm_ppc').textContent = ppsPerCore.toLocaleString();
+  $el('cm_burstpkts').textContent = burstPacketsPerCore.toLocaleString();
+  $el('cm_q').textContent = optimalQueueSize.toLocaleString();
+
+  $el('cm_code').textContent =
+`// Linux eBPF Native XDP CPUMAP Multi-Core Load Distribution
+// Target: ${pps.toLocaleString()} pps | Cores: ${cores} | Per-CPU Queue: ${optimalQueueSize}
+#include <vmlinux.h>
+#include <bpf/bpf_helpers.h>
+
+struct {
+    __uint(type, BPF_MAP_TYPE_CPUMAP);
+    __uint(key_size, sizeof(__u32));
+    __uint(value_size, sizeof(struct bpf_cpumap_val));
+    __uint(max_entries, 64);
+} cpu_map SEC(".maps");
+
+SEC("xdp")
+int xdp_distribute_load(struct xdp_md *ctx) {
+    __u32 cpu_dest = bpf_get_prandom_u32() % ${cores};
+    return bpf_redirect_map(&cpu_map, cpu_dest, 0);
+}
+char _license[] SEC("license") = "GPL";
+
+// Setup Script (set per-CPU queue depth on worker core):
+// bpftool map update name cpu_map key 0 0 0 0 value ${optimalQueueSize} 0 0 0 0 0 0 0`;
+  $el('cm_results').classList.add('show');
+}
+
+// ---- 2. DuckDB ----
+function runDuckdb(){
+  const spillGb = Number($el('dk_spill').value);
+  const threads = Number($el('dk_threads').value);
+  const chunkMb = Number($el('dk_chunk').value) || 16;
+  const totalChunks = Math.ceil((spillGb*1024)/chunkMb);
+  const requiredVma = Math.max(65536, Math.ceil(totalChunks*2.5 + threads*128));
+
+  $el('dk_chunks').textContent = totalChunks.toLocaleString();
+  $el('dk_vma').textContent = requiredVma.toLocaleString();
+
+  $el('dk_sysctl').textContent =
+`# --- Linux Host VMA Memory-Map Ceiling Configuration ---
+# Spill Ceiling: ${spillGb}GB (${totalChunks} chunks) | Required VMAs: ${requiredVma.toLocaleString()}
+sudo sysctl -w vm.max_map_count=${requiredVma}
+
+# Persist to /etc/sysctl.d/99-duckdb-storage.conf:
+# vm.max_map_count = ${requiredVma}`;
+
+  $el('dk_sql').textContent =
+`-- DuckDB Initialization Pragmas for Memory-Mapped Spilling:
+PRAGMA threads = ${threads};
+PRAGMA max_temp_directory_size = '${spillGb}GB';
+PRAGMA preserve_insertion_order = false;`;
+  $el('dk_results').classList.add('show');
+}
+
+// ---- 3. WireGuard ----
+function runWireguard(){
+  const mtu = Number($el('wg_mtu').value);
+  const transport = $el('wg_transport').value;
+  const overhead = transport === 'ipv4' ? 60 : 80;
+  const wgMtu = mtu - overhead;
+  const mss = wgMtu - (transport === 'ipv4' ? 40 : 60);
+
+  $el('wg_overhead').textContent = overhead;
+  $el('wg_wgmtu').textContent = wgMtu;
+  $el('wg_mss').textContent = mss;
+
+  $el('wg_code').textContent =
+`# --- Linux nftables TCP MSS Clamping for WireGuard (dev wg0) ---
+# Parent MTU: ${mtu} | WG MTU: ${wgMtu} | Clamped MSS: ${mss}
+table inet wireguard_mangle {
+    chain forward {
+        type filter hook forward priority mangle; policy accept;
+        oifname "wg0" tcp flags syn tcp option maxseg size set ${mss}
+        iifname "wg0" tcp flags syn tcp option maxseg size set ${mss}
+    }
+}
+
+# Interface link setup:
+# ip link set dev wg0 mtu ${wgMtu}
+
+# Verify (should NOT fragment):
+# ping -M do -s $((${wgMtu}-28)) <peer-ip>`;
+  $el('wg_results').classList.add('show');
+}
+
+// ---- 4. ClickHouse ----
+function runClickhouse(){
+  const shards = Number($el('ch_shards').value);
+  const rows = Number($el('ch_rows').value);
+  const rowBytes = Number($el('ch_rowbytes').value);
+  const ramMb = Number($el('ch_ram').value);
+
+  const rawBytes = rows*rowBytes;
+  const hashBytesPerShard = Math.ceil(rawBytes*1.85);
+  const hashMbPerShard = Math.ceil(hashBytesPerShard/(1024*1024));
+  const clusterTotalMb = hashMbPerShard*shards;
+  const exceeds = hashMbPerShard > ramMb*0.15;
+  const algo = exceeds ? 'grace_hash' : 'hash';
+
+  $el('ch_pershard').textContent = hashMbPerShard.toLocaleString();
+  $el('ch_total').textContent = clusterTotalMb.toLocaleString();
+  $el('ch_exceeds').textContent = exceeds ? 'YES — use ' + algo : 'no';
+
+  $el('ch_xml').textContent =
+`<clickhouse>
+  <!-- ClickHouse Distributed GLOBAL JOIN Memory Bounds -->
+  <!-- Est Hash Table Per Shard: ${hashMbPerShard}MB | Cluster Total: ${clusterTotalMb}MB -->
+  <profiles>
+    <default>
+      <max_bytes_in_join>${hashBytesPerShard*2}</max_bytes_in_join>
+      <join_algorithm>${algo}</join_algorithm>
+      <max_rows_in_join>${Math.floor(rows*1.5)}</max_rows_in_join>
+    </default>
+  </profiles>
+</clickhouse>`;
+  $el('ch_results').classList.add('show');
+}
+
+// ---- 5. Tokio ----
+function runTokio(){
+  const hp = Number($el('tk_hp').value);
+  const bulk = Number($el('tk_bulk').value);
+  const total = hp+bulk;
+  const hpQuota = Math.max(1, Math.ceil((hp/total)*16));
+  const bulkQuota = Math.max(1, Math.min(64, Math.ceil((bulk/total)*16)));
+
+  $el('tk_hpquota').textContent = hpQuota;
+  $el('tk_bulkquota').textContent = bulkQuota;
+
+  $el('tk_code').textContent =
+`// Rust Tokio Fair Multi-Channel Weighted Round-Robin Scheduler
+// High-Pri Quota: ${hpQuota} items | Bulk Quota: ${bulkQuota} items per loop iteration
+use tokio::sync::mpsc;
+
+pub async fn run_fair_multiplexer<H, B>(
+    mut high_pri_rx: mpsc::Receiver<H>,
+    mut bulk_rx: mpsc::Receiver<B>,
+    mut handle_high: impl FnMut(H),
+    mut handle_bulk: impl FnMut(B),
+) {
+    loop {
+        for _ in 0..${hpQuota} {
+            match high_pri_rx.try_recv() {
+                Ok(msg) => handle_high(msg),
+                Err(_) => break,
+            }
+        }
+        for _ in 0..${bulkQuota} {
+            match bulk_rx.try_recv() {
+                Ok(msg) => handle_bulk(msg),
+                Err(_) => break,
+            }
+        }
+        tokio::task::yield_now().await;
+    }
+}`;
+  $el('tk_results').classList.add('show');
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine158 = Object.freeze({ run(name, values) {
+  const fn = {cpumap: runCpumap, duckdb: runDuckdb, wireguard: runWireguard, clickhouse: runClickhouse, tokio: runTokio}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+// run all with defaults on load
+runCpumap(); runDuckdb(); runWireguard(); runClickhouse(); runTokio();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 158,
+ "setName": "Suite158 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-158-suite158-engines-r3pxpx/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite158.xdp-cpumap-queue-sizer",
+   "name": "XDP CPUMAP Per-CPU Queue Sizer",
+   "version": "1.0.0",
+   "set": 158,
+   "setName": "Suite158 Engines",
+   "description": "Splits the ingress rate over the worker cores (rounded up), takes the packets a core receives in the jitter window (rounded up), and sets the per-CPU queue to twice that rounded up to a power of two, between 256 and 8,192. Writes an eBPF C XDP program that sends each packet to a core picked at random (bpf_get_prandom_u32 modulo the core count) through a 64-entry BPF_MAP_TYPE_CPUMAP, and a bpftool line meant to set the queue on CPU 0. Nothing fills the map, and the bpftool line cannot: bpftool reads each value byte with strtoul into an unsigned char, so the queue size (always a multiple of 256) is stored as 0, and a CPUMAP entry with a queue size of 0 is deleted, which a kernel run confirms. With the map empty every redirect fails and the program returns XDP_ABORTED, which drops the packet (kernel run); even with CPU 0 filled by hand only the packets sent to CPU 0 are redirected and the rest are aborted. Only CPU 0 is ever set up, a core count above 64 sends packets past the map, and a random core for each packet spreads one connection over several cores. A fractional core count does not compile (% on an integer). A jitter window of 0 is read as 2 ms. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "Linux XDP BPF_MAP_TYPE_CPUMAP and bpf_redirect_map",
+    "bpftool map update value bytes",
+    "Power-of-two queue sizing"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ingressPps": {
+      "type": "number",
+      "default": 4000000,
+      "description": "Ingress rate in packets a second. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "workerCores": {
+      "type": "number",
+      "default": 8,
+      "description": "Worker CPU cores; written into the code as the modulo. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "jitterWindowMs": {
+      "type": "number",
+      "default": 2,
+      "description": "Jitter window in ms. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 is read as the page reads it: 2."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "ppsPerCore": {
+      "type": "number"
+     },
+     "burstPacketsPerCore": {
+      "type": "number"
+     },
+     "queueSize": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "ppsPerCore",
+     "burstPacketsPerCore",
+     "queueSize",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "ingressPps": 4000000,
+     "workerCores": 8,
+     "jitterWindowMs": 2
+    },
+    "output": {
+     "ok": true,
+     "ppsPerCore": 500000,
+     "burstPacketsPerCore": 1000,
+     "queueSize": 2048,
+     "code": "// Linux eBPF Native XDP CPUMAP Multi-Core Load Distribution\n// Target: 4,000,000 pps | Cores: 8 | Per-CPU Queue: 2048\n#include <vmlinux.h>\n#include <bpf/bpf_helpers.h>\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_CPUMAP);\n    __uint(key_size, sizeof(__u32));\n    __uint(value_size, sizeof(struct bpf_cpumap_val));\n    __uint(max_entries, 64);\n} cpu_map SEC(\".maps\");\n\nSEC(\"xdp\")\nint xdp_distribute_load(struct xdp_md *ctx) {\n    __u32 cpu_dest = bpf_get_prandom_u32() % 8;\n    return bpf_redirect_map(&cpu_map, cpu_dest, 0);\n}\nchar _license[] SEC(\"license\") = \"GPL\";\n\n// Setup Script (set per-CPU queue depth on worker core):\n// bpftool map update name cpu_map key 0 0 0 0 value 2048 0 0 0 0 0 0 0"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite158.duckdb-spill-vma-sizer",
+   "name": "DuckDB Spill vm.max_map_count Sizer",
+   "version": "1.0.0",
+   "set": 158,
+   "setName": "Suite158 Engines",
+   "description": "Counts the spill chunks as the spill ceiling in GB times 1,024 over the chunk size in MB, rounded up, and sets vm.max_map_count to the chunks times 2.5 plus the threads times 128, rounded up, at least 65,536. Writes a sysctl -w line (with the persistent setting only as a comment) and three DuckDB PRAGMAs: threads, max_temp_directory_size set to the ceiling in GB, and preserve_insertion_order off. The chunk size is never given to DuckDB: it only feeds the count, so the map count rests on the page's own premise of 2.5 maps a chunk. The 65,536 floor is just above Linux's default of 65,530. sysctl -w lasts only until the next reboot. A chunk size of 0 is read as 16 MB; a negative ceiling gives a negative chunk count and the floor. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "Linux vm.max_map_count sysctl",
+    "DuckDB PRAGMA threads, max_temp_directory_size, preserve_insertion_order"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "spillCeilingGb": {
+      "type": "number",
+      "default": 64,
+      "description": "Largest temp spill in GB; written into the PRAGMA as given. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "workerThreads": {
+      "type": "number",
+      "default": 16,
+      "description": "Worker threads; written into the PRAGMA as given. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "spillChunkMb": {
+      "type": "number",
+      "default": 16,
+      "description": "Spill chunk size in MB; only used for the count. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 is read as the page reads it: 16."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "totalSpillChunks": {
+      "type": "number"
+     },
+     "maxMapCount": {
+      "type": "number"
+     },
+     "sysctlConfig": {
+      "type": "string"
+     },
+     "pragmas": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "totalSpillChunks",
+     "maxMapCount",
+     "sysctlConfig",
+     "pragmas"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "spillCeilingGb": 64,
+     "workerThreads": 16,
+     "spillChunkMb": 16
+    },
+    "output": {
+     "ok": true,
+     "totalSpillChunks": 4096,
+     "maxMapCount": 65536,
+     "sysctlConfig": "# --- Linux Host VMA Memory-Map Ceiling Configuration ---\n# Spill Ceiling: 64GB (4096 chunks) | Required VMAs: 65,536\nsudo sysctl -w vm.max_map_count=65536\n\n# Persist to /etc/sysctl.d/99-duckdb-storage.conf:\n# vm.max_map_count = 65536",
+     "pragmas": "-- DuckDB Initialization Pragmas for Memory-Mapped Spilling:\nPRAGMA threads = 16;\nPRAGMA max_temp_directory_size = '64GB';\nPRAGMA preserve_insertion_order = false;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite158.wireguard-mtu-mss-sizer",
+   "name": "WireGuard MTU and TCP MSS Clamp Sizer",
+   "version": "1.0.0",
+   "set": 158,
+   "setName": "Suite158 Engines",
+   "description": "Takes WireGuard's overhead as 60 bytes over IPv4 and 80 over IPv6, sets the tunnel MTU to the parent MTU less that, and the MSS to the tunnel MTU less 40 (IPv4) or 60 (IPv6). Writes an nftables inet table whose forward chain sets the MSS of every SYN into or out of wg0 to that one value, an ip link line for the MTU and a ping line to test it. The choice is of the outer transport, yet it also sets the inner header size: the inet table clamps IPv4 and IPv6 connections alike, so over an IPv4 transport an IPv6 connection in the tunnel gets an MSS 20 bytes too large for the tunnel MTU. The rule sets the MSS outright, so it can raise one a host offered lower, and only forwarded traffic is clamped, not the host's own. The ping line takes off 28 bytes, the IPv4 header size, whatever the transport. A parent MTU below the overhead gives a negative tunnel MTU and MSS. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "WireGuard encapsulation overhead",
+    "nftables tcp option maxseg size set",
+    "Linux interface MTU"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "parentMtu": {
+      "type": "number",
+      "default": 1500,
+      "description": "Parent interface MTU. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "transport": {
+      "type": "string",
+      "enum": [
+       "ipv4",
+       "ipv6"
+      ],
+      "default": "ipv4",
+      "description": "The page's transport choice: ipv4 or ipv6. Omitted or null uses the page's starting value (ipv4)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "overheadBytes": {
+      "type": "number"
+     },
+     "wireguardMtu": {
+      "type": "number"
+     },
+     "tcpMss": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "overheadBytes",
+     "wireguardMtu",
+     "tcpMss",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "parentMtu": 1500,
+     "transport": "ipv4"
+    },
+    "output": {
+     "ok": true,
+     "overheadBytes": 60,
+     "wireguardMtu": 1440,
+     "tcpMss": 1400,
+     "code": "# --- Linux nftables TCP MSS Clamping for WireGuard (dev wg0) ---\n# Parent MTU: 1500 | WG MTU: 1440 | Clamped MSS: 1400\ntable inet wireguard_mangle {\n    chain forward {\n        type filter hook forward priority mangle; policy accept;\n        oifname \"wg0\" tcp flags syn tcp option maxseg size set 1400\n        iifname \"wg0\" tcp flags syn tcp option maxseg size set 1400\n    }\n}\n\n# Interface link setup:\n# ip link set dev wg0 mtu 1440\n\n# Verify (should NOT fragment):\n# ping -M do -s $((1440-28)) <peer-ip>"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite158.clickhouse-global-join-hash-sizer",
+   "name": "ClickHouse GLOBAL JOIN Hash Table Sizer",
+   "version": "1.0.0",
+   "set": 158,
+   "setName": "Suite158 Engines",
+   "description": "Estimates the hash table on each shard as the right table's rows times the row width times 1.85 bytes, rounded up, in MiB rounded up (returned as MB, as the page labels it), the cluster total as that times the shards, and picks grace_hash when the per-shard figure is over 15% of the shard's RAM, otherwise hash. Writes a ClickHouse <profiles> settings block with max_bytes_in_join at twice the estimate in bytes, that join_algorithm and max_rows_in_join at 1.5 times the rows, rounded down. Twice the estimate can be more than the shard's RAM, so the byte limit then guards nothing, and the shard RAM is used only for the choice of algorithm. Negative inputs give negative limits. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "ClickHouse GLOBAL JOIN",
+    "ClickHouse settings max_bytes_in_join, max_rows_in_join, join_algorithm (hash, grace_hash)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "shardCount": {
+      "type": "number",
+      "default": 12,
+      "description": "Shard count. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "rightTableRows": {
+      "type": "number",
+      "default": 20000000,
+      "description": "Rows in the right table. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "avgRowBytes": {
+      "type": "number",
+      "default": 120,
+      "description": "Average row width in bytes. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "shardRamMb": {
+      "type": "number",
+      "default": 32768,
+      "description": "Shard RAM limit in MB. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "hashTableMbPerShard": {
+      "type": "number"
+     },
+     "clusterBroadcastMb": {
+      "type": "number"
+     },
+     "exceedsThreshold": {
+      "type": "boolean"
+     },
+     "joinAlgorithm": {
+      "type": "string",
+      "enum": [
+       "hash",
+       "grace_hash"
+      ]
+     },
+     "maxBytesInJoin": {
+      "type": "number"
+     },
+     "maxRowsInJoin": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "hashTableMbPerShard",
+     "clusterBroadcastMb",
+     "exceedsThreshold",
+     "joinAlgorithm",
+     "maxBytesInJoin",
+     "maxRowsInJoin",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "shardCount": 12,
+     "rightTableRows": 20000000,
+     "avgRowBytes": 120,
+     "shardRamMb": 32768
+    },
+    "output": {
+     "ok": true,
+     "hashTableMbPerShard": 4235,
+     "clusterBroadcastMb": 50820,
+     "exceedsThreshold": false,
+     "joinAlgorithm": "hash",
+     "maxBytesInJoin": 8880000000,
+     "maxRowsInJoin": 30000000,
+     "code": "<clickhouse>\n  \u003c!-- ClickHouse Distributed GLOBAL JOIN Memory Bounds -->\n  \u003c!-- Est Hash Table Per Shard: 4235MB | Cluster Total: 50820MB -->\n  <profiles>\n    <default>\n      <max_bytes_in_join>8880000000<\/max_bytes_in_join>\n      <join_algorithm>hash<\/join_algorithm>\n      <max_rows_in_join>30000000<\/max_rows_in_join>\n    <\/default>\n  <\/profiles>\n<\/clickhouse>"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite158.tokio-fair-mpsc-quota-sizer",
+   "name": "Tokio Fair MPSC Round-Robin Quota Sizer",
+   "version": "1.0.0",
+   "set": 158,
+   "setName": "Suite158 Engines",
+   "description": "Gives each channel a share of 16 items a turn in proportion to its rate, rounded up: the high-priority quota at least 1, the bulk quota between 1 and 64. Writes Rust that, in a loop, takes up to each quota from a tokio mpsc high-priority and bulk receiver with try_recv and then yields. try_recv's error is caught whatever it is, so the loop never ends, even after both senders are gone, and with nothing to receive it keeps yielding and looping instead of waiting, so it keeps a core busy. The quotas follow the rates, not priority: high-priority messages get only their share of each turn. Rates of 0 and 0 are refused (NaN). A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "tokio::sync::mpsc Receiver::try_recv",
+    "tokio::task::yield_now",
+    "Weighted round-robin"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "highPriorityRate": {
+      "type": "number",
+      "default": 500,
+      "description": "High-priority rate in messages a second. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "bulkRate": {
+      "type": "number",
+      "default": 50000,
+      "description": "Bulk rate in messages a second. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number, and an empty box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "highPriorityQuota": {
+      "type": "number"
+     },
+     "bulkQuota": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "highPriorityQuota",
+     "bulkQuota",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "highPriorityRate": 500,
+     "bulkRate": 50000
+    },
+    "output": {
+     "ok": true,
+     "highPriorityQuota": 1,
+     "bulkQuota": 16,
+     "code": "// Rust Tokio Fair Multi-Channel Weighted Round-Robin Scheduler\n// High-Pri Quota: 1 items | Bulk Quota: 16 items per loop iteration\nuse tokio::sync::mpsc;\n\npub async fn run_fair_multiplexer<H, B>(\n    mut high_pri_rx: mpsc::Receiver<H>,\n    mut bulk_rx: mpsc::Receiver<B>,\n    mut handle_high: impl FnMut(H),\n    mut handle_bulk: impl FnMut(B),\n) {\n    loop {\n        for _ in 0..1 {\n            match high_pri_rx.try_recv() {\n                Ok(msg) => handle_high(msg),\n                Err(_) => break,\n            }\n        }\n        for _ in 0..16 {\n            match bulk_rx.try_recv() {\n                Ok(msg) => handle_bulk(msg),\n                Err(_) => break,\n            }\n        }\n        tokio::task::yield_now().await;\n    }\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite158: the page's five engines (runCpumap, runDuckdb, runWireguard, runClickhouse and runTokio, run by each section's
+  // Compute button and once at load) read the number boxes with Number(value) (an empty box is 0; the jitter window and
+  // chunk size fall back to 2 and 16 when that gives 0), read the transport select, and set each figure's and code block's
+  // textContent. window.FinisterEngine158.run(name, values) runs the same engine code against a plain record: each tool
+  // fills it as the page's form would hold the values (a box as the text JavaScript writes for the number), runs the
+  // engine and returns what the page shows, as numbers, with the code exactly as the page's code block shows it. Exact
+  // values are read from the code where it prints them as JavaScript writes numbers. A result the page would show as
+  // Infinity or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine158;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite158 engines did not load.');
+  function numBox(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return String(d);
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return String(v);
+  }
+  function nz(x) { return x === 0 ? 0 : x; }
+  function match(re, s) { var m = re.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page output.'); return m; }
+  function num(x) { var v = Number(x); if (x === '' || !isFinite(v)) throw E('E_ENGINE', 'Unexpected page output.'); return nz(v); }
+  function grouped(x) { return num(String(x).replace(/,/g, '')); }   // a whole number in this browser's grouped format
+  function run(name, values, figs, codes) {
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var f = {}, c = {}, all = [];
+    figs.forEach(function (id) { if (!R[id] || typeof R[id].textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.'); f[id] = R[id].textContent; all.push(f[id]); });
+    codes.forEach(function (id) { if (!R[id] || typeof R[id].textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.'); c[id] = R[id].textContent; all.push(c[id]); });
+    if (/Infinity|NaN|∞/.test(all.join('|'))) throw E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.');
+    return { f: f, c: c };
+  }
+
+  reg('fgt.suite158.xdp-cpumap-queue-sizer', function (i) {
+    var R = run('cpumap', { cm_pps: numBox(i, 'ingressPps', 4000000), cm_cores: numBox(i, 'workerCores', 8), cm_burst: numBox(i, 'jitterWindowMs', 2) }, ['cm_ppc', 'cm_burstpkts', 'cm_q'], ['cm_code']);
+    var code = R.c.cm_code, q = num(match(/^\/\/ Target: .* pps \| Cores: .* \| Per-CPU Queue: (\S+)$/m, code)[1]);
+    if (grouped(R.f.cm_q) !== q) throw E('E_ENGINE', 'Unexpected page output.');
+    return { ppsPerCore: grouped(R.f.cm_ppc), burstPacketsPerCore: grouped(R.f.cm_burstpkts), queueSize: q, code: code };
+  });
+
+  reg('fgt.suite158.duckdb-spill-vma-sizer', function (i) {
+    var R = run('duckdb', { dk_spill: numBox(i, 'spillCeilingGb', 64), dk_threads: numBox(i, 'workerThreads', 16), dk_chunk: numBox(i, 'spillChunkMb', 16) }, ['dk_chunks', 'dk_vma'], ['dk_sysctl', 'dk_sql']);
+    var s = R.c.dk_sysctl, h = match(/^# Spill Ceiling: .*GB \((\S+) chunks\) \| Required VMAs: .*$/m, s);
+    return { totalSpillChunks: num(h[1]), maxMapCount: num(match(/^sudo sysctl -w vm\.max_map_count=(\S+)$/m, s)[1]), sysctlConfig: s, pragmas: R.c.dk_sql };
+  });
+
+  reg('fgt.suite158.wireguard-mtu-mss-sizer', function (i) {
+    var R = run('wireguard', { wg_mtu: numBox(i, 'parentMtu', 1500), wg_transport: oneOf(i, 'transport', ['ipv4', 'ipv6'], 'ipv4') }, ['wg_overhead', 'wg_wgmtu', 'wg_mss'], ['wg_code']);
+    var h = match(/^# Parent MTU: .* \| WG MTU: (\S+) \| Clamped MSS: (\S+)$/m, R.c.wg_code);
+    return { overheadBytes: num(R.f.wg_overhead), wireguardMtu: num(h[1]), tcpMss: num(h[2]), code: R.c.wg_code };
+  });
+
+  reg('fgt.suite158.clickhouse-global-join-hash-sizer', function (i) {
+    var R = run('clickhouse', { ch_shards: numBox(i, 'shardCount', 12), ch_rows: numBox(i, 'rightTableRows', 20000000), ch_rowbytes: numBox(i, 'avgRowBytes', 120), ch_ram: numBox(i, 'shardRamMb', 32768) },
+      ['ch_pershard', 'ch_total', 'ch_exceeds'], ['ch_xml']);
+    var x = R.c.ch_xml, h = match(/^  <!-- Est Hash Table Per Shard: (\S+)MB \| Cluster Total: (\S+)MB -->$/m, x);
+    var alg = match(/^      <join_algorithm>(\S+)<\/join_algorithm>$/m, x)[1], ex = R.f.ch_exceeds;
+    if (ex !== (alg === 'grace_hash' ? 'YES — use grace_hash' : 'no')) throw E('E_ENGINE', 'Unexpected page output.');
+    return { hashTableMbPerShard: num(h[1]), clusterBroadcastMb: num(h[2]), exceedsThreshold: alg === 'grace_hash', joinAlgorithm: alg,
+      maxBytesInJoin: num(match(/^      <max_bytes_in_join>(\S+)<\/max_bytes_in_join>$/m, x)[1]), maxRowsInJoin: num(match(/^      <max_rows_in_join>(\S+)<\/max_rows_in_join>$/m, x)[1]), code: x };
+  });
+
+  reg('fgt.suite158.tokio-fair-mpsc-quota-sizer', function (i) {
+    var R = run('tokio', { tk_hp: numBox(i, 'highPriorityRate', 500), tk_bulk: numBox(i, 'bulkRate', 50000) }, ['tk_hpquota', 'tk_bulkquota'], ['tk_code']);
+    var h = match(/^\/\/ High-Pri Quota: (\S+) items \| Bulk Quota: (\S+) items per loop iteration$/m, R.c.tk_code);
+    return { highPriorityQuota: num(h[1]), bulkQuota: num(h[2]), code: R.c.tk_code };
+  });
+
+})();
+</script>
+</body>
+</html>

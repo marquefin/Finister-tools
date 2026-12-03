@@ -1,0 +1,1392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dog Watch: Dev Utility Engines Set 25</title>
+<meta name="description" content="Five browser-side calculators: reverse DNS records, TCP Fast Open keys, Postgres SLRU buffers, git pack memory limits and Node HTTP/2 flow control.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  --paper:#E4ECEE; --panel:#F4F8F9; --ink:#12304A; --muted:#4A6377; --line:#B3C5CD;
+  --flag:#F2B705; --flag-ink:#12304A; --red:#A92C25; --green:#256353;
+  --code-bg:#12304A; --code-ink:#E4ECEE;
+  --sans:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#0D2030; --panel:#132C40; --ink:#DDE8EC; --muted:#93AABA; --line:#2B4A60;
+    --red:#F29A91; --green:#86D0BA; --code-bg:#07141F; --code-ink:#DDE8EC;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#0D2030; --panel:#132C40; --ink:#DDE8EC; --muted:#93AABA; --line:#2B4A60;
+  --red:#F29A91; --green:#86D0BA; --code-bg:#07141F; --code-ink:#DDE8EC;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header.top{padding:36px 0 20px}
+h1{font-size:clamp(3rem,13vw,7rem);line-height:.88;margin:0;font-weight:800;font-stretch:125%;letter-spacing:-.03em}
+.sub{margin:14px 0 0;max-width:56ch;color:var(--muted);font-size:1.05rem}
+nav.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 12px;margin:0 -20px;padding-left:20px;padding-right:20px}
+nav.tabs a{flex:none;text-decoration:none;color:var(--ink);padding:10px 14px;border:1.5px solid var(--line);border-radius:4px;font-weight:600;font-stretch:90%;white-space:nowrap}
+nav.tabs a[aria-current="page"]{background:var(--flag);color:var(--flag-ink);border-color:var(--flag)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+main{display:grid;gap:24px;padding-bottom:40px}
+h2{font-size:1.7rem;line-height:1.1;margin:0 0 4px;font-weight:700;font-stretch:110%}
+.spec{color:var(--muted);margin:0 0 18px}
+.pane{background:var(--panel);border:1.5px solid var(--line);border-radius:6px;padding:20px}
+label.f{display:block;margin:0 0 14px;font-weight:600}
+label.f span.h{display:block;font-weight:400;color:var(--muted);font-size:.9rem}
+input[type=text],input[type=number],select,textarea{width:100%;margin-top:6px;padding:10px 12px;font:inherit;font-family:var(--mono);font-size:.95rem;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:4px}
+textarea{min-height:76px;resize:vertical}
+label.c{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;font-weight:600}
+label.c input{margin-top:5px;width:18px;height:18px;flex:none}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:4px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);padding:8px 14px}
+dl.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 18px}
+dl.stats div{border-left:4px solid var(--flag);padding-left:10px}
+dl.stats dt{color:var(--muted);font-size:.88rem}
+dl.stats dd{margin:0;font-family:var(--mono);font-size:1.05rem;font-weight:500;overflow-wrap:anywhere}
+ul.warn,ul.note{margin:0 0 18px;padding-left:20px}
+ul.warn li{color:var(--red);margin-bottom:6px;font-weight:600}
+ul.note li{color:var(--muted);margin-bottom:6px}
+.blk{margin:0 0 18px}
+.blk .bh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.blk h3{margin:0;font-size:1rem;font-weight:700}
+.blk button{padding:4px 10px;font-size:.88rem}
+pre{margin:0;background:var(--code-bg);color:var(--code-ink);font-family:var(--mono);font-size:.84rem;line-height:1.55;padding:14px;border-radius:4px;overflow-x:auto;max-width:100%}
+.err{color:var(--red);font-weight:700;margin:0}
+footer{border-top:1.5px solid var(--line);padding:22px 0 40px;color:var(--muted);font-size:.92rem}
+footer p{margin:0 0 6px;max-width:75ch}
+@media (min-width:920px){
+  .shell{display:grid;grid-template-columns:220px 1fr;gap:32px;align-items:start}
+  nav.tabs{flex-direction:column;overflow:visible;margin:0;padding:0;position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px)}
+  main{grid-template-columns:minmax(280px,360px) minmax(0,1fr);align-items:start}
+  main .intro{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Dog Watch</h1>
+    <p class="sub">Dev Utility Engines, Set 25. Five calculators that turn a few numbers into config you can paste. Everything runs in this page; nothing is sent anywhere.</p>
+  </header>
+  <div class="shell">
+    <nav class="tabs" id="tabs" aria-label="Engines"></nav>
+    <main>
+      <div class="intro"><h2 id="title"></h2><p class="spec" id="spec"></p></div>
+      <section class="pane" id="form" aria-label="Inputs"></section>
+      <section class="pane" id="out" aria-live="polite" aria-label="Results"></section>
+    </main>
+  </div>
+  <footer>
+    <p>A Finister Global Trust tool, built by Marque Treyvaughn Finister.</p>
+    <p>Trust members: Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar’Kayla Jataun Wheat-Finister, Alonzo James Coleman Junior.</p>
+    <p>2 Corinthians 9:8</p>
+    <p>Sizing figures are estimates from published defaults and formulas. Test them on your own system before production use.</p>
+  </footer>
+</div>
+<script>
+(function(){
+'use strict';
+var num = function(x){ var n = Number(x); return isFinite(n) ? n : NaN; };
+var fqdn = function(s){ return String(s||'').trim().replace(/\.$/,'') + '.'; };
+function newKey(){
+  var w = new Uint32Array(4); crypto.getRandomValues(w);
+  return Array.from(w, function(x){ return x.toString(16).padStart(8,'0'); }).join('-');
+}
+var tfoKey = newKey();
+
+function expand6(addr){
+  var c = String(addr||'').trim().toLowerCase();
+  if(!c) throw new Error('Enter an IPv6 address.');
+  if(c.indexOf('%')>=0) throw new Error('Remove the zone ID (the part after %).');
+  if(c.indexOf('.')>=0) throw new Error('Write the last 32 bits as hex, not dotted IPv4.');
+  var p = c.split('::');
+  if(p.length>2) throw new Error('Only one "::" is allowed.');
+  var L = p[0] ? p[0].split(':') : [];
+  var R = p.length===2 && p[1] ? p[1].split(':') : [];
+  var miss = 8 - (L.length + R.length);
+  if((p.length===2 && miss<1) || (p.length===1 && miss!==0)) throw new Error('The address must come to exactly eight 16-bit groups.');
+  var g = L.concat(Array(miss).fill('0'), R);
+  return g.map(function(x){
+    if(!/^[0-9a-f]{1,4}$/.test(x)) throw new Error('"'+x+'" is not a valid group.');
+    return x.padStart(4,'0');
+  }).join('');
+}
+function slruAlign(b){ var c = Math.max(16, Math.min(131072, Math.ceil(b))); return Math.min(131072, Math.ceil(c/16)*16); }
+
+var E = {
+dns:{
+  tab:'Reverse DNS', title:'Reverse DNS records',
+  spec:'RFC 3596 ip6.arpa PTR names and RFC 2317 classless in-addr.arpa delegation.',
+  fields:[
+    {id:'mode',label:'Record type',type:'select',value:'v6',options:[['v6','IPv6 PTR'],['v4','IPv4 block smaller than /24']]},
+    {id:'addr',label:'IPv6 address',type:'text',value:'2001:db8:85a3::8a2e:370:7334',show:function(v){return v.mode==='v6';}},
+    {id:'host',label:'Hostname the address should resolve to',type:'text',value:'mta1.mail.example.com',show:function(v){return v.mode==='v6';}},
+    {id:'cidr',label:'IPv4 block',hint:'/25 through /30',type:'text',value:'198.51.100.128/26',show:function(v){return v.mode==='v4';}},
+    {id:'suffix',label:'Domain for generated hostnames',type:'text',value:'net.example.com',show:function(v){return v.mode==='v4';}},
+    {id:'ns',label:'Nameservers for the delegated block',hint:'One per line',type:'textarea',value:'ns1.example.com\nns2.example.com',show:function(v){return v.mode==='v4';}},
+    {id:'range',label:'Addresses to cover',type:'select',value:'all',options:[['all','Every address in the block'],['hosts','Usable hosts only']],show:function(v){return v.mode==='v4';}}
+  ],
+  run:function(v){
+    if(v.mode==='v6'){
+      var hex = expand6(v.addr), rev = hex.split('').reverse();
+      var owner = rev.join('.')+'.ip6.arpa.', apex = rev.slice(16).join('.')+'.ip6.arpa.';
+      if(!v.host.trim()) throw new Error('Enter the hostname.');
+      var t = fqdn(v.host);
+      return {stats:[['Expanded address',hex.match(/.{4}/g).join(':')],['Labels in the name','32 nibbles']],
+        blocks:[['PTR record', '; /64 zone: '+apex+'\n'+owner+' 3600 IN PTR '+t],
+                ['Zone for the /64',apex],
+                ['Check it','dig +noall +answer -x '+v.addr.trim()+'\ndig +short AAAA '+t+'   # forward record must point back']],
+        notes:['Mail servers check both directions: the PTR must name a host whose AAAA record returns this address.']};
+    }
+    var m = /^\s*(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})\s*$/.exec(v.cidr);
+    if(!m) throw new Error('Write the block as a.b.c.d/prefix, for example 198.51.100.128/26.');
+    var o = m.slice(1,5).map(Number), pre = Number(m[5]);
+    if(o.some(function(x){return x>255;})) throw new Error('Each octet must be 0 to 255.');
+    if(pre<25||pre>30) throw new Error('RFC 2317 delegation applies to /25 through /30.');
+    var ns = v.ns.split(/[\n,]+/).map(function(s){return s.trim();}).filter(Boolean);
+    if(!ns.length) throw new Error('Add at least one nameserver.');
+    if(!v.suffix.trim()) throw new Error('Enter the domain for generated hostnames.');
+    var size = 1<<(32-pre), base = o[3] & ~(size-1);
+    var lo = v.range==='all' ? base : base+1, hi = v.range==='all' ? base+size-1 : base+size-2;
+    var parent = o[2]+'.'+o[1]+'.'+o[0]+'.in-addr.arpa.', child = base+'-'+pre+'.'+parent;
+    var sfx = v.suffix.trim().replace(/\.$/,'');
+    var warn = [];
+    if(base!==o[3]) warn.push('The address you entered is not the start of the block. Using '+o[0]+'.'+o[1]+'.'+o[2]+'.'+base+'/'+pre+'.');
+    return {stats:[['Block',o[0]+'.'+o[1]+'.'+o[2]+'.'+base+' to .'+(base+size-1)],['Addresses',String(size)],['Records generated',String(hi-lo+1)]],
+      warn:warn,
+      blocks:[['Parent zone '+parent+' (run by whoever owns the /24)',
+        ns.map(function(n){return child+' 3600 IN NS '+fqdn(n);}).join('\n')+'\n$GENERATE '+lo+'-'+hi+' $ IN CNAME $.'+child],
+        ['Child zone '+child+' (run on your nameservers)',
+        '$ORIGIN '+child+'\n$GENERATE '+lo+'-'+hi+' $ 3600 IN PTR host-'+o[0]+'-'+o[1]+'-'+o[2]+'-$.'+sfx+'.'],
+        ['Check it','dig +trace -x '+o[0]+'.'+o[1]+'.'+o[2]+'.'+(base+1)]],
+      notes:['The zone label '+base+'-'+pre+' is a convention. RFC 2317’s own example uses '+base+'/'+pre+'; either works as long as both sides agree.','$GENERATE is BIND syntax. Other servers need the records written out.']};
+  }
+},
+tfo:{
+  tab:'TCP Fast Open', title:'TCP Fast Open settings and shared key',
+  spec:'RFC 7413 on Linux: the tcp_fastopen bitmask and a cookie key every server in a pool must share.',
+  fields:[
+    {id:'role',label:'This machine acts as',type:'select',value:'both',options:[['client','Client'],['server','Server'],['both','Both']]},
+    {id:'all',label:'Turn on Fast Open for every listening socket without code changes',type:'checkbox',value:false,show:function(v){return v.role!=='client';}},
+    {id:'prev',label:'Current key, kept as backup during rotation',hint:'Optional. Format xxxxxxxx-xxxxxxxx-xxxxxxxx-xxxxxxxx',type:'text',value:'',show:function(v){return v.role!=='client';}},
+    {id:'qlen',label:'Pending Fast Open connections allowed per listener',type:'number',value:512,show:function(v){return v.role!=='client';}},
+    {id:'bh',label:'Client black-hole pause, seconds',hint:'0 is the kernel default and leaves the pause off',type:'number',value:0,show:function(v){return v.role!=='server';}},
+    {id:'gen',label:'Generate a new key',type:'button',show:function(v){return v.role!=='client';},act:function(){tfoKey=newKey();}}
+  ],
+  run:function(v){
+    var mask=0, srv = v.role!=='client', cli = v.role!=='server';
+    if(cli) mask|=1; if(srv) mask|=2; if(srv && v.all) mask|=0x400;
+    var keyVal = tfoKey, prev = v.prev.trim().toLowerCase();
+    if(srv && prev){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}$/.test(prev)) throw new Error('The current key must look like xxxxxxxx-xxxxxxxx-xxxxxxxx-xxxxxxxx (32 hex digits).');
+      keyVal = tfoKey+','+prev;
+    }
+    var q = Math.max(16, Math.min(65535, Math.floor(num(v.qlen)||512)));
+    var bh = Math.max(0, Math.floor(num(v.bh)||0));
+    var parts = []; if(mask&1) parts.push('0x1 client'); if(mask&2) parts.push('0x2 server'); if(mask&0x400) parts.push('0x400 all listeners');
+    var sys = '# /etc/sysctl.d/99-tcp-fastopen.conf\n# '+mask+' = '+parts.join(' + ')+'\nnet.ipv4.tcp_fastopen = '+mask;
+    if(srv) sys += '\n\n# Same value on every node behind the load balancer or anycast address.\n# primary[,backup]: new cookies use the primary, old cookies still validate against the backup.\nnet.ipv4.tcp_fastopen_key = '+keyVal;
+    if(cli) sys += '\n\n# Pause client Fast Open after a suspected middlebox drop (0 = never pause).\nnet.ipv4.tcp_fastopen_blackhole_timeout_sec = '+bh;
+    var c = '#include <netinet/in.h>\n#include <netinet/tcp.h>\n#include <sys/socket.h>\n';
+    if(srv) c += '\n/* Server: call after bind(), before listen(). */\nint qlen = '+q+';\nsetsockopt(listen_fd, IPPROTO_TCP, TCP_FASTOPEN, &qlen, sizeof(qlen));\n';
+    if(cli) c += '\n/* Client: sendto() replaces connect() and carries data in the SYN. */\nsendto(fd, payload, payload_len, MSG_FASTOPEN,\n       (struct sockaddr *)&addr, sizeof(addr));\n';
+    var cnt = ['TcpExtTCPFastOpenActive','TcpExtTCPFastOpenActiveFail','TcpExtTCPFastOpenPassive','TcpExtTCPFastOpenPassiveFail','TcpExtTCPFastOpenListenOverflow','TcpExtTCPFastOpenCookieReqd','TcpExtTCPFastOpenBlackhole'];
+    var notes = ['Fast Open saves one round trip on repeat connections only. The first connection to a server still does a normal handshake to get its cookie.'];
+    var warn = [];
+    if(srv){
+      notes.push('The key is a secret. Treat the sysctl file like a credential and distribute it through your secrets tooling.');
+      notes.push('The primary,backup pair needs Linux 5.3 or later. Older kernels accept a single key.');
+      if(!prev) warn.push('No backup key given. Replacing a live key this way invalidates every cookie clients already hold.');
+    }
+    return {stats:[['tcp_fastopen',String(mask)]].concat(srv?[['New primary key',tfoKey],['Listener queue',String(q)]]:[]),
+      warn:warn, notes:notes,
+      blocks:[['sysctl',sys],['C socket code',c],['Counters to watch','nstat -az '+cnt.join(' ')]]};
+  }
+},
+slru:{
+  tab:'Postgres SLRU', title:'Postgres subtransaction cache size',
+  spec:'PostgreSQL 17 and later: subtransaction_buffers and transaction_buffers, in multiples of 16 blocks.',
+  fields:[
+    {id:'span',label:'Transaction IDs between the oldest open snapshot and now',hint:'Peak value while a long transaction is open',type:'number',value:4000000},
+    {id:'sp',label:'Most savepoints or exception blocks that write in one transaction',type:'number',value:90},
+    {id:'sb',label:'shared_buffers, GB',type:'number',value:32}
+  ],
+  run:function(v){
+    var span=num(v.span), sp=num(v.sp), sb=num(v.sb);
+    if(!(span>=1)) throw new Error('Enter the transaction ID span as a positive number.');
+    if(!(sp>=0)) throw new Error('Enter the savepoint count.');
+    if(!(sb>0)) throw new Error('Enter shared_buffers in GB.');
+    var auto = slruAlign(Math.min(1024, Math.max(16, Math.floor(sb*1024*128/512))));
+    var needSub = span/2048*1.25, needX = span/32768*1.25;
+    var sub = slruAlign(Math.max(auto, needSub)), x = slruAlign(Math.max(auto, needX));
+    var over = sp>64, warn=[], notes=[];
+    if(over) warn.push(sp+' subtransactions in one transaction is past the 64 each backend caches. Snapshots taken meanwhile are marked overflowed and every visibility check has to read pg_subtrans. A bigger cache softens this; getting under 64 removes it.');
+    if(needSub>131072) warn.push('This span needs more than the 1 GB maximum. The cache cannot hold it all; shorten the long transaction.');
+    if(sub===auto) notes.push('The automatic default ('+auto*8+' kB at this shared_buffers) already covers this span. You can leave subtransaction_buffers at 0.');
+    notes.push('Only subtransactions that write get a transaction ID. A savepoint that only reads does not count toward the 64.');
+    notes.push('These settings do not exist before PostgreSQL 17, and changing them needs a restart.');
+    return {stats:[['Past the 64 limit',over?'Yes':'No'],['subtransaction_buffers',sub*8+' kB'],['Lock banks',String(sub/16)],['transaction_buffers',x*8+' kB'],['Automatic default',auto*8+' kB']],
+      warn:warn, notes:notes,
+      blocks:[['postgresql.conf',"# Restart required. Values are multiples of 16 blocks (128 kB).\nsubtransaction_buffers = '"+sub*8+"kB'   # "+sub+' blocks, '+sub/16+" banks\ntransaction_buffers = '"+x*8+"kB'      # "+x+' blocks, '+x/16+' banks'],
+        ['Audit queries',"-- Cache hits against disk reads\nSELECT name, blks_hit, blks_read, blks_written,\n       round(100.0 * blks_hit / nullif(blks_hit + blks_read, 0), 3) AS hit_pct\nFROM pg_stat_slru\nWHERE name IN ('subtransaction', 'transaction');\n\n-- Backends waiting on SLRU locks or reads right now\nSELECT wait_event_type, wait_event, count(*)\nFROM pg_stat_activity\nWHERE wait_event ~* 'slru|subtrans'\nGROUP BY 1, 2;\n\n-- Backends holding overflowed subtransaction lists (PG 16+)\nSELECT pid, (pg_stat_get_backend_subxact(backendid)).*\nFROM pg_stat_get_backend_idset() AS backendid;"]]};
+  }
+},
+git:{
+  tab:'Git pack memory', title:'Git pack memory limits',
+  spec:'pack.windowMemory, pack.threads and core.bigFileThreshold for repack and clone inside a memory-limited container.',
+  fields:[
+    {id:'ram',label:'Container memory limit, MiB',type:'number',value:2048},
+    {id:'cpu',label:'CPU cores',type:'number',value:8},
+    {id:'obj',label:'Objects in the repository',hint:'From git count-objects -v',type:'number',value:1500000},
+    {id:'big',label:'Largest file worth delta-compressing, MiB',type:'number',value:15}
+  ],
+  run:function(v){
+    var ram=num(v.ram), cpu=Math.floor(num(v.cpu)), obj=num(v.obj), big=num(v.big);
+    if(!(ram>=64)) throw new Error('Enter the memory limit in MiB (64 or more).');
+    if(!(cpu>=1)) throw new Error('Enter the number of CPU cores.');
+    if(!(obj>=1)) throw new Error('Enter the object count.');
+    if(!(big>0)) big=20;
+    var budget=Math.floor(ram*0.8);
+    var book=Math.ceil(obj*96/1048576);
+    var dc=Math.min(256, Math.max(32, Math.floor(budget*0.1)));
+    var dbc=Math.min(96, Math.max(16, Math.floor(budget*0.05)));
+    var pool=Math.max(64, budget-book-dc-dbc);
+    var th=Math.max(1, Math.min(cpu, Math.floor(pool/32)));
+    var wm=Math.max(16, Math.floor(pool/th));
+    var bft=Math.max(5, Math.min(50, big, Math.floor(wm/3)));
+    var peak=book+dc+dbc+th*wm, warn=[];
+    if(peak>ram) warn.push('Even the minimum settings project to about '+peak+' MiB, over your '+ram+' MiB limit. Give the container more memory or repack elsewhere.');
+    else if(peak>budget) warn.push('Projected peak of '+peak+' MiB is inside the limit but leaves under 20% headroom.');
+    if(bft<big) warn.push('Files between '+bft+' and '+big+' MiB will be stored whole with no delta compression, so the pack will be larger.');
+    return {stats:[['pack.threads',String(th)],['pack.windowMemory',wm+'m per thread'],['core.bigFileThreshold',bft+'m'],['Projected peak','~'+peak+' MiB']],
+      warn:warn,
+      notes:['Git’s default core.bigFileThreshold is 512 MiB, so everything below that is a delta candidate unless you lower it.','The 96 bytes per object is an estimate. Peak also depends on object contents, so treat the projection as a starting point and watch real usage.'],
+      blocks:[['Git config','[core]\n    bigFileThreshold = '+bft+'m\n    deltaBaseCacheLimit = '+dbc+'m\n[pack]\n    threads = '+th+'\n    windowMemory = '+wm+'m\n    deltaCacheSize = '+dc+'m\n    window = 10\n    depth = 50'],
+        ['One-off repack','git -c core.bigFileThreshold='+bft+'m \\\n    -c core.deltaBaseCacheLimit='+dbc+'m \\\n    -c pack.threads='+th+' \\\n    -c pack.windowMemory='+wm+'m \\\n    -c pack.deltaCacheSize='+dc+'m \\\n    repack -ad --write-midx']]};
+  }
+},
+h2:{
+  tab:'Node HTTP/2', title:'Node HTTP/2 flow control and session memory',
+  spec:'RFC 9113 windows for node:http2, with maxSessionMemory sized to match and stream limits set.',
+  fields:[
+    {id:'mbps',label:'Upload speed each stream should sustain, Mbps',hint:'Data the client sends to this server',type:'number',value:50},
+    {id:'rtt',label:'Client round-trip time, ms (95th percentile)',type:'number',value:60},
+    {id:'st',label:'Streams allowed at once per connection',type:'number',value:100},
+    {id:'ses',label:'Connections per worker process',type:'number',value:200}
+  ],
+  run:function(v){
+    var mbps=num(v.mbps), rtt=num(v.rtt), st=Math.floor(num(v.st)), ses=Math.floor(num(v.ses));
+    if(!(mbps>0)) throw new Error('Enter the target speed in Mbps.');
+    if(!(rtt>0)) throw new Error('Enter the round-trip time in ms.');
+    if(!(st>=1)) throw new Error('Enter the stream limit.');
+    if(!(ses>=1)) throw new Error('Enter the connection count.');
+    var MAX=2147483647, warn=[];
+    if(st>1000){ warn.push('Stream limit capped at 1000.'); st=1000; }
+    var bdp=Math.ceil(mbps*1e6/8*rtt/1000);
+    var win=Math.min(MAX, Math.max(65535, Math.ceil(bdp/16384)*16384));
+    var conn=Math.min(MAX, win*Math.min(st,8));
+    var mem=Math.max(10, Math.ceil(st*(win+16384)/1048576*1.25));
+    var worst=mem*ses;
+    if(worst>4096) warn.push('If every connection filled its allowance, one worker would hold about '+worst.toLocaleString()+' MB. Lower the stream limit or spread connections over more workers.');
+    var ts="import http2, { type Http2SecureServer } from 'node:http2';\n\nexport function createHttp2Server(tls: { key: Buffer; cert: Buffer }): Http2SecureServer {\n  const server = http2.createSecureServer({\n    ...tls,\n    allowHTTP1: false,\n    maxSessionMemory: "+mem+", // megabytes; Node default is 10\n    // Limits on misbehaving peers (first two are Node's defaults, stated explicitly):\n    maxSessionRejectedStreams: 100,\n    maxSessionInvalidFrames: 1000,\n    maxOutstandingPings: 10,\n    maxSettings: 32,\n    // Rapid Reset (CVE-2023-44487): RST_STREAM rate limit. Both must be set.\n    streamResetBurst: 1000,\n    streamResetRate: 33,\n    settings: {\n      enablePush: false,\n      maxFrameSize: 16384,\n      maxHeaderListSize: 32768,\n      maxConcurrentStreams: "+st+",\n      initialWindowSize: "+win+", // per-stream receive window\n    },\n  });\n\n  server.on('session', (session) => {\n    session.setLocalWindowSize("+conn+"); // connection receive window\n    session.setTimeout(60_000, () => session.close());\n  });\n\n  return server;\n}";
+    return {stats:[['initialWindowSize',win.toLocaleString()+' bytes'],['Connection window',conn.toLocaleString()+' bytes'],['maxSessionMemory',mem+' MB'],['Worst case per worker',worst.toLocaleString()+' MB']],
+      warn:warn,
+      notes:['These windows control what clients may send to you: uploads, request bodies and client-streaming gRPC. Download speed is governed by the window each client advertises, which a server cannot set.','streamResetBurst and streamResetRate need a Node release from late 2023 or newer. Older type definitions may not list them.'],
+      blocks:[['server.ts',ts]]};
+  }
+}
+};
+
+var order=['dns','tfo','slru','git','h2'], vals={}, cur='dns';
+order.forEach(function(k){ vals[k]={}; E[k].fields.forEach(function(f){ if(f.type!=='button') vals[k][f.id]=f.value; }); });
+var $=function(id){return document.getElementById(id);};
+function el(t,a,txt){ var e=document.createElement(t); if(a) for(var k in a) e.setAttribute(k,a[k]); if(txt!=null) e.textContent=txt; return e; }
+
+function tabs(){
+  var n=$('tabs'); n.textContent='';
+  order.forEach(function(k){ var a=el('a',{href:'#'+k},E[k].tab); if(k===cur) a.setAttribute('aria-current','page'); n.appendChild(a); });
+}
+function form(){
+  var e=E[cur], v=vals[cur], box=$('form'); box.textContent='';
+  e.fields.forEach(function(f){
+    if(f.show && !f.show(v)) return;
+    if(f.type==='button'){ var b=el('button',{type:'button'},f.label); b.addEventListener('click',function(){ f.act(); out(); }); box.appendChild(b); return; }
+    if(f.type==='checkbox'){
+      var lc=el('label',{class:'c'}), i=el('input',{type:'checkbox'}); i.checked=!!v[f.id];
+      i.addEventListener('change',function(){ v[f.id]=i.checked; out(); });
+      lc.appendChild(i); lc.appendChild(el('span',null,f.label)); box.appendChild(lc); return;
+    }
+    var l=el('label',{class:'f'}); l.appendChild(document.createTextNode(f.label));
+    if(f.hint) l.appendChild(el('span',{class:'h'},f.hint));
+    var c;
+    if(f.type==='select'){ c=el('select'); f.options.forEach(function(o){ var op=el('option',{value:o[0]},o[1]); c.appendChild(op); }); c.value=v[f.id];
+      c.addEventListener('change',function(){ v[f.id]=c.value; form(); out(); }); }
+    else if(f.type==='textarea'){ c=el('textarea',{spellcheck:'false'}); c.value=v[f.id]; c.addEventListener('input',function(){ v[f.id]=c.value; out(); }); }
+    else { c=el('input',{type:f.type==='number'?'number':'text',spellcheck:'false',autocomplete:'off',autocapitalize:'off'}); if(f.type==='number') c.setAttribute('inputmode','decimal'); c.value=v[f.id];
+      c.addEventListener('input',function(){ v[f.id]=c.value; out(); }); }
+    l.appendChild(c); box.appendChild(l);
+  });
+}
+function copy(text,btn,pre){
+  var done=function(){ btn.textContent='Copied'; setTimeout(function(){btn.textContent='Copy';},1500); };
+  try{ navigator.clipboard.writeText(text).then(done,sel); }catch(e){ sel(); }
+  function sel(){ var r=document.createRange(); r.selectNodeContents(pre); var s=getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent='Selected, now copy'; setTimeout(function(){btn.textContent='Copy';},2500); }
+}
+function out(){
+  var box=$('out'); box.textContent='';
+  var r; try{ r=E[cur].run(vals[cur]); }catch(err){ box.appendChild(el('p',{class:'err'},err.message)); return; }
+  var dl=el('dl',{class:'stats'});
+  r.stats.forEach(function(s){ var d=el('div'); d.appendChild(el('dt',null,s[0])); d.appendChild(el('dd',null,s[1])); dl.appendChild(d); });
+  box.appendChild(dl);
+  if(r.warn && r.warn.length){ var w=el('ul',{class:'warn'}); r.warn.forEach(function(t){w.appendChild(el('li',null,t));}); box.appendChild(w); }
+  r.blocks.forEach(function(b){
+    var d=el('div',{class:'blk'}), h=el('div',{class:'bh'}), pre=el('pre',null,b[1]), bt=el('button',{type:'button'},'Copy');
+    bt.addEventListener('click',function(){ copy(b[1],bt,pre); });
+    h.appendChild(el('h3',null,b[0])); h.appendChild(bt); d.appendChild(h); d.appendChild(pre); box.appendChild(d);
+  });
+  if(r.notes && r.notes.length){ var n=el('ul',{class:'note'}); r.notes.forEach(function(t){n.appendChild(el('li',null,t));}); box.appendChild(n); }
+}
+function show(){
+  var h=location.hash.replace('#',''); cur = E[h] ? h : 'dns';
+  $('title').textContent=E[cur].title; $('spec').textContent=E[cur].spec;
+  tabs(); form(); out();
+}
+window.FinisterEngine25b={E:E,expand6:expand6,slruAlign:slruAlign,newKey:newKey,tfoRun:function(v,k){var saved=tfoKey;tfoKey=k;try{return E.tfo.run(v);}finally{tfoKey=saved;}}};
+addEventListener('hashchange',show); show();
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 25,
+ "setName": "Dog Watch",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-25-dog-watch-djwdgy/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set25-dog-watch-2.ipv6-reverse-ptr",
+   "name": "IPv6 Reverse DNS PTR Record",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Expands an IPv6 address to its 32 nibbles and builds the ip6.arpa PTR record that maps it back to a hostname, plus the /64 zone the record lives in and dig commands to check the reverse and forward records. Refuses zone IDs, dotted IPv4 tails, more than one \"::\" and anything that does not come to eight 16-bit groups.",
+   "specs": [
+    "RFC 3596 ip6.arpa reverse mapping",
+    "RFC 4291 IPv6 text representation"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "address": {
+      "type": "string",
+      "description": "IPv6 address, for example 2001:db8::1. No zone ID and no dotted IPv4 tail."
+     },
+     "hostname": {
+      "type": "string",
+      "description": "Hostname the address should resolve to; a trailing dot is added."
+     }
+    },
+    "required": [
+     "address",
+     "hostname"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "expandedAddress": {
+      "type": "string",
+      "description": "Eight four-digit groups."
+     },
+     "ptrName": {
+      "type": "string",
+      "description": "The ip6.arpa owner name."
+     },
+     "target": {
+      "type": "string",
+      "description": "The PTR target, fully qualified."
+     },
+     "zone": {
+      "type": "string",
+      "description": "ip6.arpa zone for the /64."
+     },
+     "ptrRecord": {
+      "type": "string"
+     },
+     "checkCmd": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's notes."
+     }
+    },
+    "required": [
+     "ok",
+     "expandedAddress",
+     "ptrName",
+     "target",
+     "zone",
+     "ptrRecord",
+     "checkCmd",
+     "findings"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "address": "2001:db8:85a3::8a2e:370:7334",
+     "hostname": "mta1.mail.example.com"
+    },
+    "output": {
+     "ok": true,
+     "expandedAddress": "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+     "ptrName": "4.3.3.7.0.7.3.0.e.2.a.8.0.0.0.0.0.0.0.0.3.a.5.8.8.b.d.0.1.0.0.2.ip6.arpa.",
+     "target": "mta1.mail.example.com.",
+     "zone": "0.0.0.0.3.a.5.8.8.b.d.0.1.0.0.2.ip6.arpa.",
+     "ptrRecord": "; /64 zone: 0.0.0.0.3.a.5.8.8.b.d.0.1.0.0.2.ip6.arpa.\n4.3.3.7.0.7.3.0.e.2.a.8.0.0.0.0.0.0.0.0.3.a.5.8.8.b.d.0.1.0.0.2.ip6.arpa. 3600 IN PTR mta1.mail.example.com.",
+     "checkCmd": "dig +noall +answer -x 2001:db8:85a3::8a2e:370:7334\ndig +short AAAA mta1.mail.example.com.   # forward record must point back",
+     "findings": [
+      {
+       "level": "info",
+       "message": "Mail servers check both directions: the PTR must name a host whose AAAA record returns this address."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set25-dog-watch-2.ipv4-classless-reverse",
+   "name": "IPv4 Classless Reverse Delegation",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Builds RFC 2317 classless in-addr.arpa delegation for an IPv4 block from /25 to /30: the NS records and $GENERATE CNAME lines the owner of the /24 puts in the parent zone, and the $GENERATE PTR lines for the child zone on your nameservers, covering every address or usable hosts only. Moves an address that is not the start of the block to the block start and says so.",
+   "specs": [
+    "RFC 2317 classless in-addr.arpa delegation",
+    "BIND $GENERATE directive"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "block": {
+      "type": "string",
+      "description": "IPv4 block as a.b.c.d/prefix, prefix 25 to 30."
+     },
+     "domain": {
+      "type": "string",
+      "description": "Domain for the generated hostnames."
+     },
+     "nameservers": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      ],
+      "description": "Nameservers for the delegated block: one per line or comma separated, or an array."
+     },
+     "range": {
+      "enum": [
+       "all",
+       "hosts"
+      ],
+      "default": "all",
+      "description": "all: every address in the block; hosts: usable hosts only."
+     }
+    },
+    "required": [
+     "block",
+     "domain",
+     "nameservers"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "blockRange": {
+      "type": "string",
+      "description": "First address to last, as the page shows it."
+     },
+     "addresses": {
+      "type": "integer"
+     },
+     "recordsGenerated": {
+      "type": "integer"
+     },
+     "parentZone": {
+      "type": "string"
+     },
+     "childZone": {
+      "type": "string"
+     },
+     "parentRecords": {
+      "type": "string",
+      "description": "For the /24 owner's zone."
+     },
+     "childRecords": {
+      "type": "string",
+      "description": "For the child zone on your nameservers."
+     },
+     "checkCmd": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning), then its notes (level info)."
+     }
+    },
+    "required": [
+     "ok",
+     "blockRange",
+     "addresses",
+     "recordsGenerated",
+     "parentZone",
+     "childZone",
+     "parentRecords",
+     "childRecords",
+     "checkCmd",
+     "findings"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "block": "198.51.100.128/26",
+     "domain": "net.example.com",
+     "nameservers": [
+      "ns1.example.com",
+      "ns2.example.com"
+     ],
+     "range": "all"
+    },
+    "output": {
+     "ok": true,
+     "blockRange": "198.51.100.128 to .191",
+     "addresses": 64,
+     "recordsGenerated": 64,
+     "parentZone": "100.51.198.in-addr.arpa.",
+     "childZone": "128-26.100.51.198.in-addr.arpa.",
+     "parentRecords": "128-26.100.51.198.in-addr.arpa. 3600 IN NS ns1.example.com.\n128-26.100.51.198.in-addr.arpa. 3600 IN NS ns2.example.com.\n$GENERATE 128-191 $ IN CNAME $.128-26.100.51.198.in-addr.arpa.",
+     "childRecords": "$ORIGIN 128-26.100.51.198.in-addr.arpa.\n$GENERATE 128-191 $ 3600 IN PTR host-198-51-100-$.net.example.com.",
+     "checkCmd": "dig +trace -x 198.51.100.129",
+     "findings": [
+      {
+       "level": "info",
+       "message": "The zone label 128-26 is a convention. RFC 2317’s own example uses 128/26; either works as long as both sides agree."
+      },
+      {
+       "level": "info",
+       "message": "$GENERATE is BIND syntax. Other servers need the records written out."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set25-dog-watch-2.tcp-fast-open",
+   "name": "Linux TCP Fast Open Settings",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Works out the Linux net.ipv4.tcp_fastopen bitmask for a client, server or both (with the option to enable Fast Open on every listener), and for servers the shared cookie key in primary,backup form for key rotation across a pool. Uses a primary key you give or generates a random one in the browser, clamps the listener queue to 16 to 65,535, and gives the sysctl drop-in, C socket code and nstat counters to watch.",
+   "specs": [
+    "RFC 7413 TCP Fast Open",
+    "Linux net.ipv4.tcp_fastopen, tcp_fastopen_key and tcp_fastopen_blackhole_timeout_sec",
+    "Linux TCP_FASTOPEN socket option and MSG_FASTOPEN"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "role": {
+      "enum": [
+       "client",
+       "server",
+       "both"
+      ],
+      "default": "both",
+      "description": "What this machine does."
+     },
+     "allListeners": {
+      "type": "boolean",
+      "default": false,
+      "description": "Servers: turn Fast Open on for every listening socket (0x400)."
+     },
+     "primaryKey": {
+      "type": "string",
+      "description": "Servers: the new primary key, xxxxxxxx-xxxxxxxx-xxxxxxxx-xxxxxxxx. Omit to generate a random one. It is a secret."
+     },
+     "backupKey": {
+      "type": "string",
+      "description": "Servers: the current key, kept as backup during rotation. Empty for none."
+     },
+     "listenerQueue": {
+      "type": "number",
+      "description": "Servers: pending Fast Open connections per listener; empty or 0 means 512, then clamped to 16 to 65,535."
+     },
+     "blackholeTimeoutSec": {
+      "type": "number",
+      "description": "Clients: black-hole pause in seconds; 0 (default) leaves it off."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tcpFastopen": {
+      "type": "integer",
+      "description": "The net.ipv4.tcp_fastopen value."
+     },
+     "primaryKey": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The primary key used (a secret), or null for a client."
+     },
+     "keyGenerated": {
+      "type": "boolean",
+      "description": "True when the primary key was generated here."
+     },
+     "listenerQueue": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Null for a client."
+     },
+     "blackholeTimeoutSec": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Null for a server."
+     },
+     "sysctlConf": {
+      "type": "string"
+     },
+     "cCode": {
+      "type": "string"
+     },
+     "countersCmd": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning), then its notes (level info)."
+     }
+    },
+    "required": [
+     "ok",
+     "tcpFastopen",
+     "primaryKey",
+     "keyGenerated",
+     "listenerQueue",
+     "blackholeTimeoutSec",
+     "sysctlConf",
+     "cCode",
+     "countersCmd",
+     "findings"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "role": "client",
+     "blackholeTimeoutSec": 0
+    },
+    "output": {
+     "ok": true,
+     "tcpFastopen": 1,
+     "primaryKey": null,
+     "keyGenerated": false,
+     "listenerQueue": null,
+     "blackholeTimeoutSec": 0,
+     "sysctlConf": "# /etc/sysctl.d/99-tcp-fastopen.conf\n# 1 = 0x1 client\nnet.ipv4.tcp_fastopen = 1\n\n# Pause client Fast Open after a suspected middlebox drop (0 = never pause).\nnet.ipv4.tcp_fastopen_blackhole_timeout_sec = 0",
+     "cCode": "#include <netinet/in.h>\n#include <netinet/tcp.h>\n#include <sys/socket.h>\n\n/* Client: sendto() replaces connect() and carries data in the SYN. */\nsendto(fd, payload, payload_len, MSG_FASTOPEN,\n       (struct sockaddr *)&addr, sizeof(addr));\n",
+     "countersCmd": "nstat -az TcpExtTCPFastOpenActive TcpExtTCPFastOpenActiveFail TcpExtTCPFastOpenPassive TcpExtTCPFastOpenPassiveFail TcpExtTCPFastOpenListenOverflow TcpExtTCPFastOpenCookieReqd TcpExtTCPFastOpenBlackhole",
+     "findings": [
+      {
+       "level": "info",
+       "message": "Fast Open saves one round trip on repeat connections only. The first connection to a server still does a normal handshake to get its cookie."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set25-dog-watch-2.postgres-slru-buffers",
+   "name": "Postgres Subtransaction SLRU Sizer",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Sizes PostgreSQL 17+ subtransaction_buffers and transaction_buffers from the transaction ID span a long transaction holds open, with 25% headroom, never below the automatic default for shared_buffers, in multiples of 16 blocks up to 1 GB. Warns when one transaction writes in more than 64 subtransactions (overflowed snapshots) and when the span needs more than the maximum, and gives the postgresql.conf lines and pg_stat_slru audit queries.",
+   "specs": [
+    "PostgreSQL 17 subtransaction_buffers and transaction_buffers",
+    "PostgreSQL pg_stat_slru",
+    "PostgreSQL PGPROC_MAX_CACHED_SUBXIDS (64)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "xidSpan": {
+      "type": "number",
+      "description": "Transaction IDs between the oldest open snapshot and now, at peak; at least 1."
+     },
+     "savepoints": {
+      "type": "number",
+      "description": "Most savepoints or exception blocks that write in one transaction; 0 or more.",
+      "default": 0
+     },
+     "sharedBuffersGb": {
+      "type": "number",
+      "description": "shared_buffers in GB; more than 0."
+     }
+    },
+    "required": [
+     "xidSpan",
+     "sharedBuffersGb"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "pastSubtransactionLimit": {
+      "type": "boolean"
+     },
+     "subtransactionBuffersKb": {
+      "type": "integer"
+     },
+     "subtransactionBlocks": {
+      "type": "integer"
+     },
+     "lockBanks": {
+      "type": "integer"
+     },
+     "transactionBuffersKb": {
+      "type": "integer"
+     },
+     "transactionBlocks": {
+      "type": "integer"
+     },
+     "automaticDefaultKb": {
+      "type": "integer"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning), then its notes (level info)."
+     },
+     "postgresqlConf": {
+      "type": "string"
+     },
+     "auditSql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "pastSubtransactionLimit",
+     "subtransactionBuffersKb",
+     "subtransactionBlocks",
+     "lockBanks",
+     "transactionBuffersKb",
+     "transactionBlocks",
+     "automaticDefaultKb",
+     "findings",
+     "postgresqlConf",
+     "auditSql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "xidSpan": 4000000,
+     "savepoints": 90,
+     "sharedBuffersGb": 32
+    },
+    "output": {
+     "ok": true,
+     "pastSubtransactionLimit": true,
+     "subtransactionBuffersKb": 19584,
+     "subtransactionBlocks": 2448,
+     "lockBanks": 153,
+     "transactionBuffersKb": 8192,
+     "transactionBlocks": 1024,
+     "automaticDefaultKb": 8192,
+     "findings": [
+      {
+       "level": "warning",
+       "message": "90 subtransactions in one transaction is past the 64 each backend caches. Snapshots taken meanwhile are marked overflowed and every visibility check has to read pg_subtrans. A bigger cache softens this; getting under 64 removes it."
+      },
+      {
+       "level": "info",
+       "message": "Only subtransactions that write get a transaction ID. A savepoint that only reads does not count toward the 64."
+      },
+      {
+       "level": "info",
+       "message": "These settings do not exist before PostgreSQL 17, and changing them needs a restart."
+      }
+     ],
+     "postgresqlConf": "# Restart required. Values are multiples of 16 blocks (128 kB).\nsubtransaction_buffers = '19584kB'   # 2448 blocks, 153 banks\ntransaction_buffers = '8192kB'      # 1024 blocks, 64 banks",
+     "auditSql": "-- Cache hits against disk reads\nSELECT name, blks_hit, blks_read, blks_written,\n       round(100.0 * blks_hit / nullif(blks_hit + blks_read, 0), 3) AS hit_pct\nFROM pg_stat_slru\nWHERE name IN ('subtransaction', 'transaction');\n\n-- Backends waiting on SLRU locks or reads right now\nSELECT wait_event_type, wait_event, count(*)\nFROM pg_stat_activity\nWHERE wait_event ~* 'slru|subtrans'\nGROUP BY 1, 2;\n\n-- Backends holding overflowed subtransaction lists (PG 16+)\nSELECT pid, (pg_stat_get_backend_subxact(backendid)).*\nFROM pg_stat_get_backend_idset() AS backendid;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set25-dog-watch-2.git-pack-memory",
+   "name": "Git Pack Memory Limits",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Fits git repack and clone into a container memory limit: keeps 80% of the limit as the budget, sets aside object bookkeeping (96 bytes per object), the delta cache and the delta base cache, then picks pack.threads and pack.windowMemory per thread and a core.bigFileThreshold no larger than a third of the window. Projects the peak, warns when it passes the limit or the 20% headroom and when files will skip delta compression, and gives the git config and a one-off repack command.",
+   "specs": [
+    "git-config pack.threads, pack.windowMemory, pack.deltaCacheSize",
+    "git-config core.bigFileThreshold and core.deltaBaseCacheLimit",
+    "git repack --write-midx"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "memoryMib": {
+      "type": "number",
+      "description": "Container memory limit in MiB; 64 or more."
+     },
+     "cpuCores": {
+      "type": "number",
+      "description": "CPU cores; at least 1, rounded down."
+     },
+     "objects": {
+      "type": "number",
+      "description": "Objects in the repository (git count-objects -v); at least 1."
+     },
+     "largestDeltaFileMib": {
+      "type": "number",
+      "description": "Largest file worth delta-compressing, whole MiB; 0 or less means 20.",
+      "default": 20
+     }
+    },
+    "required": [
+     "memoryMib",
+     "cpuCores",
+     "objects"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "packThreads": {
+      "type": "integer"
+     },
+     "windowMemoryMib": {
+      "type": "integer"
+     },
+     "bigFileThresholdMib": {
+      "type": "integer"
+     },
+     "projectedPeakMib": {
+      "type": "integer"
+     },
+     "deltaCacheSizeMib": {
+      "type": "integer"
+     },
+     "deltaBaseCacheLimitMib": {
+      "type": "integer"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning), then its notes (level info)."
+     },
+     "gitConfig": {
+      "type": "string"
+     },
+     "repackCmd": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "packThreads",
+     "windowMemoryMib",
+     "bigFileThresholdMib",
+     "projectedPeakMib",
+     "deltaCacheSizeMib",
+     "deltaBaseCacheLimitMib",
+     "findings",
+     "gitConfig",
+     "repackCmd"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "memoryMib": 2048,
+     "cpuCores": 8,
+     "objects": 1500000,
+     "largestDeltaFileMib": 15
+    },
+    "output": {
+     "ok": true,
+     "packThreads": 8,
+     "windowMemoryMib": 157,
+     "bigFileThresholdMib": 15,
+     "projectedPeakMib": 1638,
+     "deltaCacheSizeMib": 163,
+     "deltaBaseCacheLimitMib": 81,
+     "findings": [
+      {
+       "level": "info",
+       "message": "Git’s default core.bigFileThreshold is 512 MiB, so everything below that is a delta candidate unless you lower it."
+      },
+      {
+       "level": "info",
+       "message": "The 96 bytes per object is an estimate. Peak also depends on object contents, so treat the projection as a starting point and watch real usage."
+      }
+     ],
+     "gitConfig": "[core]\n    bigFileThreshold = 15m\n    deltaBaseCacheLimit = 81m\n[pack]\n    threads = 8\n    windowMemory = 157m\n    deltaCacheSize = 163m\n    window = 10\n    depth = 50",
+     "repackCmd": "git -c core.bigFileThreshold=15m \\\n    -c core.deltaBaseCacheLimit=81m \\\n    -c pack.threads=8 \\\n    -c pack.windowMemory=157m \\\n    -c pack.deltaCacheSize=163m \\\n    repack -ad --write-midx"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set25-dog-watch-2.node-http2-flow-control",
+   "name": "Node HTTP/2 Flow Control Sizer",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Sizes node:http2 receive windows from the upload speed each stream should sustain and the client round-trip time: the per-stream initialWindowSize from the bandwidth-delay product in 16 KiB steps, the connection window for up to eight full streams, maxSessionMemory to match the stream limit (capped at 1000) and the worst case per worker process. Gives a TypeScript server with the settings, peer-misbehaviour limits and the Rapid Reset rate limit.",
+   "specs": [
+    "RFC 9113 HTTP/2 flow control (SETTINGS_INITIAL_WINDOW_SIZE, WINDOW_UPDATE)",
+    "Node.js node:http2 createSecureServer options",
+    "CVE-2023-44487 HTTP/2 Rapid Reset"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "uploadMbps": {
+      "type": "number",
+      "description": "Upload speed each stream should sustain, Mbps; more than 0."
+     },
+     "rttMs": {
+      "type": "number",
+      "description": "Client round-trip time in ms (95th percentile); more than 0."
+     },
+     "maxConcurrentStreams": {
+      "type": "number",
+      "description": "Streams allowed at once per connection; at least 1, capped at 1000."
+     },
+     "connectionsPerWorker": {
+      "type": "number",
+      "description": "Connections per worker process; at least 1."
+     }
+    },
+    "required": [
+     "uploadMbps",
+     "rttMs",
+     "maxConcurrentStreams",
+     "connectionsPerWorker"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "initialWindowSize": {
+      "type": "integer",
+      "description": "Bytes."
+     },
+     "connectionWindowSize": {
+      "type": "integer",
+      "description": "Bytes."
+     },
+     "maxSessionMemoryMb": {
+      "type": "integer"
+     },
+     "maxConcurrentStreams": {
+      "type": "integer"
+     },
+     "worstCasePerWorkerMb": {
+      "type": "number"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning), then its notes (level info)."
+     },
+     "serverTs": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "initialWindowSize",
+     "connectionWindowSize",
+     "maxSessionMemoryMb",
+     "maxConcurrentStreams",
+     "worstCasePerWorkerMb",
+     "findings",
+     "serverTs"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "uploadMbps": 50,
+     "rttMs": 60,
+     "maxConcurrentStreams": 100,
+     "connectionsPerWorker": 200
+    },
+    "output": {
+     "ok": true,
+     "initialWindowSize": 376832,
+     "connectionWindowSize": 3014656,
+     "maxSessionMemoryMb": 47,
+     "maxConcurrentStreams": 100,
+     "worstCasePerWorkerMb": 9400,
+     "findings": [
+      {
+       "level": "warning",
+       "message": "If every connection filled its allowance, one worker would hold about 9,400 MB. Lower the stream limit or spread connections over more workers."
+      },
+      {
+       "level": "info",
+       "message": "These windows control what clients may send to you: uploads, request bodies and client-streaming gRPC. Download speed is governed by the window each client advertises, which a server cannot set."
+      },
+      {
+       "level": "info",
+       "message": "streamResetBurst and streamResetRate need a Node release from late 2023 or newer. Older type definitions may not list them."
+      }
+     ],
+     "serverTs": "import http2, { type Http2SecureServer } from 'node:http2';\n\nexport function createHttp2Server(tls: { key: Buffer; cert: Buffer }): Http2SecureServer {\n  const server = http2.createSecureServer({\n    ...tls,\n    allowHTTP1: false,\n    maxSessionMemory: 47, // megabytes; Node default is 10\n    // Limits on misbehaving peers (first two are Node's defaults, stated explicitly):\n    maxSessionRejectedStreams: 100,\n    maxSessionInvalidFrames: 1000,\n    maxOutstandingPings: 10,\n    maxSettings: 32,\n    // Rapid Reset (CVE-2023-44487): RST_STREAM rate limit. Both must be set.\n    streamResetBurst: 1000,\n    streamResetRate: 33,\n    settings: {\n      enablePush: false,\n      maxFrameSize: 16384,\n      maxHeaderListSize: 32768,\n      maxConcurrentStreams: 100,\n      initialWindowSize: 376832, // per-stream receive window\n    },\n  });\n\n  server.on('session', (session) => {\n    session.setLocalWindowSize(3014656); // connection receive window\n    session.setTimeout(60_000, () => session.close());\n  });\n\n  return server;\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Dog Watch (Set 25), second page: the page's five engines live in one object E inside the page's script; one added
+  // line exports it as window.FinisterEngine25b, plus tfoRun, which runs the Fast Open engine with a given primary key and
+  // puts the page's own key back afterwards. Each tool hands the engine the values the page's form hands it (an omitted
+  // optional field acts like an empty box on the page) and returns what the page renders, as named fields. The page's
+  // Reverse DNS tab has two modes with different results, so it is two tools here.
+  var EN = root.FinisterEngine25b;
+  if (!EN || !EN.E || typeof EN.E.dns.run !== 'function' || typeof EN.tfoRun !== 'function' || typeof EN.newKey !== 'function') throw new Error('Dog Watch engines did not load.');
+  var P = 'fgt.set25-dog-watch-2.';
+  function call(fn, o) { try { return fn(o); } catch (e) { throw (e && e.code) ? e : E('E_VALUE', String((e && e.message) || e)); } }
+  function lv(list, level) { return (list || []).map(function (t) { return { level: level, message: String(t) }; }); }
+  function stat(r, label) { for (var k = 0; k < r.stats.length; k++) if (r.stats[k][0] === label) return r.stats[k][1]; return null; }
+  function block(r, starts) { for (var k = 0; k < r.blocks.length; k++) if (r.blocks[k][0].indexOf(starts) === 0) return r.blocks[k]; return null; }
+  function digits(s) { return Number(String(s).replace(/[^0-9]/g, '')); }
+  function grab(text, re) { var m = re.exec(text); return m ? Number(m[1]) : null; }
+  function blankNum(i, k) { return opt(i, k, 'number', ''); }   // an empty number box on the page reads as ''
+
+  // ---- 1: IPv6 PTR record ----
+  reg(P + 'ipv6-reverse-ptr', function (i) {
+    var addr = req(i, 'address', 'string'), host = req(i, 'hostname', 'string');
+    var r = call(EN.E.dns.run, { mode: 'v6', addr: addr, host: host });
+    var ptr = block(r, 'PTR record')[1], rec = ptr.split('\n')[1];
+    return { expandedAddress: stat(r, 'Expanded address'), ptrName: rec.split(' ')[0], target: rec.split(' IN PTR ')[1],
+      zone: block(r, 'Zone for the /64')[1], ptrRecord: ptr, checkCmd: block(r, 'Check it')[1], findings: lv(r.notes, 'info') };
+  });
+
+  // ---- 2: IPv4 classless reverse delegation ----
+  reg(P + 'ipv4-classless-reverse', function (i) {
+    var cidr = req(i, 'block', 'string'), sfx = req(i, 'domain', 'string');
+    var ns = i.nameservers;
+    if (ns === undefined || ns === null || ns === '') throw E('E_MISSING', 'Missing required field "nameservers".');
+    if (Array.isArray(ns)) { ns.forEach(function (x) { if (typeof x !== 'string') throw E('E_TYPE', 'Field "nameservers" must be a string or an array of strings.'); }); ns = ns.join('\n'); }
+    else if (typeof ns !== 'string') throw E('E_TYPE', 'Field "nameservers" must be a string or an array of strings.');
+    var range = oneOf(i, 'range', ['all', 'hosts'], 'all');
+    var r = call(EN.E.dns.run, { mode: 'v4', cidr: cidr, suffix: sfx, ns: ns, range: range });
+    var pb = block(r, 'Parent zone '), cb = block(r, 'Child zone ');
+    return { blockRange: stat(r, 'Block'), addresses: digits(stat(r, 'Addresses')), recordsGenerated: digits(stat(r, 'Records generated')),
+      parentZone: /^Parent zone (\S+) /.exec(pb[0])[1], childZone: /^Child zone (\S+) /.exec(cb[0])[1],
+      parentRecords: pb[1], childRecords: cb[1], checkCmd: block(r, 'Check it')[1],
+      findings: lv(r.warn, 'warning').concat(lv(r.notes, 'info')) };
+  });
+
+  // ---- 3: TCP Fast Open ----
+  reg(P + 'tcp-fast-open', function (i) {
+    var role = oneOf(i, 'role', ['client', 'server', 'both'], 'both');
+    var all = opt(i, 'allListeners', 'boolean', false), prev = opt(i, 'backupKey', 'string', '');
+    var q = blankNum(i, 'listenerQueue'), bh = blankNum(i, 'blackholeTimeoutSec');
+    var pk = opt(i, 'primaryKey', 'string', null), gen = false;
+    if (pk !== null) {
+      pk = pk.trim().toLowerCase();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}$/.test(pk)) throw E('E_VALUE', 'Field "primaryKey" must look like xxxxxxxx-xxxxxxxx-xxxxxxxx-xxxxxxxx (32 hex digits).');
+    }
+    var srv = role !== 'client', cli = role !== 'server';
+    if (pk === null && srv) { pk = EN.newKey(); gen = true; }
+    var r = call(function (v) { return EN.tfoRun(v, pk === null ? '' : pk); }, { role: role, all: all, prev: prev, qlen: q, bh: bh });
+    var sys = block(r, 'sysctl')[1];
+    return { tcpFastopen: digits(stat(r, 'tcp_fastopen')), primaryKey: srv ? pk : null, keyGenerated: gen,
+      listenerQueue: srv ? digits(stat(r, 'Listener queue')) : null,
+      blackholeTimeoutSec: cli ? grab(sys, /tcp_fastopen_blackhole_timeout_sec = (\d+)/) : null,
+      sysctlConf: sys, cCode: block(r, 'C socket code')[1], countersCmd: block(r, 'Counters to watch')[1],
+      findings: lv(r.warn, 'warning').concat(lv(r.notes, 'info')) };
+  });
+
+  // ---- 4: Postgres SLRU buffers ----
+  reg(P + 'postgres-slru-buffers', function (i) {
+    var span = req(i, 'xidSpan', 'number'), sp = opt(i, 'savepoints', 'number', 0), sb = req(i, 'sharedBuffersGb', 'number');
+    var r = call(EN.E.slru.run, { span: span, sp: sp, sb: sb });
+    var sub = digits(stat(r, 'subtransaction_buffers')), x = digits(stat(r, 'transaction_buffers'));
+    return { pastSubtransactionLimit: stat(r, 'Past the 64 limit') === 'Yes', subtransactionBuffersKb: sub, subtransactionBlocks: sub / 8,
+      lockBanks: digits(stat(r, 'Lock banks')), transactionBuffersKb: x, transactionBlocks: x / 8, automaticDefaultKb: digits(stat(r, 'Automatic default')),
+      findings: lv(r.warn, 'warning').concat(lv(r.notes, 'info')), postgresqlConf: block(r, 'postgresql.conf')[1], auditSql: block(r, 'Audit queries')[1] };
+  });
+
+  // ---- 5: Git pack memory limits ----
+  reg(P + 'git-pack-memory', function (i) {
+    var ram = req(i, 'memoryMib', 'number'), cpu = req(i, 'cpuCores', 'number'), obj = req(i, 'objects', 'number'), big = blankNum(i, 'largestDeltaFileMib');
+    if (big !== '' && big > 0 && !Number.isInteger(big)) throw E('E_VALUE', 'Field "largestDeltaFileMib" must be a whole number of MiB. git reads core.bigFileThreshold as an integer and refuses a value like ' + big + 'm.');
+    var r = call(EN.E.git.run, { ram: ram, cpu: cpu, obj: obj, big: big });
+    var cfg = block(r, 'Git config')[1];
+    return { packThreads: digits(stat(r, 'pack.threads')), windowMemoryMib: digits(stat(r, 'pack.windowMemory')),
+      bigFileThresholdMib: digits(stat(r, 'core.bigFileThreshold')), projectedPeakMib: digits(stat(r, 'Projected peak')),
+      deltaCacheSizeMib: grab(cfg, /deltaCacheSize = (\d+)m/), deltaBaseCacheLimitMib: grab(cfg, /deltaBaseCacheLimit = (\d+)m/),
+      findings: lv(r.warn, 'warning').concat(lv(r.notes, 'info')), gitConfig: cfg, repackCmd: block(r, 'One-off repack')[1] };
+  });
+
+  // ---- 6: Node HTTP/2 flow control ----
+  reg(P + 'node-http2-flow-control', function (i) {
+    var mbps = req(i, 'uploadMbps', 'number'), rtt = req(i, 'rttMs', 'number'), st = req(i, 'maxConcurrentStreams', 'number'), ses = req(i, 'connectionsPerWorker', 'number');
+    var r = call(EN.E.h2.run, { mbps: mbps, rtt: rtt, st: st, ses: ses });
+    var ts = block(r, 'server.ts')[1];
+    return { initialWindowSize: grab(ts, /initialWindowSize: (\d+)/), connectionWindowSize: grab(ts, /setLocalWindowSize\((\d+)\)/),
+      maxSessionMemoryMb: grab(ts, /maxSessionMemory: (\d+)/), maxConcurrentStreams: grab(ts, /maxConcurrentStreams: (\d+)/),
+      worstCasePerWorkerMb: digits(stat(r, 'Worst case per worker')),
+      findings: lv(r.warn, 'warning').concat(lv(r.notes, 'info')), serverTs: ts };
+  });
+
+})();
+</script>
+</body>
+</html>

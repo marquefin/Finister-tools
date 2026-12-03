@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite161 Engines</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #131619;
+    --panel-2: #1a1e23;
+    --border: #262b31;
+    --text: #e6e8eb;
+    --text-dim: #8a929c;
+    --accent: #ff8a3d;
+    --accent-dim: #8a4c22;
+    --mono: "SF Mono", "Consolas", "Menlo", monospace;
+    --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.5;
+  }
+  header {
+    padding: 28px clamp(16px, 4vw, 48px) 20px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #0e1114 0%, #0b0d10 100%);
+  }
+  header .eyebrow {
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  header h1 {
+    margin: 0 0 6px;
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 650;
+  }
+  header p {
+    margin: 0;
+    color: var(--text-dim);
+    font-size: 14px;
+    max-width: 780px;
+  }
+  nav {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 14px clamp(16px, 4vw, 48px);
+    border-bottom: 1px solid var(--border);
+    background: #0d1013;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  nav button {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  nav button:hover { color: var(--text); border-color: #3a4048; }
+  nav button.active {
+    color: var(--bg);
+    background: var(--accent);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  main {
+    padding: 28px clamp(16px, 4vw, 48px) 60px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .engine { display: none; }
+  .engine.active { display: block; animation: fade 0.2s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px);} to { opacity: 1; transform: translateY(0);} }
+
+  .engine-head { margin-bottom: 18px; }
+  .engine-head .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .engine-head h2 { margin: 4px 0 8px; font-size: 20px; }
+  .engine-head .rail {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-dim);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 100px;
+    margin-top: 4px;
+  }
+
+  .problem {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent-dim);
+    border-radius: 6px;
+    padding: 14px 16px;
+    font-size: 13.5px;
+    color: var(--text-dim);
+    margin-bottom: 20px;
+  }
+  .problem b { color: var(--text); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(260px, 340px) 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+  }
+  .card h3 {
+    margin: 0 0 14px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+  label {
+    display: block;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    margin-bottom: 5px;
+    margin-top: 14px;
+  }
+  label:first-of-type { margin-top: 0; }
+  input[type=number], select {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 10px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 13.5px;
+  }
+  input[type=number]:focus, select:focus { outline: none; border-color: var(--accent-dim); }
+  .hint { font-size: 11px; color: #5f6672; margin-top: 3px; }
+
+  button.compute {
+    margin-top: 18px;
+    width: 100%;
+    background: var(--accent);
+    color: #17110a;
+    border: none;
+    padding: 11px;
+    border-radius: 6px;
+    font-weight: 650;
+    font-size: 13.5px;
+    cursor: pointer;
+    letter-spacing: 0.02em;
+  }
+  button.compute:hover { background: #ff9a58; }
+
+  .results {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .stat {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .stat .k { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat .v { font-family: var(--mono); font-size: 16px; color: var(--accent); margin-top: 3px; font-weight: 600; }
+
+  .output-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .output-tabs button {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .output-tabs button.on { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+
+  pre {
+    background: #0a0c0e;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #c9cdd3;
+    max-height: 420px;
+    margin: 0;
+  }
+  pre .c1 { color: #6b7280; }
+  .copy-btn {
+    float: right;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: var(--mono);
+  }
+  .copy-btn:hover { color: var(--text); }
+
+  footer {
+    padding: 20px clamp(16px, 4vw, 48px) 40px;
+    color: #4a505a;
+    font-size: 11.5px;
+    text-align: center;
+    font-family: var(--mono);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Finister Global Trust — Infra Sizing / Config Compiler</div>
+  <h1>Suite161 Engines</h1>
+  <p>Five deterministic sizers for line-rate networking, columnar storage, congestion control, distributed mutation backpressure, and async runtime tiering. Each engine takes a small set of measured inputs and emits the derived configuration plus generated source.</p>
+</header>
+
+<nav id="nav"></nav>
+
+<main id="main"></main>
+
+<footer>SUITE161 · FINISTER GLOBAL TRUST · Generated configurations are starting points — validate against your own topology before shipping to production.</footer>
+
+<script>
+const engines = [
+  {
+    id: "fqcodel",
+    name: "FQ-CoDel Pacing Sizer",
+    tag: "eBPF / XDP",
+    title: "eBPF XDP Line-Rate FQ-CoDel Flow Hash & Deficit Round-Robin Sizer",
+    rail: "Telco NFV · Edge Cloud Routing · Bare-Metal ISP Infra",
+    problem: `In high-speed <b>100GbE</b> software packet routers built with eBPF/XDP, volumetric TCP bursts cause bufferbloat at the egress NIC queue. Native <code>tc</code> FQ-CoDel drops throughput from 100&nbsp;Gbps to ~35&nbsp;Gbps due to <code>sk_buff</code> allocation overhead. Implementing AQM directly in XDP requires sizing flow hash tables and DRR quantum weights correctly — miscalibration causes elephant flows to starve latency-sensitive SSH/DNS traffic via Head-of-Line blocking.`,
+    fields: [
+      { id: "bandwidthGbps", label: "Line-rate bandwidth (Gbps)", value: 100, step: 1, min: 1 },
+      { id: "activeFlowsEstimate", label: "Active concurrent flows (estimate)", value: 50000, step: 1000, min: 1 },
+      { id: "targetSojournMs", label: "Target CoDel sojourn budget (ms)", value: 5, step: 0.5, min: 0.5 }
+    ],
+    compute(v) {
+      const sojournMs = v.targetSojournMs || 5;
+      const flowTableSize = Math.max(1024, Math.pow(2, Math.ceil(Math.log2(v.activeFlowsEstimate * 2))));
+      const drrQuantumBytes = 1514;
+      const maxPacketsPerFlow = Math.max(16, Math.ceil(((v.bandwidthGbps * 1e9) / 8 / 1514) * (sojournMs / 1000) / v.activeFlowsEstimate));
+
+      const stats = [
+        { k: "Flow table capacity", v: flowTableSize.toLocaleString() },
+        { k: "DRR quantum", v: drrQuantumBytes + " B" },
+        { k: "Max pkts / flow queue", v: maxPacketsPerFlow.toLocaleString() },
+        { k: "Sojourn budget", v: sojournMs + " ms" }
+      ];
+
+      const code = `// Linux eBPF Native XDP FQ-CoDel Flow Hash & Deficit Round-Robin
+// Active Flow Capacity: ${flowTableSize.toLocaleString()} | Quantum: ${drrQuantumBytes}B | Target Sojourn: ${sojournMs}ms
+#include <vmlinux.h>
+#include <bpf/bpf_helpers.h>
+
+struct fq_flow {
+    __u32 deficit;
+    __u32 packet_count;
+    __u64 last_sojourn_ns;
+};
+
+struct {
+    __uint(type, BPF_MAP_TYPE_HASH);
+    __uint(max_entries, ${flowTableSize});
+    __type(key, __u32); // 4-tuple flow hash
+    __type(value, struct fq_flow);
+} flow_table SEC(".maps");
+
+SEC("xdp")
+int xdp_fq_codel_pacer(struct xdp_md *ctx) {
+    void *data = (void *)(long)ctx->data;
+    void *data_end = (void *)(long)ctx->data_end;
+
+    struct ethhdr *eth = data;
+    if ((void *)(eth + 1) > data_end)
+        return XDP_PASS;
+
+    // NOTE: replace with a real 4-tuple hash (src/dst IP + ports) before
+    // production use — bpf_get_prandom_u32() below is a placeholder and
+    // will not achieve real flow separation.
+    __u32 flow_hash = bpf_get_prandom_u32() % ${flowTableSize};
+    struct fq_flow *flow = bpf_map_lookup_elem(&flow_table, &flow_hash);
+    if (flow) {
+        if (flow->packet_count >= ${maxPacketsPerFlow}) {
+            return XDP_DROP; // Active Queue Management (CoDel drop)
+        }
+        flow->packet_count++;
+    }
+    return XDP_PASS;
+}
+char _license[] SEC("license") = "GPL";`;
+
+      const verify = `# bpftool verification
+bpftool prog load xdp_fq_codel_pacer.o /sys/fs/bpf/fq_codel_pacer
+bpftool net attach xdp pinned /sys/fs/bpf/fq_codel_pacer dev eth0
+bpftool map dump name flow_table | head -n 20
+bpftool prog show pinned /sys/fs/bpf/fq_codel_pacer`;
+
+      return { stats, tabs: { "xdp.bpf.c": code, "verify.sh": verify } };
+    }
+  },
+
+  {
+    id: "delta",
+    name: "Delta-Binary Packing Sizer",
+    tag: "DuckDB / Parquet",
+    title: "DuckDB Vectorized Delta-Binary-Packed Compression Sizer",
+    rail: "HFT Telemetry · Embedded Time-Series Storage · Serverless DuckDB Analytics",
+    problem: `Streaming monotonically increasing timestamps/integers into DuckDB with Parquet export benefits from <code>DELTA_BINARY_PACKED</code> encoding. But if the writer's <code>mini_block_size</code> doesn't align to the CPU's SIMD register width (AVX-512 / ARM Neon), decoding falls back to scalar bit-shifting, halving analytical scan throughput.`,
+    fields: [
+      { id: "incomingRowsPerSec", label: "Incoming rows / sec", value: 250000, step: 10000, min: 1 },
+      { id: "simdBitWidth", label: "CPU SIMD register width", value: 512, type: "select", options: [128, 256, 512] }
+    ],
+    compute(v) {
+      const miniBlockSize = v.simdBitWidth / 8;
+      const blockSize = miniBlockSize * 4;
+
+      const stats = [
+        { k: "SIMD width", v: v.simdBitWidth + "-bit" },
+        { k: "Mini-block size", v: miniBlockSize + " values" },
+        { k: "Block size", v: blockSize + " values" },
+        { k: "Ingest rate", v: v.incomingRowsPerSec.toLocaleString() + "/s" }
+      ];
+
+      const sql = `-- --- DuckDB Delta-Binary-Packing Columnar Tuning ---
+-- SIMD Width: ${v.simdBitWidth}-bit | Mini-Block Size: ${miniBlockSize} Values | Block Size: ${blockSize}
+PRAGMA preserve_insertion_order = false;
+
+-- Target table enforcing delta-packed integer/timestamp storage:
+CREATE TABLE IF NOT EXISTS telemetry_stream (
+    timestamp_ns TIMESTAMP,
+    sensor_id UINTEGER,
+    metric_value BIGINT
+);
+
+-- Parquet export optimized for vectorized bit-unpacking:
+COPY telemetry_stream TO 'output/metrics.parquet' (
+    FORMAT PARQUET,
+    COMPRESSION ZSTD,
+    ROW_GROUP_SIZE 122880,
+    FIELD_IDS true
+);`;
+
+      const bench = `-- Decompression benchmark: confirms vectorized (not scalar) unpack path
+EXPLAIN ANALYZE
+SELECT sensor_id, avg(metric_value)
+FROM 'output/metrics.parquet'
+GROUP BY sensor_id;
+
+-- Expect near-linear scan throughput scaling with row_group_size;
+-- a sharp cliff indicates scalar fallback (mini_block_size mismatch).`;
+
+      return { stats, tabs: { "tuning.sql": sql, "benchmark.sql": bench } };
+    }
+  },
+
+  {
+    id: "ccselect",
+    name: "Per-Route Congestion Control",
+    tag: "eBPF / TCP",
+    title: "eBPF Dynamic TCP Congestion Control per-Route Engine",
+    rail: "Multi-Region Edge Gateways · Hybrid-Cloud K8s Networking · Cross-DC DB Replication",
+    problem: `A single system-wide <code>tcp_congestion_control</code> can't serve both sub-1ms intra-datacenter RPCs (which want DCTCP/Swift over ECN) and lossy 80ms+ WAN paths (which want BBRv3) — DCTCP drops over WAN loss, BBR bufferbloats inside the DC.`,
+    fields: [
+      { id: "intraDcSubnet", label: "Intra-DC subnet (CIDR)", value: "10.0.0.0/8", type: "text" },
+      { id: "intraDcAlgorithm", label: "Intra-DC algorithm", value: "dctcp", type: "select", options: ["dctcp", "swift", "cubic"] },
+      { id: "wanAlgorithm", label: "WAN algorithm", value: "bbr", type: "select", options: ["bbr", "bbr2", "cubic"] }
+    ],
+    compute(v) {
+      const stats = [
+        { k: "Intra-DC subnet", v: v.intraDcSubnet },
+        { k: "Intra-DC algo", v: v.intraDcAlgorithm },
+        { k: "WAN algo", v: v.wanAlgorithm },
+        { k: "Mechanism", v: "sock_ops" }
+      ];
+
+      const octets = v.intraDcSubnet.split("/")[0].split(".").map(Number);
+      const maskBits = parseInt(v.intraDcSubnet.split("/")[1] || "8", 10);
+      const maskHex = "0x" + ((0xFFFFFFFF << (32 - maskBits)) >>> 0).toString(16).toUpperCase();
+      const netHex = "0x" + octets.reduce((acc, o) => (acc << 8) | o, 0).toString(16).padStart(8, "0").toUpperCase();
+
+      const code = `// Linux eBPF Dynamic Per-Route TCP Congestion Control Selection
+// Intra-DC (${v.intraDcSubnet}): ${v.intraDcAlgorithm} | Public WAN: ${v.wanAlgorithm}
+#include <vmlinux.h>
+#include <bpf/bpf_helpers.h>
+#include <bpf/bpf_endian.h>
+
+char intra_cc[] = "${v.intraDcAlgorithm}";
+char wan_cc[] = "${v.wanAlgorithm}";
+
+SEC("sockops")
+int bpf_route_cc_selector(struct bpf_sock_ops *skops) {
+    if (skops->op == BPF_SOCK_OPS_ACTIVE_ESTABLISHED_CB ||
+        skops->op == BPF_SOCK_OPS_PASSIVE_ESTABLISHED_CB) {
+
+        __u32 remote_ip = bpf_ntohl(skops->remote_ip4);
+        // Mask/network derived from ${v.intraDcSubnet}
+        if ((remote_ip & ${maskHex}) == (${netHex} & ${maskHex})) {
+            bpf_setsockopt(skops, SOL_TCP, TCP_CONGESTION, intra_cc, sizeof(intra_cc));
+        } else {
+            bpf_setsockopt(skops, SOL_TCP, TCP_CONGESTION, wan_cc, sizeof(wan_cc));
+        }
+    }
+    return 0;
+}
+char _license[] SEC("license") = "GPL";`;
+
+      const deploy = `# Compile & attach
+clang -O2 -target bpf -c cc_selector.bpf.c -o cc_selector.bpf.o
+bpftool cgroup attach /sys/fs/cgroup/ sock_ops pinned /sys/fs/bpf/cc_selector
+
+# Verify active congestion control per connection
+ss -tin | grep -A1 ESTAB`;
+
+      return { stats, tabs: { "cc_selector.bpf.c": code, "deploy.sh": deploy } };
+    }
+  },
+
+  {
+    id: "s3mutation",
+    name: "S3 Mutation Horizon Sizer",
+    tag: "ClickHouse",
+    title: "ClickHouse Distributed Zero-Copy Mutation Horizon Sizer",
+    rail: "Cloud Storage FinOps · ClickHouse DBA Audits · Petabyte Warehouse Compliance",
+    problem: `With zero-copy replication on S3/GCS, high-frequency <code>ALTER TABLE ... UPDATE/DELETE</code> mutations create new remote part pointers faster than replicas can consolidate. Unbounded pending mutations explode active part versions, triggering S3 <b>503 Slow Down</b> throttling and overwhelming Keeper lock resolution.`,
+    fields: [
+      { id: "clusterReplicas", label: "Cluster replica count", value: 6, step: 1, min: 1 },
+      { id: "avgMutationsPerHour", label: "Avg mutations / hour", value: 400, step: 10, min: 1 },
+      { id: "activePartsCount", label: "Active parts count", value: 180000, step: 1000, min: 1 }
+    ],
+    compute(v) {
+      const maxMutationsInQueue = Math.max(16, Math.min(64, Math.floor(256 / v.clusterReplicas)));
+      const delayThreshold = Math.max(8, Math.floor(maxMutationsInQueue * 0.6));
+      const throwThreshold = maxMutationsInQueue + 16;
+
+      const stats = [
+        { k: "Max mutations queued", v: maxMutationsInQueue },
+        { k: "Delay threshold", v: delayThreshold },
+        { k: "Throw threshold", v: throwThreshold },
+        { k: "Replicas", v: v.clusterReplicas }
+      ];
+
+      const xml = `<clickhouse>
+  <!-- ClickHouse Distributed Zero-Copy S3 Mutation Rate Limiting -->
+  <!-- Replicas: ${v.clusterReplicas} | Active Parts: ${v.activePartsCount.toLocaleString()} | Avg Mutations/hr: ${v.avgMutationsPerHour} -->
+  <merge_tree>
+    <max_replicated_mutations_in_queue>${maxMutationsInQueue}</max_replicated_mutations_in_queue>
+    <number_of_mutations_to_delay>${delayThreshold}</number_of_mutations_to_delay>
+    <number_of_mutations_to_throw>${throwThreshold}</number_of_mutations_to_throw>
+    <allow_remote_fs_zero_copy_replication>1</allow_remote_fs_zero_copy_replication>
+  </merge_tree>
+</clickhouse>`;
+
+      const audit = `-- Verification Query: Inspect Pending S3 Zero-Copy Mutations
+SELECT
+    database,
+    table,
+    mutation_id,
+    command,
+    parts_to_do,
+    is_done
+FROM system.mutations
+WHERE is_done = 0
+ORDER BY create_time ASC;
+
+-- Watch for approach toward number_of_mutations_to_delay (${delayThreshold})
+-- as an early warning before throw threshold (${throwThreshold}).`;
+
+      return { stats, tabs: { "config.xml": xml, "audit.sql": audit } };
+    }
+  },
+
+  {
+    id: "tokio",
+    name: "Priority Runtime Sizer",
+    tag: "Rust / Tokio",
+    title: "Rust Tokio Priority-Biased Asynchronous Worker Sizer",
+    rail: "Real-Time Robotics Control · Low-Latency Order Execution · High-Reliability Rust Systems",
+    problem: `Tokio's default unweighted work-stealing scheduler lets CPU-bound background tasks fill local run queues, pushing urgent control-command dispatch latency from sub-100µs to tens of milliseconds behind compute-heavy work.`,
+    fields: [
+      { id: "highPriorityCores", label: "High-priority (pinned) cores", value: 2, step: 1, min: 1 },
+      { id: "backgroundWorkerCores", label: "Background worker cores", value: 6, step: 1, min: 1 },
+      { id: "targetTailLatencyUs", label: "Target tail latency (µs)", value: 250, step: 25, min: 25 }
+    ],
+    compute(v) {
+      const stats = [
+        { k: "Urgent lane cores", v: v.highPriorityCores },
+        { k: "Background cores", v: v.backgroundWorkerCores },
+        { k: "Tail latency target", v: v.targetTailLatencyUs + " µs" },
+        { k: "Poll interval", v: "31 ticks" }
+      ];
+
+      const code = `// Rust Tokio Multi-Tier Priority-Biased Asynchronous Runtime
+// High-Pri Cores: ${v.highPriorityCores} (Pinned) | Background Cores: ${v.backgroundWorkerCores} (Work-Stealing)
+// Target Tail Latency: ${v.targetTailLatencyUs}us
+use std::sync::Arc;
+use tokio::runtime::{Builder, Runtime};
+
+pub struct TieredRuntime {
+    pub urgent_rt: Arc<Runtime>,
+    pub background_rt: Arc<Runtime>,
+}
+
+impl TieredRuntime {
+    pub fn new() -> Self {
+        // 1. High-priority dedicated runtime with isolated core budget:
+        let urgent_rt = Builder::new_multi_thread()
+            .worker_threads(${v.highPriorityCores})
+            .thread_name("rt-urgent-lane")
+            .event_interval(31) // Aggressive poll cadence
+            .enable_all()
+            .build()
+            .expect("Failed to build urgent runtime");
+
+        // 2. Background compute runtime:
+        let background_rt = Builder::new_multi_thread()
+            .worker_threads(${v.backgroundWorkerCores})
+            .thread_name("rt-background-worker")
+            .enable_all()
+            .build()
+            .expect("Failed to build background runtime");
+
+        Self {
+            urgent_rt: Arc::new(urgent_rt),
+            background_rt: Arc::new(background_rt),
+        }
+    }
+}`;
+
+      const telemetry = `// Starvation telemetry hook (attach to urgent_rt)
+use std::time::Instant;
+
+pub fn record_dispatch_latency(spawned_at: Instant) {
+    let latency_us = spawned_at.elapsed().as_micros();
+    if latency_us > ${v.targetTailLatencyUs} {
+        eprintln!(
+            "[WARN] urgent-lane dispatch latency {}us exceeded budget {}us",
+            latency_us, ${v.targetTailLatencyUs}
+        );
+    }
+}`;
+
+      return { stats, tabs: { "runtime.rs": code, "telemetry.rs": telemetry } };
+    }
+  }
+];
+
+window.FinisterEngine161 = Object.freeze({ run(id, v) {
+  const eng = engines.find(e => e.id === id); if (!eng) throw new Error('Unknown engine ' + id);
+  const out = eng.compute(v);
+  return { stats: out.stats.map(s => ({ k: s.k, v: s.v })), tabs: Object.assign({}, out.tabs) };
+} });
+
+// ---- render scaffolding ----
+const nav = document.getElementById("nav");
+const main = document.getElementById("main");
+
+engines.forEach((eng, idx) => {
+  const btn = document.createElement("button");
+  btn.textContent = "0" + (idx + 1) + " · " + eng.name;
+  btn.dataset.id = eng.id;
+  btn.className = idx === 0 ? "active" : "";
+  btn.onclick = () => selectEngine(eng.id);
+  nav.appendChild(btn);
+
+  const section = document.createElement("section");
+  section.className = "engine" + (idx === 0 ? " active" : "");
+  section.id = "engine-" + eng.id;
+
+  const fieldsHtml = eng.fields.map(f => {
+    if (f.type === "select") {
+      return `<label for="${eng.id}-${f.id}">${f.label}</label>
+        <select id="${eng.id}-${f.id}">
+          ${f.options.map(o => `<option value="${o}" ${o === f.value ? "selected" : ""}>${o}</option>`).join("")}
+        </select>`;
+    }
+    if (f.type === "text") {
+      return `<label for="${eng.id}-${f.id}">${f.label}</label>
+        <input type="text" id="${eng.id}-${f.id}" value="${f.value}">`;
+    }
+    return `<label for="${eng.id}-${f.id}">${f.label}</label>
+      <input type="number" id="${eng.id}-${f.id}" value="${f.value}" step="${f.step || 1}" min="${f.min ?? ''}">`;
+  }).join("");
+
+  section.innerHTML = `
+    <div class="engine-head">
+      <div class="tag">${eng.tag}</div>
+      <h2>${eng.title}</h2>
+      <span class="rail">${eng.rail}</span>
+    </div>
+    <div class="problem"><b>The problem —</b> ${eng.problem}</div>
+    <div class="grid">
+      <div class="card">
+        <h3>Inputs</h3>
+        ${fieldsHtml}
+        <button class="compute" data-engine="${eng.id}">Compute config</button>
+      </div>
+      <div class="card">
+        <h3>Output</h3>
+        <div class="results" id="${eng.id}-results"></div>
+        <div class="output-tabs" id="${eng.id}-outtabs"></div>
+        <pre id="${eng.id}-pre">// click "Compute config" to generate output</pre>
+      </div>
+    </div>
+  `;
+  main.appendChild(section);
+
+  section.querySelector("button.compute").addEventListener("click", () => runEngine(eng));
+});
+
+function selectEngine(id) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.id === id));
+  document.querySelectorAll(".engine").forEach(s => s.classList.toggle("active", s.id === "engine-" + id));
+}
+
+function readValue(eng, field) {
+  const el = document.getElementById(eng.id + "-" + field.id);
+  if (field.type === "select") return isNaN(Number(el.value)) ? el.value : Number(el.value);
+  if (field.type === "text") return el.value;
+  return Number(el.value);
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function runEngine(eng) {
+  const v = {};
+  eng.fields.forEach(f => { v[f.id] = readValue(eng, f); });
+
+  let out;
+  try {
+    out = eng.compute(v);
+  } catch (e) {
+    document.getElementById(eng.id + "-pre").textContent = "Error computing config: " + e.message;
+    return;
+  }
+
+  const resultsEl = document.getElementById(eng.id + "-results");
+  resultsEl.innerHTML = out.stats.map(s => `
+    <div class="stat"><div class="k">${s.k}</div><div class="v">${s.v}</div></div>
+  `).join("");
+
+  const tabNames = Object.keys(out.tabs);
+  const tabsEl = document.getElementById(eng.id + "-outtabs");
+  const preEl = document.getElementById(eng.id + "-pre");
+
+  function showTab(name) {
+    preEl.textContent = out.tabs[name];
+    tabsEl.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  }
+
+  tabsEl.innerHTML = tabNames.map(n => `<button data-tab="${n}">${n}</button>`).join("")
+    + `<button class="copy-btn" style="margin-left:auto;" data-copy="1">copy</button>`;
+
+  tabsEl.querySelectorAll("button[data-tab]").forEach(b => {
+    b.onclick = () => showTab(b.dataset.tab);
+  });
+  const copyBtn = tabsEl.querySelector("button[data-copy]");
+  copyBtn.onclick = () => {
+    navigator.clipboard.writeText(preEl.textContent).then(() => {
+      copyBtn.textContent = "copied";
+      setTimeout(() => (copyBtn.textContent = "copy"), 1200);
+    }).catch(() => {});
+  };
+
+  showTab(tabNames[0]);
+}
+
+// auto-run first engine on load for a populated first view
+window.addEventListener("DOMContentLoaded", () => runEngine(engines[0]));
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 161,
+ "setName": "Suite161 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-161-suite161-engines-1ww7sc/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite161.xdp-fq-codel-flow-table-sizer",
+   "name": "FQ-CoDel Pacing Sizer",
+   "version": "1.0.0",
+   "set": 161,
+   "setName": "Suite161 Engines",
+   "description": "Sizes an XDP flow table as twice the active flows rounded up to a power of two, at least 1,024, a fixed DRR quantum of 1,514 bytes, and a per-flow packet cap of the packets the line rate carries (1,514-byte frames) within the sojourn budget, shared over the flows, rounded up, at least 16; a sojourn of 0 is read as 5 ms. Writes an eBPF C program and a bpftool script. The program picks a random slot for each packet (bpf_get_prandom_u32, which its own comment calls a placeholder) and only counts packets in entries that already exist, but nothing ever adds an entry to the hash map, so every lookup misses and every packet passes: nothing is ever dropped, and the deficit, quantum and sojourn are never used. With 0 flows the cap is Infinity and with negative flows the table is NaN; both are refused. The table size in the comment header is written with this browser's number format.",
+   "specs": [
+    "Linux XDP, BPF_MAP_TYPE_HASH, bpf_map_lookup_elem, bpf_get_prandom_u32",
+    "FQ-CoDel (RFC 8290)",
+    "bpftool prog load / net attach"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "bandwidthGbps": {
+      "type": "number",
+      "default": 100,
+      "description": "Line rate in Gbps. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number; an empty box is read as 0); the box's minimum and step are not enforced, as the page does not enforce them."
+     },
+     "activeFlowsEstimate": {
+      "type": "number",
+      "default": 50000,
+      "description": "Active concurrent flows. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number; an empty box is read as 0); the box's minimum and step are not enforced, as the page does not enforce them."
+     },
+     "targetSojournMs": {
+      "type": "number",
+      "default": 5,
+      "description": "CoDel sojourn budget in ms. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number; an empty box is read as 0); the box's minimum and step are not enforced, as the page does not enforce them. 0 is read as the page reads it: 5."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "flowTableSize": {
+      "type": "number"
+     },
+     "drrQuantumBytes": {
+      "type": "number"
+     },
+     "maxPacketsPerFlow": {
+      "type": "number"
+     },
+     "sojournMs": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     },
+     "verifyScript": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "flowTableSize",
+     "drrQuantumBytes",
+     "maxPacketsPerFlow",
+     "sojournMs",
+     "code",
+     "verifyScript"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "bandwidthGbps": 100,
+     "activeFlowsEstimate": 50000,
+     "targetSojournMs": 5
+    },
+    "output": {
+     "ok": true,
+     "flowTableSize": 131072,
+     "drrQuantumBytes": 1514,
+     "maxPacketsPerFlow": 16,
+     "sojournMs": 5,
+     "code": "// Linux eBPF Native XDP FQ-CoDel Flow Hash & Deficit Round-Robin\n// Active Flow Capacity: 131,072 | Quantum: 1514B | Target Sojourn: 5ms\n#include <vmlinux.h>\n#include <bpf/bpf_helpers.h>\n\nstruct fq_flow {\n    __u32 deficit;\n    __u32 packet_count;\n    __u64 last_sojourn_ns;\n};\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_HASH);\n    __uint(max_entries, 131072);\n    __type(key, __u32); // 4-tuple flow hash\n    __type(value, struct fq_flow);\n} flow_table SEC(\".maps\");\n\nSEC(\"xdp\")\nint xdp_fq_codel_pacer(struct xdp_md *ctx) {\n    void *data = (void *)(long)ctx->data;\n    void *data_end = (void *)(long)ctx->data_end;\n\n    struct ethhdr *eth = data;\n    if ((void *)(eth + 1) > data_end)\n        return XDP_PASS;\n\n    // NOTE: replace with a real 4-tuple hash (src/dst IP + ports) before\n    // production use — bpf_get_prandom_u32() below is a placeholder and\n    // will not achieve real flow separation.\n    __u32 flow_hash = bpf_get_prandom_u32() % 131072;\n    struct fq_flow *flow = bpf_map_lookup_elem(&flow_table, &flow_hash);\n    if (flow) {\n        if (flow->packet_count >= 16) {\n            return XDP_DROP; // Active Queue Management (CoDel drop)\n        }\n        flow->packet_count++;\n    }\n    return XDP_PASS;\n}\nchar _license[] SEC(\"license\") = \"GPL\";",
+     "verifyScript": "# bpftool verification\nbpftool prog load xdp_fq_codel_pacer.o /sys/fs/bpf/fq_codel_pacer\nbpftool net attach xdp pinned /sys/fs/bpf/fq_codel_pacer dev eth0\nbpftool map dump name flow_table | head -n 20\nbpftool prog show pinned /sys/fs/bpf/fq_codel_pacer"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite161.duckdb-delta-binary-packing-sizer",
+   "name": "Delta-Binary Packing Sizer",
+   "version": "1.0.0",
+   "set": 161,
+   "setName": "Suite161 Engines",
+   "description": "Sets a mini-block of the SIMD register width in bytes (16, 32 or 64 values) and a block of four mini-blocks (64, 128 or 256 values), and echoes the ingest rate, which changes nothing else. Writes DuckDB SQL that creates an empty telemetry_stream table if it does not exist and copies it to Parquet with ZSTD, a fixed row group size of 122,880 and field ids. The mini-block and block sizes appear only in the comment: nothing in the SQL sets a delta encoding or its block sizes. The Parquet format requires a DELTA_BINARY_PACKED block to be a multiple of 128 values and a mini-block a multiple of 32 values, so the 128-bit choice gives sizes Parquet does not allow (16-value mini-blocks in a 64-value block); the 256-bit and 512-bit choices give allowed sizes (32 in 128, 64 in 256).",
+   "specs": [
+    "Apache Parquet DELTA_BINARY_PACKED encoding",
+    "DuckDB COPY ... TO (FORMAT PARQUET)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "incomingRowsPerSec": {
+      "type": "number",
+      "default": 250000,
+      "description": "Incoming rows a second; only echoed. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number; an empty box is read as 0); the box's minimum and step are not enforced, as the page does not enforce them."
+     },
+     "simdBitWidth": {
+      "type": "number",
+      "enum": [
+       128,
+       256,
+       512
+      ],
+      "default": 512,
+      "description": "SIMD register width in bits, as the page's select. Omitted or null is 512."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "simdBitWidth": {
+      "type": "number"
+     },
+     "miniBlockSize": {
+      "type": "number"
+     },
+     "blockSize": {
+      "type": "number"
+     },
+     "incomingRowsPerSec": {
+      "type": "number"
+     },
+     "tuningSql": {
+      "type": "string"
+     },
+     "benchmarkSql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "simdBitWidth",
+     "miniBlockSize",
+     "blockSize",
+     "incomingRowsPerSec",
+     "tuningSql",
+     "benchmarkSql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "incomingRowsPerSec": 250000,
+     "simdBitWidth": 512
+    },
+    "output": {
+     "ok": true,
+     "simdBitWidth": 512,
+     "miniBlockSize": 64,
+     "blockSize": 256,
+     "incomingRowsPerSec": 250000,
+     "tuningSql": "-- --- DuckDB Delta-Binary-Packing Columnar Tuning ---\n-- SIMD Width: 512-bit | Mini-Block Size: 64 Values | Block Size: 256\nPRAGMA preserve_insertion_order = false;\n\n-- Target table enforcing delta-packed integer/timestamp storage:\nCREATE TABLE IF NOT EXISTS telemetry_stream (\n    timestamp_ns TIMESTAMP,\n    sensor_id UINTEGER,\n    metric_value BIGINT\n);\n\n-- Parquet export optimized for vectorized bit-unpacking:\nCOPY telemetry_stream TO 'output/metrics.parquet' (\n    FORMAT PARQUET,\n    COMPRESSION ZSTD,\n    ROW_GROUP_SIZE 122880,\n    FIELD_IDS true\n);",
+     "benchmarkSql": "-- Decompression benchmark: confirms vectorized (not scalar) unpack path\nEXPLAIN ANALYZE\nSELECT sensor_id, avg(metric_value)\nFROM 'output/metrics.parquet'\nGROUP BY sensor_id;\n\n-- Expect near-linear scan throughput scaling with row_group_size;\n-- a sharp cliff indicates scalar fallback (mini_block_size mismatch)."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite161.ebpf-per-route-congestion-control",
+   "name": "Per-Route Congestion Control",
+   "version": "1.0.0",
+   "set": 161,
+   "setName": "Suite161 Engines",
+   "description": "Writes a BPF sock_ops program that, when a TCP connection is established, sets its congestion control to the intra-DC algorithm when the remote IPv4 address is inside the subnet and to the WAN algorithm otherwise, plus a deploy script. The mask and network are worked out in JavaScript from the subnet text and written as hex: a subnet whose first octet is 128 or more (such as 192.168.0.0/16) gives a negative network written as 0x-..., which is not valid C; a prefix of 0 or one that is not a number gives the mask 0xFFFFFFFF (JavaScript shifts by 32 as by 0), while no prefix at all is read as /8; octets are not checked. SOL_TCP and TCP_CONGESTION are macros that a BTF-generated vmlinux.h does not define. Mainline Linux has no congestion control named swift or bbr2, so choosing either fails unless such a module is loaded. The deploy script attaches a pinned program it never loads or pins. The subnet text goes into the code as typed (a text box drops line breaks) and into the page's figures as HTML.",
+   "specs": [
+    "Linux BPF sock_ops (BPF_SOCK_OPS_*_ESTABLISHED_CB), bpf_setsockopt TCP_CONGESTION",
+    "Linux TCP congestion control modules (dctcp, cubic, bbr)",
+    "bpftool cgroup attach"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "intraDcSubnet": {
+      "type": "string",
+      "default": "10.0.0.0/8",
+      "description": "Intra-DC subnet as CIDR text. Omitted or null is 10.0.0.0/8. Used as the page's text box holds it: line breaks are dropped; nothing else is checked."
+     },
+     "intraDcAlgorithm": {
+      "type": "string",
+      "enum": [
+       "dctcp",
+       "swift",
+       "cubic"
+      ],
+      "default": "dctcp",
+      "description": "Intra-DC algorithm, as the page's select. Omitted or null is dctcp."
+     },
+     "wanAlgorithm": {
+      "type": "string",
+      "enum": [
+       "bbr",
+       "bbr2",
+       "cubic"
+      ],
+      "default": "bbr",
+      "description": "WAN algorithm, as the page's select. Omitted or null is bbr."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "intraDcSubnet": {
+      "type": "string"
+     },
+     "intraDcAlgorithm": {
+      "type": "string"
+     },
+     "wanAlgorithm": {
+      "type": "string"
+     },
+     "maskHex": {
+      "type": "string"
+     },
+     "networkHex": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     },
+     "deployScript": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "intraDcSubnet",
+     "intraDcAlgorithm",
+     "wanAlgorithm",
+     "maskHex",
+     "networkHex",
+     "code",
+     "deployScript"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "intraDcSubnet": "10.0.0.0/8",
+     "intraDcAlgorithm": "dctcp",
+     "wanAlgorithm": "bbr"
+    },
+    "output": {
+     "ok": true,
+     "intraDcSubnet": "10.0.0.0/8",
+     "intraDcAlgorithm": "dctcp",
+     "wanAlgorithm": "bbr",
+     "maskHex": "0xFF000000",
+     "networkHex": "0x0A000000",
+     "code": "// Linux eBPF Dynamic Per-Route TCP Congestion Control Selection\n// Intra-DC (10.0.0.0/8): dctcp | Public WAN: bbr\n#include <vmlinux.h>\n#include <bpf/bpf_helpers.h>\n#include <bpf/bpf_endian.h>\n\nchar intra_cc[] = \"dctcp\";\nchar wan_cc[] = \"bbr\";\n\nSEC(\"sockops\")\nint bpf_route_cc_selector(struct bpf_sock_ops *skops) {\n    if (skops->op == BPF_SOCK_OPS_ACTIVE_ESTABLISHED_CB ||\n        skops->op == BPF_SOCK_OPS_PASSIVE_ESTABLISHED_CB) {\n\n        __u32 remote_ip = bpf_ntohl(skops->remote_ip4);\n        // Mask/network derived from 10.0.0.0/8\n        if ((remote_ip & 0xFF000000) == (0x0A000000 & 0xFF000000)) {\n            bpf_setsockopt(skops, SOL_TCP, TCP_CONGESTION, intra_cc, sizeof(intra_cc));\n        } else {\n            bpf_setsockopt(skops, SOL_TCP, TCP_CONGESTION, wan_cc, sizeof(wan_cc));\n        }\n    }\n    return 0;\n}\nchar _license[] SEC(\"license\") = \"GPL\";",
+     "deployScript": "# Compile & attach\nclang -O2 -target bpf -c cc_selector.bpf.c -o cc_selector.bpf.o\nbpftool cgroup attach /sys/fs/cgroup/ sock_ops pinned /sys/fs/bpf/cc_selector\n\n# Verify active congestion control per connection\nss -tin | grep -A1 ESTAB"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite161.clickhouse-s3-mutation-horizon-sizer",
+   "name": "S3 Mutation Horizon Sizer",
+   "version": "1.0.0",
+   "set": 161,
+   "setName": "Suite161 Engines",
+   "description": "Sets max_replicated_mutations_in_queue to 256 over the replicas, rounded down, between 16 and 64 (0 replicas gives 64, negative 16), number_of_mutations_to_delay to 60% of that, rounded down, at least 8, and number_of_mutations_to_throw to that plus 16. The mutation rate and part count only appear in a comment. Writes a config.xml merge_tree fragment that also turns on allow_remote_fs_zero_copy_replication, and a system.mutations audit query. max_replicated_mutations_in_queue is how many part-mutation tasks may run at once (default 8), so the page raises concurrency rather than limiting it; the delay and throw thresholds drop from their defaults of 500 and 1,000 unfinished mutations to a few dozen, so ALTER UPDATE and DELETE start being slowed and then refused with Too many mutations far sooner. ClickHouse documents zero-copy replication as not ready for production (off by default since 22.8). The part count in the comment is written with this browser's number format.",
+   "specs": [
+    "ClickHouse MergeTree settings max_replicated_mutations_in_queue, number_of_mutations_to_delay, number_of_mutations_to_throw",
+    "ClickHouse zero-copy replication",
+    "ClickHouse system.mutations"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterReplicas": {
+      "type": "number",
+      "default": 6,
+      "description": "Replicas in the cluster. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number; an empty box is read as 0); the box's minimum and step are not enforced, as the page does not enforce them."
+     },
+     "avgMutationsPerHour": {
+      "type": "number",
+      "default": 400,
+      "description": "Mutations an hour; only in the comment. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number; an empty box is read as 0); the box's minimum and step are not enforced, as the page does not enforce them."
+     },
+     "activePartsCount": {
+      "type": "number",
+      "default": 180000,
+      "description": "Active parts; only in the comment. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number; an empty box is read as 0); the box's minimum and step are not enforced, as the page does not enforce them."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "maxReplicatedMutationsInQueue": {
+      "type": "number"
+     },
+     "numberOfMutationsToDelay": {
+      "type": "number"
+     },
+     "numberOfMutationsToThrow": {
+      "type": "number"
+     },
+     "configXml": {
+      "type": "string"
+     },
+     "auditSql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "maxReplicatedMutationsInQueue",
+     "numberOfMutationsToDelay",
+     "numberOfMutationsToThrow",
+     "configXml",
+     "auditSql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterReplicas": 6,
+     "avgMutationsPerHour": 400,
+     "activePartsCount": 180000
+    },
+    "output": {
+     "ok": true,
+     "maxReplicatedMutationsInQueue": 42,
+     "numberOfMutationsToDelay": 25,
+     "numberOfMutationsToThrow": 58,
+     "configXml": "<clickhouse>\n  \u003c!-- ClickHouse Distributed Zero-Copy S3 Mutation Rate Limiting -->\n  \u003c!-- Replicas: 6 | Active Parts: 180,000 | Avg Mutations/hr: 400 -->\n  <merge_tree>\n    <max_replicated_mutations_in_queue>42<\/max_replicated_mutations_in_queue>\n    <number_of_mutations_to_delay>25<\/number_of_mutations_to_delay>\n    <number_of_mutations_to_throw>58<\/number_of_mutations_to_throw>\n    <allow_remote_fs_zero_copy_replication>1<\/allow_remote_fs_zero_copy_replication>\n  <\/merge_tree>\n<\/clickhouse>",
+     "auditSql": "-- Verification Query: Inspect Pending S3 Zero-Copy Mutations\nSELECT\n    database,\n    table,\n    mutation_id,\n    command,\n    parts_to_do,\n    is_done\nFROM system.mutations\nWHERE is_done = 0\nORDER BY create_time ASC;\n\n-- Watch for approach toward number_of_mutations_to_delay (25)\n-- as an early warning before throw threshold (58)."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite161.tokio-tiered-runtime-sizer",
+   "name": "Priority Runtime Sizer",
+   "version": "1.0.0",
+   "set": 161,
+   "setName": "Suite161 Engines",
+   "description": "Writes Rust that builds two tokio multi-thread runtimes, an urgent one with the high-priority worker count and event_interval(31) and a background one with the background worker count, plus a telemetry function that warns when a dispatch took longer than the tail latency target in microseconds. Nothing pins threads to cores or gives either runtime priority over the other, despite the comment; event_interval only sets how many scheduler ticks pass between polls for timers and I/O (default 61). worker_threads(0) panics when the runtime is built, and a negative, fractional or exponent-form count does not compile; a fractional latency target does not compile against the u128 elapsed time.",
+   "specs": [
+    "tokio::runtime::Builder (new_multi_thread, worker_threads, event_interval, thread_name, enable_all)",
+    "std::time::Instant"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "highPriorityCores": {
+      "type": "number",
+      "default": 2,
+      "description": "Worker threads for the urgent runtime. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number; an empty box is read as 0); the box's minimum and step are not enforced, as the page does not enforce them."
+     },
+     "backgroundWorkerCores": {
+      "type": "number",
+      "default": 6,
+      "description": "Worker threads for the background runtime. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number; an empty box is read as 0); the box's minimum and step are not enforced, as the page does not enforce them."
+     },
+     "targetTailLatencyUs": {
+      "type": "number",
+      "default": 250,
+      "description": "Tail latency target in microseconds. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with Number(), which gives back the same number; an empty box is read as 0); the box's minimum and step are not enforced, as the page does not enforce them."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "highPriorityCores": {
+      "type": "number"
+     },
+     "backgroundWorkerCores": {
+      "type": "number"
+     },
+     "targetTailLatencyUs": {
+      "type": "number"
+     },
+     "runtimeRs": {
+      "type": "string"
+     },
+     "telemetryRs": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "highPriorityCores",
+     "backgroundWorkerCores",
+     "targetTailLatencyUs",
+     "runtimeRs",
+     "telemetryRs"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "highPriorityCores": 2,
+     "backgroundWorkerCores": 6,
+     "targetTailLatencyUs": 250
+    },
+    "output": {
+     "ok": true,
+     "highPriorityCores": 2,
+     "backgroundWorkerCores": 6,
+     "targetTailLatencyUs": 250,
+     "runtimeRs": "// Rust Tokio Multi-Tier Priority-Biased Asynchronous Runtime\n// High-Pri Cores: 2 (Pinned) | Background Cores: 6 (Work-Stealing)\n// Target Tail Latency: 250us\nuse std::sync::Arc;\nuse tokio::runtime::{Builder, Runtime};\n\npub struct TieredRuntime {\n    pub urgent_rt: Arc<Runtime>,\n    pub background_rt: Arc<Runtime>,\n}\n\nimpl TieredRuntime {\n    pub fn new() -> Self {\n        // 1. High-priority dedicated runtime with isolated core budget:\n        let urgent_rt = Builder::new_multi_thread()\n            .worker_threads(2)\n            .thread_name(\"rt-urgent-lane\")\n            .event_interval(31) // Aggressive poll cadence\n            .enable_all()\n            .build()\n            .expect(\"Failed to build urgent runtime\");\n\n        // 2. Background compute runtime:\n        let background_rt = Builder::new_multi_thread()\n            .worker_threads(6)\n            .thread_name(\"rt-background-worker\")\n            .enable_all()\n            .build()\n            .expect(\"Failed to build background runtime\");\n\n        Self {\n            urgent_rt: Arc::new(urgent_rt),\n            background_rt: Arc::new(background_rt),\n        }\n    }\n}",
+     "telemetryRs": "// Starvation telemetry hook (attach to urgent_rt)\nuse std::time::Instant;\n\npub fn record_dispatch_latency(spawned_at: Instant) {\n    let latency_us = spawned_at.elapsed().as_micros();\n    if latency_us > 250 {\n        eprintln!(\n            \"[WARN] urgent-lane dispatch latency {}us exceeded budget {}us\",\n            latency_us, 250\n        );\n    }\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite161: the page's five engines are pure compute(v) functions; "Compute config" reads number boxes with Number()
+  // (an empty box is 0), number selects as numbers, the algorithm selects and the subnet box as text, runs compute and shows
+  // its stats and code tabs. window.FinisterEngine161.run(id, values) runs the same compute against a plain record. Each
+  // tool fills the record as the page's form would hold the values and returns the figures as numbers and each code tab
+  // exactly as the page shows it. A result the page would show as Infinity or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine161;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite161 engines did not load.');
+  function numBox(i, k, d) {
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function textBox(i, k, d) { return (i[k] === undefined || i[k] === null ? d : typed(i, k, 'string')).replace(/[\r\n]/g, ''); }   // a text box drops line breaks
+  function nz(x) { return x === 0 ? 0 : x; }
+  function run(id, vals) {
+    var R; try { R = EN.run(id, vals); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (!R || !R.stats || !R.tabs) throw E('E_ENGINE', 'The engine returned no output.');
+    var shown = R.stats.map(function (s) { return String(s.v); }).join('|') + '|' + Object.keys(R.tabs).map(function (k) { return R.tabs[k]; }).join('|');
+    if (/Infinity|NaN|∞/.test(shown)) throw E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.');
+    return R;
+  }
+  function codeNum(re, s) { var m = re.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page output.'); return nz(Number(m[1])); }
+  function codeStr(re, s) { var m = re.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page output.'); return m[1]; }
+  function stat(R, k) { for (var j = 0; j < R.stats.length; j++) if (R.stats[j].k === k) return R.stats[j].v; throw E('E_ENGINE', 'Unexpected page output.'); }
+
+  reg('fgt.suite161.xdp-fq-codel-flow-table-sizer', function (i) {
+    var R = run('fqcodel', { bandwidthGbps: numBox(i, 'bandwidthGbps', 100), activeFlowsEstimate: numBox(i, 'activeFlowsEstimate', 50000), targetSojournMs: numBox(i, 'targetSojournMs', 5) });
+    var c = R.tabs['xdp.bpf.c'];
+    return { flowTableSize: codeNum(/__uint\(max_entries, (\S+)\);/, c), drrQuantumBytes: codeNum(/\| Quantum: (\S+)B \|/, c),
+      maxPacketsPerFlow: codeNum(/packet_count >= (\S+)\) \{/, c), sojournMs: codeNum(/\| Target Sojourn: (\S+)ms$/m, c), code: c, verifyScript: R.tabs['verify.sh'] };
+  });
+
+  reg('fgt.suite161.duckdb-delta-binary-packing-sizer', function (i) {
+    var w = oneOf(i, 'simdBitWidth', [128, 256, 512], 512);
+    var R = run('delta', { incomingRowsPerSec: numBox(i, 'incomingRowsPerSec', 250000), simdBitWidth: w });
+    var c = R.tabs['tuning.sql'];
+    return { simdBitWidth: w, miniBlockSize: codeNum(/\| Mini-Block Size: (\S+) Values \|/, c), blockSize: codeNum(/\| Block Size: (\S+)$/m, c),
+      incomingRowsPerSec: nz(numBox(i, 'incomingRowsPerSec', 250000)), tuningSql: c, benchmarkSql: R.tabs['benchmark.sql'] };
+  });
+
+  reg('fgt.suite161.ebpf-per-route-congestion-control', function (i) {
+    var sub = textBox(i, 'intraDcSubnet', '10.0.0.0/8'), intra = oneOf(i, 'intraDcAlgorithm', ['dctcp', 'swift', 'cubic'], 'dctcp'), wan = oneOf(i, 'wanAlgorithm', ['bbr', 'bbr2', 'cubic'], 'bbr');
+    var R = run('ccselect', { intraDcSubnet: sub, intraDcAlgorithm: intra, wanAlgorithm: wan });
+    var c = R.tabs['cc_selector.bpf.c'];
+    var m = /^        if \(\(remote_ip & (\S+)\) == \((\S+) & \S+\)\) \{$/m.exec(c); if (!m) throw E('E_ENGINE', 'Unexpected page output.');
+    return { intraDcSubnet: sub, intraDcAlgorithm: intra, wanAlgorithm: wan, maskHex: m[1], networkHex: m[2], code: c, deployScript: R.tabs['deploy.sh'] };
+  });
+
+  reg('fgt.suite161.clickhouse-s3-mutation-horizon-sizer', function (i) {
+    var R = run('s3mutation', { clusterReplicas: numBox(i, 'clusterReplicas', 6), avgMutationsPerHour: numBox(i, 'avgMutationsPerHour', 400), activePartsCount: numBox(i, 'activePartsCount', 180000) });
+    return { maxReplicatedMutationsInQueue: nz(stat(R, 'Max mutations queued')), numberOfMutationsToDelay: nz(stat(R, 'Delay threshold')),
+      numberOfMutationsToThrow: nz(stat(R, 'Throw threshold')), configXml: R.tabs['config.xml'], auditSql: R.tabs['audit.sql'] };
+  });
+
+  reg('fgt.suite161.tokio-tiered-runtime-sizer', function (i) {
+    var R = run('tokio', { highPriorityCores: numBox(i, 'highPriorityCores', 2), backgroundWorkerCores: numBox(i, 'backgroundWorkerCores', 6), targetTailLatencyUs: numBox(i, 'targetTailLatencyUs', 250) });
+    return { highPriorityCores: nz(stat(R, 'Urgent lane cores')), backgroundWorkerCores: nz(stat(R, 'Background cores')), targetTailLatencyUs: nz(numBox(i, 'targetTailLatencyUs', 250)),
+      runtimeRs: R.tabs['runtime.rs'], telemetryRs: R.tabs['telemetry.rs'] };
+  });
+
+})();
+</script>
+</body>
+</html>

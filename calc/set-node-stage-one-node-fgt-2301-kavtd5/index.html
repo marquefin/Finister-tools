@@ -1,0 +1,1875 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>OEE, Takt Time &amp; Little's Law Solver</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Stage One Node FGT-2301 by Finister Global Trust: ISO 22400-2 OEE with TEEP, takt time pace, Little's Law WIP and Hopp &amp; Spearman critical WIP for one shift. Runs offline in one file.">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://finister.app/#marque-finister","name":"Marque Treyvaughn Finister","url":"https://finister.app/about"},{"@type":"Organization","@id":"https://finister.app/#finister-global-trust","name":"Finister Global Trust","url":"https://finister.app","founder":{"@id":"https://finister.app/#marque-finister"},"member":[{"@type":"Person","@id":"https://finister.app/#billy-bell-jr","name":"Billy Earl Bell Junior"},{"@type":"Person","@id":"https://finister.app/#gretta-marshall","name":"Gretta Janeen Marshall"},{"@type":"Person","@id":"https://finister.app/#vandre-pendergrass","name":"Vandre Lequan Pendergrass"},{"@type":"Person","@id":"https://finister.app/#markayla-wheat-finister","name":"Mar'Kayla Jataun Wheat-Finister"},{"@type":"Person","@id":"https://finister.app/#alonzo-coleman-jr","name":"Alonzo James Coleman Junior"}]},{"@type":"SoftwareApplication","name":"OEE, Takt Time & Little's Law Solver","identifier":"FGT-2301","applicationCategory":"BusinessApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"softwareVersion":"1.0.0","description":"Checks a shift's Overall Equipment Effectiveness the ISO 22400-2 way (Availability = APT/PBT, Effectiveness = PRI×PQ/APT, Quality = GQ/PQ), plus TEEP, takt time against the effective good cycle with the run time needed to close a deficit, Little's Law WIP (L = λW) and Hopp & Spearman critical WIP (W0 = rb×T0) with the WIP held above it. Flags a performance over 100% (stale ideal cycle), good counts above produced counts and flow times shorter than raw process time. Returns a verdict, findings and a SHA-256 fingerprint of the result.","author":{"@id":"https://finister.app/#finister-global-trust"},"publisher":{"@id":"https://finister.app/#finister-global-trust"}}]}</script>
+<script type="application/json" id="finister-tools-manifest">{"node":"FGT-2301","title":"OEE, Takt Time & Little's Law Solver","trust":"Finister Global Trust","tools":[{"id":"fgt.node2301.oee-takt-wip-solver","name":"OEE, Takt Time & Little's Law Solver","version":"1.0.0","node":"FGT-2301","description":"Checks a shift's Overall Equipment Effectiveness the ISO 22400-2 way (Availability = APT/PBT, Effectiveness = PRI×PQ/APT, Quality = GQ/PQ), plus TEEP, takt time against the effective good cycle with the run time needed to close a deficit, Little's Law WIP (L = λW) and Hopp & Spearman critical WIP (W0 = rb×T0) with the WIP held above it. Flags a performance over 100% (stale ideal cycle), good counts above produced counts and flow times shorter than raw process time. Returns a verdict, findings and a SHA-256 fingerprint of the result.","entry":{"sync":"run","async":"runAsync"},"specs":["ISO 22400-2:2014","Nakajima TPM six big losses","Little's Law (Little 1961)","Hopp & Spearman Factory Physics","RFC 8785","FIPS 180-4"],"inputSchema":{"type":"object","additionalProperties":false,"required":["plannedMin","downtimeMin","idealCycleSec","totalUnits","goodUnits","shiftDemand","flowTimeMin","rawProcessMin"],"description":"Required fields may come from preset instead.","properties":{"preset":{"enum":[1,2,3,4],"description":"Load a shift fixture; fields given override it"},"plannedMin":{"exclusiveMinimum":0,"description":"Planned Busy Time PBT, minutes","type":"number"},"downtimeMin":{"minimum":0,"description":"Stop and setup time inside PBT, minutes","type":"number"},"idealCycleSec":{"exclusiveMinimum":0,"description":"Planned Run Time per Item PRI (ideal cycle), seconds","type":"number"},"totalUnits":{"minimum":0,"description":"Produced Quantity PQ (good + scrap)","type":"number"},"goodUnits":{"minimum":0,"description":"Good Quantity GQ","type":"number"},"shiftDemand":{"exclusiveMinimum":0,"description":"Customer demand for the shift, units","type":"number"},"flowTimeMin":{"exclusiveMinimum":0,"description":"Observed flow time W, minutes","type":"number"},"rawProcessMin":{"exclusiveMinimum":0,"description":"Raw process time T0, minutes","type":"number"},"calendarMin":{"exclusiveMinimum":0,"description":"Calendar time for TEEP, minutes; defaults to plannedMin","type":"number"},"unitCostUsd":{"minimum":0,"default":0,"description":"WIP cost per unit, USD","type":"number"}}},"outputSchema":{"oneOf":[{"type":"object","required":["ok","tool","version","verdict","counts","findings","inputs","metrics","assumptions","fingerprint"],"properties":{"ok":{"const":true},"tool":{"const":"fgt.node2301.oee-takt-wip-solver"},"version":{"type":"string"},"verdict":{"enum":["pass","warn","fail"]},"counts":{"type":"object"},"findings":{"type":"array","items":{"type":"object","required":["severity","code","message"],"properties":{"severity":{"enum":["error","warning","info"]},"code":{"type":"string"},"message":{"type":"string"},"ref":{"type":["string","null"]}}}},"inputs":{"type":"object"},"metrics":{"type":"object","description":"Numbers rounded to 4 places (USD to 2); null where undefined, e.g. a cycle time with zero units"},"assumptions":{"type":"array","items":{"type":"string"}},"fingerprint":{"type":"object","properties":{"sha256":{"type":"string"},"of":{"type":"string"},"source":{"type":"string"},"webcrypto":{"type":"string"}}}}},{"type":"object","required":["ok","errors"],"properties":{"ok":{"const":false},"errors":{"type":"array"}}}]},"examples":[{"input":{"plannedMin":450,"downtimeMin":78,"idealCycleSec":12,"totalUnits":1640,"goodUnits":1510,"shiftDemand":1800,"flowTimeMin":240,"rawProcessMin":24,"calendarMin":480,"unitCostUsd":125},"output":{"ok":true,"tool":"fgt.node2301.oee-takt-wip-solver","version":"1.0.0","verdict":"warn","counts":{"error":0,"warning":2,"info":0},"findings":[{"severity":"warning","code":"TAKT_DEFICIT","message":"Shift Takt Bottleneck: Effective good pace (17.88 s/unit) lags Customer Takt (15.00 s/unit), leaving a 290-unit shift deficit.","ref":"Takt time = available time / demand"},{"severity":"warning","code":"WIP_ABOVE_CRITICAL","message":"Queueing Congestion: Active WIP L (874.7 units) is 7.29× Critical WIP W0 (120.0 units), holding $94,333 of WIP above W0. W0 is the best-case knee; a line with variability needs some WIP above it, so read this as the most that cutting queues could free.","ref":"Hopp & Spearman W0 = rb × T0"}],"inputs":{"calendarMin":480,"plannedMin":450,"downtimeMin":78,"idealCycleSec":12,"totalUnits":1640,"goodUnits":1510,"shiftDemand":1800,"flowTimeMin":240,"rawProcessMin":24,"unitCostUsd":125},"metrics":{"unscheduledMin":30,"runTimeMin":372,"netRunTimeMin":328,"fullyProductiveMin":302,"speedLossMin":44,"qualityLossMin":26,"scrapUnits":130,"availabilityPct":82.6667,"performancePct":88.172,"qualityPct":92.0732,"oeePct":67.1111,"algebraicOeePct":67.1111,"algebraicDeltaPp":0,"loadingPct":93.75,"teepPct":62.9167,"taktSec":15,"actualRunCycleSec":13.6098,"effectiveGoodCycleSec":17.8808,"demandDeltaUnits":-290,"downtimeCutNeededMin":71.4437,"downtimeCanCloseDeficit":true,"throughputPerMin":3.6444,"goodThroughputPerMin":3.3556,"goodThroughputPerHr":201.3333,"bottleneckMaxPerMin":5,"littlesWip":874.6667,"criticalWip":120,"flowEfficiencyPct":10,"excessQueueWip":754.6667,"excessWipUsd":94333.33,"totalWipUsd":109333.33},"assumptions":["OEE = Availability × Effectiveness × Quality ratio, with A = APT / PBT, E = PRI × PQ / APT, Q = GQ / PQ (ISO 22400-2). APT = PBT minus stop and setup time.","TEEP = OEE × PBT / calendar time. TEEP is an industry extension; ISO 22400-2 does not define it.","Takt time = PBT / customer demand.","Little's Law L = λ × W uses λ = PQ / PBT (every unit that flows through, good and scrap), assuming steady flow during the shift.","Critical WIP W0 = rb × T0 (Hopp & Spearman), with the bottleneck rate rb taken as 60 / PRI of this station."],"fingerprint":{"sha256":"d389a53f1ab133521a3dd5477ec11f7c252e211011c7c35a63283f143621895b","of":"RFC 8785 JCS form of this result without the fingerprint member","source":"pure-js"}}}],"credit":"A Finister Global Trust tool. Founder Marque Treyvaughn Finister."}]}</script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1017;
+      --panel: #121a24;
+      --panel-alt: #172231;
+      --border: #253447;
+      --border-strong: #354b66;
+      --text: #e7eef7;
+      --muted: #98abc2;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.15);
+      --err: #ef4444;
+      --err-soft: rgba(239, 68, 68, 0.15);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding-block: 20px 44px;
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px));
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 18px 20px;
+      background: linear-gradient(180deg, #15202e 0%, #111923 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 16px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--panel-alt);
+      color: var(--accent);
+    }
+
+    .pill.ok {
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.45);
+      background: var(--ok-soft);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.22rem, 2.2vw, 1.58rem);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: #f8fafc;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      max-width: 820px;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      font-family: var(--sans);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--panel-alt);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    button:hover {
+      background: #1f2e42;
+      border-color: var(--accent);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.primary {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: #38bdf8;
+      color: #e0f2fe;
+    }
+
+    button.preset-active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+
+    .preset-label {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-right: 4px;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(310px, 400px) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+
+    .card-tag {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .section-divider {
+      margin: 14px 0 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 480px) {
+      .field-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .unit-tag {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    input[type="number"],
+    select {
+      width: 100%;
+      background: #0d141d;
+      color: #f8fafc;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .field-hint {
+      font-size: 0.71rem;
+      color: var(--muted);
+    }
+
+    .status-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      margin-bottom: 14px;
+      font-size: 0.86rem;
+    }
+
+    .status-banner.pass {
+      background: var(--ok-soft);
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #dcfce7;
+    }
+
+    .status-banner.warn {
+      background: var(--warn-soft);
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fef3c7;
+    }
+
+    .status-banner.fail {
+      background: var(--err-soft);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fee2e2;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 1.48rem;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .sub-kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 820px) {
+      .sub-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .mini-kpi {
+      background: #0f1722;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .mini-kpi .m-lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .mini-kpi .m-val {
+      font-family: var(--mono);
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .viz-stack {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .svg-box {
+      background: #0d141e;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .svg-caption {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .findings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .finding-item {
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #0e1620;
+      font-size: 0.83rem;
+    }
+
+    .finding-item.ok {
+      border-left: 4px solid var(--ok);
+    }
+
+    .finding-item.warn {
+      border-left: 4px solid var(--warn);
+    }
+
+    .finding-item.err {
+      border-left: 4px solid var(--err);
+    }
+
+    .finding-head {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .data-table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.81rem;
+    }
+
+    th,
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      color: var(--muted);
+      background: #0e1621;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    td.num,
+    th.num {
+      text-align: right;
+      font-family: var(--mono);
+    }
+
+    pre.manifest-pre {
+      margin: 10px 0 0;
+      padding: 12px;
+      background: #090e14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: #bae6fd;
+      font-family: var(--mono);
+      font-size: 0.77rem;
+      overflow-x: auto;
+      max-height: 330px;
+    }
+
+    .hash-strip {
+      margin-top: 14px;
+      padding: 11px 14px;
+      background: #0d141d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+    }
+
+    .hash-hex {
+      color: var(--accent);
+      word-break: break-all;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      right: calc(18px + env(safe-area-inset-right, 0px));
+      padding: 10px 15px;
+      border-radius: 9px;
+      background: #172536;
+      border: 1px solid var(--accent);
+      color: #f8fafc;
+      font-size: 0.82rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 50;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    footer {
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    .agents, .credits {
+      margin-top: 16px;
+      padding: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      font-size: 0.84rem;
+      color: #cbd5e1;
+    }
+
+    .agents h2, .credits h2 {
+      margin: 0 0 8px;
+      font-size: 0.95rem;
+      color: #f1f5f9;
+    }
+
+    .agents p { margin: 0 0 8px; max-width: 78ch; overflow-wrap: anywhere; }
+    .agents code { font-family: var(--mono); font-size: 0.78rem; color: #bae6fd; }
+    .credits .mk { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); }
+    .credits ul { margin: 4px 0 10px; padding-left: 18px; }
+    .credits blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--border-strong); color: var(--muted); font-style: italic; max-width: 78ch; }
+  </style>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <div class="badge-row">
+          <span class="pill">NODE FGT-2301</span>
+          <span class="pill">BATCH-07 · MANUFACTURING &amp; SHIFT OPS</span>
+          <span class="pill ok">STAGE 2 CORE: GEN-MFG-007</span>
+          <span class="pill">ZERO-DEPENDENCY CLIENT-SIDE</span>
+          <span class="pill">LINK-READY · window.FinisterTools</span>
+        </div>
+        <h1>Overall Equipment Effectiveness (OEE), Takt Time &amp; Little's Law WIP Solver</h1>
+        <p class="subtitle">
+          ISO 22400-2 OEE with Nakajima loss buckets, plus TEEP, Lean shift takt pace recovery, Little's Law WIP and Hopp &amp; Spearman Factory Physics critical WIP diagnostics.
+        </p>
+      </div>
+      <div class="toolbar-actions">
+        <button type="button" id="btn-verify-hash" title="Run FIPS 180-4 SHA-256 self-test and WebCrypto vs BigInt parity check">Verify SHA-256 Parity</button>
+        <button type="button" id="btn-copy-summary" class="primary">Copy Shift Audit Summary</button>
+        <button type="button" id="btn-reset-defaults">Reset Baseline</button>
+      </div>
+    </header>
+
+    <section class="preset-bar" aria-label="Deterministic Shift Test Fixtures">
+      <span class="preset-label">Shift Fixtures:</span>
+      <button type="button" id="btn-preset-1" class="preset-active">1 · World-Class 12h Cell Line (90.2% OEE)</button>
+      <button type="button" id="btn-preset-2">2 · Takt Bottleneck &amp; Bloated WIP Cash Leak</button>
+      <button type="button" id="btn-preset-3">3 · Trap: P &gt; 100% Stale Cycle Recipe</button>
+      <button type="button" id="btn-preset-4">4 · Trap: Counter Desync &amp; WIP Starvation</button>
+    </section>
+
+    <div class="main-grid">
+      <!-- LEFT INPUT COLUMN -->
+      <aside class="card" aria-labelledby="inputs-heading">
+        <div class="card-header">
+          <h2 class="card-title" id="inputs-heading">Shift Telemetry Parameters</h2>
+          <span class="card-tag">DOM Contract · Row 27</span>
+        </div>
+
+        <div class="section-divider">1 · ISO 22400-2 OEE Core Inputs</div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="planned-min">Planned Busy Time PBT <span class="unit-tag">[min]</span></label>
+            <input type="number" id="planned-min" data-metric="planned-min" min="1" max="10080" step="1" value="660" />
+            <span class="field-hint">Scheduled shift minus planned breaks</span>
+          </div>
+          <div class="field">
+            <label for="downtime-min">Stop &amp; Setup Loss <span class="unit-tag">[min]</span></label>
+            <input type="number" id="downtime-min" data-metric="downtime-min" min="0" max="10080" step="0.5" value="36" />
+            <span class="field-hint">Breakdowns + SMED changeover stops</span>
+          </div>
+          <div class="field">
+            <label for="ideal-cycle">Planned Run Time / Item PRI <span class="unit-tag">[s]</span></label>
+            <input type="number" id="ideal-cycle" data-metric="ideal-cycle" min="0.05" max="86400" step="0.05" value="1.50" />
+            <span class="field-hint">Ideal (fastest) seconds per unit</span>
+          </div>
+          <div class="field">
+            <label for="calendar-min">Calendar Shift Window <span class="unit-tag">[min]</span></label>
+            <input type="number" id="calendar-min" data-metric="calendar-min" min="1" max="10080" step="1" value="720" />
+            <span class="field-hint">Total clock window for TEEP (not ISO)</span>
+          </div>
+          <div class="field">
+            <label for="total-units">Total Produced PQ <span class="unit-tag">[int]</span></label>
+            <input type="number" id="total-units" data-metric="total-units" min="0" max="10000000" step="1" value="24000" />
+            <span class="field-hint">All parts exited line (good + scrap)</span>
+          </div>
+          <div class="field">
+            <label for="good-units">Good Quantity GQ <span class="unit-tag">[int]</span></label>
+            <input type="number" id="good-units" data-metric="good-units" min="0" max="10000000" step="1" value="23820" />
+            <span class="field-hint">Conforming units</span>
+          </div>
+        </div>
+
+        <div class="section-divider">2 · Lean Takt &amp; Factory Physics WIP</div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="shift-demand">Customer Shift Demand <span class="unit-tag">[units]</span></label>
+            <input type="number" id="shift-demand" data-metric="shift-demand" min="1" max="10000000" step="1" value="22500" />
+            <span class="field-hint">Required good units this shift</span>
+          </div>
+          <div class="field">
+            <label for="flow-time-min">Observed Flow Time W <span class="unit-tag">[min]</span></label>
+            <input type="number" id="flow-time-min" data-metric="flow-time-min" min="0.1" max="100800" step="0.5" value="45" />
+            <span class="field-hint">Dock-to-curtain lead time in cell</span>
+          </div>
+          <div class="field">
+            <label for="raw-process-min">Raw Process Time T0 <span class="unit-tag">[min]</span></label>
+            <input type="number" id="raw-process-min" data-metric="raw-process-min" min="0.1" max="100800" step="0.5" value="30" />
+            <span class="field-hint">Zero-queue touch time across stations</span>
+          </div>
+          <div class="field">
+            <label for="unit-cost-usd">Unit WIP Cost <span class="unit-tag">[USD/unit]</span></label>
+            <input type="number" id="unit-cost-usd" data-metric="unit-cost-usd" min="0" max="1000000" step="0.5" value="48" />
+            <span class="field-hint">Absorbed material + conversion cost</span>
+          </div>
+          <div class="field full">
+            <label for="crypto-engine-mode">Audit Digest Engine <span class="unit-tag">[SHA-256]</span></label>
+            <select id="crypto-engine-mode" data-metric="crypto-engine-mode">
+              <option value="auto">Auto (WebCrypto SubtleCrypto -&gt; Pure-JS BigInt Fallback)</option>
+              <option value="bigint">Force Pure-JS BigInt SHA-256 (Offline / file:// Mode)</option>
+            </select>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT DIAGNOSTIC OUTPUT COLUMN -->
+      <main class="card" aria-labelledby="outputs-heading">
+        <div class="card-header">
+          <h2 class="card-title" id="outputs-heading">Deterministic Shift Performance &amp; Flow Readout</h2>
+          <span class="card-tag" id="active-preset-tag">Preset 1 · World-Class 12h Cell Line</span>
+        </div>
+
+        <div id="status-banner" class="status-banner pass" role="status" aria-live="polite" data-verdict="pass">
+          <strong id="status-headline">PASS · World-Class OEE &amp; Takt Surplus Verified</strong>
+          <span id="status-detail">A × P × Q matches algebraic (GQ × PRI) / PBT within 0.0000 pp</span>
+        </div>
+
+        <!-- PRIMARY REGISTRY OUTPUT KPIS -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>ISO 22400-2 OEE Score</span>
+              <span class="unit-tag">[%]</span>
+            </div>
+            <div class="kpi-value" id="oee-pct" data-metric="oee-pct">90.23%</div>
+            <div class="kpi-sub" id="oee-sub">Benchmark: 85.0% Nakajima Discrete · TEEP: <span id="teep-pct" data-metric="teep-pct">82.71%</span></div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>Shift Takt Time Pace</span>
+              <span class="unit-tag">[s]</span>
+            </div>
+            <div class="kpi-value" id="takt-sec" data-metric="takt-sec">1.76 s</div>
+            <div class="kpi-sub" id="takt-sub">Eff. Good Cycle: 1.66 s · Surplus: +1,320 units</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>Little's Law Active WIP</span>
+              <span class="unit-tag">[units]</span>
+            </div>
+            <div class="kpi-value" id="littles-wip" data-metric="littles-wip">1,624.1 units</div>
+            <div class="kpi-sub" id="wip-sub">Critical WIP W0: <span id="critical-wip" data-metric="critical-wip">1,200.0</span> · Excess: <span id="excess-wip-usd" data-metric="excess-wip-usd">$20,356</span></div>
+          </div>
+        </div>
+
+        <!-- PILLAR MULTIPLIERS STRIP -->
+        <div class="sub-kpi-strip">
+          <div class="mini-kpi">
+            <div class="m-lbl">Availability A [%]</div>
+            <div class="m-val" id="avail-pct" data-metric="avail-pct">94.55%</div>
+          </div>
+          <div class="mini-kpi">
+            <div class="m-lbl">Performance P [%]</div>
+            <div class="m-val" id="perf-pct" data-metric="perf-pct">96.15%</div>
+          </div>
+          <div class="mini-kpi">
+            <div class="m-lbl">Quality Ratio Q [%]</div>
+            <div class="m-val" id="qual-pct" data-metric="qual-pct">99.25%</div>
+          </div>
+          <div class="mini-kpi">
+            <div class="m-lbl">Algebraic Identity Delta [pp]</div>
+            <div class="m-val" id="algebraic-delta" data-metric="algebraic-delta">0.0000 pp</div>
+          </div>
+        </div>
+
+        <!-- DUAL INLINE SVG VISUALS -->
+        <div class="viz-stack">
+          <div class="svg-box">
+            <div class="svg-caption">
+              <strong>ISO 22400-2 Six Big Losses Time Waterfall &amp; Takt vs. Cycle Pace</strong>
+              <span id="waterfall-summary-label">595.5 min Fully Productive of 720.0 min Calendar</span>
+            </div>
+            <svg id="svg-oee-waterfall" viewBox="0 0 760 205" style="width:100%;height:auto;display:block;" role="img" aria-label="ISO 22400-2 OEE Time Waterfall and Takt Pace Comparison"></svg>
+          </div>
+
+          <div class="svg-box">
+            <div class="svg-caption">
+              <strong>Factory Physics Operating Curve: Throughput λ vs. WIP L (Critical WIP W0 Knee)</strong>
+              <span id="factory-physics-label">Flow Efficiency: 66.7% (T0 / W)</span>
+            </div>
+            <svg id="svg-factory-physics" viewBox="0 0 760 195" style="width:100%;height:auto;display:block;" role="img" aria-label="Factory Physics Throughput versus Work In Process Curve"></svg>
+          </div>
+        </div>
+
+        <!-- TABBED AUDIT & STAGE 2 MANIFEST -->
+        <div class="tabs-bar" role="tablist">
+          <button type="button" id="tab-btn-diagnostics" class="tab-btn active" role="tab" aria-selected="true">1 · Diagnostic Audit &amp; Bottleneck Recovery</button>
+          <button type="button" id="tab-btn-losses" class="tab-btn" role="tab" aria-selected="false">2 · Six Big Losses Accounting Table</button>
+          <button type="button" id="tab-btn-manifest" class="tab-btn" role="tab" aria-selected="false">3 · Stage 2 GEN-MFG-007 Manifest</button>
+        </div>
+
+        <section id="panel-diagnostics" class="tab-panel active" role="tabpanel">
+          <ul class="findings-list" id="diagnostic-findings"></ul>
+        </section>
+
+        <section id="panel-losses" class="tab-panel" role="tabpanel">
+          <div class="data-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ISO 22400-2 / Nakajima Bucket</th>
+                  <th class="num">Duration [min]</th>
+                  <th class="num">Unit Equiv. [units]</th>
+                  <th class="num">Share of Planned [%]</th>
+                </tr>
+              </thead>
+              <tbody id="losses-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="panel-manifest" class="tab-panel" role="tabpanel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span style="font-size:0.8rem;color:var(--muted);">Reusable Stage 2 Generator Schema (`GEN-MFG-007`) for Batch 07 (`Nodes 2301–2350`)</span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="btn-copy-manifest">Copy JSON Manifest</button>
+              <button type="button" id="btn-download-manifest" class="primary">Download FGT-2301 Manifest</button>
+            </div>
+          </div>
+          <pre class="manifest-pre" id="manifest-json-out"></pre>
+        </section>
+
+        <!-- CRYPTOGRAPHIC AUDIT FOOTER -->
+        <div class="hash-strip">
+          <div>
+            <span style="color:var(--muted);">Canonical Telemetry SHA-256 [hex]: </span>
+            <span id="run-sha256" data-metric="run-sha256" class="hash-hex">computing...</span>
+          </div>
+          <span id="crypto-engine-badge" class="pill">Engine: initializing</span>
+        </div>
+      </main>
+    </div>
+
+    <section class="agents" aria-labelledby="agents-heading">
+      <h2 id="agents-heading">For agents and other pages</h2>
+      <p>The solver is one pure function that takes a JSON object and returns a JSON object; this page calls the same function. Call <code>window.FinisterTools["fgt.node2301.oee-takt-wip-solver"].run({plannedMin:660, downtimeMin:36, idealCycleSec:1.5, totalUnits:24000, goodUnits:23820, shiftDemand:22500, flowTimeMin:45, rawProcessMin:30, calendarMin:720, unitCostUsd:48})</code>, or pass <code>{preset:2}</code> to load a shift fixture (fields you add override it). <code>calendarMin</code> defaults to <code>plannedMin</code> and <code>unitCostUsd</code> to 0. Read <code>verdict</code> (pass, warn or fail), <code>findings</code> and <code>metrics</code>. Bad input returns <code>{ok:false, errors:[{code, message}]}</code>.</p>
+      <p><code>run()</code> fingerprints the result with the built-in SHA-256, so it is synchronous and gives the same digest on https, file:// and in sandboxed frames. <code>runAsync()</code> returns a Promise of the same result and also checks that digest against WebCrypto when the page has it. Input and output schemas, references and a tested example are in <code>&lt;script id="finister-tools-manifest"&gt;</code>. Form fields keep their ids, and <code>#status-banner</code> carries <code>data-verdict</code> for headless checks.</p>
+      <p>References: ISO 22400-2:2014 KPIs (Availability, Effectiveness, Quality ratio, OEE index); Nakajima, Introduction to TPM (six big losses, 85% world-class reference); Little, 1961 (L = λW); Hopp &amp; Spearman, Factory Physics (W0 = rb × T0, best and practical worst case). TEEP is an industry extension and not an ISO 22400-2 KPI.</p>
+    </section>
+
+    <footer class="credits">
+      <div class="mk">A Finister Global Trust tool</div>
+      <h2>Founder Marque Treyvaughn Finister</h2>
+      <div>Trust members:</div>
+      <ul>
+        <li>Billy Earl Bell Junior</li>
+        <li>Gretta Janeen Marshall</li>
+        <li>Vandre Lequan Pendergrass</li>
+        <li>Mar'Kayla Jataun Wheat-Finister</li>
+        <li>Alonzo James Coleman Junior</li>
+      </ul>
+      <blockquote>GOD has the Bible explain and Holy Spirit breathe life into in Jesus Christ the Christ name amen And GOD is able to make all grace abound toward you, that you,always having sufficiency in all things, may have abundance for every good work.</blockquote>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. PURE-JS BIGINT SHA-256 + WEBCRYPTO SUBTLECRYPTO ENGINE (PILLAR 4)
+      // =========================================================================
+      const SHA256_K = [
+        0x428a2f98n, 0x71374491n, 0xb5c0fbcfn, 0xe9b5dba5n, 0x3956c25bn, 0x59f111f1n, 0x923f82a4n, 0xab1c5ed5n,
+        0xd807aa98n, 0x12835b01n, 0x243185ben, 0x550c7dc3n, 0x72be5d74n, 0x80deb1fen, 0x9bdc06a7n, 0xc19bf174n,
+        0xe49b69c1n, 0xefbe4786n, 0x0fc19dc6n, 0x240ca1ccn, 0x2de92c6fn, 0x4a7484aan, 0x5cb0a9dcn, 0x76f988dan,
+        0x983e5152n, 0xa831c66dn, 0xb00327c8n, 0xbf597fc7n, 0xc6e00bf3n, 0xd5a79147n, 0x06ca6351n, 0x14292967n,
+        0x27b70a85n, 0x2e1b2138n, 0x4d2c6dfcn, 0x53380d13n, 0x650a7354n, 0x766a0abbn, 0x81c2c92en, 0x92722c85n,
+        0xa2bfe8a1n, 0xa81a664bn, 0xc24b8b70n, 0xc76c51a3n, 0xd192e819n, 0xd6990624n, 0xf40e3585n, 0x106aa070n,
+        0x19a4c116n, 0x1e376c08n, 0x2748774cn, 0x34b0bcb5n, 0x391c0cb3n, 0x4ed8aa4an, 0x5b9cca4fn, 0x682e6ff3n,
+        0x748f82een, 0x78a5636fn, 0x84c87814n, 0x8cc70208n, 0x90befffan, 0xa4506cebn, 0xbef9a3f7n, 0xc67178f2n
+      ];
+
+      const MASK32 = 0xffffffffn;
+
+      function rotr32(x, n) {
+        const bn = BigInt(n);
+        return ((x >> bn) | ((x << (32n - bn)) & MASK32)) & MASK32;
+      }
+
+      function utf8Bytes(str) {
+        if (typeof TextEncoder !== "undefined") {
+          return Array.from(new TextEncoder().encode(str));
+        }
+        const out = [];
+        for (let i = 0; i < str.length; i++) {
+          let c = str.charCodeAt(i);
+          if (c < 0x80) out.push(c);
+          else if (c < 0x800) {
+            out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+          } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
+            const c2 = str.charCodeAt(++i);
+            const cp = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));
+            out.push(
+              0xf0 | (cp >> 18),
+              0x80 | ((cp >> 12) & 0x3f),
+              0x80 | ((cp >> 6) & 0x3f),
+              0x80 | (cp & 0x3f)
+            );
+          } else {
+            out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+          }
+        }
+        return out;
+      }
+
+      function sha256BigIntHex(inputStr) {
+        const bytes = utf8Bytes(inputStr);
+        const bitLen = BigInt(bytes.length) * 8n;
+        bytes.push(0x80);
+        while ((bytes.length % 64) !== 56) {
+          bytes.push(0x00);
+        }
+        for (let shift = 56n; shift >= 0n; shift -= 8n) {
+          bytes.push(Number((bitLen >> shift) & 0xffn));
+        }
+
+        let h0 = 0x6a09e667n;
+        let h1 = 0xbb67ae85n;
+        let h2 = 0x3c6ef372n;
+        let h3 = 0xa54ff53an;
+        let h4 = 0x510e527fn;
+        let h5 = 0x9b05688cn;
+        let h6 = 0x1f83d9abn;
+        let h7 = 0x5be0cd19n;
+
+        const w = new Array(64).fill(0n);
+        for (let offset = 0; offset < bytes.length; offset += 64) {
+          for (let i = 0; i < 16; i++) {
+            const j = offset + i * 4;
+            w[i] = (
+              (BigInt(bytes[j]) << 24n) |
+              (BigInt(bytes[j + 1]) << 16n) |
+              (BigInt(bytes[j + 2]) << 8n) |
+              BigInt(bytes[j + 3])
+            ) & MASK32;
+          }
+          for (let i = 16; i < 64; i++) {
+            const s0 = rotr32(w[i - 15], 7) ^ rotr32(w[i - 15], 18) ^ (w[i - 15] >> 3n);
+            const s1 = rotr32(w[i - 2], 17) ^ rotr32(w[i - 2], 19) ^ (w[i - 2] >> 10n);
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & MASK32;
+          }
+
+          let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+          for (let i = 0; i < 64; i++) {
+            const S1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25);
+            const ch = (e & f) ^ ((~e & MASK32) & g);
+            const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) & MASK32;
+            const S0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const temp2 = (S0 + maj) & MASK32;
+
+            h = g;
+            g = f;
+            f = e;
+            e = (d + temp1) & MASK32;
+            d = c;
+            c = b;
+            b = a;
+            a = (temp1 + temp2) & MASK32;
+          }
+
+          h0 = (h0 + a) & MASK32;
+          h1 = (h1 + b) & MASK32;
+          h2 = (h2 + c) & MASK32;
+          h3 = (h3 + d) & MASK32;
+          h4 = (h4 + e) & MASK32;
+          h5 = (h5 + f) & MASK32;
+          h6 = (h6 + g) & MASK32;
+          h7 = (h7 + h) & MASK32;
+        }
+
+        return [h0, h1, h2, h3, h4, h5, h6, h7]
+          .map(function (word) { return word.toString(16).padStart(8, "0"); })
+          .join("");
+      }
+
+      async function computeAuditSha256(canonicalJson, mode) {
+        const canUseSubtle = (
+          mode !== "bigint" &&
+          typeof window !== "undefined" &&
+          window.isSecureContext &&
+          window.crypto &&
+          window.crypto.subtle &&
+          typeof TextEncoder !== "undefined"
+        );
+        if (canUseSubtle) {
+          try {
+            const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonicalJson));
+            const hex = Array.from(new Uint8Array(buf))
+              .map(function (b) { return b.toString(16).padStart(2, "0"); })
+              .join("");
+            return { hex: hex, engine: "WebCrypto SubtleCrypto" };
+          } catch (_err) {
+            return { hex: sha256BigIntHex(canonicalJson), engine: "Pure-JS BigInt Fallback" };
+          }
+        }
+        return { hex: sha256BigIntHex(canonicalJson), engine: "Pure-JS BigInt (Offline Safe)" };
+      }
+
+      // =========================================================================
+      // 2. DECOUPLED PURE MATH CORE: ISO 22400-2 + TAKT + FACTORY PHYSICS
+      // =========================================================================
+      function calculateOeeTaktWip(raw) {
+        // errors and warnings are {code, message, ref} objects
+        const errors = [];
+        const warnings = [];
+        function E(code, message, ref) { errors.push({ code: code, message: message, ref: ref || null }); }
+        function W(code, message, ref) { warnings.push({ code: code, message: message, ref: ref || null }); }
+
+        const calendarMin = Number(raw.calendarMin);
+        const plannedMin = Number(raw.plannedMin);
+        const downtimeMin = Number(raw.downtimeMin);
+        const idealCycleSec = Number(raw.idealCycleSec);
+        const totalUnits = Number(raw.totalUnits);
+        const goodUnits = Number(raw.goodUnits);
+        const shiftDemand = Number(raw.shiftDemand);
+        const flowTimeMin = Number(raw.flowTimeMin);
+        const rawProcessMin = Number(raw.rawProcessMin);
+        const unitCostUsd = Number(raw.unitCostUsd);
+
+        if (!Number.isFinite(plannedMin) || plannedMin <= 0) {
+          E("PLANNED_NOT_POSITIVE", "Planned Busy Time PBT [min] must be strictly positive.", "ISO 22400-2 availability = APT / PBT");
+        }
+        if (!Number.isFinite(calendarMin) || calendarMin <= 0) {
+          E("CALENDAR_NOT_POSITIVE", "Calendar Shift Window [min] must be strictly positive.", "TEEP = OEE × PBT / calendar time");
+        } else if (Number.isFinite(plannedMin) && calendarMin < plannedMin) {
+          W("CALENDAR_SHORTER_THAN_PLANNED", "Calendar Shift Window (" + calendarMin.toFixed(1) + " min) is shorter than Planned Busy Time (" + plannedMin.toFixed(1) + " min), so the TEEP loading ratio exceeds 100%.", "TEEP = OEE × PBT / calendar time");
+        }
+        if (!Number.isFinite(downtimeMin) || downtimeMin < 0) {
+          E("DOWNTIME_NEGATIVE", "Stop & Setup Downtime Loss [min] cannot be negative.", "ISO 22400-2 APT");
+        } else if (Number.isFinite(plannedMin) && downtimeMin >= plannedMin) {
+          E("DOWNTIME_EXCEEDS_PLANNED", "Downtime (" + downtimeMin.toFixed(1) + " min) equals or exceeds Planned Busy Time (" + plannedMin.toFixed(1) + " min); Actual Production Time APT collapses to 0 min.", "ISO 22400-2 APT");
+        }
+        if (!Number.isFinite(idealCycleSec) || idealCycleSec <= 0) {
+          E("IDEAL_CYCLE_NOT_POSITIVE", "Planned Run Time per Item PRI [s] must be strictly greater than zero.", "ISO 22400-2 effectiveness = PRI × PQ / APT");
+        }
+        if (!Number.isFinite(totalUnits) || totalUnits < 0) {
+          E("PQ_NEGATIVE", "Produced Quantity PQ cannot be negative.", "ISO 22400-2 PQ");
+        }
+        if (!Number.isFinite(goodUnits) || goodUnits < 0) {
+          E("GQ_NEGATIVE", "Good Quantity GQ cannot be negative.", "ISO 22400-2 GQ");
+        }
+        if (Number.isFinite(goodUnits) && Number.isFinite(totalUnits) && goodUnits > totalUnits) {
+          E("GQ_EXCEEDS_PQ", "MES Counter Mismatch: Good Quantity (" + goodUnits + " units) exceeds Produced Quantity (" + totalUnits + " units), forcing Quality Ratio above 100%.", "ISO 22400-2 quality ratio = GQ / PQ");
+        }
+        if (!Number.isFinite(shiftDemand) || shiftDemand <= 0) {
+          E("DEMAND_NOT_POSITIVE", "Customer Shift Demand [units] must be strictly greater than zero.", "Takt time = available time / demand");
+        }
+        if (!Number.isFinite(flowTimeMin) || flowTimeMin <= 0) {
+          E("FLOW_TIME_NOT_POSITIVE", "Observed Flow Time W [min] must be strictly positive.", "Little's Law L = λW");
+        }
+        if (!Number.isFinite(rawProcessMin) || rawProcessMin <= 0) {
+          E("RAW_PROCESS_NOT_POSITIVE", "Raw Process Time T0 [min] must be strictly positive.", "Hopp & Spearman W0 = rb × T0");
+        }
+        if (!Number.isFinite(unitCostUsd) || unitCostUsd < 0) {
+          E("UNIT_COST_NEGATIVE", "Unit WIP Cost [USD/unit] must be zero or more.", null);
+        }
+
+        const safePlannedMin = Math.max(plannedMin || 0, 0.0001);
+        const safeCalendarMin = Math.max(calendarMin || safePlannedMin, 0.0001);
+        const safeDowntimeMin = Math.min(Math.max(downtimeMin || 0, 0), safePlannedMin);
+        const safeUnitCost = Math.max(unitCostUsd || 0, 0);
+        const runTimeMin = Math.max(safePlannedMin - safeDowntimeMin, 0);
+        const unscheduledMin = Math.max(safeCalendarMin - safePlannedMin, 0);
+
+        // ISO 22400-2: A = APT / PBT, E = PRI × PQ / APT, QR = GQ / PQ, OEE = A × E × QR
+        const availability = safePlannedMin > 0 ? (runTimeMin / safePlannedMin) : 0;
+        const performance = (runTimeMin > 0 && idealCycleSec > 0)
+          ? ((idealCycleSec * Math.max(totalUnits, 0)) / (runTimeMin * 60))
+          : 0;
+        const quality = totalUnits > 0 ? (Math.max(goodUnits, 0) / totalUnits) : (goodUnits === 0 ? 1 : 0);
+
+        const oee = availability * performance * quality;
+        const algebraicOee = (safePlannedMin > 0 && idealCycleSec > 0 && totalUnits > 0)
+          ? ((Math.max(goodUnits, 0) * idealCycleSec) / (safePlannedMin * 60))
+          : 0;
+        const algebraicDeltaPp = Math.abs(oee - algebraicOee) * 100;
+
+        // TEEP is an industry extension (not an ISO 22400-2 KPI): OEE × loading, loading = PBT / calendar time
+        const loadingRatio = safePlannedMin / safeCalendarMin;
+        const teep = oee * loadingRatio;
+
+        // Loss time decomposition [min]
+        const netRunTimeMin = (idealCycleSec * Math.max(totalUnits, 0)) / 60;
+        const speedLossMin = runTimeMin - netRunTimeMin; // negative when P > 100%
+        const fullyProductiveMin = (idealCycleSec * Math.max(goodUnits, 0)) / 60;
+        const qualityLossMin = netRunTimeMin - fullyProductiveMin;
+        const scrapUnits = Math.max(totalUnits - goodUnits, 0);
+
+        // Takt time = available (planned) time / customer demand
+        const taktSec = shiftDemand > 0 ? ((safePlannedMin * 60) / shiftDemand) : 0;
+        const actualRunCycleSec = totalUnits > 0 ? ((runTimeMin * 60) / totalUnits) : Infinity;
+        const effectiveGoodCycleSec = goodUnits > 0 ? ((safePlannedMin * 60) / goodUnits) : Infinity;
+        const demandDeltaUnits = goodUnits - shiftDemand;
+
+        // Extra run time needed at the observed run pace and yield to close a deficit
+        let downtimeCutNeededMin = 0;
+        if (demandDeltaUnits < 0 && actualRunCycleSec > 0 && Number.isFinite(actualRunCycleSec) && quality > 0) {
+          const extraTotalNeeded = Math.abs(demandDeltaUnits) / quality;
+          downtimeCutNeededMin = (extraTotalNeeded * actualRunCycleSec) / 60;
+        }
+        const downtimeCanCloseDeficit = downtimeCutNeededMin <= safeDowntimeMin;
+
+        // Little's Law L = λW: λ counts every unit that flows through (good and scrap)
+        const throughputPerMin = Math.max(totalUnits, 0) / safePlannedMin;
+        const goodThroughputPerMin = Math.max(goodUnits, 0) / safePlannedMin;
+        const goodThroughputPerHr = goodThroughputPerMin * 60;
+        const littlesWip = throughputPerMin * Math.max(flowTimeMin, 0);
+        // Hopp & Spearman: W0 = rb × T0, with rb taken as the ideal rate 60 / PRI of this (bottleneck) station
+        const bottleneckMaxPerMin = idealCycleSec > 0 ? (60 / idealCycleSec) : 0;
+        const criticalWip = bottleneckMaxPerMin * Math.max(rawProcessMin, 0);
+        const flowEfficiencyPct = (flowTimeMin > 0) ? ((rawProcessMin / flowTimeMin) * 100) : 0;
+        const excessQueueWip = Math.max(0, littlesWip - criticalWip);
+        const excessWipUsd = excessQueueWip * safeUnitCost;
+        const totalWipUsd = littlesWip * safeUnitCost;
+
+        if (performance > 1.0001) {
+          W("STALE_IDEAL_CYCLE",
+            "Stale Ideal Cycle Recipe Trap: Performance P is " + (performance * 100).toFixed(2) +
+            "% (> 100%). Observed run cycle (" + actualRunCycleSec.toFixed(2) +
+            " s/unit) is faster than the configured PRI (" + idealCycleSec.toFixed(2) +
+            " s/unit), which hides " + Math.abs(speedLossMin).toFixed(1) + " min of losses. Re-measure the ideal cycle.",
+            "ISO 22400-2 effectiveness = PRI × PQ / APT");
+        }
+        if (demandDeltaUnits < 0 && errors.length === 0) {
+          W("TAKT_DEFICIT",
+            "Shift Takt Bottleneck: Effective good pace (" + effectiveGoodCycleSec.toFixed(2) +
+            " s/unit) lags Customer Takt (" + taktSec.toFixed(2) + " s/unit), leaving a " +
+            Math.abs(Math.round(demandDeltaUnits)).toLocaleString("en-US") + "-unit shift deficit." +
+            (downtimeCanCloseDeficit ? "" : " Removing all " + safeDowntimeMin.toFixed(1) + " min of stop time would not close it on its own (" + downtimeCutNeededMin.toFixed(1) + " min of extra run time needed)."),
+            "Takt time = available time / demand");
+        }
+        if (flowTimeMin < rawProcessMin && errors.length === 0) {
+          W("FLOW_SHORTER_THAN_T0",
+            "Physical Timing Paradox: Observed Flow Time W (" + flowTimeMin.toFixed(1) +
+            " min) is shorter than Raw Process Time T0 (" + rawProcessMin.toFixed(1) +
+            " min), which points to parallel lanes, batching or a mis-logged station.",
+            "Hopp & Spearman: cycle time ≥ T0");
+        } else if (littlesWip < criticalWip * 0.92 && errors.length === 0) {
+          W("WIP_BELOW_CRITICAL",
+            "Factory Physics WIP Starvation: Active WIP L (" + littlesWip.toFixed(1) +
+            " units) sits below Critical WIP W0 (" + criticalWip.toFixed(1) +
+            " units), so even the best case cannot reach the bottleneck rate (TH ≤ L / T0).",
+            "Hopp & Spearman best case TH = min(w / T0, rb)");
+        } else if (littlesWip > criticalWip * 1.5 && errors.length === 0) {
+          W("WIP_ABOVE_CRITICAL",
+            "Queueing Congestion: Active WIP L (" + littlesWip.toFixed(1) +
+            " units) is " + (littlesWip / Math.max(criticalWip, 0.001)).toFixed(2) +
+            "× Critical WIP W0 (" + criticalWip.toFixed(1) + " units), holding $" +
+            Math.round(excessWipUsd).toLocaleString("en-US") + " of WIP above W0. W0 is the best-case knee; a line with variability needs some WIP above it, so read this as the most that cutting queues could free.",
+            "Hopp & Spearman W0 = rb × T0");
+        }
+
+        const severity = errors.length > 0 ? "fail" : (warnings.length > 0 ? "warn" : "pass");
+
+        return {
+          severity: severity,
+          errors: errors,
+          warnings: warnings,
+          inputs: {
+            calendarMin: calendarMin,
+            plannedMin: plannedMin,
+            downtimeMin: downtimeMin,
+            idealCycleSec: idealCycleSec,
+            totalUnits: totalUnits,
+            goodUnits: goodUnits,
+            shiftDemand: shiftDemand,
+            flowTimeMin: flowTimeMin,
+            rawProcessMin: rawProcessMin,
+            unitCostUsd: unitCostUsd
+          },
+          metrics: {
+            unscheduledMin: unscheduledMin,
+            runTimeMin: runTimeMin,
+            netRunTimeMin: netRunTimeMin,
+            fullyProductiveMin: fullyProductiveMin,
+            speedLossMin: speedLossMin,
+            qualityLossMin: qualityLossMin,
+            scrapUnits: scrapUnits,
+            availabilityPct: availability * 100,
+            performancePct: performance * 100,
+            qualityPct: quality * 100,
+            oeePct: oee * 100,
+            algebraicOeePct: algebraicOee * 100,
+            algebraicDeltaPp: algebraicDeltaPp,
+            loadingPct: loadingRatio * 100,
+            teepPct: teep * 100,
+            taktSec: taktSec,
+            actualRunCycleSec: actualRunCycleSec,
+            effectiveGoodCycleSec: effectiveGoodCycleSec,
+            demandDeltaUnits: demandDeltaUnits,
+            downtimeCutNeededMin: downtimeCutNeededMin,
+            downtimeCanCloseDeficit: downtimeCanCloseDeficit,
+            throughputPerMin: throughputPerMin,
+            goodThroughputPerMin: goodThroughputPerMin,
+            goodThroughputPerHr: goodThroughputPerHr,
+            bottleneckMaxPerMin: bottleneckMaxPerMin,
+            littlesWip: littlesWip,
+            criticalWip: criticalWip,
+            flowEfficiencyPct: flowEfficiencyPct,
+            excessQueueWip: excessQueueWip,
+            excessWipUsd: excessWipUsd,
+            totalWipUsd: totalWipUsd
+          }
+        };
+      }
+
+      // =========================================================================
+      // 3. PRESETS & STAGE 2 MANIFEST BUILDER
+      // =========================================================================
+      const PRESETS = {
+        1: {
+          label: "Preset 1 · World-Class 12h Cell Line",
+          calendarMin: 720,
+          plannedMin: 660,
+          downtimeMin: 36,
+          idealCycleSec: 1.50,
+          totalUnits: 24000,
+          goodUnits: 23820,
+          shiftDemand: 22500,
+          flowTimeMin: 45,
+          rawProcessMin: 30,
+          unitCostUsd: 48
+        },
+        2: {
+          label: "Preset 2 · Takt Bottleneck & Bloated WIP Cash Leak",
+          calendarMin: 480,
+          plannedMin: 450,
+          downtimeMin: 78,
+          idealCycleSec: 12.0,
+          totalUnits: 1640,
+          goodUnits: 1510,
+          shiftDemand: 1800,
+          flowTimeMin: 240,
+          rawProcessMin: 24,
+          unitCostUsd: 125
+        },
+        3: {
+          label: "Preset 3 · Trap: P > 100% Stale Cycle Recipe",
+          calendarMin: 480,
+          plannedMin: 420,
+          downtimeMin: 45,
+          idealCycleSec: 10.0,
+          totalUnits: 2650,
+          goodUnits: 2590,
+          shiftDemand: 2400,
+          flowTimeMin: 60,
+          rawProcessMin: 18,
+          unitCostUsd: 65
+        },
+        4: {
+          label: "Preset 4 · Trap: Counter Desync & WIP Starvation",
+          calendarMin: 480,
+          plannedMin: 450,
+          downtimeMin: 30,
+          idealCycleSec: 15.0,
+          totalUnits: 900,
+          goodUnits: 950,
+          shiftDemand: 1200,
+          flowTimeMin: 12,
+          rawProcessMin: 25,
+          unitCostUsd: 90
+        }
+      };
+
+      function buildCanonicalPayload(res) {
+        const m = res.metrics;
+        const inp = res.inputs;
+        return JSON.stringify({
+          node_id: "FGT-2301",
+          generator_core: "GEN-MFG-007",
+          standard: "ISO-22400-2:2014+LittlesLaw:1961",
+          inputs: {
+            calendar_min: Number(inp.calendarMin.toFixed(4)),
+            planned_min: Number(inp.plannedMin.toFixed(4)),
+            downtime_min: Number(inp.downtimeMin.toFixed(4)),
+            ideal_cycle_sec: Number(inp.idealCycleSec.toFixed(4)),
+            total_units: inp.totalUnits,
+            good_units: inp.goodUnits,
+            shift_demand: inp.shiftDemand,
+            flow_time_min: Number(inp.flowTimeMin.toFixed(4)),
+            raw_process_min: Number(inp.rawProcessMin.toFixed(4)),
+            unit_cost_usd: Number(inp.unitCostUsd.toFixed(2))
+          },
+          outputs: {
+            oee_pct: Number(m.oeePct.toFixed(4)),
+            teep_pct: Number(m.teepPct.toFixed(4)),
+            availability_pct: Number(m.availabilityPct.toFixed(4)),
+            performance_pct: Number(m.performancePct.toFixed(4)),
+            quality_pct: Number(m.qualityPct.toFixed(4)),
+            takt_sec: Number(m.taktSec.toFixed(4)),
+            effective_good_cycle_sec: Number.isFinite(m.effectiveGoodCycleSec) ? Number(m.effectiveGoodCycleSec.toFixed(4)) : null,
+            littles_wip_units: Number(m.littlesWip.toFixed(4)),
+            critical_wip_units: Number(m.criticalWip.toFixed(4)),
+            excess_wip_usd: Number(m.excessWipUsd.toFixed(2))
+          },
+          status: res.severity.toUpperCase()
+        });
+      }
+
+      function buildStage2Manifest(res, sha256Hex, engineName) {
+        return {
+          schema_version: "2.0.0",
+          node_id: "FGT-2301",
+          node_number: 2301,
+          asset_route: "calc-2301-oee-takt-wip.html",
+          batch_id: "BATCH-07",
+          domain_family: "Manufacturing & Shift Operations",
+          stage_2_generator_template: "GEN-MFG-007",
+          clone_range: "FGT-2301..FGT-2350",
+          dom_contract: {
+            inputs: ["#planned-min", "#downtime-min", "#ideal-cycle", "#good-units", "#total-units"],
+            outputs: ["#oee-pct", "#takt-sec", "#littles-wip"]
+          },
+          telemetry_snapshot: JSON.parse(buildCanonicalPayload(res)),
+          integrity: {
+            algorithm: "SHA-256",
+            engine: engineName,
+            digest_hex: sha256Hex
+          }
+        };
+      }
+
+      // =========================================================================
+      // 3b. LINK-READY JSON API: window.FinisterTools["fgt.node2301.oee-takt-wip-solver"]
+      // =========================================================================
+      const TOOL_ID = "fgt.node2301.oee-takt-wip-solver";
+      const TOOL_VERSION = "1.0.0";
+      const NUMBER_KEYS = ["calendarMin", "plannedMin", "downtimeMin", "idealCycleSec", "totalUnits", "goodUnits", "shiftDemand", "flowTimeMin", "rawProcessMin", "unitCostUsd"];
+      const REQUIRED_KEYS = ["plannedMin", "downtimeMin", "idealCycleSec", "totalUnits", "goodUnits", "shiftDemand", "flowTimeMin", "rawProcessMin"];
+      const ASSUMPTIONS = [
+        "OEE = Availability × Effectiveness × Quality ratio, with A = APT / PBT, E = PRI × PQ / APT, Q = GQ / PQ (ISO 22400-2). APT = PBT minus stop and setup time.",
+        "TEEP = OEE × PBT / calendar time. TEEP is an industry extension; ISO 22400-2 does not define it.",
+        "Takt time = PBT / customer demand.",
+        "Little's Law L = λ × W uses λ = PQ / PBT (every unit that flows through, good and scrap), assuming steady flow during the shift.",
+        "Critical WIP W0 = rb × T0 (Hopp & Spearman), with the bottleneck rate rb taken as 60 / PRI of this station."
+      ];
+
+      function jcs(v) {
+        if (v === null || typeof v === "boolean" || typeof v === "string") return JSON.stringify(v);
+        if (typeof v === "number") { if (!isFinite(v)) throw new Error("non-finite number in result"); return JSON.stringify(v); }
+        if (Array.isArray(v)) return "[" + v.map(jcs).join(",") + "]";
+        return "{" + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; })
+          .map(function (k) { return JSON.stringify(k) + ":" + jcs(v[k]); }).join(",") + "}";
+      }
+
+      function rnd(x, d) {
+        if (typeof x === "boolean") return x;
+        if (!Number.isFinite(x)) return null;
+        const r = Number(x.toFixed(d));
+        return r === 0 ? 0 : r;
+      }
+
+      function apiError(code, message) { return { ok: false, errors: [{ code: code, message: message }] }; }
+
+      function apiRun(input) {
+        try {
+          if (typeof input === "string") {
+            try { input = JSON.parse(input); } catch (_e) { return apiError("BAD_JSON", "input is not valid JSON"); }
+          }
+          if (!input || typeof input !== "object" || Array.isArray(input)) return apiError("BAD_INPUT", "input must be a JSON object");
+          const allowed = NUMBER_KEYS.concat(["preset"]);
+          const unknown = Object.keys(input).filter(function (k) { return allowed.indexOf(k) < 0; });
+          if (unknown.length) return apiError("UNKNOWN_FIELD", "unknown field(s): " + unknown.join(", "));
+          const src = {};
+          if (input.preset !== undefined) {
+            const p = PRESETS[input.preset];
+            if (!p) return apiError("BAD_PRESET", "preset must be 1, 2, 3 or 4");
+            NUMBER_KEYS.forEach(function (k) { src[k] = p[k]; });
+          }
+          NUMBER_KEYS.forEach(function (k) { if (input[k] !== undefined) src[k] = input[k]; });
+          const missing = REQUIRED_KEYS.filter(function (k) { return src[k] === undefined; });
+          if (missing.length) return apiError("MISSING_FIELD", "missing field(s): " + missing.join(", "));
+          const badType = NUMBER_KEYS.filter(function (k) { return src[k] !== undefined && (typeof src[k] !== "number" || !Number.isFinite(src[k])); });
+          if (badType.length) return apiError("BAD_NUMBER", "these fields must be finite numbers: " + badType.join(", "));
+          if (src.calendarMin === undefined) src.calendarMin = src.plannedMin;
+          if (src.unitCostUsd === undefined) src.unitCostUsd = 0;
+
+          const res = calculateOeeTaktWip(src);
+          const findings = res.errors.map(function (e) { return { severity: "error", code: e.code, message: e.message, ref: e.ref }; })
+            .concat(res.warnings.map(function (w) { return { severity: "warning", code: w.code, message: w.message, ref: w.ref }; }));
+          const counts = { error: res.errors.length, warning: res.warnings.length, info: 0 };
+          const m = res.metrics;
+          const metrics = {};
+          Object.keys(m).forEach(function (k) { metrics[k] = rnd(m[k], /Usd$/.test(k) ? 2 : 4); });
+          const inputs = {};
+          NUMBER_KEYS.forEach(function (k) { inputs[k] = src[k]; });
+          const result = {
+            ok: true, tool: TOOL_ID, version: TOOL_VERSION, verdict: res.severity, counts: counts,
+            findings: findings, inputs: inputs, metrics: metrics, assumptions: ASSUMPTIONS.slice()
+          };
+          result.fingerprint = {
+            sha256: sha256BigIntHex(jcs(result)),
+            of: "RFC 8785 JCS form of this result without the fingerprint member",
+            source: "pure-js"
+          };
+          return result;
+        } catch (err) {
+          return apiError("INTERNAL", String((err && err.message) || err));
+        }
+      }
+
+      function apiRunAsync(input) {
+        const r = apiRun(input);
+        if (!r.ok) return Promise.resolve(r);
+        const subtle = typeof window !== "undefined" && window.crypto && window.crypto.subtle;
+        if (!subtle || typeof TextEncoder === "undefined") { r.fingerprint.webcrypto = "unavailable"; return Promise.resolve(r); }
+        const copy = JSON.parse(JSON.stringify(r));
+        delete copy.fingerprint;
+        return subtle.digest("SHA-256", new TextEncoder().encode(jcs(copy))).then(function (buf) {
+          const h = Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+          r.fingerprint.webcrypto = h === r.fingerprint.sha256 ? "match" : "mismatch";
+          if (h !== r.fingerprint.sha256) r.fingerprint.webcryptoSha256 = h;
+          return r;
+        }, function () { r.fingerprint.webcrypto = "unavailable"; return r; });
+      }
+
+      window.FinisterTools = window.FinisterTools || {};
+      window.FinisterTools[TOOL_ID] = {
+        id: TOOL_ID, version: TOOL_VERSION, node: "FGT-2301", run: apiRun, runAsync: apiRunAsync,
+        internals: { calculateOeeTaktWip: calculateOeeTaktWip, sha256: sha256BigIntHex, jcs: jcs }
+      };
+
+      // =========================================================================
+      // 4. INLINE SVG RENDERERS (WATERFALL + FACTORY PHYSICS CURVE)
+      // =========================================================================
+      function renderWaterfallSvg(res) {
+        const svg = document.getElementById("svg-oee-waterfall");
+        const m = res.metrics;
+        const inp = res.inputs;
+        const maxRef = Math.max(inp.calendarMin || 1, inp.plannedMin || 1, m.netRunTimeMin || 1, 1);
+        const barX = 185;
+        const maxW = 435;
+
+        const rows = [
+          { label: "Calendar Shift Window", val: Math.max(inp.calendarMin, 0), color: "#475569", note: "TEEP Base" },
+          { label: "Planned Time (PBT)", val: Math.max(inp.plannedMin, 0), color: "#38bdf8", note: "-" + m.unscheduledMin.toFixed(1) + "m sched" },
+          { label: "Operating Run (APT)", val: Math.max(m.runTimeMin, 0), color: "#0ea5e9", note: "A = " + m.availabilityPct.toFixed(1) + "%" },
+          { label: "Net Operating Time", val: Math.max(m.netRunTimeMin, 0), color: m.performancePct > 100.01 ? "#f59e0b" : "#6366f1", note: "P = " + m.performancePct.toFixed(1) + "%" },
+          { label: "Fully Productive (OEE)", val: Math.max(m.fullyProductiveMin, 0), color: res.severity === "fail" ? "#ef4444" : "#22c55e", note: "OEE = " + m.oeePct.toFixed(1) + "%" }
+        ];
+
+        let html = '<rect x="0" y="0" width="760" height="205" rx="8" fill="#0b111a" />';
+        rows.forEach(function (r, idx) {
+          const y = 16 + idx * 30;
+          const w = Math.max(2, Math.min(maxW, (r.val / maxRef) * maxW));
+          html += '<text x="12" y="' + (y + 14) + '" fill="#cbd5e1" font-size="11.5" font-family="Inter, sans-serif">' + r.label + '</text>';
+          html += '<rect x="' + barX + '" y="' + y + '" width="' + maxW + '" height="18" rx="4" fill="#162130" />';
+          html += '<rect x="' + barX + '" y="' + y + '" width="' + w.toFixed(1) + '" height="18" rx="4" fill="' + r.color + '" />';
+          html += '<text x="' + (barX + maxW + 10) + '" y="' + (y + 13) + '" fill="#e2e8f0" font-size="11" font-family="monospace">' +
+            r.val.toFixed(1) + 'm · ' + r.note + '</text>';
+        });
+
+        // Bottom Takt vs Effective Good Cycle comparison bar
+        const paceMax = Math.max(m.taktSec || 1, Number.isFinite(m.effectiveGoodCycleSec) ? m.effectiveGoodCycleSec : 1, inp.idealCycleSec || 1) * 1.15;
+        const taktW = Math.min(240, ((m.taktSec || 0) / paceMax) * 240);
+        const effVal = Number.isFinite(m.effectiveGoodCycleSec) ? m.effectiveGoodCycleSec : paceMax;
+        const effW = Math.min(240, (effVal / paceMax) * 240);
+        const effColor = effVal <= m.taktSec ? "#22c55e" : "#ef4444";
+
+        html += '<line x1="12" y1="168" x2="748" y2="168" stroke="#1e2d40" stroke-width="1" />';
+        html += '<text x="12" y="190" fill="#98abc2" font-size="11" font-family="Inter, sans-serif">Pace Check [s/unit]:</text>';
+        html += '<text x="135" y="190" fill="#38bdf8" font-size="11" font-family="monospace">Takt ' + m.taktSec.toFixed(2) + 's</text>';
+        html += '<rect x="215" y="179" width="' + taktW.toFixed(1) + '" height="12" rx="3" fill="#38bdf8" opacity="0.85" />';
+        html += '<text x="470" y="190" fill="' + effColor + '" font-size="11" font-family="monospace">Eff. Cycle ' +
+          (Number.isFinite(m.effectiveGoodCycleSec) ? m.effectiveGoodCycleSec.toFixed(2) + 's' : 'INF') + '</text>';
+        html += '<rect x="585" y="179" width="' + Math.min(160, effW * 0.66).toFixed(1) + '" height="12" rx="3" fill="' + effColor + '" />';
+
+        svg.innerHTML = html;
+      }
+
+      function renderFactoryPhysicsSvg(res) {
+        const svg = document.getElementById("svg-factory-physics");
+        const m = res.metrics;
+        const w0 = Math.max(m.criticalWip, 1);
+        const rb = Math.max(m.bottleneckMaxPerMin, 0.001);
+        const maxWipX = Math.max(w0 * 3.2, m.littlesWip * 1.25, 10);
+
+        const padL = 62, padR = 28, padT = 20, padB = 34;
+        const plotW = 760 - padL - padR;
+        const plotH = 195 - padT - padB;
+
+        function xOf(w) { return padL + Math.min(1, Math.max(0, w / maxWipX)) * plotW; }
+        function yOf(th) { return padT + plotH - Math.min(1, Math.max(0, th / (rb * 1.12))) * plotH; }
+
+        // Best-case curve: min(rb, w / T0) = min(rb, rb * w / w0)
+        const bestPts = [
+          xOf(0).toFixed(1) + "," + yOf(0).toFixed(1),
+          xOf(w0).toFixed(1) + "," + yOf(rb).toFixed(1),
+          xOf(maxWipX).toFixed(1) + "," + yOf(rb).toFixed(1)
+        ].join(" ");
+
+        // Practical Worst-Case (PWC) curve: TH_pwc(w) = (w / (w + w0 - 1)) * rb
+        const pwcCoords = [];
+        for (let i = 0; i <= 40; i++) {
+          const wVal = (i / 40) * maxWipX;
+          const denom = wVal + Math.max(w0 - 1, 0.001);
+          const thVal = denom > 0 ? (wVal / denom) * rb : 0;
+          pwcCoords.push(xOf(wVal).toFixed(1) + "," + yOf(thVal).toFixed(1));
+        }
+
+        const kneeX = xOf(w0);
+        const curX = xOf(m.littlesWip);
+        const curY = yOf(m.throughputPerMin);
+        const ptColor = m.littlesWip > w0 * 1.5 ? "#f59e0b" : (m.littlesWip < w0 * 0.92 ? "#ef4444" : "#22c55e");
+
+        let html = '<rect x="0" y="0" width="760" height="195" rx="8" fill="#0b111a" />';
+        // Axes
+        html += '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (padL + plotW) + '" y2="' + (padT + plotH) + '" stroke="#334155" stroke-width="1.2" />';
+        html += '<line x1="' + padL + '" y1="' + padT + '" x2="' + padL + '" y2="' + (padT + plotH) + '" stroke="#334155" stroke-width="1.2" />';
+
+        // Critical WIP vertical line
+        html += '<line x1="' + kneeX.toFixed(1) + '" y1="' + padT + '" x2="' + kneeX.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#38bdf8" stroke-dasharray="4 4" stroke-width="1.2" />';
+        html += '<text x="' + Math.min(700, kneeX + 6).toFixed(1) + '" y="' + (padT + 13) + '" fill="#38bdf8" font-size="10.5" font-family="monospace">Critical WIP W0 = ' + w0.toFixed(1) + '</text>';
+
+        // Curves
+        html += '<polyline fill="none" stroke="#22c55e" stroke-width="2" points="' + bestPts + '" />';
+        html += '<polyline fill="none" stroke="#94a3b8" stroke-width="1.7" stroke-dasharray="5 3" points="' + pwcCoords.join(" ") + '" />';
+
+        // Live Operating Point
+        html += '<circle cx="' + curX.toFixed(1) + '" cy="' + curY.toFixed(1) + '" r="6" fill="' + ptColor + '" stroke="#0b111a" stroke-width="2" />';
+        const labelX = curX > 540 ? curX - 185 : curX + 10;
+        html += '<text x="' + labelX.toFixed(1) + '" y="' + Math.max(padT + 26, curY - 8).toFixed(1) + '" fill="#f8fafc" font-size="11" font-family="monospace">' +
+          'Active (L=' + m.littlesWip.toFixed(1) + ', λ=' + m.throughputPerMin.toFixed(2) + '/m)</text>';
+
+        // Legend & Axis labels
+        html += '<text x="' + padL + '" y="186" fill="#98abc2" font-size="10.5" font-family="Inter, sans-serif">Work-In-Process Inventory L [units] · Green = Best-Case Floor · Dashed = Practical Worst-Case (Hopp &amp; Spearman)</text>';
+        html += '<text x="8" y="' + (padT + 12) + '" fill="#98abc2" font-size="10" font-family="monospace">rb=' + rb.toFixed(1) + '/m</text>';
+
+        svg.innerHTML = html;
+      }
+
+      // =========================================================================
+      // 5. UI STATE ORCHESTRATION & EVENT BINDING
+      // =========================================================================
+      let currentResult = null;
+      let currentManifestObj = null;
+      let renderSeq = 0;
+
+      function showToast(msg) {
+        const toast = document.getElementById("toast");
+        toast.textContent = msg;
+        toast.classList.add("visible");
+        if (window.__fgtToastTimer) clearTimeout(window.__fgtToastTimer);
+        window.__fgtToastTimer = setTimeout(function () {
+          toast.classList.remove("visible");
+        }, 2400);
+      }
+
+      function copyTextSafe(text, label) {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast(label + " copied to clipboard");
+          }).catch(function () {
+            fallbackCopy(text, label);
+          });
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast(label + " copied to clipboard");
+        } catch (_e) {
+          showToast("Select and copy directly from the manifest panel");
+        }
+        document.body.removeChild(ta);
+      }
+
+      function readInputsFromDom() {
+        return {
+          calendarMin: parseFloat(document.getElementById("calendar-min").value),
+          plannedMin: parseFloat(document.getElementById("planned-min").value),
+          downtimeMin: parseFloat(document.getElementById("downtime-min").value),
+          idealCycleSec: parseFloat(document.getElementById("ideal-cycle").value),
+          totalUnits: parseFloat(document.getElementById("total-units").value),
+          goodUnits: parseFloat(document.getElementById("good-units").value),
+          shiftDemand: parseFloat(document.getElementById("shift-demand").value),
+          flowTimeMin: parseFloat(document.getElementById("flow-time-min").value),
+          rawProcessMin: parseFloat(document.getElementById("raw-process-min").value),
+          unitCostUsd: parseFloat(document.getElementById("unit-cost-usd").value)
+        };
+      }
+
+      async function recomputeAndRender() {
+        const seq = ++renderSeq;
+        const inputs = readInputsFromDom();
+        const res = calculateOeeTaktWip(inputs);
+        currentResult = res;
+        const m = res.metrics;
+
+        // Primary KPIs
+        document.getElementById("oee-pct").textContent = m.oeePct.toFixed(2) + "%";
+        document.getElementById("teep-pct").textContent = m.teepPct.toFixed(2) + "%";
+        document.getElementById("takt-sec").textContent = m.taktSec.toFixed(2) + " s";
+        document.getElementById("littles-wip").textContent = m.littlesWip.toFixed(1) + " units";
+        document.getElementById("critical-wip").textContent = m.criticalWip.toFixed(1);
+        document.getElementById("excess-wip-usd").textContent = "$" + Math.round(m.excessWipUsd).toLocaleString();
+
+        const effText = Number.isFinite(m.effectiveGoodCycleSec) ? (m.effectiveGoodCycleSec.toFixed(2) + " s") : "N/A";
+        const deltaSign = m.demandDeltaUnits >= 0 ? "+" : "";
+        document.getElementById("takt-sub").textContent =
+          "Eff. Good Cycle: " + effText + " · Shift Balance: " + deltaSign + Math.round(m.demandDeltaUnits).toLocaleString() + " units";
+
+        document.getElementById("avail-pct").textContent = m.availabilityPct.toFixed(2) + "%";
+        document.getElementById("perf-pct").textContent = m.performancePct.toFixed(2) + "%";
+        document.getElementById("qual-pct").textContent = m.qualityPct.toFixed(2) + "%";
+        document.getElementById("algebraic-delta").textContent = m.algebraicDeltaPp.toFixed(4) + " pp";
+
+        // Status banner
+        const banner = document.getElementById("status-banner");
+        banner.className = "status-banner " + res.severity;
+        banner.setAttribute("data-verdict", res.severity);
+        const headline = document.getElementById("status-headline");
+        const detail = document.getElementById("status-detail");
+
+        if (res.severity === "fail") {
+          headline.textContent = "FAIL · Telemetry Boundary Violation (" + res.errors.length + " error" + (res.errors.length > 1 ? "s" : "") + ")";
+          detail.textContent = res.errors[0].message;
+        } else if (res.severity === "warn") {
+          headline.textContent = "WARN · Operational Bottleneck or Calibration Trap (" + res.warnings.length + " flag" + (res.warnings.length > 1 ? "s" : "") + ")";
+          detail.textContent = res.warnings[0].message;
+        } else {
+          const tier = m.oeePct >= 85 ? "World-Class Discrete (>=85%)" : "Healthy Shift Flow";
+          headline.textContent = "PASS · " + tier + " & Takt Pace Met";
+          detail.textContent = "A × P × Q matches algebraic (GQ × PRI) / PBT (" + m.algebraicOeePct.toFixed(2) + "%) within " + m.algebraicDeltaPp.toFixed(4) + " pp";
+        }
+
+        // Captions & SVGs
+        document.getElementById("waterfall-summary-label").textContent =
+          m.fullyProductiveMin.toFixed(1) + " min Fully Productive of " + (inputs.calendarMin || 0).toFixed(1) + " min Calendar";
+        document.getElementById("factory-physics-label").textContent =
+          "Flow Efficiency: " + m.flowEfficiencyPct.toFixed(1) + "% (T0 / W) · Total WIP Capital: $" + Math.round(m.totalWipUsd).toLocaleString();
+
+        renderWaterfallSvg(res);
+        renderFactoryPhysicsSvg(res);
+
+        // Diagnostic findings list
+        const findingsEl = document.getElementById("diagnostic-findings");
+        const items = [];
+        res.errors.forEach(function (err) {
+          items.push({ cls: "err", tag: "CRITICAL BOUNDARY ERROR · " + err.code, body: err.message });
+        });
+        res.warnings.forEach(function (warn) {
+          items.push({ cls: "warn", tag: "OPERATIONAL / CALIBRATION WARNING · " + warn.code, body: warn.message });
+        });
+
+        // Always include deterministic engineering breakdown bullets
+        items.push({
+          cls: m.oeePct >= 85 && res.errors.length === 0 ? "ok" : "warn",
+          tag: "ISO 22400-2 ALGEBRAIC CROSS-CHECK",
+          body: "Availability (" + m.availabilityPct.toFixed(2) + "%) × Performance (" + m.performancePct.toFixed(2) +
+            "%) × Quality (" + m.qualityPct.toFixed(2) + "%) = " + m.oeePct.toFixed(2) +
+            "% OEE. Direct productive ratio (GQ × PRI) / PBT = " + m.algebraicOeePct.toFixed(2) +
+            "% (Nakajima 85% reference ≈ 90% A × 95% P × 99.9% Q)."
+        });
+
+        if (m.demandDeltaUnits < 0 && res.errors.length === 0) {
+          items.push({
+            cls: "warn",
+            tag: "TAKT RECOVERY PRESCRIPTION",
+            body: "To close the " + Math.abs(Math.round(m.demandDeltaUnits)).toLocaleString() +
+              "-unit deficit at current speed and yield, the line needs " + m.downtimeCutNeededMin.toFixed(1) +
+              " min of extra run time" + (m.downtimeCanCloseDeficit ? " (recoverable from today's stop/setup time via SMED)" : ", more than today's " + (inputs.downtimeMin || 0).toFixed(1) + " min of stop/setup time, so speed or yield must improve too") +
+              "; equivalently, tighten effective good cycle from " +
+              m.effectiveGoodCycleSec.toFixed(2) + " s down to <= " + m.taktSec.toFixed(2) + " s/unit."
+          });
+        } else if (res.errors.length === 0) {
+          items.push({
+            cls: "ok",
+            tag: "TAKT PACE HEADROOM",
+            body: "Effective good cycle (" + effText + ") beats Customer Takt (" + m.taktSec.toFixed(2) +
+              " s/unit), delivering +" + Math.round(m.demandDeltaUnits).toLocaleString() +
+              " units of buffer headroom (" + m.goodThroughputPerHr.toFixed(1) + " good units/hr)."
+          });
+        }
+
+        items.push({
+          cls: m.excessQueueWip > m.criticalWip * 0.5 ? "warn" : "ok",
+          tag: "FACTORY PHYSICS & LITTLE'S LAW (L = λ × W)",
+          body: "Throughput λ = PQ / PBT = " + m.throughputPerMin.toFixed(2) + " units/min (good and scrap) across W = " +
+            (inputs.flowTimeMin || 0).toFixed(1) + " min yields L = " + m.littlesWip.toFixed(1) +
+            " units on the floor ($" + Math.round(m.totalWipUsd).toLocaleString() + "). Critical WIP knee W0 = rb × T0 = " +
+            m.criticalWip.toFixed(1) + " units; excess queueing WIP above W0 = " + m.excessQueueWip.toFixed(1) +
+            " units ($" + Math.round(m.excessWipUsd).toLocaleString() + "), the most that cutting queues could free, since a line with variability needs some WIP above W0."
+        });
+
+        findingsEl.innerHTML = items.map(function (it) {
+          return '<li class="finding-item ' + it.cls + '">' +
+            '<div class="finding-head"><span>' + it.tag + '</span></div>' +
+            '<div>' + it.body + '</div></li>';
+        }).join("");
+
+        // Six Big Losses Table
+        const unitPerMinIdeal = inputs.idealCycleSec > 0 ? (60 / inputs.idealCycleSec) : 0;
+        const lossRows = [
+          ["0 · Unscheduled / Planned Breaks (TEEP gap, share shown is of calendar time)", m.unscheduledMin, m.unscheduledMin * unitPerMinIdeal, (m.unscheduledMin / Math.max(inputs.calendarMin, 0.001)) * 100],
+          ["1–2 · Availability Loss (Breakdowns + Setup/SMED)", inputs.downtimeMin || 0, (inputs.downtimeMin || 0) * unitPerMinIdeal, ((inputs.downtimeMin || 0) / Math.max(inputs.plannedMin, 0.001)) * 100],
+          ["3–4 · Performance Speed Loss (Micro-Stops + Slow Cycles)", m.speedLossMin, m.speedLossMin * unitPerMinIdeal, (m.speedLossMin / Math.max(inputs.plannedMin, 0.001)) * 100],
+          ["5–6 · Quality Defect Loss (" + Math.round(m.scrapUnits).toLocaleString() + " Scrap/Rework Units)", m.qualityLossMin, m.scrapUnits, (m.qualityLossMin / Math.max(inputs.plannedMin, 0.001)) * 100],
+          ["Net Value-Added Fully Productive Time (OEE Numerator)", m.fullyProductiveMin, inputs.goodUnits || 0, m.algebraicOeePct]
+        ];
+
+        document.getElementById("losses-tbody").innerHTML = lossRows.map(function (r) {
+          return "<tr>" +
+            "<td>" + r[0] + "</td>" +
+            '<td class="num">' + r[1].toFixed(2) + "</td>" +
+            '<td class="num">' + Math.round(r[2]).toLocaleString() + "</td>" +
+            '<td class="num">' + r[3].toFixed(2) + "%</td>" +
+            "</tr>";
+        }).join("");
+
+        // Cryptographic Audit Digest & Stage 2 Manifest
+        const mode = document.getElementById("crypto-engine-mode").value;
+        const canonical = buildCanonicalPayload(res);
+        const hashOut = await computeAuditSha256(canonical, mode);
+        if (seq !== renderSeq) return;
+
+        document.getElementById("run-sha256").textContent = hashOut.hex;
+        document.getElementById("crypto-engine-badge").textContent = "Engine: " + hashOut.engine;
+
+        currentManifestObj = buildStage2Manifest(res, hashOut.hex, hashOut.engine);
+        document.getElementById("manifest-json-out").textContent = JSON.stringify(currentManifestObj, null, 2);
+      }
+
+      function applyPreset(num) {
+        const p = PRESETS[num];
+        if (!p) return;
+        document.getElementById("calendar-min").value = p.calendarMin;
+        document.getElementById("planned-min").value = p.plannedMin;
+        document.getElementById("downtime-min").value = p.downtimeMin;
+        document.getElementById("ideal-cycle").value = p.idealCycleSec;
+        document.getElementById("total-units").value = p.totalUnits;
+        document.getElementById("good-units").value = p.goodUnits;
+        document.getElementById("shift-demand").value = p.shiftDemand;
+        document.getElementById("flow-time-min").value = p.flowTimeMin;
+        document.getElementById("raw-process-min").value = p.rawProcessMin;
+        document.getElementById("unit-cost-usd").value = p.unitCostUsd;
+        document.getElementById("active-preset-tag").textContent = p.label;
+
+        [1, 2, 3, 4].forEach(function (id) {
+          const btn = document.getElementById("btn-preset-" + id);
+          if (btn) btn.classList.toggle("preset-active", id === num);
+        });
+        recomputeAndRender();
+      }
+
+      function switchTab(target) {
+        const map = {
+          diagnostics: ["tab-btn-diagnostics", "panel-diagnostics"],
+          losses: ["tab-btn-losses", "panel-losses"],
+          manifest: ["tab-btn-manifest", "panel-manifest"]
+        };
+        Object.keys(map).forEach(function (k) {
+          const btn = document.getElementById(map[k][0]);
+          const panel = document.getElementById(map[k][1]);
+          const isAct = k === target;
+          btn.classList.toggle("active", isAct);
+          btn.setAttribute("aria-selected", isAct ? "true" : "false");
+          panel.classList.toggle("active", isAct);
+        });
+      }
+
+      // Explicit literal ID bindings so static verification detects every wired control
+      document.getElementById("btn-preset-1").addEventListener("click", function () { applyPreset(1); });
+      document.getElementById("btn-preset-2").addEventListener("click", function () { applyPreset(2); });
+      document.getElementById("btn-preset-3").addEventListener("click", function () { applyPreset(3); });
+      document.getElementById("btn-preset-4").addEventListener("click", function () { applyPreset(4); });
+
+      document.getElementById("tab-btn-diagnostics").addEventListener("click", function () { switchTab("diagnostics"); });
+      document.getElementById("tab-btn-losses").addEventListener("click", function () { switchTab("losses"); });
+      document.getElementById("tab-btn-manifest").addEventListener("click", function () { switchTab("manifest"); });
+
+      document.getElementById("calendar-min").addEventListener("input", recomputeAndRender);
+      document.getElementById("planned-min").addEventListener("input", recomputeAndRender);
+      document.getElementById("downtime-min").addEventListener("input", recomputeAndRender);
+      document.getElementById("ideal-cycle").addEventListener("input", recomputeAndRender);
+      document.getElementById("total-units").addEventListener("input", recomputeAndRender);
+      document.getElementById("good-units").addEventListener("input", recomputeAndRender);
+      document.getElementById("shift-demand").addEventListener("input", recomputeAndRender);
+      document.getElementById("flow-time-min").addEventListener("input", recomputeAndRender);
+      document.getElementById("raw-process-min").addEventListener("input", recomputeAndRender);
+      document.getElementById("unit-cost-usd").addEventListener("input", recomputeAndRender);
+      document.getElementById("crypto-engine-mode").addEventListener("change", recomputeAndRender);
+
+      document.getElementById("btn-reset-defaults").addEventListener("click", function () {
+        document.getElementById("crypto-engine-mode").value = "auto";
+        applyPreset(1);
+        showToast("Reset to Preset 1 baseline");
+      });
+
+      document.getElementById("btn-verify-hash").addEventListener("click", async function () {
+        const fipsAbc = sha256BigIntHex("abc");
+        const expectedAbc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        const canonical = currentResult ? buildCanonicalPayload(currentResult) : "{}";
+        const bigHex = sha256BigIntHex(canonical);
+        const autoRes = await computeAuditSha256(canonical, "auto");
+        const ok = (fipsAbc === expectedAbc) && (bigHex === autoRes.hex);
+        showToast(ok
+          ? "SHA-256 Parity PASS: FIPS 180-4 'abc' + BigInt == " + autoRes.engine
+          : "SHA-256 Parity MISMATCH");
+      });
+
+      document.getElementById("btn-copy-summary").addEventListener("click", function () {
+        if (!currentResult) return;
+        const m = currentResult.metrics;
+        const sha = document.getElementById("run-sha256").textContent;
+        const txt = [
+          "FGT-2301 Shift Audit Summary (ISO 22400-2 OEE, TEEP, takt, Little's Law)",
+          "OEE: " + m.oeePct.toFixed(2) + "% (A=" + m.availabilityPct.toFixed(2) + "% x P=" + m.performancePct.toFixed(2) + "% x Q=" + m.qualityPct.toFixed(2) + "%) | TEEP: " + m.teepPct.toFixed(2) + "%",
+          "Takt Pace: " + m.taktSec.toFixed(2) + " s/unit | Eff. Good Cycle: " + (Number.isFinite(m.effectiveGoodCycleSec) ? m.effectiveGoodCycleSec.toFixed(2) + " s" : "N/A") + " | Balance: " + Math.round(m.demandDeltaUnits) + " units",
+          "Little's Law WIP: " + m.littlesWip.toFixed(1) + " units | Critical WIP W0: " + m.criticalWip.toFixed(1) + " units | Excess Queue Cash: $" + Math.round(m.excessWipUsd).toLocaleString(),
+          "SHA-256: " + sha
+        ].join("\n");
+        copyTextSafe(txt, "Shift audit summary");
+      });
+
+      document.getElementById("btn-copy-manifest").addEventListener("click", function () {
+        if (!currentManifestObj) return;
+        copyTextSafe(JSON.stringify(currentManifestObj, null, 2), "Stage 2 JSON manifest");
+      });
+
+      document.getElementById("btn-download-manifest").addEventListener("click", function () {
+        if (!currentManifestObj) return;
+        const blob = new Blob([JSON.stringify(currentManifestObj, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "fgt-2301-gen-mfg-007-manifest.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Download started. If nothing saves here, use Copy JSON Manifest.");
+      });
+
+      // Expose deterministic API for automated headless Node & agent harnesses
+      window.FinisterNode2301 = {
+        nodeId: "FGT-2301",
+        calculateOeeTaktWip: calculateOeeTaktWip,
+        sha256BigIntHex: sha256BigIntHex,
+        buildCanonicalPayload: buildCanonicalPayload,
+        buildStage2Manifest: buildStage2Manifest,
+        PRESETS: PRESETS
+      };
+
+      // Boot initial state
+      applyPreset(1);
+    })();
+  </script>
+
+</body></html>

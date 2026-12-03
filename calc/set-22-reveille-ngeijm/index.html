@@ -1,0 +1,1919 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reveille: Dev Utility Engines, Set 22</title>
+<meta name="description" content="Five client-side developer utility engines: ENUM NAPTR synthesizer, Linux TCP autocorking estimator, PostgreSQL bgwriter sizer, git branch divergence gate, Node.js cluster IPC backpressure module.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {"@type": "Person", "@id": "https://finister.app/#marque-finister", "name": "Marque Treyvaughn Finister", "url": "https://finister.app/about"},
+    {"@type": "Organization", "@id": "https://finister.app/#finister-global-trust", "name": "Finister Global Trust", "url": "https://finister.app",
+     "founder": {"@id": "https://finister.app/#marque-finister"},
+     "member": [
+      {"@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior"},
+      {"@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall"},
+      {"@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass"},
+      {"@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister"},
+      {"@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior"}
+     ]},
+    {"@type": "SoftwareApplication", "name": "Reveille: Dev Utility Engines, Set 22", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (browser)",
+     "author": {"@id": "https://finister.app/#marque-finister"}, "publisher": {"@id": "https://finister.app/#finister-global-trust"}}
+  ]
+}
+</script>
+<style>
+:root{
+  --paper:#E8EDF0; --panel:#F8FAFB; --ink:#13293D; --muted:#4D6071; --rule:#C2CDD5;
+  --brass:#7E5F17; --signal:#A3241C; --ok:#2B6639; --code-bg:#13293D; --code-ink:#E4EDF2; --focus:#B07D12;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0D1B27; --panel:#142636; --ink:#DCE6ED; --muted:#9AAEBD; --rule:#2A3F52;
+    --brass:#D9AE52; --signal:#F2766B; --ok:#82C995; --code-bg:#07121B; --code-ink:#DCE6ED; --focus:#E6B84F;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0D1B27; --panel:#142636; --ink:#DCE6ED; --muted:#9AAEBD; --rule:#2A3F52;
+  --brass:#D9AE52; --signal:#F2766B; --ok:#82C995; --code-bg:#07121B; --code-ink:#DCE6ED; --focus:#E6B84F;
+  color-scheme: dark;
+}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 64px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.55 "Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header.top{padding:40px 0 18px;border-bottom:2px solid var(--ink)}
+.mast{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 24px;justify-content:space-between}
+h1{font:700 clamp(56px,13vw,124px)/.86 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:-.01em;margin:0}
+.mast p{margin:0 0 6px;max-width:34ch;color:var(--muted)}
+.mast strong{color:var(--ink);font-weight:600}
+
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);border-bottom:1px solid var(--rule)}
+nav.tabs .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav.tabs .wrap::-webkit-scrollbar{display:none}
+nav.tabs a{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:14px 14px 12px;text-decoration:none;font:600 19px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--muted);border-bottom:3px solid transparent}
+nav.tabs a .flag{width:14px;height:14px;display:inline-block;border:1px solid var(--ink)}
+nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--signal)}
+
+main{padding:28px 0 40px}
+section.engine{display:none}
+section.engine.on{display:block}
+.eng-head{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:baseline;margin-bottom:18px}
+.eng-head .n{font:700 44px/1 "Barlow Condensed",sans-serif;color:var(--brass)}
+h2{font:700 34px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:0}
+.eng-head p{grid-column:2;margin:0;color:var(--muted);max-width:68ch}
+
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+form.inputs{background:var(--panel);border:1px solid var(--rule);padding:18px}
+.f{margin-bottom:14px}
+.f:last-child{margin-bottom:0}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.hint{display:block;font-size:13.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+input[type=text],input[type=number],select{width:100%;font:400 16px/1.3 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;padding:9px 10px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:2px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.chk input{margin-top:5px;width:18px;height:18px;accent-color:var(--signal)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.results{min-width:0}
+.stats{display:flex;flex-wrap:wrap;gap:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);margin-bottom:18px}
+.stat{flex:1 1 140px;padding:12px 14px 12px 0}
+.stat b{display:block;font:700 30px/1.1 "Barlow Condensed",sans-serif}
+.stat span{font-size:14px;color:var(--muted)}
+.msgs{margin:0 0 16px;padding:0;list-style:none}
+.msgs li{padding:8px 12px;margin-bottom:6px;border-left:4px solid var(--brass);background:var(--panel);font-size:15.5px}
+.msgs li.err{border-left-color:var(--signal)}
+.msgs li.good{border-left-color:var(--ok)}
+.out{margin-bottom:18px}
+.out-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.out-h h3{font:600 20px/1.2 "Barlow Condensed",sans-serif;margin:0}
+button.copy{font:600 14px/1 "Source Sans 3",sans-serif;padding:7px 12px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;border-radius:2px}
+button.copy:hover{background:var(--ink);color:var(--paper)}
+pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:14px;overflow-x:auto;font:400 13.5px/1.55 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;tab-size:2;white-space:pre}
+
+details.spec{margin-top:26px;border-top:1px solid var(--rule);padding-top:12px}
+details.spec summary{cursor:pointer;font:600 20px/1.3 "Barlow Condensed",sans-serif}
+details.spec ul{padding-left:20px;max-width:76ch}
+details.spec li{margin-bottom:8px}
+code{font:400 .9em "JetBrains Mono",ui-monospace,Menlo,monospace}
+
+footer{border-top:2px solid var(--ink);padding:26px 0 40px;font-size:15.5px}
+footer blockquote{margin:0 0 18px;font:500 24px/1.3 "Barlow Condensed",sans-serif;max-width:46ch}
+footer blockquote cite{display:block;font:400 15px "Source Sans 3",sans-serif;color:var(--muted);margin-top:6px;font-style:normal}
+footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+footer h4{font:600 17px "Barlow Condensed",sans-serif;margin:0 0 4px}
+footer p,footer ul{margin:0;color:var(--muted)}
+footer ul{padding:0;list-style:none}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap mast">
+  <h1>Reveille</h1>
+  <p><strong>Dev Utility Engines, Set 22.</strong> Five deterministic generators that run entirely in your browser. Nothing you type leaves this page.</p>
+</div></header>
+
+<nav class="tabs" aria-label="Engines"><div class="wrap">
+  <a href="#enum" data-t="enum"><span class="flag" style="background:#1F4E8C"></span>ENUM NAPTR</a>
+  <a href="#autocork" data-t="autocork"><span class="flag" style="background:#C9A227"></span>TCP autocorking</a>
+  <a href="#bgwriter" data-t="bgwriter"><span class="flag" style="background:#A3241C"></span>Postgres bgwriter</a>
+  <a href="#divergence" data-t="divergence"><span class="flag" style="background:#2B6639"></span>Git divergence</a>
+  <a href="#ipc" data-t="ipc"><span class="flag" style="background:#F2F2F2"></span>Node IPC backpressure</a>
+</div></nav>
+
+<main class="wrap">
+
+<!-- 1 ENUM -->
+<section class="engine" id="enum">
+  <div class="eng-head"><span class="n">1</span><h2>ENUM NAPTR synthesizer</h2>
+  <p>Turns an E.164 number into its reversed ENUM owner name and a BIND-ready NAPTR record (RFC 6116, RFC 3403), then tests the rewrite rule against the number.</p></div>
+  <div class="grid">
+    <form class="inputs" data-e="enum" onsubmit="return false">
+      <div class="f"><label for="en-num">E.164 number</label><input type="text" id="en-num" value="+1-775-555-0199" autocomplete="off"><span class="hint">Include the country code. Separators are ignored.</span></div>
+      <div class="f"><label for="en-svc">Service</label><select id="en-svc">
+        <option value="E2U+sip">E2U+sip (SIP URI, RFC 3764)</option>
+        <option value="E2U+voice:tel">E2U+voice:tel (tel URI, RFC 4415)</option>
+        <option value="E2U+sms:tel">E2U+sms:tel (SMS via tel, RFC 4355)</option>
+      </select></div>
+      <div class="f"><label for="en-host">SIP host</label><input type="text" id="en-host" value="sip.voice-mesh.net" autocomplete="off"><span class="hint">Used only for E2U+sip.</span></div>
+      <div class="f"><label for="en-style">Rewrite style</label><select id="en-style">
+        <option value="literal">Literal URI (one record per number)</option>
+        <option value="backref">Back-reference (reusable rule)</option>
+      </select></div>
+      <div class="f"><label class="chk"><input type="checkbox" id="en-userphone" checked> Add <code>;user=phone</code> to SIP URI</label></div>
+      <div class="f"><label for="en-zone">ENUM tree</label><input type="text" id="en-zone" value="e164.arpa" autocomplete="off"><span class="hint">Public tree is <code>e164.arpa</code>. Carrier or private ENUM uses its own suffix.</span></div>
+      <div class="row2">
+        <div class="f"><label for="en-order">Order</label><input type="number" id="en-order" value="100" min="0" max="65535"></div>
+        <div class="f"><label for="en-pref">Preference</label><input type="number" id="en-pref" value="10" min="0" max="65535"></div>
+      </div>
+      <div class="row2">
+        <div class="f"><label for="en-ttl">TTL (s)</label><input type="number" id="en-ttl" value="3600" min="0" max="2147483647"></div>
+        <div class="f"><label for="en-ns">Auth. server</label><input type="text" id="en-ns" value="ns1.voice-mesh.net" autocomplete="off"></div>
+      </div>
+    </form>
+    <div class="results" id="enum-out"></div>
+  </div>
+  <details class="spec"><summary>What changed from the pasted spec</summary><ul>
+    <li>The spec rewrites every number to <code>sip:service@domain</code>, so every number on the gateway would land on the same user. The SIP user part should be the dialed number (<code>sip:+17755550199@host</code>), or a back-reference rule that copies it.</li>
+    <li>BIND reads backslashes in quoted strings as escapes, so a regex containing <code>\+</code> or <code>\1</code> must be written as <code>\\+</code> and <code>\\1</code> in the zone file. The engine shows both the wire value and the zone-file form.</li>
+    <li><code>dig … @8.8.8.8</code> only works if the public <code>e164.arpa</code> tree is delegated down to your zone. For most country codes it is not, and real deployments use carrier or private ENUM trees, so the verification command targets your authoritative server.</li>
+    <li>“Without traversing PSTN toll networks” is overstated. ENUM only maps a number to a URI; whether the call avoids the PSTN depends on peering and on the querying side using your tree.</li>
+    <li>Added: E.164 length check (15 digits max), host validation, order/preference range check, and a live test that applies the rewrite to the number.</li>
+    <li>Overlap: Set 15 also shipped an ENUM/NAPTR synthesizer. This version supersedes it with the corrections above.</li>
+  </ul></details>
+</section>
+
+<!-- 2 AUTOCORK -->
+<section class="engine" id="autocork">
+  <div class="eng-head"><span class="n">2</span><h2>TCP autocorking estimator</h2>
+  <p>Estimates how many segments small back-to-back writes produce with and without Linux <code>tcp_autocorking</code>, and generates the sysctl drop-in, checks, and an application-level fix.</p></div>
+  <div class="grid">
+    <form class="inputs" data-e="autocork" onsubmit="return false">
+      <div class="row2">
+        <div class="f"><label for="ac-writes">Writes per response</label><input type="number" id="ac-writes" value="3" min="1" max="256"></div>
+        <div class="f"><label for="ac-bytes">Bytes per write</label><input type="number" id="ac-bytes" value="200" min="1" max="1048576"></div>
+      </div>
+      <div class="row2">
+        <div class="f"><label for="ac-mss">MSS (bytes)</label><input type="number" id="ac-mss" value="1448" min="88" max="65495"><span class="hint">1448 is typical on 1500 MTU with timestamps.</span></div>
+        <div class="f"><label for="ac-busy">Busy link (%)</label><input type="number" id="ac-busy" value="60" min="0" max="100"><span class="hint">Share of writes made while the first packet is still in the qdisc or NIC.</span></div>
+      </div>
+      <div class="f"><label class="chk"><input type="checkbox" id="ac-nodelay" checked> Socket uses <code>TCP_NODELAY</code></label></div>
+      <div class="f"><label class="chk"><input type="checkbox" id="ac-lowat"> Also cap unsent data (<code>tcp_notsent_lowat</code>)</label></div>
+      <div class="f"><label for="ac-lowatv">Unsent cap (bytes)</label><input type="number" id="ac-lowatv" value="131072" min="4096" max="4294967295"></div>
+    </form>
+    <div class="results" id="autocork-out"></div>
+  </div>
+  <details class="spec"><summary>What changed from the pasted spec</summary><ul>
+    <li>The spec’s savings formula <code>(n−1)/n</code> assumes all writes leave in one packet. Autocorking only holds a write when an earlier packet from the same socket is still queued in the qdisc or NIC, so the first write goes out alone. Best case for small writes is two packets, not one, and the actual result depends on how often the link is busy. The engine models that.</li>
+    <li><code>tcp_autocorking</code> has defaulted to 1 since Linux 3.14. Setting it is only useful if something turned it off, so the runtime script checks first.</li>
+    <li><code>tcp_notsent_lowat = 16384</code> is not needed for autocorking and is risky as a global default: it limits how much unsent data every socket may queue, which can lower throughput for bulk senders on long paths. It is now optional, off by default, and the engine points to per-socket <code>TCP_NOTSENT_LOWAT</code> instead.</li>
+    <li>With Nagle on (no <code>TCP_NODELAY</code>), Nagle already holds small segments while data is unacknowledged, so autocorking mainly matters for NODELAY sockets. The input <code>requiresLowestPossibleLatency</code> in the spec was never used; it is replaced by inputs that change the result.</li>
+    <li>Added an application-level fix (<code>socket.cork()</code> in Node, <code>TCP_CORK</code>/<code>writev</code> in C), which coalesces deterministically instead of relying on queue timing.</li>
+  </ul></details>
+</section>
+
+<!-- 3 BGWRITER -->
+<section class="engine" id="bgwriter">
+  <div class="eng-head"><span class="n">3</span><h2>Postgres bgwriter sizer</h2>
+  <p>Sizes <code>bgwriter_lru_maxpages</code> from your measured buffer allocation rate so the cap does not cut the background writer short, and emits audit SQL that works on your PostgreSQL version.</p></div>
+  <div class="grid">
+    <form class="inputs" data-e="bgwriter" onsubmit="return false">
+      <div class="f"><label for="bg-ver">PostgreSQL major version</label><select id="bg-ver">
+        <option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option selected>18</option>
+      </select></div>
+      <div class="f"><label for="bg-alloc">Buffer allocations per second</label><input type="number" id="bg-alloc" value="5000" min="0"><span class="hint">Measure with the sampling query below (delta of <code>buffers_alloc</code>). Not the same as dirty writes.</span></div>
+      <div class="row2">
+        <div class="f"><label for="bg-delay">bgwriter_delay (ms)</label><input type="number" id="bg-delay" value="100" min="10" max="10000"><span class="hint">Default 200.</span></div>
+        <div class="f"><label for="bg-mult">lru_multiplier</label><input type="number" id="bg-mult" value="2.0" min="0" max="10" step="0.1"><span class="hint">Default 2.0, max 10.</span></div>
+      </div>
+      <div class="row2">
+        <div class="f"><label for="bg-head">Headroom</label><input type="number" id="bg-head" value="1.25" min="1" max="4" step="0.05"></div>
+        <div class="f"><label for="bg-blk">Block size</label><input type="number" id="bg-blk" value="8192" min="1024" max="32768" step="1024"></div>
+      </div>
+      <div class="f"><label for="bg-iops">Provisioned write IOPS</label><input type="number" id="bg-iops" value="3000" min="0"><span class="hint">gp3 baseline is 3000. Enter 0 for local NVMe to skip the check.</span></div>
+    </form>
+    <div class="results" id="bgwriter-out"></div>
+  </div>
+  <details class="spec"><summary>What changed from the pasted spec</summary><ul>
+    <li>The spec’s audit query reads <code>buffers_backend</code> and <code>buffers_backend_fsync</code> from <code>pg_stat_bgwriter</code>. Those columns were removed in PostgreSQL 17, so the query errors on 17 and 18. Backend writes now live in <code>pg_stat_io</code> (available since 16). The engine emits the right query per version.</li>
+    <li>Each round the bgwriter aims to clean <code>multiplier × recent allocations</code>, capped by <code>lru_maxpages</code>. So the cap should be sized from the allocation rate and the multiplier, not from the dirty-write rate alone, and the formula now includes the multiplier.</li>
+    <li>The spec hard-capped the result at 1000 with no reason given; the real limit is 1073741823. The engine shows the throughput ceiling instead so you can judge it.</li>
+    <li>Only <code>client backend</code> writes in the <code>normal</code> context are stalls the bgwriter can prevent. Writes in <code>bulkread</code>, <code>bulkwrite</code> and <code>vacuum</code> contexts come from ring buffers and will not drop no matter how you tune it.</li>
+    <li>The storage-tier input was unused in the spec. It now drives an IOPS check, since an aggressive bgwriter spends write IOPS on cloud volumes.</li>
+    <li>A user query does not wait only when “all pages are dirty”; it writes whenever the clock sweep picks a dirty victim. If backend writes stay high after tuning, look at <code>shared_buffers</code> size and checkpoint spacing too.</li>
+  </ul></details>
+</section>
+
+<!-- 4 GIT -->
+<section class="engine" id="divergence">
+  <div class="eng-head"><span class="n">4</span><h2>Git branch divergence gate</h2>
+  <p>Builds a CI-safe script and a Node module that count commits ahead and behind, decide fast-forward eligibility, and return distinct exit codes per outcome.</p></div>
+  <div class="grid">
+    <form class="inputs" data-e="divergence" onsubmit="return false">
+      <div class="f"><label for="gd-base">Base ref</label><input type="text" id="gd-base" value="origin/main" autocomplete="off"></div>
+      <div class="f"><label for="gd-target">Target ref</label><input type="text" id="gd-target" value="origin/feature/auth" autocomplete="off"></div>
+      <div class="f"><label for="gd-policy">Merge policy</label><select id="gd-policy">
+        <option value="ff">Fast-forward only</option>
+        <option value="merge">Allow merge commits (check for conflicts)</option>
+      </select></div>
+      <div class="f"><label class="chk"><input type="checkbox" id="gd-fetch" checked> Fetch before checking</label></div>
+      <div class="f"><label for="gd-remote">Remote</label><input type="text" id="gd-remote" value="origin" autocomplete="off"></div>
+    </form>
+    <div class="results" id="divergence-out"></div>
+  </div>
+  <details class="spec"><summary>What changed from the pasted spec</summary><ul>
+    <li>The spec treats “0 ahead, N behind” as “rebase required” and fails the job. That case means the target is already contained in the base: there is nothing to merge. It now has its own exit code.</li>
+    <li>CI checkouts are often shallow (depth 1), which makes ahead/behind counts wrong without any error. The script now refuses to run on a shallow clone and says how to fix it.</li>
+    <li>Branch names were pasted straight into the script. A name containing a quote would break the script or inject shell. Refs are now validated against <code>git check-ref-format</code> rules and single-quoted.</li>
+    <li>The merge-policy input was never used. Under “allow merge commits”, the script now runs <code>git merge-tree --write-tree</code> to tell a clean merge from a conflicting one.</li>
+    <li>Counts are fast on repositories with a commit-graph file, but “single-digit milliseconds” is not guaranteed for long-diverged histories. Run <code>git commit-graph write --reachable</code> on large repos.</li>
+  </ul></details>
+</section>
+
+<!-- 5 IPC -->
+<section class="engine" id="ipc">
+  <div class="eng-head"><span class="n">5</span><h2>Node cluster IPC backpressure</h2>
+  <p>Generates a bounded, credit-based dispatcher for <code>worker.send()</code> that actually waits for the channel to flush, plus the memory and fill-time math for your limits.</p></div>
+  <div class="grid">
+    <form class="inputs" data-e="ipc" onsubmit="return false">
+      <div class="row2">
+        <div class="f"><label for="ip-rate">Messages per second</label><input type="number" id="ip-rate" value="20000" min="1"><span class="hint">Total from primary.</span></div>
+        <div class="f"><label for="ip-workers">Workers</label><input type="number" id="ip-workers" value="8" min="1" max="1024"></div>
+      </div>
+      <div class="f"><label for="ip-bytes">Average message size (bytes, serialized)</label><input type="number" id="ip-bytes" value="512" min="1"></div>
+      <div class="row2">
+        <div class="f"><label for="ip-inflight">Max in flight</label><input type="number" id="ip-inflight" value="64" min="1" max="100000"><span class="hint">Per worker.</span></div>
+        <div class="f"><label for="ip-queue">Max queue</label><input type="number" id="ip-queue" value="10000" min="0" max="10000000"><span class="hint">Per worker.</span></div>
+      </div>
+      <div class="f"><label for="ip-over">When the queue is full</label><select id="ip-over">
+        <option value="reject">Reject the new message</option>
+        <option value="drop-oldest">Drop the oldest queued message</option>
+      </select></div>
+    </form>
+    <div class="results" id="ipc-out"></div>
+  </div>
+  <details class="spec"><summary>What changed from the pasted spec</summary><ul>
+    <li>The spec listens for a <code>'drain'</code> event on <code>worker.process.channel</code>. That object is an internal pipe handle and does not emit <code>'drain'</code>, so the listener never fires. Its <code>queue</code> and <code>isPaused</code> fields are also never used: the class logs a warning and keeps sending, which is the unbounded growth it claims to prevent.</li>
+    <li>What Node does provide: <code>send()</code> returns <code>false</code> when the channel is closed or its unsent backlog passes an internal threshold, and the optional callback runs once a message has been written to the channel. The generated module counts in-flight messages with that callback, stops when <code>send()</code> returns <code>false</code>, and resumes when everything in flight has flushed.</li>
+    <li>The callback means the bytes reached the OS, not that the worker handled them. For end-to-end flow control, have workers send an acknowledgement and use it as the credit instead.</li>
+    <li><code>worker_threads</code> uses <code>MessagePort</code>, which gives no backpressure signal at all. The spec groups it with cluster; it needs application-level acks.</li>
+    <li>Added bounded queue with an explicit overflow policy, rejection on worker exit, and typed errors.</li>
+  </ul></details>
+</section>
+</main>
+
+<footer><div class="wrap">
+  <blockquote>“And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work.”<cite>2 Corinthians 9:8 (KJV)</cite></blockquote>
+  <div class="cols">
+    <div><h4>Finister Global Trust</h4><p>Built by Marque Treyvaughn Finister, founder. A veteran-owned business.</p><p><a href="https://finister.app" target="_blank" rel="noopener">finister.app</a></p></div>
+    <div><h4>Trust members</h4><ul><li>Billy Earl Bell Junior</li><li>Gretta Janeen Marshall</li><li>Vandre Lequan Pendergrass</li><li>Mar’Kayla Jataun Wheat-Finister</li><li>Alonzo James Coleman Junior</li></ul></div>
+    <div><h4>About this set</h4><p>Set 22, “Reveille”. Outputs are generated locally from your inputs. Review generated configuration before applying it to production systems.</p></div>
+  </div>
+</div></footer>
+
+<script>
+(function(){
+'use strict';
+var IO = null;   // set only while a link-ready tool runs an engine; the page leaves it null
+var $ = function(id){ return IO ? IO.q(id) : document.getElementById(id); };
+var val = function(id){ return $(id).value; };
+var num = function(id, d){ var n = parseFloat($(id).value); return isFinite(n) ? n : d; };
+var chk = function(id){ return $(id).checked; };
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function fmt(n, d){ return Number(n).toLocaleString('en-US', {maximumFractionDigits: d == null ? 0 : d}); }
+
+var blocks = {};
+function render(id, stats, msgs, outs){
+  var h = '';
+  if (stats && stats.length){
+    h += '<div class="stats">' + stats.map(function(s){ return '<div class="stat"><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div>'; }).join('') + '</div>';
+  }
+  if (msgs && msgs.length){
+    h += '<ul class="msgs">' + msgs.map(function(m){ return '<li class="' + m[0] + '">' + m[1] + '</li>'; }).join('') + '</ul>';
+  }
+  blocks[id] = [];
+  (outs || []).forEach(function(o, i){
+    blocks[id].push(o[1]);
+    h += '<div class="out"><div class="out-h"><h3>' + esc(o[0]) + '</h3><button type="button" class="copy" data-b="' + id + '" data-i="' + i + '">Copy</button></div><pre tabindex="0">' + esc(o[1]) + '</pre></div>';
+  });
+  $(id).innerHTML = h;
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest('button.copy'); if (!b) return;
+  var text = blocks[b.dataset.b][+b.dataset.i];
+  var done = function(){ b.textContent = 'Copied'; setTimeout(function(){ b.textContent = 'Copy'; }, 1400); };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(text); done(); });
+  } else { fallback(text); done(); }
+});
+function fallback(t){ var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch(_){} ta.remove(); }
+
+/* ---------- 1. ENUM ---------- */
+var HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/i;
+function enumCalc(){
+  var raw = val('en-num'), msgs = [], outs = [];
+  var digits = raw.replace(/\D/g, '');
+  var svc = val('en-svc'), style = val('en-style');
+  var host = val('en-host').trim().replace(/\.$/, '').toLowerCase();
+  var zone = val('en-zone').trim().replace(/^\.+|\.+$/g, '').toLowerCase() || 'e164.arpa';
+  var order = Math.round(num('en-order', 100)), pref = Math.round(num('en-pref', 10)), ttl = Math.round(num('en-ttl', 3600));
+  var ns = val('en-ns').trim().replace(/\.$/, '');
+  var bad = false;
+  if (!digits){ msgs.push(['err','Enter a phone number with its country code.']); bad = true; }
+  else if (digits.length > 15){ msgs.push(['err','E.164 numbers have at most 15 digits; this one has ' + digits.length + '.']); bad = true; }
+  else if (digits.length < 8){ msgs.push(['', 'Only ' + digits.length + ' digits. Check the country code is included.']); }
+  if (raw.trim() && raw.trim()[0] !== '+') msgs.push(['', 'No leading <code>+</code>. The digits are treated as a full international number, country code first.']);
+  if (svc === 'E2U+sip' && !HOST_RE.test(host)){ msgs.push(['err','SIP host is not a valid domain name.']); bad = true; }
+  if (!HOST_RE.test(zone) && zone !== 'e164.arpa'){ msgs.push(['err','ENUM tree is not a valid domain name.']); bad = true; }
+  [['Order',order],['Preference',pref]].forEach(function(p){ if (p[1] < 0 || p[1] > 65535){ msgs.push(['err', p[0] + ' must be 0 to 65535.']); bad = true; } });
+  if (ttl < 0 || ttl > 2147483647){ msgs.push(['err','TTL must be 0 to 2147483647.']); bad = true; }
+  if (bad){ render('enum-out', null, msgs, []); return; }
+
+  var owner = digits.split('').reverse().join('.') + '.' + zone + '.';
+  var aus = '+' + digits;
+  var up = chk('en-userphone') ? ';user=phone' : '';
+  var wire;
+  if (svc === 'E2U+sip'){
+    wire = style === 'literal' ? '!^.*$!sip:' + aus + '@' + host + up + '!' : '!^\\+(.*)$!sip:+\\1@' + host + up + '!';
+  } else {
+    wire = style === 'literal' ? '!^.*$!tel:' + aus + '!' : '!^(.*)$!tel:\\1!';
+  }
+  var zoneRe = wire.replace(/\\/g, '\\\\');
+  var rec = owner + ' ' + ttl + ' IN NAPTR ' + order + ' ' + pref + ' "u" "' + svc + '" "' + zoneRe + '" .';
+
+  // Test the rewrite against the AUS (POSIX ERE subset used here behaves the same in JS)
+  var parts = wire.split('!');
+  var result;
+  try { result = aus.replace(new RegExp(parts[1]), parts[2].replace(/\\(\d)/g, '$$$1')); } catch(e){ result = 'Rewrite failed: ' + e.message; }
+  msgs.unshift(['good', 'Rewrite test: <code>' + esc(aus) + '</code> becomes <code>' + esc(result) + '</code>']);
+  if (zone === 'e164.arpa') msgs.push(['', 'The public <code>e164.arpa</code> tree is only delegated for some country codes. If yours is not, publish under a carrier or private ENUM suffix instead.']);
+
+  var stats = [[digits.length + ' digits', 'E.164 length'], [svc, 'Service'], ['"u"', 'Terminal flag: result is a URI']];
+  outs.push(['ENUM owner name', owner]);
+  outs.push(['Zone file line (BIND)', '; ENUM for ' + aus + '\n' + rec]);
+  outs.push(['Wire value of the regexp field', wire]);
+  outs.push(['Verify', [
+    '# Ask your authoritative server directly (no recursion needed):',
+    'dig +norecurse NAPTR ' + owner + ' @' + (ns || 'YOUR-AUTH-NS'),
+    '',
+    '# Through a resolver: answers only if the tree is delegated to you',
+    'dig +short NAPTR ' + owner,
+    '',
+    '# Check zone syntax before reload',
+    'named-checkzone ' + zone + ' /etc/bind/db.' + zone
+  ].join('\n')]);
+  render('enum-out', stats, msgs, outs);
+}
+
+/* ---------- 2. AUTOCORK ---------- */
+function autocorkCalc(){
+  var n = Math.max(1, Math.round(num('ac-writes', 3)));
+  var b = Math.max(1, Math.round(num('ac-bytes', 200)));
+  var mss = Math.max(88, Math.round(num('ac-mss', 1448)));
+  var busy = Math.min(100, Math.max(0, num('ac-busy', 60))) / 100;
+  var nodelay = chk('ac-nodelay'), lowat = chk('ac-lowat');
+  var lowv = Math.max(4096, Math.round(num('ac-lowatv', 131072)));
+  $('ac-lowatv').disabled = !lowat;
+
+  var segPer = Math.ceil(b / mss);
+  var none = n * segPer;
+  var best = n > 1 ? segPer + Math.ceil((n - 1) * b / mss) : segPer;
+  var expected = best + (none - best) * (1 - busy);
+  var pBest = none ? (none - best) / none * 100 : 0;
+  var pExp = none ? (none - expected) / none * 100 : 0;
+  var msgs = [];
+  if (n === 1) msgs.push(['', 'One write per response: there is nothing to coalesce. Autocorking cannot help here.']);
+  if (b >= mss) msgs.push(['', 'Writes are already at least one MSS. Coalescing only saves the partial tail segments.']);
+  if (!nodelay) msgs.push(['', 'With Nagle on, small writes already wait for the ACK of earlier data. Autocorking adds little, and the delayed-ACK stall Nagle can cause is the bigger issue. Consider <code>TCP_NODELAY</code> plus corking in the app.']);
+  msgs.push(['', 'This is a model, not a measurement. Compare <code>TcpExtTCPAutoCorking</code> deltas and packet counts under real load.']);
+
+  var conf = [
+    '# /etc/sysctl.d/90-tcp-autocorking.conf',
+    '# Default is 1 on Linux 3.14 and later. Only needed if something set it to 0.',
+    'net.ipv4.tcp_autocorking = 1'
+  ];
+  if (lowat){
+    conf.push('', '# Caps unsent data queued per socket. Separate from autocorking.',
+      '# Lower values cut queueing latency but can reduce bulk throughput on long paths.',
+      '# Prefer setsockopt(TCP_NOTSENT_LOWAT) on the latency-sensitive sockets only.',
+      'net.ipv4.tcp_notsent_lowat = ' + lowv);
+  }
+  var run = [
+    '#!/usr/bin/env bash',
+    'set -euo pipefail',
+    'cur=$(sysctl -n net.ipv4.tcp_autocorking)',
+    'if [ "$cur" = "1" ]; then',
+    '  echo "tcp_autocorking already enabled."',
+    'else',
+    '  sudo sysctl -w net.ipv4.tcp_autocorking=1',
+    'fi'
+  ];
+  if (lowat) run.push('sudo sysctl -w net.ipv4.tcp_notsent_lowat=' + lowv);
+  run.push('# Persist: install the drop-in above, then', 'sudo sysctl --system');
+
+  var diag = [
+    '# Corking events since the last nstat run (run twice, a minute apart):',
+    'nstat TcpExtTCPAutoCorking',
+    '',
+    '# Cumulative total, including zero:',
+    'nstat -az TcpExtTCPAutoCorking',
+    '',
+    '# Per-socket view: segments out, MSS, unsent bytes (replace 8080)',
+    'ss -tin \'( sport = :8080 )\''
+  ].join('\n');
+
+  var app = [
+    '// Node.js: coalesce header, body and trailer deterministically',
+    'socket.cork();',
+    'socket.write(header);',
+    'socket.write(body);',
+    'socket.write(trailer);',
+    'process.nextTick(() => socket.uncork());',
+    '',
+    '/* C: either build one buffer and use writev(), or',
+    '   int on = 1, off = 0;',
+    '   setsockopt(fd, IPPROTO_TCP, TCP_CORK, &on, sizeof on);',
+    '   write(fd, hdr, hlen); write(fd, body, blen);',
+    '   setsockopt(fd, IPPROTO_TCP, TCP_CORK, &off, sizeof off);  // flushes */'
+  ].join('\n');
+
+  render('autocork-out', [
+    [fmt(none), 'Segments, no coalescing'],
+    [fmt(expected, 1), 'Segments, expected at ' + Math.round(busy * 100) + '% busy'],
+    [fmt(best), 'Segments, best case'],
+    [fmt(pExp, 1) + '%', 'Expected reduction (best ' + fmt(pBest, 1) + '%)']
+  ], msgs, [
+    ['sysctl drop-in', conf.join('\n')],
+    ['Runtime check and apply', run.join('\n')],
+    ['Diagnostics', diag],
+    ['Application-level fix', app]
+  ]);
+}
+
+/* ---------- 3. BGWRITER ---------- */
+function bgCalc(){
+  var ver = parseInt(val('bg-ver'), 10);
+  var alloc = Math.max(0, num('bg-alloc', 5000));
+  var delay = Math.round(num('bg-delay', 200));
+  var mult = num('bg-mult', 2);
+  var head = Math.max(1, num('bg-head', 1.25));
+  var blk = Math.round(num('bg-blk', 8192));
+  var iops = Math.max(0, num('bg-iops', 0));
+  var msgs = [], bad = false;
+  if (delay < 10 || delay > 10000){ msgs.push(['err','bgwriter_delay must be 10 to 10000 ms.']); bad = true; }
+  if (mult < 0 || mult > 10){ msgs.push(['err','bgwriter_lru_multiplier must be 0 to 10.']); bad = true; }
+  if (bad){ render('bgwriter-out', null, msgs, []); return; }
+
+  var rounds = 1000 / delay;
+  var perRound = alloc / rounds;
+  var need = Math.ceil(mult * perRound * head);
+  var maxp = Math.min(1073741823, Math.max(100, need));
+  var ceilBuf = maxp * rounds;
+  var ceilMiB = ceilBuf * blk / 1048576;
+  var multStr = (Math.round(mult * 10) / 10).toFixed(1);
+
+  if (need <= 100) msgs.push(['good', 'The default of 100 already covers this load. Raising it would not change behavior.']);
+  if (mult === 0) msgs.push(['err','A multiplier of 0 means the bgwriter cleans nothing ahead of demand.']);
+  if (delay < 50) msgs.push(['', 'Delays under 50 ms mostly add wakeups. The bgwriter hibernates when idle, but under load each round is a CPU wakeup.']);
+  if (iops > 0){
+    var share = ceilBuf / iops * 100;
+    if (share > 50) msgs.push(['err', 'At its cap the bgwriter could issue about ' + fmt(ceilBuf) + ' writes/s, ' + fmt(share) + '% of your ' + fmt(iops) + ' IOPS. The kernel may merge some, but checkpoints and WAL share that budget. Lower the multiplier or provision more IOPS.']);
+    else msgs.push(['good', 'Cap uses at most about ' + fmt(share, 1) + '% of provisioned IOPS (before kernel write merging).']);
+  }
+  msgs.push(['', 'The cap is a ceiling. The bgwriter only writes buffers that are dirty, unpinned and not recently used, so real writes are usually far lower.']);
+
+  var conf = [
+    '# postgresql.conf: background writer (reload is enough, no restart)',
+    'bgwriter_delay = ' + delay + 'ms              # ' + fmt(rounds, 1) + ' rounds/s',
+    'bgwriter_lru_maxpages = ' + maxp + '          # cap per round',
+    'bgwriter_lru_multiplier = ' + multStr + '        # clean ahead of recent allocations',
+    '',
+    '-- Apply: SELECT pg_reload_conf();'
+  ].join('\n');
+
+  var sample = [
+    '-- psql: measure buffer allocations per second over 60 s',
+    '-- Run as separate statements, outside an explicit transaction.',
+    'SELECT buffers_alloc AS a0 FROM pg_stat_bgwriter \\gset',
+    'SELECT pg_sleep(60);',
+    'SELECT pg_stat_clear_snapshot();',
+    'SELECT round((buffers_alloc - :a0) / 60.0) AS buffers_alloc_per_sec FROM pg_stat_bgwriter;'
+  ].join('\n');
+
+  var audit;
+  if (ver >= 16){
+    audit = [
+      '-- Who is writing relation buffers? (PostgreSQL ' + ver + ')',
+      '-- client backend + normal context = query stalls the bgwriter can prevent',
+      'SELECT backend_type, context, writes, write_time, evictions',
+      'FROM pg_stat_io',
+      "WHERE object = 'relation'",
+      "  AND backend_type IN ('client backend', 'background writer', 'checkpointer')",
+      'ORDER BY backend_type, context;',
+      '',
+      '-- Is the cap binding? maxwritten_clean rising = rounds stopped at lru_maxpages',
+      'SELECT buffers_clean, maxwritten_clean, buffers_alloc, stats_reset',
+      'FROM pg_stat_bgwriter;'
+    ];
+    if (ver === 16) audit.push('', '-- On 16, buffers_backend still exists in pg_stat_bgwriter but is removed in 17.');
+  } else {
+    audit = [
+      '-- PostgreSQL ' + ver + ': pg_stat_io does not exist yet',
+      'SELECT buffers_backend      AS written_by_queries,',
+      '       buffers_backend_fsync AS query_fsyncs,',
+      '       buffers_clean        AS written_by_bgwriter,',
+      '       maxwritten_clean     AS rounds_hit_cap,',
+      '       buffers_checkpoint, buffers_alloc, stats_reset',
+      'FROM pg_stat_bgwriter;',
+      '-- buffers_backend also counts ring-buffer writes from bulk loads and VACUUM,',
+      '-- so a high value is not always fixable by the bgwriter.'
+    ];
+  }
+
+  render('bgwriter-out', [
+    [fmt(maxp), 'bgwriter_lru_maxpages'],
+    [fmt(perRound, 1), 'Allocations per round'],
+    [fmt(ceilBuf), 'Ceiling, buffers/s'],
+    [fmt(ceilMiB, 1) + ' MiB/s', 'Ceiling, write volume']
+  ], msgs, [
+    ['postgresql.conf', conf],
+    ['Measure the allocation rate', sample],
+    ['Audit (version-aware)', audit.join('\n')]
+  ]);
+}
+
+/* ---------- 4. GIT ---------- */
+function refProblem(r){
+  if (!r) return 'is empty';
+  if (/[\x00-\x20\x7f~^:?*\[\\]/.test(r)) return 'contains a space or one of ~ ^ : ? * [ \\';
+  if (r.indexOf('..') >= 0) return 'contains ..';
+  if (r.indexOf('@{') >= 0) return 'contains @{';
+  if (r === '@') return 'is @';
+  if (/(^|\/)\./.test(r)) return 'has a component starting with .';
+  if (/\.lock($|\/)/.test(r)) return 'has a component ending in .lock';
+  if (/\/$|^\/|\/\//.test(r)) return 'has an empty component or leading/trailing slash';
+  if (/\.$/.test(r)) return 'ends with .';
+  if (r[0] === '-') return 'starts with -';
+  return null;
+}
+function shq(s){ return "'" + s.replace(/'/g, "'\\''") + "'"; }
+function gitCalc(){
+  var base = val('gd-base').trim(), target = val('gd-target').trim();
+  var policy = val('gd-policy'), fetch = chk('gd-fetch');
+  var remote = val('gd-remote').trim() || 'origin';
+  $('gd-remote').disabled = !fetch;
+  var msgs = [], bad = false;
+  [['Base', base], ['Target', target]].forEach(function(p){ var e = refProblem(p[1]); if (e){ msgs.push(['err', p[0] + ' ref ' + e + '.']); bad = true; } });
+  if (fetch && !/^[A-Za-z0-9._-]+$/.test(remote)){ msgs.push(['err','Remote name should be a plain name such as origin.']); bad = true; }
+  if (!bad && base === target) msgs.push(['', 'Base and target are the same ref: the result will always be identical.']);
+  if (bad){ render('divergence-out', null, msgs, []); return; }
+
+  var s = [
+    '#!/usr/bin/env bash',
+    '# Branch divergence gate. Dev Utility Engines Set 22, Finister Global Trust',
+    '# Exit codes:',
+    '#   0  fast-forward eligible' + (policy === 'merge' ? ', or diverged but merges cleanly' : ''),
+    '#   10 nothing to merge (identical, or target already in base)',
+    policy === 'merge' ? '#   21 diverged with merge conflicts' : '#   20 diverged: rebase target onto base',
+    '#   2  bad ref, shallow clone, or git too old',
+    'set -euo pipefail',
+    '',
+    'BASE=' + shq(base),
+    'TARGET=' + shq(target),
+    ''
+  ];
+  if (fetch) s.push('git fetch --quiet --no-tags ' + shq(remote), '');
+  s.push(
+    'if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then',
+    '  echo "Shallow clone: counts would be wrong. Run git fetch --unshallow, or set fetch-depth: 0 in CI." >&2',
+    '  exit 2',
+    'fi',
+    '',
+    'for ref in "$BASE" "$TARGET"; do',
+    '  if ! git rev-parse --verify --quiet "${ref}^{commit}" >/dev/null; then',
+    '    echo "Unknown ref: ${ref}" >&2',
+    '    exit 2',
+    '  fi',
+    'done',
+    '',
+    '# Left = commits only in BASE (behind), right = commits only in TARGET (ahead)',
+    'read -r BEHIND AHEAD < <(git rev-list --left-right --count "${BASE}...${TARGET}")',
+    'echo "${TARGET} vs ${BASE}: ${AHEAD} ahead, ${BEHIND} behind"',
+    '',
+    'if [ "$AHEAD" -eq 0 ] && [ "$BEHIND" -eq 0 ]; then',
+    '  echo "Identical: both refs point at the same commit."',
+    '  exit 10',
+    'elif [ "$AHEAD" -eq 0 ]; then',
+    '  echo "Nothing to merge: ${TARGET} is already contained in ${BASE}."',
+    '  exit 10',
+    'elif [ "$BEHIND" -eq 0 ]; then',
+    '  echo "Fast-forward eligible: git merge --ff-only ${TARGET}"',
+    '  exit 0',
+    'fi',
+    ''
+  );
+  if (policy === 'ff'){
+    s.push('echo "Diverged: rebase ${TARGET} onto ${BASE}, then re-run." >&2', 'exit 20');
+  } else {
+    s.push(
+      '# Diverged: test the merge in memory (needs Git 2.40+ for --quiet)',
+      'if git merge-tree --write-tree --quiet "$BASE" "$TARGET"; then',
+      '  echo "Diverged but merges cleanly: a merge commit will be created."',
+      '  exit 0',
+      'else',
+      '  rc=$?',
+      '  if [ "$rc" -eq 1 ]; then',
+      '    echo "Diverged with conflicts. Resolve before merging." >&2',
+      '    exit 21',
+      '  fi',
+      '  echo "git merge-tree failed (exit ${rc}). Git 2.40 or later is required." >&2',
+      '  exit 2',
+      'fi'
+    );
+  }
+
+  var js = [
+    '// Git divergence evaluator for Node.js (no shell, no dependencies)',
+    "import { execFile } from 'node:child_process';",
+    "import { promisify } from 'node:util';",
+    'const run = promisify(execFile);',
+    '',
+    'async function git(args, cwd) {',
+    "  const { stdout } = await run('git', args, { cwd });",
+    '  return stdout.trim();',
+    '}',
+    '',
+    '/** @returns {Promise<{ahead:number, behind:number, status:"identical"|"contained"|"fast-forward"|"diverged"}>} */',
+    'export async function evaluateDivergence(base = ' + JSON.stringify(base) + ', target = ' + JSON.stringify(target) + ', cwd = process.cwd()) {',
+    "  if ((await git(['rev-parse', '--is-shallow-repository'], cwd)) === 'true') {",
+    "    throw new Error('Shallow clone: ahead/behind counts would be wrong. Fetch full history first.');",
+    '  }',
+    '  for (const ref of [base, target]) {',
+    "    await git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], cwd)",
+    '      .catch(() => { throw new Error(`Unknown ref: ${ref}`); });',
+    '  }',
+    "  const out = await git(['rev-list', '--left-right', '--count', `${base}...${target}`], cwd);",
+    '  const [behind, ahead] = out.split(/\\s+/).map(Number);',
+    "  const status = ahead === 0 && behind === 0 ? 'identical'",
+    "    : ahead === 0 ? 'contained'",
+    "    : behind === 0 ? 'fast-forward'",
+    "    : 'diverged';",
+    '  return { ahead, behind, status };',
+    '}'
+  ].join('\n');
+
+  msgs.push(['', 'Uses <code>A...B</code> (three dots): the symmetric difference. Two dots would count only one side.']);
+  render('divergence-out', [
+    [policy === 'ff' ? 'ff-only' : 'merge ok', 'Policy'],
+    ['0 / 10 / ' + (policy === 'ff' ? '20' : '21') + ' / 2', 'Exit codes']
+  ], msgs, [
+    ['Bash gate', s.join('\n')],
+    ['Node.js module', js]
+  ]);
+}
+
+/* ---------- 5. IPC ---------- */
+function ipcCalc(){
+  var rate = Math.max(1, num('ip-rate', 20000));
+  var w = Math.max(1, Math.round(num('ip-workers', 8)));
+  var bytes = Math.max(1, num('ip-bytes', 512));
+  var inflight = Math.max(1, Math.round(num('ip-inflight', 64)));
+  var q = Math.max(0, Math.round(num('ip-queue', 10000)));
+  var over = val('ip-over');
+  var perW = rate / w;
+  var worstPer = (q + inflight) * bytes;
+  var worst = worstPer * w;
+  var fill = q / perW;
+  var msgs = [];
+  if (worst > 512 * 1048576) msgs.push(['err', 'Worst case holds about ' + fmt(worst / 1048576) + ' MiB of messages in the primary. Lower the queue limit or message size.']);
+  else msgs.push(['good', 'Worst-case buffered payload stays near ' + fmt(worst / 1048576, 1) + ' MiB across all workers.']);
+  if (q > 0) msgs.push(['', 'If a worker stops reading, its queue fills in about ' + fmt(fill, fill < 10 ? 2 : 0) + ' s, then ' + (over === 'reject' ? 'new sends are rejected with <code>IpcQueueFullError</code>.' : 'the oldest messages are dropped.')]);
+  else msgs.push(['', 'Queue limit 0: anything beyond the in-flight window is ' + (over === 'reject' ? 'rejected' : 'dropped') + ' immediately.']);
+  msgs.push(['', 'Sizes are serialized payload only. JS objects held in the queue take more heap than their JSON length.']);
+
+  var ts = [
+    '// Cluster IPC backpressure dispatcher. Dev Utility Engines Set 22, Finister Global Trust',
+    '// Node.js 18+ (node:cluster). One instance per worker.',
+    "import type { Worker } from 'node:cluster';",
+    '',
+    'export class IpcQueueFullError extends Error {',
+    "  constructor() { super('IPC queue full'); this.name = 'IpcQueueFullError'; }",
+    '}',
+    'export class IpcDroppedError extends Error {',
+    "  constructor() { super('IPC message dropped (oldest evicted)'); this.name = 'IpcDroppedError'; }",
+    '}',
+    '',
+    'interface Pending {',
+    '  message: unknown;',
+    '  resolve: () => void;',
+    '  reject: (err: Error) => void;',
+    '}',
+    '',
+    'export interface DispatcherOptions {',
+    '  maxInFlight?: number; // messages handed to send() whose callback has not run yet',
+    '  maxQueue?: number;    // messages waiting in this process',
+    "  overflow?: 'reject' | 'drop-oldest';",
+    '}',
+    '',
+    'export class IpcDispatcher {',
+    '  private readonly queue: Pending[] = [];',
+    '  private inFlight = 0;',
+    '  private blocked = false; // set when send() returns false',
+    '  private closed: Error | null = null;',
+    '  private readonly maxInFlight: number;',
+    '  private readonly maxQueue: number;',
+    "  private readonly overflow: 'reject' | 'drop-oldest';",
+    '',
+    '  constructor(private readonly worker: Worker, opts: DispatcherOptions = {}) {',
+    '    this.maxInFlight = opts.maxInFlight ?? ' + inflight + ';',
+    '    this.maxQueue = opts.maxQueue ?? ' + q + ';',
+    "    this.overflow = opts.overflow ?? '" + over + "';",
+    "    const close = () => this.close(new Error(`worker ${worker.id} disconnected`));",
+    "    worker.once('disconnect', close);",
+    "    worker.once('exit', close);",
+    '  }',
+    '',
+    '  /** Resolves once the message is written to the IPC channel. */',
+    '  send(message: unknown): Promise<void> {',
+    '    if (this.closed) return Promise.reject(this.closed);',
+    '    const canSendNow = !this.blocked && this.inFlight < this.maxInFlight && this.queue.length === 0;',
+    '    if (!canSendNow && this.queue.length >= this.maxQueue) {',
+    "      if (this.overflow === 'reject' || this.queue.length === 0) {",
+    '        return Promise.reject(new IpcQueueFullError());',
+    '      }',
+    '      this.queue.shift()!.reject(new IpcDroppedError());',
+    '    }',
+    '    return new Promise<void>((resolve, reject) => {',
+    '      this.queue.push({ message, resolve, reject });',
+    '      this.pump();',
+    '    });',
+    '  }',
+    '',
+    '  get pending(): number { return this.queue.length + this.inFlight; }',
+    '',
+    '  private pump(): void {',
+    '    while (!this.closed && !this.blocked && this.inFlight < this.maxInFlight && this.queue.length > 0) {',
+    '      const item = this.queue.shift()!;',
+    '      this.inFlight++;',
+    '      // The callback runs after the message is written to the channel,',
+    '      // or with an error if the channel closed. It always runs exactly once.',
+    '      const ok = this.worker.send(item.message as any, (err: Error | null) => {',
+    '        this.inFlight--;',
+    '        if (err) item.reject(err); else item.resolve();',
+    '        if (this.inFlight === 0) this.blocked = false; // backlog fully flushed',
+    '        this.pump();',
+    '      });',
+    '      if (!ok) this.blocked = true; // backlog over Node\'s threshold, or channel closed',
+    '    }',
+    '  }',
+    '',
+    '  private close(err: Error): void {',
+    '    if (this.closed) return;',
+    '    this.closed = err;',
+    '    for (const item of this.queue.splice(0)) item.reject(err);',
+    '  }',
+    '}',
+    '',
+    '/* Usage in the primary:',
+    "import cluster from 'node:cluster';",
+    'if (cluster.isPrimary) {',
+    '  const worker = cluster.fork();',
+    '  const ipc = new IpcDispatcher(worker);',
+    "  ipc.send({ type: 'TASK', data: [1, 2, 3] }).catch((e) => {",
+    "    if (e.name === 'IpcQueueFullError') { /* shed load, retry later, or route to another worker */ }",
+    '  });',
+    '}',
+    '*/'
+  ].join('\n');
+
+  var ack = [
+    '// Optional end-to-end flow control: credit = worker acknowledgement',
+    '// Worker side:',
+    "process.on('message', async (msg) => {",
+    '  await handle(msg);',
+    "  process.send?.({ type: 'ACK' });",
+    '});',
+    '',
+    '// Primary side: count outstanding work instead of channel writes',
+    'let outstanding = 0;',
+    'const LIMIT = ' + inflight + ';',
+    "worker.on('message', (m) => { if (m?.type === 'ACK') { outstanding--; drainQueue(); } });",
+    'function drainQueue() {',
+    '  while (outstanding < LIMIT && queue.length) { outstanding++; worker.send(queue.shift()); }',
+    '}'
+  ].join('\n');
+
+  render('ipc-out', [
+    [fmt(perW), 'Messages/s per worker'],
+    [fmt(worstPer / 1048576, 2) + ' MiB', 'Worst case per worker'],
+    [fmt(worst / 1048576, 1) + ' MiB', 'Worst case, all workers'],
+    [q > 0 ? fmt(fill, fill < 10 ? 2 : 0) + ' s' : 'n/a', 'Queue fill time if a worker stalls']
+  ], msgs, [
+    ['ipc-dispatcher.ts', ts],
+    ['End-to-end acknowledgements (optional)', ack]
+  ]);
+}
+
+var calcs = { 'enum': enumCalc, autocork: autocorkCalc, bgwriter: bgCalc, divergence: gitCalc, ipc: ipcCalc };
+document.querySelectorAll('form.inputs').forEach(function(f){
+  var fn = calcs[f.dataset.e];
+  f.addEventListener('input', fn);
+  f.addEventListener('change', fn);
+});
+Object.keys(calcs).forEach(function(k){ calcs[k](); });
+
+function show(){
+  var h = (location.hash || '').replace('#', '');
+  if (!calcs[h]) h = 'enum';
+  document.querySelectorAll('section.engine').forEach(function(s){ s.classList.toggle('on', s.id === h); });
+  document.querySelectorAll('nav.tabs a').forEach(function(a){
+    if (a.dataset.t === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('hashchange', show);
+show();
+
+/* ---------- engines for the link-ready tools ---------- */
+window.FinisterEngine22r = Object.freeze({
+  run: function(name, io){
+    var fn = calcs[name]; if (!fn) throw new Error('Unknown engine ' + name);
+    var saved = {}; Object.keys(blocks).forEach(function(k){ saved[k] = blocks[k]; });
+    var prev = IO; IO = io;
+    try { fn(); } finally {
+      IO = prev;
+      Object.keys(blocks).forEach(function(k){ if (!(k in saved)) delete blocks[k]; });
+      Object.keys(saved).forEach(function(k){ blocks[k] = saved[k]; });
+    }
+  }
+});
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 22,
+ "setName": "Reveille",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-22-reveille-ngeijm/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set22-reveille.enum-naptr",
+   "name": "ENUM NAPTR Synthesizer",
+   "version": "1.0.0",
+   "set": 22,
+   "setName": "Reveille",
+   "description": "Turns an E.164 number into its reversed ENUM owner name (RFC 6116) and a BIND zone line with a NAPTR record (RFC 3403) for SIP, voice tel or SMS tel, written either as a literal URI for that number or as a reusable back-reference rule. Doubles the backslashes for the zone file and also shows the wire value, applies the rewrite to the number as a live test, checks the 15-digit E.164 limit, the SIP host, the ENUM tree, order, preference and TTL, and writes dig and named-checkzone checks.",
+   "specs": [
+    "RFC 6116 ENUM",
+    "RFC 3403 NAPTR",
+    "RFC 3764 E2U+sip",
+    "RFC 4415 E2U+voice:tel",
+    "RFC 4355 E2U+sms:tel"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "number": {
+      "type": "string",
+      "default": "+1-775-555-0199",
+      "description": "E.164 number with its country code; separators are ignored."
+     },
+     "service": {
+      "enum": [
+       "E2U+sip",
+       "E2U+voice:tel",
+       "E2U+sms:tel"
+      ],
+      "default": "E2U+sip"
+     },
+     "sipHost": {
+      "type": "string",
+      "default": "sip.voice-mesh.net",
+      "description": "SIP host, used only for E2U+sip."
+     },
+     "rewriteStyle": {
+      "enum": [
+       "literal",
+       "backref"
+      ],
+      "default": "literal",
+      "description": "literal: one record per number; backref: a reusable rule that copies the number."
+     },
+     "userPhone": {
+      "type": "boolean",
+      "default": true,
+      "description": "Add ;user=phone to the SIP URI."
+     },
+     "enumTree": {
+      "type": "string",
+      "default": "e164.arpa",
+      "description": "ENUM suffix: e164.arpa for the public tree, or a carrier or private suffix. Empty uses e164.arpa."
+     },
+     "order": {
+      "type": "number",
+      "default": 100,
+      "description": "NAPTR order, 0 to 65535 (rounded). Omitted or null uses the page's starting value."
+     },
+     "preference": {
+      "type": "number",
+      "default": 10,
+      "description": "NAPTR preference, 0 to 65535 (rounded). Omitted or null uses the page's starting value."
+     },
+     "ttl": {
+      "type": "number",
+      "default": 3600,
+      "description": "TTL in seconds, 0 to 2147483647 (rounded). Omitted or null uses the page's starting value."
+     },
+     "authServer": {
+      "type": "string",
+      "default": "ns1.voice-mesh.net",
+      "description": "Authoritative server for the dig check."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "digits": {
+      "type": "integer"
+     },
+     "ownerName": {
+      "type": "string"
+     },
+     "zoneFile": {
+      "type": "string",
+      "description": "The comment line and the NAPTR line, as the page shows them."
+     },
+     "record": {
+      "type": "string",
+      "description": "The NAPTR line alone."
+     },
+     "regexpWire": {
+      "type": "string",
+      "description": "The regexp field as it goes on the wire (single backslashes)."
+     },
+     "rewriteTest": {
+      "type": "object",
+      "properties": {
+       "input": {
+        "type": "string"
+       },
+       "result": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "input",
+       "result"
+      ],
+      "additionalProperties": false,
+      "description": "The rewrite applied to the number."
+     },
+     "notes": {
+      "type": "array",
+      "description": "The page's notes in order: alert (red, shown beside the output), good (green) or info (plain). When the page shows only red notes and no output, the tool fails with them instead.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "alert",
+          "good",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "verifyCommands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "digits",
+     "ownerName",
+     "zoneFile",
+     "record",
+     "regexpWire",
+     "rewriteTest",
+     "notes",
+     "verifyCommands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "number": "+1-775-555-0199",
+     "service": "E2U+sip",
+     "sipHost": "sip.voice-mesh.net",
+     "rewriteStyle": "literal",
+     "userPhone": true,
+     "enumTree": "e164.arpa",
+     "order": 100,
+     "preference": 10,
+     "ttl": 3600,
+     "authServer": "ns1.voice-mesh.net"
+    },
+    "output": {
+     "ok": true,
+     "digits": 11,
+     "ownerName": "9.9.1.0.5.5.5.5.7.7.1.e164.arpa.",
+     "zoneFile": "; ENUM for +17755550199\n9.9.1.0.5.5.5.5.7.7.1.e164.arpa. 3600 IN NAPTR 100 10 \"u\" \"E2U+sip\" \"!^.*$!sip:+17755550199@sip.voice-mesh.net;user=phone!\" .",
+     "record": "9.9.1.0.5.5.5.5.7.7.1.e164.arpa. 3600 IN NAPTR 100 10 \"u\" \"E2U+sip\" \"!^.*$!sip:+17755550199@sip.voice-mesh.net;user=phone!\" .",
+     "regexpWire": "!^.*$!sip:+17755550199@sip.voice-mesh.net;user=phone!",
+     "rewriteTest": {
+      "input": "+17755550199",
+      "result": "sip:+17755550199@sip.voice-mesh.net;user=phone"
+     },
+     "notes": [
+      {
+       "level": "good",
+       "message": "Rewrite test: +17755550199 becomes sip:+17755550199@sip.voice-mesh.net;user=phone"
+      },
+      {
+       "level": "info",
+       "message": "The public e164.arpa tree is only delegated for some country codes. If yours is not, publish under a carrier or private ENUM suffix instead."
+      }
+     ],
+     "verifyCommands": "# Ask your authoritative server directly (no recursion needed):\ndig +norecurse NAPTR 9.9.1.0.5.5.5.5.7.7.1.e164.arpa. @ns1.voice-mesh.net\n\n# Through a resolver: answers only if the tree is delegated to you\ndig +short NAPTR 9.9.1.0.5.5.5.5.7.7.1.e164.arpa.\n\n# Check zone syntax before reload\nnamed-checkzone e164.arpa /etc/bind/db.e164.arpa"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set22-reveille.tcp-autocorking",
+   "name": "TCP Autocorking Estimator",
+   "version": "1.0.0",
+   "set": 22,
+   "setName": "Reveille",
+   "description": "Estimates how many segments small back-to-back writes produce with no coalescing, in the best case and at a given share of busy-link writes under Linux tcp_autocorking (the first write always goes out alone), and the expected reduction. Writes the sysctl.d drop-in (optionally with tcp_notsent_lowat), a script that checks before it sets anything, nstat and ss diagnostics, and an application-level fix with socket.cork() in Node or TCP_CORK and writev in C.",
+   "specs": [
+    "Linux net.ipv4.tcp_autocorking",
+    "Linux net.ipv4.tcp_notsent_lowat and TCP_NOTSENT_LOWAT",
+    "TCP_NODELAY and TCP_CORK"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "writesPerResponse": {
+      "type": "number",
+      "default": 3,
+      "description": "Writes per response, at least 1 (rounded). Omitted or null uses the page's starting value."
+     },
+     "bytesPerWrite": {
+      "type": "number",
+      "default": 200,
+      "description": "Bytes per write, at least 1 (rounded). Omitted or null uses the page's starting value."
+     },
+     "mssBytes": {
+      "type": "number",
+      "default": 1448,
+      "description": "MSS in bytes, at least 88 (rounded). Omitted or null uses the page's starting value."
+     },
+     "busyLinkPct": {
+      "type": "number",
+      "default": 60,
+      "description": "Share of writes made while an earlier packet is still in the qdisc or NIC, 0 to 100. Omitted or null uses the page's starting value."
+     },
+     "tcpNodelay": {
+      "type": "boolean",
+      "default": true,
+      "description": "The socket uses TCP_NODELAY."
+     },
+     "capUnsent": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also cap unsent data with tcp_notsent_lowat."
+     },
+     "unsentCapBytes": {
+      "type": "number",
+      "default": 131072,
+      "description": "The unsent cap in bytes, at least 4096 (rounded); used only with capUnsent. Omitted or null uses the page's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "segmentsNoCoalescing": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Segments with no coalescing. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "segmentsExpected": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Segments expected at the busy share. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "busyPctUsed": {
+      "type": "number",
+      "description": "The busy share the estimate used, clamped to 0 to 100 and rounded."
+     },
+     "segmentsBestCase": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Segments in the best case. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "expectedReductionPct": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Expected reduction in percent. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "bestReductionPct": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Best-case reduction in percent. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "notes": {
+      "type": "array",
+      "description": "The page's notes in order: alert (red, shown beside the output), good (green) or info (plain). When the page shows only red notes and no output, the tool fails with them instead.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "alert",
+          "good",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "sysctlConf": {
+      "type": "string"
+     },
+     "applyScript": {
+      "type": "string"
+     },
+     "diagnostics": {
+      "type": "string"
+     },
+     "appFix": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "segmentsNoCoalescing",
+     "segmentsExpected",
+     "busyPctUsed",
+     "segmentsBestCase",
+     "expectedReductionPct",
+     "bestReductionPct",
+     "notes",
+     "sysctlConf",
+     "applyScript",
+     "diagnostics",
+     "appFix"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "writesPerResponse": 3,
+     "bytesPerWrite": 200,
+     "mssBytes": 1448,
+     "busyLinkPct": 60,
+     "tcpNodelay": true,
+     "capUnsent": false,
+     "unsentCapBytes": 131072
+    },
+    "output": {
+     "ok": true,
+     "segmentsNoCoalescing": 3,
+     "segmentsExpected": 2.4,
+     "busyPctUsed": 60,
+     "segmentsBestCase": 2,
+     "expectedReductionPct": 20,
+     "bestReductionPct": 33.3,
+     "notes": [
+      {
+       "level": "info",
+       "message": "This is a model, not a measurement. Compare TcpExtTCPAutoCorking deltas and packet counts under real load."
+      }
+     ],
+     "sysctlConf": "# /etc/sysctl.d/90-tcp-autocorking.conf\n# Default is 1 on Linux 3.14 and later. Only needed if something set it to 0.\nnet.ipv4.tcp_autocorking = 1",
+     "applyScript": "#!/usr/bin/env bash\nset -euo pipefail\ncur=$(sysctl -n net.ipv4.tcp_autocorking)\nif [ \"$cur\" = \"1\" ]; then\n  echo \"tcp_autocorking already enabled.\"\nelse\n  sudo sysctl -w net.ipv4.tcp_autocorking=1\nfi\n# Persist: install the drop-in above, then\nsudo sysctl --system",
+     "diagnostics": "# Corking events since the last nstat run (run twice, a minute apart):\nnstat TcpExtTCPAutoCorking\n\n# Cumulative total, including zero:\nnstat -az TcpExtTCPAutoCorking\n\n# Per-socket view: segments out, MSS, unsent bytes (replace 8080)\nss -tin '( sport = :8080 )'",
+     "appFix": "// Node.js: coalesce header, body and trailer deterministically\nsocket.cork();\nsocket.write(header);\nsocket.write(body);\nsocket.write(trailer);\nprocess.nextTick(() => socket.uncork());\n\n/* C: either build one buffer and use writev(), or\n   int on = 1, off = 0;\n   setsockopt(fd, IPPROTO_TCP, TCP_CORK, &on, sizeof on);\n   write(fd, hdr, hlen); write(fd, body, blen);\n   setsockopt(fd, IPPROTO_TCP, TCP_CORK, &off, sizeof off);  // flushes */"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set22-reveille.pg-bgwriter",
+   "name": "Postgres Bgwriter Sizer",
+   "version": "1.0.0",
+   "set": 22,
+   "setName": "Reveille",
+   "description": "Sizes PostgreSQL bgwriter_lru_maxpages from the measured buffer allocation rate, the bgwriter_delay rounds per second, the lru_multiplier and a headroom factor (never below the default 100), shows the per-round allocations and the write ceiling in buffers and MiB per second, checks that ceiling against provisioned write IOPS, and writes the postgresql.conf lines, a psql query that measures the allocation rate and an audit query that fits the version (pg_stat_io from 16, the removed buffers_backend columns before).",
+   "specs": [
+    "PostgreSQL bgwriter_delay, bgwriter_lru_maxpages, bgwriter_lru_multiplier",
+    "PostgreSQL pg_stat_bgwriter and pg_stat_io"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "postgresVersion": {
+      "enum": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18
+      ],
+      "default": 18,
+      "description": "PostgreSQL major version."
+     },
+     "allocsPerSec": {
+      "type": "number",
+      "default": 5000,
+      "description": "Buffer allocations per second (delta of buffers_alloc). Omitted or null uses the page's starting value."
+     },
+     "bgwriterDelayMs": {
+      "type": "number",
+      "default": 100,
+      "description": "bgwriter_delay in ms, 10 to 10000 (rounded). Omitted or null uses the page's starting value."
+     },
+     "lruMultiplier": {
+      "type": "number",
+      "default": 2,
+      "description": "bgwriter_lru_multiplier, 0 to 10. Omitted or null uses the page's starting value."
+     },
+     "headroom": {
+      "type": "number",
+      "default": 1.25,
+      "description": "Headroom factor, at least 1. Omitted or null uses the page's starting value."
+     },
+     "blockSize": {
+      "type": "number",
+      "default": 8192,
+      "description": "Block size in bytes (rounded). Omitted or null uses the page's starting value."
+     },
+     "writeIops": {
+      "type": "number",
+      "default": 3000,
+      "description": "Provisioned write IOPS; 0 skips the IOPS check. Omitted or null uses the page's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "lruMaxpages": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "bgwriter_lru_maxpages. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "allocationsPerRound": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Allocations per round. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "ceilingBuffersPerSec": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Write ceiling in buffers per second. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "ceilingMiBPerSec": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Write ceiling in MiB per second. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "notes": {
+      "type": "array",
+      "description": "The page's notes in order: alert (red, shown beside the output), good (green) or info (plain). When the page shows only red notes and no output, the tool fails with them instead.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "alert",
+          "good",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "postgresqlConf": {
+      "type": "string"
+     },
+     "sampleSql": {
+      "type": "string"
+     },
+     "auditSql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "lruMaxpages",
+     "allocationsPerRound",
+     "ceilingBuffersPerSec",
+     "ceilingMiBPerSec",
+     "notes",
+     "postgresqlConf",
+     "sampleSql",
+     "auditSql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "postgresVersion": 18,
+     "allocsPerSec": 5000,
+     "bgwriterDelayMs": 100,
+     "lruMultiplier": 2,
+     "headroom": 1.25,
+     "blockSize": 8192,
+     "writeIops": 3000
+    },
+    "output": {
+     "ok": true,
+     "lruMaxpages": 1250,
+     "allocationsPerRound": 500,
+     "ceilingBuffersPerSec": 12500,
+     "ceilingMiBPerSec": 97.7,
+     "notes": [
+      {
+       "level": "alert",
+       "message": "At its cap the bgwriter could issue about 12,500 writes/s, 417% of your 3,000 IOPS. The kernel may merge some, but checkpoints and WAL share that budget. Lower the multiplier or provision more IOPS."
+      },
+      {
+       "level": "info",
+       "message": "The cap is a ceiling. The bgwriter only writes buffers that are dirty, unpinned and not recently used, so real writes are usually far lower."
+      }
+     ],
+     "postgresqlConf": "# postgresql.conf: background writer (reload is enough, no restart)\nbgwriter_delay = 100ms              # 10 rounds/s\nbgwriter_lru_maxpages = 1250          # cap per round\nbgwriter_lru_multiplier = 2.0        # clean ahead of recent allocations\n\n-- Apply: SELECT pg_reload_conf();",
+     "sampleSql": "-- psql: measure buffer allocations per second over 60 s\n-- Run as separate statements, outside an explicit transaction.\nSELECT buffers_alloc AS a0 FROM pg_stat_bgwriter \\gset\nSELECT pg_sleep(60);\nSELECT pg_stat_clear_snapshot();\nSELECT round((buffers_alloc - :a0) / 60.0) AS buffers_alloc_per_sec FROM pg_stat_bgwriter;",
+     "auditSql": "-- Who is writing relation buffers? (PostgreSQL 18)\n-- client backend + normal context = query stalls the bgwriter can prevent\nSELECT backend_type, context, writes, write_time, evictions\nFROM pg_stat_io\nWHERE object = 'relation'\n  AND backend_type IN ('client backend', 'background writer', 'checkpointer')\nORDER BY backend_type, context;\n\n-- Is the cap binding? maxwritten_clean rising = rounds stopped at lru_maxpages\nSELECT buffers_clean, maxwritten_clean, buffers_alloc, stats_reset\nFROM pg_stat_bgwriter;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set22-reveille.git-divergence-gate",
+   "name": "Git Branch Divergence Gate",
+   "version": "1.0.0",
+   "set": 22,
+   "setName": "Reveille",
+   "description": "Writes a CI-safe bash gate and a dependency-free Node.js module that count commits ahead and behind with git rev-list --left-right --count base...target, refuse shallow clones and unknown refs, and return distinct exit codes: 0 fast-forward (or, when merge commits are allowed, a clean merge tested with git merge-tree --write-tree), 10 nothing to merge, 20 or 21 diverged or conflicting, 2 bad input. Checks both refs against git check-ref-format rules and single-quotes them for the shell.",
+   "specs": [
+    "git-rev-list(1) --left-right --count",
+    "git-merge-tree(1) --write-tree",
+    "git-check-ref-format(1)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "baseRef": {
+      "type": "string",
+      "default": "origin/main",
+      "description": "Base ref."
+     },
+     "targetRef": {
+      "type": "string",
+      "default": "origin/feature/auth",
+      "description": "Target ref."
+     },
+     "mergePolicy": {
+      "enum": [
+       "ff",
+       "merge"
+      ],
+      "default": "ff",
+      "description": "ff: fast-forward only; merge: allow merge commits and check for conflicts."
+     },
+     "fetch": {
+      "type": "boolean",
+      "default": true,
+      "description": "Fetch before checking."
+     },
+     "remote": {
+      "type": "string",
+      "default": "origin",
+      "description": "Remote to fetch; empty uses origin. Used only with fetch."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policy": {
+      "type": "string",
+      "description": "The page's policy label: ff-only or merge ok."
+     },
+     "exitCodes": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "The exit codes the gate uses: success, nothing to merge, diverged or conflict, bad input."
+     },
+     "notes": {
+      "type": "array",
+      "description": "The page's notes in order: alert (red, shown beside the output), good (green) or info (plain). When the page shows only red notes and no output, the tool fails with them instead.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "alert",
+          "good",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "bashScript": {
+      "type": "string"
+     },
+     "nodeModule": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policy",
+     "exitCodes",
+     "notes",
+     "bashScript",
+     "nodeModule"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "baseRef": "origin/main",
+     "targetRef": "origin/feature/auth",
+     "mergePolicy": "ff",
+     "fetch": true,
+     "remote": "origin"
+    },
+    "output": {
+     "ok": true,
+     "policy": "ff-only",
+     "exitCodes": [
+      0,
+      10,
+      20,
+      2
+     ],
+     "notes": [
+      {
+       "level": "info",
+       "message": "Uses A...B (three dots): the symmetric difference. Two dots would count only one side."
+      }
+     ],
+     "bashScript": "#!/usr/bin/env bash\n# Branch divergence gate. Dev Utility Engines Set 22, Finister Global Trust\n# Exit codes:\n#   0  fast-forward eligible\n#   10 nothing to merge (identical, or target already in base)\n#   20 diverged: rebase target onto base\n#   2  bad ref, shallow clone, or git too old\nset -euo pipefail\n\nBASE='origin/main'\nTARGET='origin/feature/auth'\n\ngit fetch --quiet --no-tags 'origin'\n\nif [ \"$(git rev-parse --is-shallow-repository)\" = \"true\" ]; then\n  echo \"Shallow clone: counts would be wrong. Run git fetch --unshallow, or set fetch-depth: 0 in CI.\" >&2\n  exit 2\nfi\n\nfor ref in \"$BASE\" \"$TARGET\"; do\n  if ! git rev-parse --verify --quiet \"${ref}^{commit}\" >/dev/null; then\n    echo \"Unknown ref: ${ref}\" >&2\n    exit 2\n  fi\ndone\n\n# Left = commits only in BASE (behind), right = commits only in TARGET (ahead)\nread -r BEHIND AHEAD < <(git rev-list --left-right --count \"${BASE}...${TARGET}\")\necho \"${TARGET} vs ${BASE}: ${AHEAD} ahead, ${BEHIND} behind\"\n\nif [ \"$AHEAD\" -eq 0 ] && [ \"$BEHIND\" -eq 0 ]; then\n  echo \"Identical: both refs point at the same commit.\"\n  exit 10\nelif [ \"$AHEAD\" -eq 0 ]; then\n  echo \"Nothing to merge: ${TARGET} is already contained in ${BASE}.\"\n  exit 10\nelif [ \"$BEHIND\" -eq 0 ]; then\n  echo \"Fast-forward eligible: git merge --ff-only ${TARGET}\"\n  exit 0\nfi\n\necho \"Diverged: rebase ${TARGET} onto ${BASE}, then re-run.\" >&2\nexit 20",
+     "nodeModule": "// Git divergence evaluator for Node.js (no shell, no dependencies)\nimport { execFile } from 'node:child_process';\nimport { promisify } from 'node:util';\nconst run = promisify(execFile);\n\nasync function git(args, cwd) {\n  const { stdout } = await run('git', args, { cwd });\n  return stdout.trim();\n}\n\n/** @returns {Promise<{ahead:number, behind:number, status:\"identical\"|\"contained\"|\"fast-forward\"|\"diverged\"}>} */\nexport async function evaluateDivergence(base = \"origin/main\", target = \"origin/feature/auth\", cwd = process.cwd()) {\n  if ((await git(['rev-parse', '--is-shallow-repository'], cwd)) === 'true') {\n    throw new Error('Shallow clone: ahead/behind counts would be wrong. Fetch full history first.');\n  }\n  for (const ref of [base, target]) {\n    await git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], cwd)\n      .catch(() => { throw new Error(`Unknown ref: ${ref}`); });\n  }\n  const out = await git(['rev-list', '--left-right', '--count', `${base}...${target}`], cwd);\n  const [behind, ahead] = out.split(/\\s+/).map(Number);\n  const status = ahead === 0 && behind === 0 ? 'identical'\n    : ahead === 0 ? 'contained'\n    : behind === 0 ? 'fast-forward'\n    : 'diverged';\n  return { ahead, behind, status };\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set22-reveille.ipc-backpressure",
+   "name": "Node Cluster IPC Backpressure Dispatcher",
+   "version": "1.0.0",
+   "set": 22,
+   "setName": "Reveille",
+   "description": "Generates a typed, credit-based IpcDispatcher for node:cluster worker.send() that counts messages in flight with the send callback, stops when send() returns false and resumes once everything in flight has flushed, with a bounded queue that rejects or drops the oldest when full and rejects pending sends when the worker exits. Works out the per-worker rate, the worst-case buffered payload per worker and in total, and how fast a stalled worker's queue fills, and writes an optional acknowledgement-based variant for end-to-end flow control.",
+   "specs": [
+    "Node.js cluster worker.send() and its callback",
+    "Node.js child_process IPC channel"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "messagesPerSec": {
+      "type": "number",
+      "default": 20000,
+      "description": "Messages per second from the primary, at least 1. Omitted or null uses the page's starting value."
+     },
+     "workers": {
+      "type": "number",
+      "default": 8,
+      "description": "Workers, at least 1 (rounded). Omitted or null uses the page's starting value."
+     },
+     "avgMessageBytes": {
+      "type": "number",
+      "default": 512,
+      "description": "Average serialized message size in bytes, at least 1. Omitted or null uses the page's starting value."
+     },
+     "maxInFlight": {
+      "type": "number",
+      "default": 64,
+      "description": "Messages in flight per worker, at least 1 (rounded). Omitted or null uses the page's starting value."
+     },
+     "maxQueue": {
+      "type": "number",
+      "default": 10000,
+      "description": "Queue limit per worker, at least 0 (rounded). Omitted or null uses the page's starting value."
+     },
+     "overflow": {
+      "enum": [
+       "reject",
+       "drop-oldest"
+      ],
+      "default": "reject",
+      "description": "What happens when the queue is full."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "messagesPerSecPerWorker": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Messages per second per worker. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "worstCasePerWorkerMiB": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Worst-case buffered payload per worker in MiB. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "worstCaseAllWorkersMiB": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Worst-case buffered payload across all workers in MiB. As the page shows it (rounded); null when the page shows a value that is not a finite number."
+     },
+     "queueFillSec": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Seconds for a stalled worker's queue to fill, as the page shows it; null when the queue limit is 0 or the value is not a finite number."
+     },
+     "notes": {
+      "type": "array",
+      "description": "The page's notes in order: alert (red, shown beside the output), good (green) or info (plain). When the page shows only red notes and no output, the tool fails with them instead.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "alert",
+          "good",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "dispatcherTs": {
+      "type": "string",
+      "description": "ipc-dispatcher.ts, TypeScript."
+     },
+     "ackSnippet": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "messagesPerSecPerWorker",
+     "worstCasePerWorkerMiB",
+     "worstCaseAllWorkersMiB",
+     "queueFillSec",
+     "notes",
+     "dispatcherTs",
+     "ackSnippet"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "messagesPerSec": 20000,
+     "workers": 8,
+     "avgMessageBytes": 512,
+     "maxInFlight": 64,
+     "maxQueue": 10000,
+     "overflow": "reject"
+    },
+    "output": {
+     "ok": true,
+     "messagesPerSecPerWorker": 2500,
+     "worstCasePerWorkerMiB": 4.91,
+     "worstCaseAllWorkersMiB": 39.3,
+     "queueFillSec": 4,
+     "notes": [
+      {
+       "level": "good",
+       "message": "Worst-case buffered payload stays near 39.3 MiB across all workers."
+      },
+      {
+       "level": "info",
+       "message": "If a worker stops reading, its queue fills in about 4 s, then new sends are rejected with IpcQueueFullError."
+      },
+      {
+       "level": "info",
+       "message": "Sizes are serialized payload only. JS objects held in the queue take more heap than their JSON length."
+      }
+     ],
+     "dispatcherTs": "// Cluster IPC backpressure dispatcher. Dev Utility Engines Set 22, Finister Global Trust\n// Node.js 18+ (node:cluster). One instance per worker.\nimport type { Worker } from 'node:cluster';\n\nexport class IpcQueueFullError extends Error {\n  constructor() { super('IPC queue full'); this.name = 'IpcQueueFullError'; }\n}\nexport class IpcDroppedError extends Error {\n  constructor() { super('IPC message dropped (oldest evicted)'); this.name = 'IpcDroppedError'; }\n}\n\ninterface Pending {\n  message: unknown;\n  resolve: () => void;\n  reject: (err: Error) => void;\n}\n\nexport interface DispatcherOptions {\n  maxInFlight?: number; // messages handed to send() whose callback has not run yet\n  maxQueue?: number;    // messages waiting in this process\n  overflow?: 'reject' | 'drop-oldest';\n}\n\nexport class IpcDispatcher {\n  private readonly queue: Pending[] = [];\n  private inFlight = 0;\n  private blocked = false; // set when send() returns false\n  private closed: Error | null = null;\n  private readonly maxInFlight: number;\n  private readonly maxQueue: number;\n  private readonly overflow: 'reject' | 'drop-oldest';\n\n  constructor(private readonly worker: Worker, opts: DispatcherOptions = {}) {\n    this.maxInFlight = opts.maxInFlight ?? 64;\n    this.maxQueue = opts.maxQueue ?? 10000;\n    this.overflow = opts.overflow ?? 'reject';\n    const close = () => this.close(new Error(`worker ${worker.id} disconnected`));\n    worker.once('disconnect', close);\n    worker.once('exit', close);\n  }\n\n  /** Resolves once the message is written to the IPC channel. */\n  send(message: unknown): Promise<void> {\n    if (this.closed) return Promise.reject(this.closed);\n    const canSendNow = !this.blocked && this.inFlight < this.maxInFlight && this.queue.length === 0;\n    if (!canSendNow && this.queue.length >= this.maxQueue) {\n      if (this.overflow === 'reject' || this.queue.length === 0) {\n        return Promise.reject(new IpcQueueFullError());\n      }\n      this.queue.shift()!.reject(new IpcDroppedError());\n    }\n    return new Promise<void>((resolve, reject) => {\n      this.queue.push({ message, resolve, reject });\n      this.pump();\n    });\n  }\n\n  get pending(): number { return this.queue.length + this.inFlight; }\n\n  private pump(): void {\n    while (!this.closed && !this.blocked && this.inFlight < this.maxInFlight && this.queue.length > 0) {\n      const item = this.queue.shift()!;\n      this.inFlight++;\n      // The callback runs after the message is written to the channel,\n      // or with an error if the channel closed. It always runs exactly once.\n      const ok = this.worker.send(item.message as any, (err: Error | null) => {\n        this.inFlight--;\n        if (err) item.reject(err); else item.resolve();\n        if (this.inFlight === 0) this.blocked = false; // backlog fully flushed\n        this.pump();\n      });\n      if (!ok) this.blocked = true; // backlog over Node's threshold, or channel closed\n    }\n  }\n\n  private close(err: Error): void {\n    if (this.closed) return;\n    this.closed = err;\n    for (const item of this.queue.splice(0)) item.reject(err);\n  }\n}\n\n/* Usage in the primary:\nimport cluster from 'node:cluster';\nif (cluster.isPrimary) {\n  const worker = cluster.fork();\n  const ipc = new IpcDispatcher(worker);\n  ipc.send({ type: 'TASK', data: [1, 2, 3] }).catch((e) => {\n    if (e.name === 'IpcQueueFullError') { /* shed load, retry later, or route to another worker */ }\n  });\n}\n*/",
+     "ackSnippet": "// Optional end-to-end flow control: credit = worker acknowledgement\n// Worker side:\nprocess.on('message', async (msg) => {\n  await handle(msg);\n  process.send?.({ type: 'ACK' });\n});\n\n// Primary side: count outstanding work instead of channel writes\nlet outstanding = 0;\nconst LIMIT = 64;\nworker.on('message', (m) => { if (m?.type === 'ACK') { outstanding--; drainQueue(); } });\nfunction drainQueue() {\n  while (outstanding < LIMIT && queue.length) { outstanding++; worker.send(queue.shift()); }\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Reveille (Set 22): the page's five engines (enum, autocork, bgwriter, divergence, ipc) read the form and write their
+  // results through $(id). window.FinisterEngine22r.run(name, io) runs the same engine code against a plain record (io)
+  // for one synchronous call. Each tool fills that record as the page's form would hold the values (a box as text, a tick
+  // box as true or false, a select as its option value), runs the engine and returns what it wrote as named fields: the
+  // figures, the notes and each output block. When the page shows only red notes and no output, the tool fails with them.
+  var EN = root.FinisterEngine22r;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Reveille engines did not load.');
+  var P = 'fgt.set22-reveille.';
+  var ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+  function text(html) { return String(html).replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, function (m) { return ENT[m]; }); }
+
+  // A form value as the page's box holds it. A text box drops line breaks, as the browser does.
+  function box(i, k, d) { var v = opt(i, k, 'string', d); return v.replace(/[\r\n]/g, ''); }
+  function numBox(i, k, d) {   // omitted or null: the page's starting value
+    if (i[k] === undefined || i[k] === null) return String(d);
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return String(v);
+  }
+  function tick(i, k, d) { return opt(i, k, 'boolean', d); }
+
+  function makeIO(values) {
+    var els = {};
+    function el(id) {
+      if (!els[id]) {
+        els[id] = { value: '', checked: false, disabled: false, textContent: '', innerHTML: '' };
+        if (Object.prototype.hasOwnProperty.call(values, id)) { var v = values[id]; if (typeof v === 'boolean') els[id].checked = v; else els[id].value = v; }
+      }
+      return els[id];
+    }
+    return { q: el, els: els };
+  }
+  // Runs one engine and reads back what render() wrote: figures, notes and output blocks.
+  function runEngine(name, outId, values) {
+    var io = makeIO(values);
+    try { EN.run(name, io); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var html = io.els[outId] ? io.els[outId].innerHTML : '', m;
+    var stats = [], re1 = /<div class="stat"><b>([^<]*)<\/b><span>([^<]*)<\/span><\/div>/g;
+    while ((m = re1.exec(html))) stats.push({ value: text(m[1]), label: text(m[2]) });
+    var notes = [], re2 = /<li class="(err|good|)">([\s\S]*?)<\/li>/g;
+    while ((m = re2.exec(html))) notes.push({ level: m[1] === 'err' ? 'alert' : m[1] === 'good' ? 'good' : 'info', message: text(m[2]), html: m[2] });
+    var blocks = [], re3 = /<div class="out"><div class="out-h"><h3>([^<]*)<\/h3><button type="button" class="copy" data-b="[^"]*" data-i="\d+">Copy<\/button><\/div><pre tabindex="0">([^<]*)<\/pre><\/div>/g;
+    while ((m = re3.exec(html))) blocks.push({ title: text(m[1]), body: text(m[2]) });
+    if (!blocks.length) {
+      var errs = notes.filter(function (n) { return n.level === 'alert'; }).map(function (n) { return n.message; });
+      throw E('E_VALUE', errs.length ? errs.join(' ') : 'The page wrote no output.');
+    }
+    return { stats: stats, notes: notes.map(function (n) { return { level: n.level, message: n.message }; }), rawNotes: notes, blocks: blocks };
+  }
+  function block(r, title) {
+    for (var j = 0; j < r.blocks.length; j++) if (r.blocks[j].title === title) return r.blocks[j].body;
+    throw E('E_ENGINE', 'The page wrote no "' + title + '" block.');
+  }
+  // A figure as the page shows it (rounded, with thousands commas and a unit) as a number; null when the page shows
+  // something that is not a finite number, such as ∞ or NaN.
+  function figure(s) {
+    var m = /^(-?[0-9][0-9,]*(?:\.[0-9]+)?)(?: ?(?:%|MiB|MiB\/s|s))?$/.exec(String(s));
+    return m ? Number(m[1].replace(/,/g, '')) : null;
+  }
+
+  // ---- 1 ENUM NAPTR ----
+  reg(P + 'enum-naptr', function (i) {
+    var r = runEngine('enum', 'enum-out', {
+      'en-num': box(i, 'number', '+1-775-555-0199'),
+      'en-svc': oneOf(i, 'service', ['E2U+sip', 'E2U+voice:tel', 'E2U+sms:tel'], 'E2U+sip'),
+      'en-host': box(i, 'sipHost', 'sip.voice-mesh.net'),
+      'en-style': oneOf(i, 'rewriteStyle', ['literal', 'backref'], 'literal'),
+      'en-userphone': tick(i, 'userPhone', true),
+      'en-zone': box(i, 'enumTree', 'e164.arpa'),
+      'en-order': numBox(i, 'order', 100), 'en-pref': numBox(i, 'preference', 10), 'en-ttl': numBox(i, 'ttl', 3600),
+      'en-ns': box(i, 'authServer', 'ns1.voice-mesh.net') });
+    var zoneFile = block(r, 'Zone file line (BIND)');
+    var t = /^Rewrite test: <code>([\s\S]*?)<\/code> becomes <code>([\s\S]*?)<\/code>$/.exec(r.rawNotes[0].html);
+    return { digits: parseInt(r.stats[0].value, 10), ownerName: block(r, 'ENUM owner name'), zoneFile: zoneFile,
+      record: zoneFile.split('\n').slice(1).join('\n'), regexpWire: block(r, 'Wire value of the regexp field'),
+      rewriteTest: { input: text(t[1]), result: text(t[2]) }, notes: r.notes, verifyCommands: block(r, 'Verify') };
+  });
+
+  // ---- 2 TCP AUTOCORKING ----
+  reg(P + 'tcp-autocorking', function (i) {
+    var r = runEngine('autocork', 'autocork-out', {
+      'ac-writes': numBox(i, 'writesPerResponse', 3), 'ac-bytes': numBox(i, 'bytesPerWrite', 200),
+      'ac-mss': numBox(i, 'mssBytes', 1448), 'ac-busy': numBox(i, 'busyLinkPct', 60),
+      'ac-nodelay': tick(i, 'tcpNodelay', true), 'ac-lowat': tick(i, 'capUnsent', false),
+      'ac-lowatv': numBox(i, 'unsentCapBytes', 131072) });
+    var best = /\(best ([^%]*)%\)/.exec(r.stats[3].label);
+    return { segmentsNoCoalescing: figure(r.stats[0].value), segmentsExpected: figure(r.stats[1].value),
+      busyPctUsed: figure(/at (\d+)% busy$/.exec(r.stats[1].label)[1]), segmentsBestCase: figure(r.stats[2].value),
+      expectedReductionPct: figure(r.stats[3].value), bestReductionPct: figure(best[1]), notes: r.notes,
+      sysctlConf: block(r, 'sysctl drop-in'), applyScript: block(r, 'Runtime check and apply'),
+      diagnostics: block(r, 'Diagnostics'), appFix: block(r, 'Application-level fix') };
+  });
+
+  // ---- 3 POSTGRES BGWRITER ----
+  reg(P + 'pg-bgwriter', function (i) {
+    var ver = i.postgresVersion === undefined || i.postgresVersion === null ? 18 : i.postgresVersion;
+    if ([13, 14, 15, 16, 17, 18].indexOf(ver) < 0) throw E('E_VALUE', 'Field "postgresVersion" must be one of: 13, 14, 15, 16, 17, 18.');
+    var r = runEngine('bgwriter', 'bgwriter-out', {
+      'bg-ver': String(ver), 'bg-alloc': numBox(i, 'allocsPerSec', 5000), 'bg-delay': numBox(i, 'bgwriterDelayMs', 100),
+      'bg-mult': numBox(i, 'lruMultiplier', 2), 'bg-head': numBox(i, 'headroom', 1.25), 'bg-blk': numBox(i, 'blockSize', 8192),
+      'bg-iops': numBox(i, 'writeIops', 3000) });
+    return { lruMaxpages: figure(r.stats[0].value), allocationsPerRound: figure(r.stats[1].value),
+      ceilingBuffersPerSec: figure(r.stats[2].value), ceilingMiBPerSec: figure(r.stats[3].value), notes: r.notes,
+      postgresqlConf: block(r, 'postgresql.conf'), sampleSql: block(r, 'Measure the allocation rate'), auditSql: block(r, 'Audit (version-aware)') };
+  });
+
+  // ---- 4 GIT DIVERGENCE GATE ----
+  reg(P + 'git-divergence-gate', function (i) {
+    var r = runEngine('divergence', 'divergence-out', {
+      'gd-base': box(i, 'baseRef', 'origin/main'), 'gd-target': box(i, 'targetRef', 'origin/feature/auth'),
+      'gd-policy': oneOf(i, 'mergePolicy', ['ff', 'merge'], 'ff'), 'gd-fetch': tick(i, 'fetch', true),
+      'gd-remote': box(i, 'remote', 'origin') });
+    return { policy: r.stats[0].value, exitCodes: r.stats[1].value.split(' / ').map(Number), notes: r.notes,
+      bashScript: block(r, 'Bash gate'), nodeModule: block(r, 'Node.js module') };
+  });
+
+  // ---- 5 NODE CLUSTER IPC BACKPRESSURE ----
+  reg(P + 'ipc-backpressure', function (i) {
+    var r = runEngine('ipc', 'ipc-out', {
+      'ip-rate': numBox(i, 'messagesPerSec', 20000), 'ip-workers': numBox(i, 'workers', 8), 'ip-bytes': numBox(i, 'avgMessageBytes', 512),
+      'ip-inflight': numBox(i, 'maxInFlight', 64), 'ip-queue': numBox(i, 'maxQueue', 10000),
+      'ip-over': oneOf(i, 'overflow', ['reject', 'drop-oldest'], 'reject') });
+    return { messagesPerSecPerWorker: figure(r.stats[0].value), worstCasePerWorkerMiB: figure(r.stats[1].value),
+      worstCaseAllWorkersMiB: figure(r.stats[2].value), queueFillSec: r.stats[3].value === 'n/a' ? null : figure(r.stats[3].value),
+      notes: r.notes, dispatcherTs: block(r, 'ipc-dispatcher.ts'), ackSnippet: block(r, 'End-to-end acknowledgements (optional)') };
+  });
+
+})();
+</script>
+</body>
+</html>

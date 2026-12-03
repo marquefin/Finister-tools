@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eight Bells: Dev Utility Engines, Set 24</title>
+<meta name="description" content="Five client-side developer utilities: NSEC3 owner hash and RFC 9276 audit, tunnel MTU and PLPMTUD tuner, Postgres replication slot WAL guard, git merge-tree pipeline builder, and HKDF subkey module generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  --haze:#E6ECF1; --deck:#F7F9FB; --ink:#0F2A45; --ink-soft:#4A6079; --line:#C3CFDA;
+  --brass:#8C6A1F; --brass-fill:#C9A227; --signal:#B3261E; --signal-bg:#FBE9E7;
+  --amber:#8A5A00; --amber-bg:#FFF3D6; --ok:#17695C; --ok-bg:#E0F2EE;
+  --code-bg:#0F2A45; --code-ink:#E6ECF1; --field:#FFFFFF;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --haze:#0A1826; --deck:#11253A; --ink:#E3EAF1; --ink-soft:#9DB0C4; --line:#2B435C;
+    --brass:#DDBB55; --brass-fill:#C9A227; --signal:#FF8A80; --signal-bg:#3A1614;
+    --amber:#FFCB6B; --amber-bg:#3A2C0E; --ok:#7FD6C4; --ok-bg:#0F332D;
+    --code-bg:#06101B; --code-ink:#DCE6F0; --field:#0A1826;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --haze:#0A1826; --deck:#11253A; --ink:#E3EAF1; --ink-soft:#9DB0C4; --line:#2B435C;
+  --brass:#DDBB55; --brass-fill:#C9A227; --signal:#FF8A80; --signal-bg:#3A1614;
+  --amber:#FFCB6B; --amber-bg:#3A2C0E; --ok:#7FD6C4; --ok-bg:#0F332D;
+  --code-bg:#06101B; --code-ink:#DCE6F0; --field:#0A1826;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--haze);color:var(--ink);font:400 1rem/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:60rem;margin:0 auto;padding:1.25rem 1rem 3rem}
+header.mast{border-bottom:3px double var(--ink);padding-bottom:1rem;margin-bottom:1rem}
+.bells{display:flex;gap:.9rem;margin-bottom:.6rem}
+.bells span{display:flex;gap:.25rem}
+.bells i{width:.6rem;height:.6rem;border-radius:50%;background:var(--brass-fill);display:block}
+h1{font:600 clamp(2.6rem,9vw,4.2rem)/.95 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em;margin:0}
+.sub{margin:.5rem 0 0;color:var(--ink-soft);max-width:44rem}
+h2{font:600 1.7rem/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 .25rem}
+h3{font:600 1rem/1.3 "IBM Plex Sans",system-ui,sans-serif;margin:1.4rem 0 .5rem}
+nav.tabs{display:flex;gap:.4rem;overflow-x:auto;padding:.25rem 0 .75rem;-webkit-overflow-scrolling:touch}
+nav.tabs button{flex:0 0 auto;font:500 1.05rem/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.02em;padding:.6rem .85rem;border:1px solid var(--line);background:var(--deck);color:var(--ink);border-radius:2px;cursor:pointer}
+nav.tabs button[aria-selected="true"]{background:var(--ink);color:var(--haze);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--brass-fill);outline-offset:2px}
+section.engine{background:var(--deck);border:1px solid var(--line);border-top:4px solid var(--ink);padding:1.1rem 1rem 1.4rem}
+section.engine[hidden]{display:none}
+.lede{color:var(--ink-soft);margin:.2rem 0 1rem;max-width:46rem}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.8rem 1rem}
+label.f{display:flex;flex-direction:column;gap:.25rem;font-size:.9rem;font-weight:500}
+label.f small{font-weight:400;color:var(--ink-soft)}
+input[type=text],input[type=number],select{font:400 1rem/1.3 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;padding:.55rem .6rem;border:1px solid var(--line);border-radius:2px;background:var(--field);color:var(--ink);width:100%;min-width:0}
+label.c{display:flex;align-items:center;gap:.5rem;font-size:.95rem;padding-top:1.3rem}
+label.c input{width:1.15rem;height:1.15rem;accent-color:var(--brass-fill)}
+dl.facts{display:grid;grid-template-columns:minmax(9rem,max-content) 1fr;gap:.35rem 1rem;margin:0;border-top:1px solid var(--line);padding-top:.7rem}
+dl.facts dt{color:var(--ink-soft);font-size:.9rem}
+dl.facts dd{margin:0;font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.92rem;overflow-wrap:anywhere}
+@media (max-width:30rem){dl.facts{grid-template-columns:1fr}dl.facts dd{margin-bottom:.4rem}}
+ul.notes{list-style:none;margin:.8rem 0 0;padding:0;display:grid;gap:.4rem}
+ul.notes li{padding:.55rem .7rem;border-left:4px solid;font-size:.93rem}
+ul.notes li.crit{background:var(--signal-bg);border-color:var(--signal)}
+ul.notes li.warn{background:var(--amber-bg);border-color:var(--amber)}
+ul.notes li.ok{background:var(--ok-bg);border-color:var(--ok)}
+ul.notes li b{font-weight:600}
+.err{background:var(--signal-bg);border-left:4px solid var(--signal);padding:.6rem .7rem;margin-top:.8rem;font-size:.95rem}
+.code{position:relative;margin:.3rem 0 0}
+.code pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:.85rem .85rem;padding-right:4.2rem;overflow-x:auto;font:400 .82rem/1.5 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;border-radius:2px;tab-size:2}
+.code button{position:absolute;top:.4rem;right:.4rem;font:500 .8rem/1 "IBM Plex Sans",system-ui,sans-serif;padding:.4rem .55rem;background:var(--brass-fill);color:#0F2A45;border:0;border-radius:2px;cursor:pointer}
+p.say{margin:.9rem 0 0;max-width:46rem}
+details.spec{margin-top:1.4rem;border-top:1px solid var(--line);padding-top:.8rem}
+details.spec summary{cursor:pointer;font-weight:600;color:var(--brass)}
+details.spec ul{margin:.6rem 0 0;padding-left:1.1rem;max-width:46rem}
+details.spec li{margin-bottom:.4rem;font-size:.94rem}
+table.keys{width:100%;border-collapse:collapse;margin-top:.3rem}
+table.keys th{text-align:left;font-size:.85rem;font-weight:500;color:var(--ink-soft);padding:.2rem .3rem}
+table.keys td{padding:.2rem .3rem;vertical-align:top}
+table.keys td:last-child{width:2.6rem}
+.scrollx{overflow-x:auto}
+table.keys{min-width:32rem}
+.btn{font:500 .9rem/1 "IBM Plex Sans",system-ui,sans-serif;padding:.55rem .75rem;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:2px;cursor:pointer}
+.btn.x{padding:.5rem .6rem}
+footer{margin-top:2rem;padding-top:1rem;border-top:3px double var(--ink);color:var(--ink-soft);font-size:.92rem}
+footer blockquote{margin:0 0 .8rem;color:var(--ink);font-size:1.02rem;max-width:42rem}
+footer cite{font-style:normal;color:var(--brass);font-weight:500}
+code{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="mast">
+  <div class="bells" aria-hidden="true"><span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span></div>
+  <h1>Eight Bells</h1>
+  <p class="sub">Dev Utility Engines, Set 24, from Finister Global Trust. Five calculators that run entirely in your browser: nothing you type leaves this page.</p>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Engines">
+  <button role="tab" data-tab="nsec3" aria-selected="true">NSEC3 audit</button>
+  <button role="tab" data-tab="pmtu" aria-selected="false">Tunnel MTU</button>
+  <button role="tab" data-tab="wal" aria-selected="false">Slot WAL guard</button>
+  <button role="tab" data-tab="merge" aria-selected="false">Merge-tree</button>
+  <button role="tab" data-tab="hkdf" aria-selected="false">HKDF subkeys</button>
+</nav>
+
+<!-- 1. NSEC3 -->
+<section class="engine" id="p-nsec3" role="tabpanel">
+  <h2>NSEC3 owner hash and RFC 9276 audit</h2>
+  <p class="lede">Hashes a name exactly as a signer does (RFC 5155 §5) and checks your iteration and salt settings against RFC 9276 and current resolver limits.</p>
+  <div class="form">
+    <label class="f">Zone<input type="text" id="n-zone" value="example.com" autocapitalize="off" spellcheck="false"></label>
+    <label class="f">Name to hash<input type="text" id="n-owner" value="api.example.com" autocapitalize="off" spellcheck="false"></label>
+    <label class="f">Extra iterations <small>RFC 9276 says 0</small><input type="number" id="n-iter" value="0" min="0" max="2500" step="1" inputmode="numeric"></label>
+    <label class="f">Salt, hex <small>“-” or blank for none</small><input type="text" id="n-salt" value="-" autocapitalize="off" spellcheck="false"></label>
+    <label class="c"><input type="checkbox" id="n-opt"> Opt-Out</label>
+  </div>
+  <div id="n-out"></div>
+  <details class="spec"><summary>What I changed from the spec</summary><ul>
+    <li>The spec wrote the Opt-Out bit into the NSEC3PARAM flags field. RFC 5155 §4.1.2 requires that field to be 0; Opt-Out is carried only in the NSEC3 records themselves. Fixed.</li>
+    <li>The spec’s “above 150 is insecure” line is the 2021 limit. BIND lowered its cap from 150 to 50 in late 2023, and other resolvers followed, so the tool now warns at 51 as well as 151. Check your own resolver’s release notes for its exact number.</li>
+    <li>The salt guidance is in RFC 9276 §3.1 (zone publishers). §3.2 is addressed to validating resolvers, so the spec’s citation was wrong.</li>
+    <li>Out-of-range iterations were silently clamped, which hides a typo. They are now rejected. Names are checked for label length (63), total length (255), and non-ASCII characters; convert IDNs to punycode first.</li>
+    <li>The hash is checked against the RFC 5155 Appendix A test vector each time the page loads.</li>
+  </ul></details>
+</section>
+
+<!-- 2. PMTU -->
+<section class="engine" id="p-pmtu" role="tabpanel" hidden>
+  <h2>Tunnel MTU and PLPMTUD tuner</h2>
+  <p class="lede">Works out the MTU and TCP MSS left after tunnel overhead, then writes the Linux sysctls and an nftables clamp for paths where ICMP “too big” messages are dropped.</p>
+  <div class="form">
+    <label class="f">Underlay MTU, bytes<input type="number" id="m-under" value="1500" min="576" max="9216" step="1" inputmode="numeric"></label>
+    <label class="f">Tunnel type<select id="m-prof">
+      <option value="wireguard_ipv4">WireGuard over IPv4 (60)</option>
+      <option value="wireguard_ipv6">WireGuard over IPv6 (80)</option>
+      <option value="vxlan_ipv4">VXLAN over IPv4 (50)</option>
+      <option value="vxlan_ipv6">VXLAN over IPv6 (70)</option>
+      <option value="ipsec_esp_nat_t">IPsec ESP, NAT-T, AES-GCM (76, conservative)</option>
+      <option value="gre_ipv4">GRE over IPv4 (24)</option>
+      <option value="pppoe_wan">PPPoE (8)</option>
+      <option value="custom">Custom overhead</option>
+    </select></label>
+    <label class="f" id="m-custom-wrap" hidden>Overhead, bytes<input type="number" id="m-custom" value="60" min="0" max="500" step="1" inputmode="numeric"></label>
+    <label class="f">Traffic inside the tunnel<select id="m-inner"><option value="ipv4">IPv4</option><option value="ipv6">IPv6</option></select></label>
+    <label class="f">Probing<select id="m-mode"><option value="1">Only after a black hole is detected (1)</option><option value="2">Always (2)</option></select></label>
+  </div>
+  <div id="m-out"></div>
+  <details class="spec"><summary>What I changed from the spec</summary><ul>
+    <li>The spec floored the tunnel MTU at 1280 no matter what. On a small underlay that reports an MTU the link cannot carry, which recreates the black hole. The tool now reports the real figure and flags it when IPv6 cannot fit.</li>
+    <li>The spec’s nftables rule set the MSS unconditionally, which <em>raises</em> the MSS of any peer that advertised less. The rule now only lowers values above the clamp, matches SYN and SYN-ACK, and is scoped to the inner IP version because IPv4 and IPv6 need different numbers.</li>
+    <li>VXLAN’s 50 bytes is the <em>inner</em> Ethernet header plus VXLAN, UDP and outer IPv4. The outer Ethernet header is not counted against MTU. Added VXLAN over IPv6, GRE and a custom entry.</li>
+    <li><code>net.ipv4.tcp_mtu_probing</code> also governs TCP over IPv6 despite the name. It does nothing for UDP or QUIC.</li>
+  </ul></details>
+</section>
+
+<!-- 3. WAL -->
+<section class="engine" id="p-wal" role="tabpanel" hidden>
+  <h2>Replication slot WAL guard</h2>
+  <p class="lede">Sizes <code>max_slot_wal_keep_size</code> so a stalled consumer loses its slot before the WAL volume fills, and sets the idle-slot timeout on versions that have it.</p>
+  <div class="form">
+    <label class="f">WAL volume, GB<input type="number" id="w-vol" value="200" min="1" step="1" inputmode="decimal"></label>
+    <label class="f">max_wal_size, GB<input type="number" id="w-max" value="16" min="0.1" step="0.5" inputmode="decimal"></label>
+    <label class="f">WAL rate, MB/s <small>sustained</small><input type="number" id="w-rate" value="8" min="0.01" step="0.5" inputmode="decimal"></label>
+    <label class="f">Outage to ride out, hours<input type="number" id="w-hrs" value="4" min="0.1" step="0.5" inputmode="decimal"></label>
+    <label class="f">PostgreSQL version<select id="w-ver"><option value="18">18</option><option value="17">17</option><option value="16">13 to 16</option></select></label>
+  </div>
+  <div id="w-out"></div>
+  <details class="spec"><summary>What I changed from the spec</summary><ul>
+    <li>The spec labelled its config “PG 17/18+”. <code>idle_replication_slot_timeout</code> exists only in PostgreSQL 18. On 17 the server refuses to start with an unrecognized parameter. The tool now emits it for 18 only.</li>
+    <li>The spec set the idle timeout to 85% of the time it takes to fill the cap, then reported the full fill time as your outage buffer. A fully disconnected consumer would have been dropped 15% earlier than the number shown. The timeout now equals your outage window unless the disk forces it lower, and the page reports the window you actually get.</li>
+    <li>The watchdog query used <code>invalidation_reason</code> and <code>inactive_since</code>, which arrive in 17. The query is now written per version.</li>
+    <li><code>wal_sender_timeout = 30s</code> was described as free dead-peer detection. Halving the 60s default can drop healthy senders on slow links or during large logical decodes, and it does not bound slot retention. It is left as a commented suggestion.</li>
+    <li>If <code>max_wal_size</code> alone eats the safe headroom, the spec quietly fell back to 1 GB. That case is now a red warning.</li>
+  </ul></details>
+</section>
+
+<!-- 4. merge-tree -->
+<section class="engine" id="p-merge" role="tabpanel" hidden>
+  <h2>Merge-tree pipeline builder</h2>
+  <p class="lede">Writes a script that merges two branches in a bare repository with <code>git merge-tree --write-tree</code> (Git 2.38+), plus a Node function that reports conflicts without a checkout.</p>
+  <div class="form">
+    <label class="f">Merge into <small>target</small><input type="text" id="g-target" value="refs/heads/main" autocapitalize="off" spellcheck="false"></label>
+    <label class="f">Branch to merge <small>source</small><input type="text" id="g-source" value="refs/heads/feat/payment-ledger" autocapitalize="off" spellcheck="false"></label>
+    <label class="f" style="grid-column:1/-1">Commit message <small>blank for the default</small><input type="text" id="g-msg" value=""></label>
+    <label class="c"><input type="checkbox" id="g-skip" checked> Skip when the source is already merged</label>
+  </div>
+  <div id="g-out"></div>
+  <details class="spec"><summary>What I changed from the spec</summary><ul>
+    <li>The spec pasted ref names and the message straight into double-quoted shell, escaping only <code>"</code>. A message containing <code>$(…)</code> or backticks would run as a command. Values are now single-quoted shell literals, and ref names are validated against Git’s ref-name rules.</li>
+    <li><code>git update-ref main …</code> with a short name creates a stray <code>main</code> file at the top of the repository instead of moving the branch. Short names are now expanded to <code>refs/heads/…</code>.</li>
+    <li>The spec always minted a merge commit, even when the source was already contained in the target. There is now an ancestor check.</li>
+    <li>In the Node parser, a missing <code>git</code> binary or a killed process was reported as “exit 0” and a rejected promise with a misleading message. Non-numeric error codes are now passed through as they are, and the tree ID is validated.</li>
+    <li>Things this pipeline does not do: run server-side hooks, sign commits, or fast-forward. <code>commit-tree</code> also needs a committer identity, which bare servers often lack; the script fails clearly if it is missing.</li>
+  </ul></details>
+</section>
+
+<!-- 5. HKDF -->
+<section class="engine" id="p-hkdf" role="tabpanel" hidden>
+  <h2>HKDF subkey module generator</h2>
+  <p class="lede">Checks an RFC 5869 key plan and writes a <code>node:crypto</code> module that derives one separate key per purpose from a single master secret.</p>
+  <div class="form">
+    <label class="f">Hash<select id="h-digest"><option value="sha256">SHA-256</option><option value="sha384">SHA-384</option><option value="sha512">SHA-512</option></select></label>
+    <label class="f">Master key length, bytes<input type="number" id="h-ikm" value="32" min="1" max="1024" step="1" inputmode="numeric"></label>
+    <label class="f">Master key encoding<select id="h-enc"><option value="hex">Hex</option><option value="base64">Base64</option></select></label>
+    <label class="f">Salt <small>public, fixed per deployment</small><input type="text" id="h-salt" value="finister-core-prod-2026-v1" autocapitalize="off" spellcheck="false"></label>
+    <label class="c"><input type="checkbox" id="h-bind"> Bind the key length into <code>info</code></label>
+  </div>
+  <h3>Subkeys</h3>
+  <div class="scrollx"><table class="keys"><thead><tr><th>Name</th><th>Purpose label (info)</th><th>Bytes</th><th></th></tr></thead><tbody id="h-rows"></tbody></table></div>
+  <p style="margin:.5rem 0 0"><button class="btn" id="h-add" type="button">Add subkey</button></p>
+  <div id="h-out"></div>
+  <details class="spec"><summary>What I changed from the spec</summary><ul>
+    <li>The spec promised “canonical length-prefixed info strings” but passed the raw label. That is the common, interoperable choice, so it stays the default, and the claim is gone. Tick the box above to get a real length-prefixed encoding that also binds the output length.</li>
+    <li>The salt was pasted into a single-quoted JavaScript string, so an apostrophe broke the module. It is now emitted as a JSON string.</li>
+    <li>The generated code guessed hex versus base64 by pattern. A base64 key made only of hex characters would be decoded wrongly, and Node’s decoders silently drop invalid characters. You now choose the encoding and the module rejects malformed input.</li>
+    <li>The sizer warned below 16 bytes while the module refused below 32. One number now drives both.</li>
+    <li>Zeroing the decoded buffer does not erase the original string, which JavaScript cannot wipe. The comment in the module says so instead of implying otherwise.</li>
+  </ul></details>
+</section>
+
+<footer>
+  <blockquote>And God is able to make all grace abound toward you, that you, always having all sufficiency in all things, may have an abundance for every good work. <cite>2 Corinthians 9:8</cite></blockquote>
+  <p>A Finister Global Trust tool, built by Marque Treyvaughn Finister. Trust members: Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar’Kayla Jataun Wheat-Finister, Alonzo James Coleman Junior.</p>
+  <p>These are calculators, not a substitute for testing. Try generated settings on a staging system before production.</p>
+</footer>
+</div>
+
+<script type="text/plain" id="tpl-bash">#!/usr/bin/env bash
+# Merge two branches inside the object store, with no checkout. Requires Git 2.38+.
+# Exit codes: 0 merged (or nothing to do), 1 conflicts, 2 error, 3 target moved during the merge.
+set -uo pipefail
+
+TARGET_REF=@@TARGET_SQ@@
+SOURCE_REF=@@SOURCE_SQ@@
+MESSAGE=@@MSG_SQ@@
+
+TARGET_OID=$(git rev-parse --verify --quiet "$TARGET_REF^{commit}") || { echo "Target ref not found: $TARGET_REF" >&2; exit 2; }
+SOURCE_OID=$(git rev-parse --verify --quiet "$SOURCE_REF^{commit}") || { echo "Source ref not found: $SOURCE_REF" >&2; exit 2; }
+@@SKIP_BLOCK@@
+# 1. Three-way merge computed in memory. Index and working tree are untouched.
+OUT=$(git merge-tree --write-tree "$TARGET_OID" "$SOURCE_OID")
+STATUS=$?
+
+if [ "$STATUS" -eq 0 ]; then
+  TREE_OID=$(printf '%s\n' "$OUT" | head -n 1)
+  # 2. Create the merge commit. Needs user.name and user.email, or GIT_COMMITTER_* set.
+  MERGE_COMMIT=$(git commit-tree "$TREE_OID" -p "$TARGET_OID" -p "$SOURCE_OID" -m "$MESSAGE") || { echo "commit-tree failed (is a committer identity configured?)" >&2; exit 2; }
+  # 3. Move the branch only if it still points where we started.
+  git update-ref -m "merge-tree: merge $SOURCE_REF" "$TARGET_REF" "$MERGE_COMMIT" "$TARGET_OID" || { echo "$TARGET_REF moved during the merge; run again." >&2; exit 3; }
+  echo "Merged without conflicts: $MERGE_COMMIT"
+  exit 0
+elif [ "$STATUS" -eq 1 ]; then
+  echo "Conflicts merging $SOURCE_REF into $TARGET_REF:"
+  printf '%s\n' "$OUT" | tail -n +2
+  exit 1
+else
+  echo "git merge-tree failed (exit $STATUS)" >&2
+  exit 2
+fi
+</script>
+
+<script type="text/plain" id="tpl-skip">
+# Nothing to do when the source is already contained in the target.
+if git merge-base --is-ancestor "$SOURCE_OID" "$TARGET_OID"; then
+  echo "$SOURCE_REF is already merged into $TARGET_REF."
+  exit 0
+fi
+</script>
+
+<script type="text/plain" id="tpl-node">// Checks whether two refs merge cleanly, without a checkout. Git 2.38+, Node 18+.
+import { execFile } from 'node:child_process';
+
+export interface ConflictedStageEntry {
+  mode: string;
+  oid: string;
+  stage: 1 | 2 | 3; // 1 = merge base, 2 = ours (first ref), 3 = theirs (second ref)
+  path: string;
+}
+
+export interface MergeSimulationResult {
+  clean: boolean;
+  treeOid: string;
+  conflicts: ConflictedStageEntry[];
+}
+
+export function simulateGitMerge(
+  repoPath: string,
+  oursRef: string = @@TARGET_JSON@@,
+  theirsRef: string = @@SOURCE_JSON@@
+): Promise<MergeSimulationResult> {
+  return new Promise((resolve, reject) => {
+    if (oursRef.startsWith('-') || theirsRef.startsWith('-')) {
+      return reject(new Error('Ref names must not start with "-".'));
+    }
+    execFile(
+      'git',
+      ['-C', repoPath, 'merge-tree', '--write-tree', '-z', '--no-messages', oursRef, theirsRef],
+      { maxBuffer: 16 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        let exitCode = 0;
+        if (err) {
+          const code = (err as { code?: unknown }).code;
+          // Non-numeric code: git is not installed, the process was killed, or output overflowed.
+          if (typeof code !== 'number') return reject(err);
+          exitCode = code;
+        }
+        if (exitCode > 1) {
+          return reject(new Error(`git merge-tree failed (exit ${exitCode}): ${stderr.trim()}`));
+        }
+
+        const tokens = stdout.split('\0');
+        const treeOid = tokens[0] ?? '';
+        if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(treeOid)) {
+          return reject(new Error('Unexpected output from git merge-tree.'));
+        }
+
+        // Each entry is "<mode> <oid> <stage>\t<path>", NUL-terminated.
+        const conflicts: ConflictedStageEntry[] = [];
+        for (const entry of tokens.slice(1)) {
+          const m = /^(\d{6}) ([0-9a-f]+) ([123])\t([\s\S]+)$/.exec(entry);
+          if (!m) continue;
+          conflicts.push({ mode: m[1], oid: m[2], stage: Number(m[3]) as 1 | 2 | 3, path: m[4] });
+        }
+
+        resolve({ clean: exitCode === 0, treeOid, conflicts });
+      }
+    );
+  });
+}
+</script>
+
+<script type="text/plain" id="tpl-hkdf">// RFC 5869 subkey derivation with one purpose label per key. Node 16+.
+import { hkdf } from 'node:crypto';
+
+const DIGEST = '@@DIGEST@@';
+const SALT = Buffer.from(@@SALT_JSON@@, 'utf8'); // public; identifies this deployment
+const MIN_IKM_BYTES = @@MIN_IKM@@;
+
+const SUBKEY_SPECS = @@SPECS@@ as const;
+
+export type SubkeyName = (typeof SUBKEY_SPECS)[number]['name'];
+
+@@BUILD_INFO@@
+
+function decodeMasterKey(encoded: string): Buffer {
+@@DECODE@@
+}
+
+function deriveOne(ikm: Buffer, label: string, length: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    hkdf(DIGEST, ikm, SALT, buildInfo(label, length), length, (err, okm) => {
+      if (err) return reject(err);
+      resolve(Buffer.from(okm));
+    });
+  });
+}
+
+/** Derives every subkey from a high-entropy master key (@@ENC@@-encoded). Not for passwords. */
+export async function deriveKeyring(masterKeyEncoded: string): Promise<Record<SubkeyName, Buffer>> {
+  const ikm = decodeMasterKey(masterKeyEncoded.trim());
+  try {
+    if (ikm.byteLength < MIN_IKM_BYTES) {
+      throw new Error(`Master key must be at least ${MIN_IKM_BYTES} bytes.`);
+    }
+    const entries = await Promise.all(
+      SUBKEY_SPECS.map(async (spec) => [spec.name, await deriveOne(ikm, spec.purposeInfo, spec.lengthBytes)] as const)
+    );
+    return Object.fromEntries(entries) as Record<SubkeyName, Buffer>;
+  } finally {
+    // Clears this decoded copy only. The original string stays in memory until garbage-collected.
+    ikm.fill(0);
+  }
+}
+</script>
+
+<script id="engines">
+const Engines = (() => {
+  const fill = (tpl, map) => Object.keys(map).reduce((s, k) => s.split(k).join(map[k]), tpl);
+  const num = (v, name) => { const n = Number(v); if (!Number.isFinite(n)) throw new Error(name + ' must be a number.'); return n; };
+
+  /* ---------- 1. NSEC3 ---------- */
+  const B32 = '0123456789ABCDEFGHIJKLMNOPQRSTUV';
+  function b32hex(bytes) {
+    let bits = 0, val = 0, out = '';
+    for (const b of bytes) {
+      val = ((val << 8) | b) & 0xFFFF; bits += 8;
+      while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; }
+    }
+    if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+    return out;
+  }
+  function normName(s, what) {
+    let n = String(s).trim().toLowerCase();
+    if (n.endsWith('.')) n = n.slice(0, -1);
+    if (n === '') return '';
+    if (/[^\x21-\x7e]/.test(n)) throw new Error(what + ' has spaces or non-ASCII characters. Convert internationalized names to punycode (xn--…) first.');
+    if (n.includes('\\')) throw new Error(what + ' uses backslash escapes, which this tool does not decode.');
+    const labels = n.split('.');
+    for (const l of labels) {
+      if (l.length === 0) throw new Error(what + ' has an empty label (two dots in a row).');
+      if (l.length > 63) throw new Error(what + ' has a label longer than 63 bytes.');
+    }
+    if (n.length + 2 > 255) throw new Error(what + ' is longer than 255 bytes in wire form.');
+    return n;
+  }
+  function wireName(n) {
+    if (n === '') return new Uint8Array([0]);
+    const o = [];
+    for (const l of n.split('.')) { o.push(l.length); for (let i = 0; i < l.length; i++) o.push(l.charCodeAt(i)); }
+    o.push(0);
+    return new Uint8Array(o);
+  }
+  async function nsec3Hash(name, saltBytes, iterations) {
+    let cur = wireName(name);
+    for (let k = 0; k <= iterations; k++) {
+      const buf = new Uint8Array(cur.length + saltBytes.length);
+      buf.set(cur, 0); buf.set(saltBytes, cur.length);
+      cur = new Uint8Array(await crypto.subtle.digest('SHA-1', buf));
+    }
+    return b32hex(cur);
+  }
+  async function nsec3(input) {
+    const zone = normName(input.zoneDomain, 'Zone');
+    const owner = normName(input.ownerFqdn, 'Name');
+    const salt = String(input.saltHex).trim().replace(/^-$/, '');
+    if (salt.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(salt)) throw new Error('Salt must be an even number of hex digits, or “-” for none.');
+    if (salt.length / 2 > 255) throw new Error('Salt cannot exceed 255 bytes.');
+    const iterations = num(input.iterations, 'Iterations');
+    if (!Number.isInteger(iterations) || iterations < 0 || iterations > 2500) throw new Error('Iterations must be a whole number from 0 to 2500.');
+    const notes = [];
+    if (zone !== '' && owner !== zone && !owner.endsWith('.' + zone)) notes.push(['crit', 'That name is not inside the zone. A signer would never produce this hash for it.']);
+    if (iterations > 150) notes.push(['crit', iterations + ' iterations is above 150. Resolvers have treated such zones as insecure since 2021, and many now refuse to answer at all.']);
+    else if (iterations > 50) notes.push(['crit', iterations + ' iterations is above 50, the limit in current BIND (lowered from 150 in late 2023) and other recent resolvers. Expect the zone to validate as insecure.']);
+    else if (iterations > 0) notes.push(['warn', 'RFC 9276 §3.1: extra iterations cost CPU on every negative answer and do not stop offline guessing. Use 0. Validators may treat any non-zero count as insecure.']);
+    if (salt.length > 0) notes.push(['warn', 'RFC 9276 §3.1: do not use a salt. The zone name already makes each zone’s hashes unique, and rotating a salt means re-signing the whole chain.']);
+    if (input.optOut) notes.push(['warn', 'RFC 9276 §3.1: leave Opt-Out off unless the zone is a very large, mostly unsigned delegation zone such as a TLD.']);
+    if (iterations === 0 && salt.length === 0 && !input.optOut) notes.push(['ok', 'These settings match RFC 9276: zero extra iterations, no salt, no Opt-Out.']);
+    const saltBytes = new Uint8Array(salt.length / 2);
+    for (let i = 0; i < saltBytes.length; i++) saltBytes[i] = parseInt(salt.slice(i * 2, i * 2 + 2), 16);
+    const hash = await nsec3Hash(owner, saltBytes, iterations);
+    const zdot = zone === '' ? '.' : zone + '.';
+    const hashedOwner = zone === '' ? hash + '.' : hash + '.' + zone + '.';
+    const pSalt = salt.length ? salt.toUpperCase() : '-';
+    const oo = input.optOut ? 1 : 0;
+    return {
+      hashedOwner,
+      nsec3Param: `${zdot} 0 IN NSEC3PARAM 1 0 ${iterations} ${pSalt}`,
+      nsec3Header: `${hashedOwner} IN NSEC3 1 ${oo} ${iterations} ${pSalt} <next hashed owner> <types>`,
+      passes: iterations + 1,
+      notes,
+      bind: `// named.conf, BIND 9.16.9 or later\ndnssec-policy "rfc9276" {\n    nsec3param iterations 0 optout ${input.optOut ? 'yes' : 'no'} salt-length 0;\n    keys {\n        csk lifetime unlimited algorithm ecdsap256sha256;\n    };\n};\n\nzone "${zone === '' ? '.' : zone}" {\n    // ...your existing zone options...\n    dnssec-policy "rfc9276";\n};`,
+      pdns: `pdnsutil set-nsec3 ${zone === '' ? '.' : zone} '1 ${oo} 0 -'\npdnsutil rectify-zone ${zone === '' ? '.' : zone}`
+    };
+  }
+  async function nsec3SelfTest() {
+    // RFC 5155 Appendix A: "example", salt AABBCCDD, 12 iterations.
+    const h = await nsec3Hash('example', new Uint8Array([0xaa, 0xbb, 0xcc, 0xdd]), 12);
+    return h === '0P9MHAVEQVM6T7VBL5LOP2U3T2RP3TOM';
+  }
+
+  /* ---------- 2. PLPMTUD ---------- */
+  const OVERHEAD = { wireguard_ipv4: 60, wireguard_ipv6: 80, vxlan_ipv4: 50, vxlan_ipv6: 70, ipsec_esp_nat_t: 76, gre_ipv4: 24, pppoe_wan: 8 };
+  function pmtu(input) {
+    const under = num(input.underlayMtuBytes, 'Underlay MTU');
+    if (!Number.isInteger(under) || under < 576 || under > 9216) throw new Error('Underlay MTU must be a whole number from 576 to 9216.');
+    let overhead;
+    if (input.tunnelProfile === 'custom') {
+      overhead = num(input.customOverheadBytes, 'Overhead');
+      if (!Number.isInteger(overhead) || overhead < 0 || overhead > 500) throw new Error('Overhead must be a whole number from 0 to 500.');
+    } else {
+      overhead = OVERHEAD[input.tunnelProfile];
+      if (overhead === undefined) throw new Error('Unknown tunnel type.');
+    }
+    const v6 = input.innerIpVersion === 'ipv6';
+    const ipHdr = v6 ? 40 : 20;
+    const mtu = under - overhead;
+    if (mtu < 576) throw new Error(`Only ${mtu} bytes are left after ${overhead} bytes of overhead. That is below the 576-byte IPv4 minimum; raise the underlay MTU.`);
+    const mss = mtu - ipHdr - 20;
+    const base = Math.min(1024, mss);
+    const mode = input.alwaysProbe ? 2 : 1;
+    const notes = [];
+    if (v6 && mtu < 1280) notes.push(['crit', `IPv6 requires every link to carry 1280 bytes, and this tunnel carries ${mtu}. IPv6 inside it will fail or fragment at the tunnel layer. Raise the underlay MTU or use a lighter tunnel.`]);
+    if (input.tunnelProfile === 'ipsec_esp_nat_t') notes.push(['warn', 'IPsec overhead depends on cipher, padding and whether NAT-T is in use. 76 bytes is a safe upper figure for AES-GCM; measure with ping -M do if you need every byte.']);
+    if (mode === 2) notes.push(['warn', 'Mode 2 probes every connection from the start. It begins each one at the small base MSS, which costs some throughput on short flows. Mode 1 is enough for most hosts.']);
+    const fam = v6 ? 'ipv6' : 'ipv4';
+    return {
+      overhead, tunnelMtu: mtu, mss, baseMss: base, mode, notes,
+      sysctl: `# /etc/sysctl.d/99-tcp-plpmtud.conf   (apply with: sudo sysctl --system)\n# RFC 4821 probing inside TCP. 0 = off, 1 = after a black hole is detected, 2 = always.\n# Applies to TCP over IPv6 as well, despite the name.\nnet.ipv4.tcp_mtu_probing = ${mode}\n\n# MSS the search starts from when probing begins:\nnet.ipv4.tcp_base_mss = ${base}\n\n# Try larger segments again every 10 minutes (the kernel default):\nnet.ipv4.tcp_probe_interval = 600`,
+      nft: `# On the tunnel gateway: lower the MSS in forwarded SYN and SYN-ACK packets.\n# Only values above ${mss} are changed; smaller ones are left alone.\nsudo nft add table inet mangle\nsudo nft 'add chain inet mangle forward { type filter hook forward priority mangle; policy accept; }'\nsudo nft 'add rule inet mangle forward meta nfproto ${fam} tcp flags & (syn|rst) == syn tcp option maxseg size ${mss + 1}-65535 tcp option maxseg size set ${mss}'`,
+      diag: `# What the kernel settled on for live connections on port 443:\nss -tin '( dport = :443 or sport = :443 )' | grep -Eo '(mss|pmtu|advmss):[0-9]+'\n\n# Confirm the path really carries ${mtu} bytes (replace HOST):\nping -M do -s ${mtu - ipHdr - 8} -c 3 ${v6 ? '-6 ' : ''}HOST`,
+      say: `${overhead} bytes of tunnel overhead leave ${mtu} of the ${under}-byte underlay, so the largest TCP segment is ${mss} bytes over ${v6 ? 'IPv6' : 'IPv4'}. With probing ${mode === 2 ? 'always on' : 'on after a black hole'}, a stalled connection falls back to ${base}-byte segments and then works its way back up.`
+    };
+  }
+
+  /* ---------- 3. Replication slot WAL ---------- */
+  function wal(input) {
+    const vol = num(input.walVolumeSizeGb, 'WAL volume'), mx = num(input.maxWalSizeGb, 'max_wal_size'),
+          rate = num(input.sustainedWalRateMbSec, 'WAL rate'), hrs = num(input.desiredOutageWindowHours, 'Outage window');
+    if (vol <= 0 || mx <= 0 || rate <= 0 || hrs <= 0) throw new Error('All four numbers must be greater than zero.');
+    const ver = Number(input.pgVersion) || 18;
+    const volMb = vol * 1024, maxMb = mx * 1024;
+    const rawCeiling = Math.floor(volMb * 0.75) - maxMb;
+    const notes = [];
+    let ceiling = rawCeiling;
+    if (rawCeiling < 1024) {
+      ceiling = 1024;
+      notes.push(['crit', `max_wal_size (${mx} GB) leaves less than 1 GB of safe room on a ${vol} GB volume once 25% is held back. The 1 GB cap below is a floor, not a safe value. Use a larger volume or a smaller max_wal_size.`]);
+    }
+    const requested = Math.ceil(rate * hrs * 3600);
+    const capped = requested > ceiling;
+    const keep = Math.round(Math.min(ceiling, Math.max(1024, requested)));
+    const fillSec = keep / rate;
+    const idleOn = ver >= 18;
+    const idleSec = Math.max(60, Math.floor(Math.min(hrs * 3600, fillSec)));
+    const deadHours = (idleOn ? Math.min(idleSec, fillSec) : fillSec) / 3600;
+    if (capped) notes.push(['warn', `${hrs} h at ${rate} MB/s needs ${(requested / 1024).toFixed(1)} GB of WAL, more than this volume can hold safely. You get ${deadHours.toFixed(2)} h instead. After that the slot is invalidated and the consumer must be rebuilt from a fresh snapshot.`]);
+    else notes.push(['ok', `A consumer can be down for ${deadHours.toFixed(2)} h at this write rate before its slot is invalidated.`]);
+    if (!idleOn) notes.push(['warn', `idle_replication_slot_timeout does not exist before PostgreSQL 18, so on ${ver === 17 ? '17' : 'this version'} only the size cap protects the disk. Alert on inactive slots with the query below.`]);
+    notes.push(['warn', 'Both limits are enforced at checkpoints, so retention can overshoot by up to one checkpoint interval of WAL. The 25% held back covers that. An invalidated slot cannot be revived.']);
+    let conf = `# postgresql.conf, PostgreSQL ${ver >= 17 ? ver : '13 to 16'}\n# Most WAL a slot may hold back. The default, -1, is unlimited.\nmax_slot_wal_keep_size = '${keep}MB'\n`;
+    if (idleOn) conf += `\n# Invalidate a slot that has had no consumer for this long (checked at checkpoint).\n# Does not apply to slots synced from a primary.\nidle_replication_slot_timeout = '${idleSec}s'\n`;
+    else conf += `\n# idle_replication_slot_timeout is PostgreSQL 18+. Do not add it here: the server will not start.\n`;
+    conf += `\n# Optional. The default is 60s; lower values notice dead peers sooner but can drop slow ones.\n#wal_sender_timeout = '60s'\n\n# Apply with: SELECT pg_reload_conf();`;
+    const extra = ver >= 17 ? '\n    invalidation_reason,\n    inactive_since,' : '';
+    const sql = `-- Run on the primary. Largest retention first.\nSELECT\n    slot_name,\n    slot_type,\n    active,\n    wal_status,${extra}\n    pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal,\n    pg_size_pretty(safe_wal_size) AS headroom_before_loss\nFROM pg_replication_slots\nORDER BY pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn) DESC NULLS LAST;`;
+    return { keepMb: keep, capped, fillHours: fillSec / 3600, idleOn, idleSec, deadHours, ratePerHourGb: rate * 3600 / 1024, notes, conf, sql };
+  }
+
+  /* ---------- 4. merge-tree ---------- */
+  const sq = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+  function normRef(raw, what) {
+    let r = String(raw).trim();
+    if (r === '') throw new Error(what + ' is empty.');
+    if (/[\x00-\x20\x7f~^:?*\[\\]/.test(r)) throw new Error(what + ' has a character Git does not allow in ref names (space, ~ ^ : ? * [ or backslash).');
+    if (r.startsWith('-')) throw new Error(what + ' must not start with “-”.');
+    if (r.includes('..') || r.includes('@{') || r.includes('//')) throw new Error(what + ' must not contain “..”, “@{” or “//”.');
+    if (r.startsWith('/') || r.endsWith('/') || r.endsWith('.') || r === '@') throw new Error(what + ' is not a valid ref name.');
+    if (r.split('/').some((c) => c.startsWith('.') || c.endsWith('.lock'))) throw new Error(what + ' has a path part that starts with “.” or ends with “.lock”.');
+    const expanded = !r.startsWith('refs/');
+    if (expanded) r = 'refs/heads/' + r;
+    return { ref: r, expanded };
+  }
+  function merge(input, tpl) {
+    const t = normRef(input.targetBranchRef, 'Target'), s = normRef(input.sourceBranchRef, 'Source');
+    if (t.ref === s.ref) throw new Error('Target and source are the same ref.');
+    const notes = [];
+    if (!t.ref.startsWith('refs/heads/')) notes.push(['warn', 'The target is not under refs/heads/. The script will move it anyway; make sure that is what you want.']);
+    if (t.expanded || s.expanded) notes.push(['ok', 'Short branch names were expanded to refs/heads/… so update-ref moves the real branch.']);
+    const msg = (String(input.mergeCommitMessage || '').trim()) || `Merge ${s.ref.replace(/^refs\/heads\//, '')} into ${t.ref.replace(/^refs\/heads\//, '')}`;
+    const bash = fill(tpl.bash, {
+      '@@TARGET_SQ@@': sq(t.ref), '@@SOURCE_SQ@@': sq(s.ref), '@@MSG_SQ@@': sq(msg),
+      '@@SKIP_BLOCK@@': input.skipIfMerged ? tpl.skip.replace(/\n$/, '') + '\n' : ''
+    });
+    const node = fill(tpl.node, { '@@TARGET_JSON@@': JSON.stringify(t.ref), '@@SOURCE_JSON@@': JSON.stringify(s.ref) });
+    return { target: t.ref, source: s.ref, message: msg, notes, bash, node };
+  }
+
+  /* ---------- 5. HKDF ---------- */
+  const HASHLEN = { sha256: 32, sha384: 48, sha512: 64 };
+  function hkdf(input, tpl) {
+    const hashLen = HASHLEN[input.digest];
+    if (!hashLen) throw new Error('Unknown hash.');
+    const maxOkm = 255 * hashLen;
+    const ikm = num(input.masterKeyBytes, 'Master key length');
+    if (!Number.isInteger(ikm) || ikm < 1) throw new Error('Master key length must be a whole number of bytes.');
+    if (!input.subkeys.length) throw new Error('Add at least one subkey.');
+    const notes = [];
+    if (ikm < 16) notes.push(['crit', `A ${ikm}-byte master key is below 128 bits. HKDF cannot add strength the input lacks, and it is the wrong tool for passwords (use scrypt or Argon2id for those). The module will require 16 bytes.`]);
+    else if (ikm < 32) notes.push(['warn', `A ${ikm}-byte master key caps every derived key at ${ikm * 8}-bit strength, including the 32-byte ones. Use 32 random bytes if you can.`]);
+    const salt = String(input.applicationSalt);
+    if (salt.trim() === '') notes.push(['warn', 'No salt. RFC 5869 allows it, but a fixed public salt per deployment keeps staging and production keys apart.']);
+    const names = new Set(), infos = new Set();
+    const metrics = input.subkeys.map((k, i) => {
+      const name = String(k.name).trim(), info = String(k.purposeInfo), len = num(k.lengthBytes, 'Subkey length');
+      if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) throw new Error(`Subkey ${i + 1}: the name must be a plain identifier such as aesPayloadKey.`);
+      if (names.has(name)) throw new Error(`Two subkeys are named “${name}”.`);
+      names.add(name);
+      if (!Number.isInteger(len) || len < 1 || len > maxOkm) throw new Error(`“${name}”: length must be 1 to ${maxOkm} bytes for ${input.digest}.`);
+      if (info === '') notes.push(['warn', `“${name}” has an empty purpose label. Give every key its own label.`]);
+      if (infos.has(info)) notes.push(['crit', `“${name}” reuses the purpose label “${info}”. Keys with the same label come from the same output stream, so one is a copy or a prefix of the other.`]);
+      infos.add(info);
+      if (new TextEncoder().encode(info).length > 65535) throw new Error(`“${name}”: the purpose label is too long.`);
+      return { name, purposeInfo: info, lengthBytes: len, expandBlocks: Math.ceil(len / hashLen) };
+    });
+    if (!notes.some((n) => n[0] === 'crit')) notes.push(['ok', `${metrics.length} key${metrics.length === 1 ? '' : 's'} planned, each with its own label and within the ${maxOkm.toLocaleString('en-US')}-byte limit for ${input.digest}.`]);
+    const minIkm = Math.max(16, ikm);
+    const specs = JSON.stringify(metrics.map(({ name, purposeInfo, lengthBytes }) => ({ name, purposeInfo, lengthBytes })), null, 2);
+    const buildInfo = input.bindLength
+      ? "// info = len(label) as 2 bytes || label || output length as 2 bytes. Unambiguous, and a\n// request for a different length yields unrelated bytes, never a prefix.\nfunction buildInfo(label: string, length: number): Buffer {\n  const l = Buffer.from(label, 'utf8');\n  const head = Buffer.alloc(2);\n  head.writeUInt16BE(l.byteLength);\n  const tail = Buffer.alloc(2);\n  tail.writeUInt16BE(length);\n  return Buffer.concat([head, l, tail]);\n}"
+      : "// info is the UTF-8 purpose label, as most HKDF users do. Labels must be unique.\nfunction buildInfo(label: string, _length: number): Buffer {\n  return Buffer.from(label, 'utf8');\n}";
+    const decode = input.encoding === 'base64'
+      ? "  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {\n    throw new Error('Master key is not valid base64.');\n  }\n  return Buffer.from(encoded, 'base64');"
+      : "  if (!/^(?:[0-9a-fA-F]{2})+$/.test(encoded)) {\n    throw new Error('Master key is not valid hex.');\n  }\n  return Buffer.from(encoded, 'hex');";
+    const module = fill(tpl.hkdf, {
+      '@@DIGEST@@': input.digest, '@@SALT_JSON@@': JSON.stringify(salt.trim()), '@@MIN_IKM@@': String(minIkm),
+      '@@SPECS@@': specs, '@@BUILD_INFO@@': buildInfo, '@@DECODE@@': decode, '@@ENC@@': input.encoding === 'base64' ? 'base64' : 'hex'
+    });
+    return { hashLen, maxOkm, minIkm, metrics, notes, module };
+  }
+
+  return { nsec3, nsec3SelfTest, pmtu, wal, merge, hkdf };
+})();
+if (typeof module !== 'undefined') module.exports = Engines;
+</script>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const tpl = { bash: $('tpl-bash').textContent, skip: $('tpl-skip').textContent, node: $('tpl-node').textContent, hkdf: $('tpl-hkdf').textContent };
+  const notes = (list) => list.length ? '<ul class="notes">' + list.map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('') + '</ul>' : '';
+  const facts = (rows) => '<dl class="facts">' + rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('') + '</dl>';
+  const code = (title, text) => `<h3>${esc(title)}</h3><div class="code"><button type="button" data-copy>Copy</button><pre>${esc(text)}</pre></div>`;
+  const fail = (e) => `<div class="err" role="alert">${esc(e.message || e)}</div>`;
+
+  document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-copy]');
+    if (!b) return;
+    const text = b.parentElement.querySelector('pre').textContent;
+    try { await navigator.clipboard.writeText(text); }
+    catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); }
+    b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1400);
+  });
+
+  /* tabs */
+  const tabs = [...document.querySelectorAll('nav.tabs button')];
+  function show(name) {
+    if (!tabs.some((t) => t.dataset.tab === name)) name = 'nsec3';
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+    document.querySelectorAll('section.engine').forEach((s) => { s.hidden = s.id !== 'p-' + name; });
+  }
+  tabs.forEach((t) => t.addEventListener('click', () => { show(t.dataset.tab); try { history.replaceState(null, '', '#' + t.dataset.tab); } catch {} }));
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+
+  /* 1 */
+  let selfTest = null, nRun = 0;
+  async function runN() {
+    const mine = ++nRun;
+    let html;
+    try {
+      if (!(window.crypto && crypto.subtle)) throw new Error('This browser does not expose WebCrypto here. Open the page over HTTPS.');
+      if (selfTest === null) selfTest = await Engines.nsec3SelfTest();
+      const r = await Engines.nsec3({ zoneDomain: $('n-zone').value, ownerFqdn: $('n-owner').value, iterations: $('n-iter').value, saltHex: $('n-salt').value, optOut: $('n-opt').checked });
+      const list = selfTest ? r.notes : [['crit', 'The built-in RFC 5155 test vector failed in this browser. Do not trust the hash below.'], ...r.notes];
+      html = notes(list) + '<h3>Result</h3>' + facts([['Hashed owner name', r.hashedOwner], ['NSEC3PARAM record', r.nsec3Param], ['NSEC3 record starts', r.nsec3Header], ['SHA-1 passes per name', String(r.passes)]])
+        + code('BIND 9 policy (recommended settings)', r.bind) + code('PowerDNS', r.pdns);
+    } catch (e) { html = fail(e); }
+    if (mine === nRun) $('n-out').innerHTML = html;
+  }
+  ['n-zone', 'n-owner', 'n-iter', 'n-salt', 'n-opt'].forEach((i) => $(i).addEventListener('input', runN));
+
+  /* 2 */
+  function runM() {
+    $('m-custom-wrap').hidden = $('m-prof').value !== 'custom';
+    try {
+      const r = Engines.pmtu({ underlayMtuBytes: $('m-under').value, tunnelProfile: $('m-prof').value, customOverheadBytes: $('m-custom').value, innerIpVersion: $('m-inner').value, alwaysProbe: $('m-mode').value === '2' });
+      $('m-out').innerHTML = notes(r.notes) + '<h3>Result</h3>' + facts([['Tunnel overhead', r.overhead + ' bytes'], ['Tunnel MTU', r.tunnelMtu + ' bytes'], ['Largest TCP segment (MSS)', r.mss + ' bytes'], ['Probe starting MSS', r.baseMss + ' bytes']])
+        + `<p class="say">${esc(r.say)}</p>` + code('Linux sysctl', r.sysctl) + code('nftables MSS clamp', r.nft) + code('Check it', r.diag);
+    } catch (e) { $('m-out').innerHTML = fail(e); }
+  }
+  ['m-under', 'm-prof', 'm-custom', 'm-inner', 'm-mode'].forEach((i) => $(i).addEventListener('input', runM));
+
+  /* 3 */
+  function runW() {
+    try {
+      const r = Engines.wal({ walVolumeSizeGb: $('w-vol').value, maxWalSizeGb: $('w-max').value, sustainedWalRateMbSec: $('w-rate').value, desiredOutageWindowHours: $('w-hrs').value, pgVersion: $('w-ver').value });
+      const rows = [['max_slot_wal_keep_size', r.keepMb + ' MB (' + (r.keepMb / 1024).toFixed(1) + ' GB)'], ['WAL written per hour', r.ratePerHourGb.toFixed(1) + ' GB'], ['Time to reach the cap', r.fillHours.toFixed(2) + ' h'],
+        ['Idle slot timeout', r.idleOn ? r.idleSec + ' s (' + (r.idleSec / 3600).toFixed(2) + ' h)' : 'not available on this version'], ['Outage a dead consumer survives', r.deadHours.toFixed(2) + ' h'], ['Limited by disk', r.capped ? 'yes' : 'no']];
+      $('w-out').innerHTML = notes(r.notes) + '<h3>Result</h3>' + facts(rows) + code('postgresql.conf', r.conf) + code('Watchdog query', r.sql);
+    } catch (e) { $('w-out').innerHTML = fail(e); }
+  }
+  ['w-vol', 'w-max', 'w-rate', 'w-hrs', 'w-ver'].forEach((i) => $(i).addEventListener('input', runW));
+
+  /* 4 */
+  function runG() {
+    try {
+      const r = Engines.merge({ targetBranchRef: $('g-target').value, sourceBranchRef: $('g-source').value, mergeCommitMessage: $('g-msg').value, skipIfMerged: $('g-skip').checked }, tpl);
+      $('g-out').innerHTML = notes(r.notes) + '<h3>Result</h3>' + facts([['Target', r.target], ['Source', r.source], ['Commit message', r.message]])
+        + code('Bare-repository merge script', r.bash) + code('Node conflict check (TypeScript)', r.node);
+    } catch (e) { $('g-out').innerHTML = fail(e); }
+  }
+  ['g-target', 'g-source', 'g-msg', 'g-skip'].forEach((i) => $(i).addEventListener('input', runG));
+
+  /* 5 */
+  let keys = [
+    { name: 'aes256GcmPayloadKey', purposeInfo: 'v1:encryption:aes-256-gcm', lengthBytes: 32 },
+    { name: 'webhookHmacKey', purposeInfo: 'v1:mac:hmac-sha256:webhook', lengthBytes: 32 },
+    { name: 'cookieSigningKey', purposeInfo: 'v1:mac:hmac-sha256:cookie', lengthBytes: 32 }
+  ];
+  function drawRows() {
+    $('h-rows').innerHTML = keys.map((k, i) => `<tr>
+      <td><input type="text" aria-label="Subkey name" data-i="${i}" data-k="name" value="${esc(k.name)}" autocapitalize="off" spellcheck="false"></td>
+      <td><input type="text" aria-label="Purpose label" data-i="${i}" data-k="purposeInfo" value="${esc(k.purposeInfo)}" autocapitalize="off" spellcheck="false"></td>
+      <td><input type="number" aria-label="Length in bytes" data-i="${i}" data-k="lengthBytes" value="${esc(k.lengthBytes)}" min="1" step="1" inputmode="numeric" style="width:5.5rem"></td>
+      <td><button type="button" class="btn x" data-del="${i}" aria-label="Remove ${esc(k.name)}">×</button></td></tr>`).join('');
+  }
+  $('h-rows').addEventListener('input', (ev) => { const t = ev.target; if (t.dataset.k) { keys[+t.dataset.i][t.dataset.k] = t.value; runH(); } });
+  $('h-rows').addEventListener('click', (ev) => { const b = ev.target.closest('[data-del]'); if (b) { keys.splice(+b.dataset.del, 1); drawRows(); runH(); } });
+  $('h-add').addEventListener('click', () => { keys.push({ name: 'newKey' + (keys.length + 1), purposeInfo: 'v1:purpose:' + (keys.length + 1), lengthBytes: 32 }); drawRows(); runH(); });
+  function runH() {
+    try {
+      const r = Engines.hkdf({ digest: $('h-digest').value, masterKeyBytes: $('h-ikm').value, encoding: $('h-enc').value, applicationSalt: $('h-salt').value, bindLength: $('h-bind').checked, subkeys: keys }, tpl);
+      const rows = [['Hash output', r.hashLen + ' bytes'], ['Most bytes one label can yield', r.maxOkm.toLocaleString('en-US')], ['Module requires a master key of', r.minIkm + ' bytes or more'],
+        ...r.metrics.map((m) => [m.name, m.lengthBytes + ' bytes, ' + m.expandBlocks + ' HMAC block' + (m.expandBlocks === 1 ? '' : 's')])];
+      $('h-out').innerHTML = notes(r.notes) + '<h3>Result</h3>' + facts(rows) + code('TypeScript module', r.module);
+    } catch (e) { $('h-out').innerHTML = fail(e); }
+  }
+  ['h-digest', 'h-ikm', 'h-enc', 'h-salt', 'h-bind'].forEach((i) => $(i).addEventListener('input', runH));
+
+  drawRows(); runN(); runM(); runW(); runG(); runH();
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 24,
+ "setName": "Eight Bells",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-24-eight-bells-affwrf/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set24-eight-bells.nsec3-owner-hash",
+   "name": "NSEC3 Owner Hash and RFC 9276 Audit",
+   "version": "1.0.0",
+   "set": 24,
+   "setName": "Eight Bells",
+   "description": "Computes the NSEC3 hashed owner name for a DNS name in a zone (SHA-1 over the wire-format name and salt, repeated for the extra iterations, base32hex), checks the zone's NSEC3 settings against RFC 9276 (zero extra iterations, no salt, no Opt-Out) and the iteration limits resolvers enforce, and gives the NSEC3PARAM record, the start of the NSEC3 record, a BIND dnssec-policy and PowerDNS commands. Checks itself against the RFC 5155 Appendix A test vector.",
+   "specs": [
+    "RFC 5155 NSEC3 hashing and base32hex",
+    "RFC 9276 NSEC3 parameter guidance",
+    "BIND 9 dnssec-policy nsec3param"
+   ],
+   "async": true,
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "zone": {
+      "type": "string",
+      "description": "Zone apex, for example example.com; an empty string is the root zone."
+     },
+     "name": {
+      "type": "string",
+      "description": "Name to hash, inside the zone; an empty string is the root."
+     },
+     "iterations": {
+      "type": "integer",
+      "description": "Extra SHA-1 iterations, 0 to 2500. RFC 9276 says 0."
+     },
+     "saltHex": {
+      "type": "string",
+      "description": "Salt as an even number of hex digits; \"-\" or \"\" for none."
+     },
+     "optOut": {
+      "type": "boolean",
+      "description": "Opt-Out flag."
+     }
+    },
+    "required": [
+     "zone",
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "hashedOwner": {
+      "type": "string"
+     },
+     "nsec3Param": {
+      "type": "string"
+     },
+     "nsec3Header": {
+      "type": "string",
+      "description": "Start of the NSEC3 record; next hashed owner and types are placeholders."
+     },
+     "sha1Passes": {
+      "type": "integer"
+     },
+     "selfTestPassed": {
+      "type": "boolean",
+      "description": "Whether the RFC 5155 Appendix A vector hashed correctly here."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "critical",
+          "warning",
+          "ok"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's notes in its order: critical (red), warning, ok."
+     },
+     "bindPolicy": {
+      "type": "string"
+     },
+     "powerDnsCommands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "hashedOwner",
+     "nsec3Param",
+     "nsec3Header",
+     "sha1Passes",
+     "selfTestPassed",
+     "findings",
+     "bindPolicy",
+     "powerDnsCommands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "zone": "example.com",
+     "name": "api.example.com",
+     "iterations": 0,
+     "saltHex": "-",
+     "optOut": false
+    },
+    "output": {
+     "ok": true,
+     "hashedOwner": "RUE5PPUN88O0HD6UP62QQTS3HP38B9D2.example.com.",
+     "nsec3Param": "example.com. 0 IN NSEC3PARAM 1 0 0 -",
+     "nsec3Header": "RUE5PPUN88O0HD6UP62QQTS3HP38B9D2.example.com. IN NSEC3 1 0 0 - <next hashed owner> <types>",
+     "sha1Passes": 1,
+     "selfTestPassed": true,
+     "findings": [
+      {
+       "level": "ok",
+       "message": "These settings match RFC 9276: zero extra iterations, no salt, no Opt-Out."
+      }
+     ],
+     "bindPolicy": "// named.conf, BIND 9.16.9 or later\ndnssec-policy \"rfc9276\" {\n    nsec3param iterations 0 optout no salt-length 0;\n    keys {\n        csk lifetime unlimited algorithm ecdsap256sha256;\n    };\n};\n\nzone \"example.com\" {\n    // ...your existing zone options...\n    dnssec-policy \"rfc9276\";\n};",
+     "powerDnsCommands": "pdnsutil set-nsec3 example.com '1 0 0 -'\npdnsutil rectify-zone example.com"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set24-eight-bells.tunnel-mtu-plpmtud",
+   "name": "Tunnel MTU and PLPMTUD Tuner",
+   "version": "1.0.0",
+   "set": 24,
+   "setName": "Eight Bells",
+   "description": "Takes a tunnel's encapsulation overhead (WireGuard, VXLAN, IPsec ESP with NAT-T, GRE, PPPoE or a custom figure) off the underlay MTU to get the tunnel MTU and the largest TCP segment for IPv4 or IPv6 inside it, then writes the Linux RFC 4821 packetization-layer path MTU discovery sysctls, an nftables rule that lowers MSS on forwarded SYNs, and ss and ping checks. Flags an IPv6 tunnel below 1280 bytes.",
+   "specs": [
+    "RFC 4821 packetization layer path MTU discovery",
+    "Linux net.ipv4.tcp_mtu_probing and tcp_base_mss",
+    "nftables tcp option maxseg size set",
+    "RFC 8200 IPv6 minimum MTU 1280"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "underlayMtuBytes": {
+      "type": "integer",
+      "description": "MTU of the link the tunnel runs over, 576 to 9216."
+     },
+     "tunnelProfile": {
+      "enum": [
+       "wireguard_ipv4",
+       "wireguard_ipv6",
+       "vxlan_ipv4",
+       "vxlan_ipv6",
+       "ipsec_esp_nat_t",
+       "gre_ipv4",
+       "pppoe_wan",
+       "custom"
+      ],
+      "default": "wireguard_ipv4",
+      "description": "Tunnel type; overheads 60, 80, 50, 70, 76, 24, 8 bytes, or custom."
+     },
+     "customOverheadBytes": {
+      "type": "integer",
+      "description": "Overhead in bytes, 0 to 500; required when tunnelProfile is custom."
+     },
+     "innerIpVersion": {
+      "enum": [
+       "ipv4",
+       "ipv6"
+      ],
+      "default": "ipv4",
+      "description": "Traffic inside the tunnel."
+     },
+     "alwaysProbe": {
+      "type": "boolean",
+      "description": "true: tcp_mtu_probing 2 (always); false: 1 (after a black hole)."
+     }
+    },
+    "required": [
+     "underlayMtuBytes"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "overheadBytes": {
+      "type": "integer"
+     },
+     "tunnelMtu": {
+      "type": "integer"
+     },
+     "mss": {
+      "type": "integer"
+     },
+     "baseMss": {
+      "type": "integer"
+     },
+     "tcpMtuProbing": {
+      "enum": [
+       1,
+       2
+      ]
+     },
+     "summary": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "critical",
+          "warning",
+          "ok"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's notes in its order: critical (red), warning, ok."
+     },
+     "sysctlConf": {
+      "type": "string"
+     },
+     "nftablesClamp": {
+      "type": "string"
+     },
+     "checkCmd": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "overheadBytes",
+     "tunnelMtu",
+     "mss",
+     "baseMss",
+     "tcpMtuProbing",
+     "summary",
+     "findings",
+     "sysctlConf",
+     "nftablesClamp",
+     "checkCmd"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "underlayMtuBytes": 1500,
+     "tunnelProfile": "wireguard_ipv4",
+     "innerIpVersion": "ipv4",
+     "alwaysProbe": false
+    },
+    "output": {
+     "ok": true,
+     "overheadBytes": 60,
+     "tunnelMtu": 1440,
+     "mss": 1400,
+     "baseMss": 1024,
+     "tcpMtuProbing": 1,
+     "summary": "60 bytes of tunnel overhead leave 1440 of the 1500-byte underlay, so the largest TCP segment is 1400 bytes over IPv4. With probing on after a black hole, a stalled connection falls back to 1024-byte segments and then works its way back up.",
+     "findings": [],
+     "sysctlConf": "# /etc/sysctl.d/99-tcp-plpmtud.conf   (apply with: sudo sysctl --system)\n# RFC 4821 probing inside TCP. 0 = off, 1 = after a black hole is detected, 2 = always.\n# Applies to TCP over IPv6 as well, despite the name.\nnet.ipv4.tcp_mtu_probing = 1\n\n# MSS the search starts from when probing begins:\nnet.ipv4.tcp_base_mss = 1024\n\n# Try larger segments again every 10 minutes (the kernel default):\nnet.ipv4.tcp_probe_interval = 600",
+     "nftablesClamp": "# On the tunnel gateway: lower the MSS in forwarded SYN and SYN-ACK packets.\n# Only values above 1400 are changed; smaller ones are left alone.\nsudo nft add table inet mangle\nsudo nft 'add chain inet mangle forward { type filter hook forward priority mangle; policy accept; }'\nsudo nft 'add rule inet mangle forward meta nfproto ipv4 tcp flags & (syn|rst) == syn tcp option maxseg size 1401-65535 tcp option maxseg size set 1400'",
+     "checkCmd": "# What the kernel settled on for live connections on port 443:\nss -tin '( dport = :443 or sport = :443 )' | grep -Eo '(mss|pmtu|advmss):[0-9]+'\n\n# Confirm the path really carries 1440 bytes (replace HOST):\nping -M do -s 1412 -c 3 HOST"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set24-eight-bells.replication-slot-wal-guard",
+   "name": "Replication Slot WAL Guard",
+   "version": "1.0.0",
+   "set": 24,
+   "setName": "Eight Bells",
+   "description": "Sizes PostgreSQL max_slot_wal_keep_size so an abandoned replication slot cannot fill the WAL volume: keeps 25% of the volume free beyond max_wal_size, sizes the cap for the outage a consumer should survive at the sustained WAL rate, and on PostgreSQL 18 sets idle_replication_slot_timeout to match. Reports how long a dead consumer is tolerated and gives the postgresql.conf lines and a pg_replication_slots watchdog query.",
+   "specs": [
+    "PostgreSQL max_slot_wal_keep_size",
+    "PostgreSQL 18 idle_replication_slot_timeout",
+    "PostgreSQL pg_replication_slots (wal_status, safe_wal_size)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "walVolumeSizeGb": {
+      "type": "number",
+      "description": "Size of the volume holding pg_wal, GB; more than 0."
+     },
+     "maxWalSizeGb": {
+      "type": "number",
+      "description": "max_wal_size in GB; more than 0."
+     },
+     "sustainedWalRateMbSec": {
+      "type": "number",
+      "description": "Sustained WAL write rate, MB/s; more than 0."
+     },
+     "outageWindowHours": {
+      "type": "number",
+      "description": "How long a consumer may be down, hours; more than 0."
+     },
+     "pgVersion": {
+      "type": "integer",
+      "minimum": 13,
+      "maximum": 18,
+      "default": 18,
+      "description": "PostgreSQL major version; 13 to 16 give the same result."
+     }
+    },
+    "required": [
+     "walVolumeSizeGb",
+     "maxWalSizeGb",
+     "sustainedWalRateMbSec",
+     "outageWindowHours"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "maxSlotWalKeepSizeMb": {
+      "type": "integer"
+     },
+     "limitedByDisk": {
+      "type": "boolean"
+     },
+     "walPerHourGb": {
+      "type": "number"
+     },
+     "hoursToReachCap": {
+      "type": "number"
+     },
+     "idleSlotTimeoutAvailable": {
+      "type": "boolean"
+     },
+     "idleSlotTimeoutSec": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "null before PostgreSQL 18."
+     },
+     "outageSurvivedHours": {
+      "type": "number"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "critical",
+          "warning",
+          "ok"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's notes in its order: critical (red), warning, ok."
+     },
+     "postgresqlConf": {
+      "type": "string"
+     },
+     "watchdogSql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "maxSlotWalKeepSizeMb",
+     "limitedByDisk",
+     "walPerHourGb",
+     "hoursToReachCap",
+     "idleSlotTimeoutAvailable",
+     "idleSlotTimeoutSec",
+     "outageSurvivedHours",
+     "findings",
+     "postgresqlConf",
+     "watchdogSql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "walVolumeSizeGb": 200,
+     "maxWalSizeGb": 16,
+     "sustainedWalRateMbSec": 8,
+     "outageWindowHours": 4,
+     "pgVersion": 18
+    },
+    "output": {
+     "ok": true,
+     "maxSlotWalKeepSizeMb": 115200,
+     "limitedByDisk": false,
+     "walPerHourGb": 28.125,
+     "hoursToReachCap": 4,
+     "idleSlotTimeoutAvailable": true,
+     "idleSlotTimeoutSec": 14400,
+     "outageSurvivedHours": 4,
+     "findings": [
+      {
+       "level": "ok",
+       "message": "A consumer can be down for 4.00 h at this write rate before its slot is invalidated."
+      },
+      {
+       "level": "warning",
+       "message": "Both limits are enforced at checkpoints, so retention can overshoot by up to one checkpoint interval of WAL. The 25% held back covers that. An invalidated slot cannot be revived."
+      }
+     ],
+     "postgresqlConf": "# postgresql.conf, PostgreSQL 18\n# Most WAL a slot may hold back. The default, -1, is unlimited.\nmax_slot_wal_keep_size = '115200MB'\n\n# Invalidate a slot that has had no consumer for this long (checked at checkpoint).\n# Does not apply to slots synced from a primary.\nidle_replication_slot_timeout = '14400s'\n\n# Optional. The default is 60s; lower values notice dead peers sooner but can drop slow ones.\n#wal_sender_timeout = '60s'\n\n# Apply with: SELECT pg_reload_conf();",
+     "watchdogSql": "-- Run on the primary. Largest retention first.\nSELECT\n    slot_name,\n    slot_type,\n    active,\n    wal_status,\n    invalidation_reason,\n    inactive_since,\n    pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal,\n    pg_size_pretty(safe_wal_size) AS headroom_before_loss\nFROM pg_replication_slots\nORDER BY pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn) DESC NULLS LAST;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set24-eight-bells.merge-tree-pipeline",
+   "name": "Merge-Tree Pipeline Builder",
+   "version": "1.0.0",
+   "set": 24,
+   "setName": "Eight Bells",
+   "description": "Writes a bash script that merges one branch into another inside a bare repository with git merge-tree --write-tree (Git 2.38+), commit-tree and an update-ref that only moves the target if nobody else did, optionally skipping when the source is already merged, plus a TypeScript function that reports conflicts without a checkout. Checks both names against Git's ref-name rules and expands short names to refs/heads/.",
+   "specs": [
+    "git merge-tree --write-tree (Git 2.38+)",
+    "git check-ref-format rules",
+    "git update-ref with old value"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "targetRef": {
+      "type": "string",
+      "description": "Branch to merge into, for example refs/heads/main or main."
+     },
+     "sourceRef": {
+      "type": "string",
+      "description": "Branch to merge."
+     },
+     "commitMessage": {
+      "type": "string",
+      "description": "Merge commit message; empty for \"Merge <source> into <target>\"."
+     },
+     "skipIfMerged": {
+      "type": "boolean",
+      "description": "Exit early when the source is already in the target.",
+      "default": true
+     }
+    },
+    "required": [
+     "targetRef",
+     "sourceRef"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "target": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "commitMessage": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "critical",
+          "warning",
+          "ok"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's notes in its order: critical (red), warning, ok."
+     },
+     "bashScript": {
+      "type": "string"
+     },
+     "nodeConflictCheck": {
+      "type": "string",
+      "description": "TypeScript."
+     }
+    },
+    "required": [
+     "ok",
+     "target",
+     "source",
+     "commitMessage",
+     "findings",
+     "bashScript",
+     "nodeConflictCheck"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "targetRef": "refs/heads/main",
+     "sourceRef": "refs/heads/feat/payment-ledger",
+     "commitMessage": "",
+     "skipIfMerged": true
+    },
+    "output": {
+     "ok": true,
+     "target": "refs/heads/main",
+     "source": "refs/heads/feat/payment-ledger",
+     "commitMessage": "Merge feat/payment-ledger into main",
+     "findings": [],
+     "bashScript": "#!/usr/bin/env bash\n# Merge two branches inside the object store, with no checkout. Requires Git 2.38+.\n# Exit codes: 0 merged (or nothing to do), 1 conflicts, 2 error, 3 target moved during the merge.\nset -uo pipefail\n\nTARGET_REF='refs/heads/main'\nSOURCE_REF='refs/heads/feat/payment-ledger'\nMESSAGE='Merge feat/payment-ledger into main'\n\nTARGET_OID=$(git rev-parse --verify --quiet \"$TARGET_REF^{commit}\") || { echo \"Target ref not found: $TARGET_REF\" >&2; exit 2; }\nSOURCE_OID=$(git rev-parse --verify --quiet \"$SOURCE_REF^{commit}\") || { echo \"Source ref not found: $SOURCE_REF\" >&2; exit 2; }\n\n# Nothing to do when the source is already contained in the target.\nif git merge-base --is-ancestor \"$SOURCE_OID\" \"$TARGET_OID\"; then\n  echo \"$SOURCE_REF is already merged into $TARGET_REF.\"\n  exit 0\nfi\n\n# 1. Three-way merge computed in memory. Index and working tree are untouched.\nOUT=$(git merge-tree --write-tree \"$TARGET_OID\" \"$SOURCE_OID\")\nSTATUS=$?\n\nif [ \"$STATUS\" -eq 0 ]; then\n  TREE_OID=$(printf '%s\\n' \"$OUT\" | head -n 1)\n  # 2. Create the merge commit. Needs user.name and user.email, or GIT_COMMITTER_* set.\n  MERGE_COMMIT=$(git commit-tree \"$TREE_OID\" -p \"$TARGET_OID\" -p \"$SOURCE_OID\" -m \"$MESSAGE\") || { echo \"commit-tree failed (is a committer identity configured?)\" >&2; exit 2; }\n  # 3. Move the branch only if it still points where we started.\n  git update-ref -m \"merge-tree: merge $SOURCE_REF\" \"$TARGET_REF\" \"$MERGE_COMMIT\" \"$TARGET_OID\" || { echo \"$TARGET_REF moved during the merge; run again.\" >&2; exit 3; }\n  echo \"Merged without conflicts: $MERGE_COMMIT\"\n  exit 0\nelif [ \"$STATUS\" -eq 1 ]; then\n  echo \"Conflicts merging $SOURCE_REF into $TARGET_REF:\"\n  printf '%s\\n' \"$OUT\" | tail -n +2\n  exit 1\nelse\n  echo \"git merge-tree failed (exit $STATUS)\" >&2\n  exit 2\nfi\n",
+     "nodeConflictCheck": "// Checks whether two refs merge cleanly, without a checkout. Git 2.38+, Node 18+.\nimport { execFile } from 'node:child_process';\n\nexport interface ConflictedStageEntry {\n  mode: string;\n  oid: string;\n  stage: 1 | 2 | 3; // 1 = merge base, 2 = ours (first ref), 3 = theirs (second ref)\n  path: string;\n}\n\nexport interface MergeSimulationResult {\n  clean: boolean;\n  treeOid: string;\n  conflicts: ConflictedStageEntry[];\n}\n\nexport function simulateGitMerge(\n  repoPath: string,\n  oursRef: string = \"refs/heads/main\",\n  theirsRef: string = \"refs/heads/feat/payment-ledger\"\n): Promise<MergeSimulationResult> {\n  return new Promise((resolve, reject) => {\n    if (oursRef.startsWith('-') || theirsRef.startsWith('-')) {\n      return reject(new Error('Ref names must not start with \"-\".'));\n    }\n    execFile(\n      'git',\n      ['-C', repoPath, 'merge-tree', '--write-tree', '-z', '--no-messages', oursRef, theirsRef],\n      { maxBuffer: 16 * 1024 * 1024 },\n      (err, stdout, stderr) => {\n        let exitCode = 0;\n        if (err) {\n          const code = (err as { code?: unknown }).code;\n          // Non-numeric code: git is not installed, the process was killed, or output overflowed.\n          if (typeof code !== 'number') return reject(err);\n          exitCode = code;\n        }\n        if (exitCode > 1) {\n          return reject(new Error(`git merge-tree failed (exit ${exitCode}): ${stderr.trim()}`));\n        }\n\n        const tokens = stdout.split('\\0');\n        const treeOid = tokens[0] ?? '';\n        if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(treeOid)) {\n          return reject(new Error('Unexpected output from git merge-tree.'));\n        }\n\n        // Each entry is \"<mode> <oid> <stage>\\t<path>\", NUL-terminated.\n        const conflicts: ConflictedStageEntry[] = [];\n        for (const entry of tokens.slice(1)) {\n          const m = /^(\\d{6}) ([0-9a-f]+) ([123])\\t([\\s\\S]+)$/.exec(entry);\n          if (!m) continue;\n          conflicts.push({ mode: m[1], oid: m[2], stage: Number(m[3]) as 1 | 2 | 3, path: m[4] });\n        }\n\n        resolve({ clean: exitCode === 0, treeOid, conflicts });\n      }\n    );\n  });\n}\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set24-eight-bells.hkdf-subkey-module",
+   "name": "HKDF Subkey Module Generator",
+   "version": "1.0.0",
+   "set": 24,
+   "setName": "Eight Bells",
+   "description": "Plans subkeys derived from one master key with HKDF (RFC 5869) over SHA-256, SHA-384 or SHA-512: checks each name, purpose label and length against the 255-block limit, warns on short master keys, empty or reused labels and a missing salt, and writes a TypeScript module using Node's crypto.hkdf with the plan built in, optionally binding each key's length into info. Generates no key material.",
+   "specs": [
+    "RFC 5869 HKDF",
+    "Node.js crypto.hkdf"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "digest": {
+      "enum": [
+       "sha256",
+       "sha384",
+       "sha512"
+      ],
+      "default": "sha256"
+     },
+     "masterKeyBytes": {
+      "type": "integer",
+      "description": "Master key length in bytes; at least 1."
+     },
+     "encoding": {
+      "enum": [
+       "hex",
+       "base64"
+      ],
+      "default": "hex",
+      "description": "How the master key is stored."
+     },
+     "applicationSalt": {
+      "type": "string",
+      "description": "Public salt, fixed per deployment; may be empty."
+     },
+     "bindLength": {
+      "type": "boolean",
+      "description": "Put the label length, label and output length into info."
+     },
+     "subkeys": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "Plain identifier, for example webhookHmacKey."
+        },
+        "purposeInfo": {
+         "type": "string",
+         "description": "Purpose label used as info."
+        },
+        "lengthBytes": {
+         "type": "integer",
+         "description": "Bytes, 1 to 255 times the hash length."
+        }
+       },
+       "required": [
+        "name",
+        "purposeInfo",
+        "lengthBytes"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "masterKeyBytes",
+     "subkeys"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "hashLenBytes": {
+      "type": "integer"
+     },
+     "maxBytesPerLabel": {
+      "type": "integer"
+     },
+     "moduleMinMasterKeyBytes": {
+      "type": "integer"
+     },
+     "subkeys": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "purposeInfo": {
+         "type": "string"
+        },
+        "lengthBytes": {
+         "type": "integer"
+        },
+        "hmacBlocks": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "name",
+        "purposeInfo",
+        "lengthBytes",
+        "hmacBlocks"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "critical",
+          "warning",
+          "ok"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's notes in its order: critical (red), warning, ok."
+     },
+     "typescriptModule": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "hashLenBytes",
+     "maxBytesPerLabel",
+     "moduleMinMasterKeyBytes",
+     "subkeys",
+     "findings",
+     "typescriptModule"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "digest": "sha256",
+     "masterKeyBytes": 32,
+     "encoding": "hex",
+     "applicationSalt": "finister-core-prod-2026-v1",
+     "bindLength": false,
+     "subkeys": [
+      {
+       "name": "aes256GcmPayloadKey",
+       "purposeInfo": "v1:encryption:aes-256-gcm",
+       "lengthBytes": 32
+      },
+      {
+       "name": "webhookHmacKey",
+       "purposeInfo": "v1:mac:hmac-sha256:webhook",
+       "lengthBytes": 32
+      },
+      {
+       "name": "cookieSigningKey",
+       "purposeInfo": "v1:mac:hmac-sha256:cookie",
+       "lengthBytes": 32
+      }
+     ]
+    },
+    "output": {
+     "ok": true,
+     "hashLenBytes": 32,
+     "maxBytesPerLabel": 8160,
+     "moduleMinMasterKeyBytes": 32,
+     "subkeys": [
+      {
+       "name": "aes256GcmPayloadKey",
+       "purposeInfo": "v1:encryption:aes-256-gcm",
+       "lengthBytes": 32,
+       "hmacBlocks": 1
+      },
+      {
+       "name": "webhookHmacKey",
+       "purposeInfo": "v1:mac:hmac-sha256:webhook",
+       "lengthBytes": 32,
+       "hmacBlocks": 1
+      },
+      {
+       "name": "cookieSigningKey",
+       "purposeInfo": "v1:mac:hmac-sha256:cookie",
+       "lengthBytes": 32,
+       "hmacBlocks": 1
+      }
+     ],
+     "findings": [
+      {
+       "level": "ok",
+       "message": "3 keys planned, each with its own label and within the 8,160-byte limit for sha256."
+      }
+     ],
+     "typescriptModule": "// RFC 5869 subkey derivation with one purpose label per key. Node 16+.\nimport { hkdf } from 'node:crypto';\n\nconst DIGEST = 'sha256';\nconst SALT = Buffer.from(\"finister-core-prod-2026-v1\", 'utf8'); // public; identifies this deployment\nconst MIN_IKM_BYTES = 32;\n\nconst SUBKEY_SPECS = [\n  {\n    \"name\": \"aes256GcmPayloadKey\",\n    \"purposeInfo\": \"v1:encryption:aes-256-gcm\",\n    \"lengthBytes\": 32\n  },\n  {\n    \"name\": \"webhookHmacKey\",\n    \"purposeInfo\": \"v1:mac:hmac-sha256:webhook\",\n    \"lengthBytes\": 32\n  },\n  {\n    \"name\": \"cookieSigningKey\",\n    \"purposeInfo\": \"v1:mac:hmac-sha256:cookie\",\n    \"lengthBytes\": 32\n  }\n] as const;\n\nexport type SubkeyName = (typeof SUBKEY_SPECS)[number]['name'];\n\n// info is the UTF-8 purpose label, as most HKDF users do. Labels must be unique.\nfunction buildInfo(label: string, _length: number): Buffer {\n  return Buffer.from(label, 'utf8');\n}\n\nfunction decodeMasterKey(encoded: string): Buffer {\n  if (!/^(?:[0-9a-fA-F]{2})+$/.test(encoded)) {\n    throw new Error('Master key is not valid hex.');\n  }\n  return Buffer.from(encoded, 'hex');\n}\n\nfunction deriveOne(ikm: Buffer, label: string, length: number): Promise<Buffer> {\n  return new Promise((resolve, reject) => {\n    hkdf(DIGEST, ikm, SALT, buildInfo(label, length), length, (err, okm) => {\n      if (err) return reject(err);\n      resolve(Buffer.from(okm));\n    });\n  });\n}\n\n/** Derives every subkey from a high-entropy master key (hex-encoded). Not for passwords. */\nexport async function deriveKeyring(masterKeyEncoded: string): Promise<Record<SubkeyName, Buffer>> {\n  const ikm = decodeMasterKey(masterKeyEncoded.trim());\n  try {\n    if (ikm.byteLength < MIN_IKM_BYTES) {\n      throw new Error(`Master key must be at least ${MIN_IKM_BYTES} bytes.`);\n    }\n    const entries = await Promise.all(\n      SUBKEY_SPECS.map(async (spec) => [spec.name, await deriveOne(ikm, spec.purposeInfo, spec.lengthBytes)] as const)\n    );\n    return Object.fromEntries(entries) as Record<SubkeyName, Buffer>;\n  } finally {\n    // Clears this decoded copy only. The original string stays in memory until garbage-collected.\n    ikm.fill(0);\n  }\n}\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Eight Bells (Set 24): the page's five engines sit in the global const Engines (script id="engines"), and the merge-tree
+  // and HKDF engines fill text templates kept in <script type="text/plain"> blocks on the page. Each tool hands the engine
+  // the values the page's form would and returns what the page shows, as named fields. Findings keep the page's order;
+  // its crit, warn and ok classes become the levels critical, warning and ok.
+  /* global Engines */
+  var EN = (typeof Engines !== 'undefined') ? Engines : root.Engines;
+  if (!EN || typeof EN.nsec3 !== 'function' || typeof EN.hkdf !== 'function') throw new Error('Eight Bells engines did not load.');
+  var P = 'fgt.set24-eight-bells.';
+  var LV = { crit: 'critical', warn: 'warning', ok: 'ok' };
+  function lv(list) { return (list || []).map(function (n) { return { level: LV[n[0]] || n[0], message: String(n[1]) }; }); }
+  function wrap(e) { return (e && e.code) ? e : E('E_VALUE', String((e && e.message) || e)); }
+  function call(fn) { try { return fn(); } catch (e) { throw wrap(e); } }
+  var tplCache = null;
+  function tpl() {
+    if (tplCache) return tplCache;
+    var d = root.document, get = function (id) { var el = d && d.getElementById(id); if (!el) throw E('E_RUNTIME', 'Template ' + id + ' is missing from the page.'); return el.textContent; };
+    tplCache = { bash: get('tpl-bash'), skip: get('tpl-skip'), node: get('tpl-node'), hkdf: get('tpl-hkdf') };
+    return tplCache;
+  }
+  var selfTest = null;
+
+  // ---- 1: NSEC3 owner hash and RFC 9276 audit (async: WebCrypto SHA-1) ----
+  reg(P + 'nsec3-owner-hash', function (i) {
+    function present(k) { if (i[k] === undefined || i[k] === null) throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(i, k, 'string'); }
+    var zone = present('zone'), owner = present('name');   // an empty string is the root, as an empty box is on the page
+    var iter = opt(i, 'iterations', 'number', 0), salt = opt(i, 'saltHex', 'string', '-'), oo = opt(i, 'optOut', 'boolean', false);
+    var c = root.crypto;
+    if (!(c && c.subtle)) throw E('E_RUNTIME', 'This browser does not expose WebCrypto here. Open the page over HTTPS.');
+    return Promise.resolve().then(function () {
+      return selfTest === null ? EN.nsec3SelfTest().then(function (v) { selfTest = v; }) : null;
+    }).then(function () {
+      return EN.nsec3({ zoneDomain: zone, ownerFqdn: owner, iterations: iter, saltHex: salt, optOut: oo });
+    }).then(function (r) {
+      var list = selfTest ? r.notes : [['crit', 'The built-in RFC 5155 test vector failed in this browser. Do not trust the hash below.']].concat(r.notes);
+      return { hashedOwner: r.hashedOwner, nsec3Param: r.nsec3Param, nsec3Header: r.nsec3Header, sha1Passes: r.passes,
+        selfTestPassed: !!selfTest, findings: lv(list), bindPolicy: r.bind, powerDnsCommands: r.pdns };
+    }, function (e) { throw wrap(e); });
+  });
+
+  // ---- 2: Tunnel MTU and PLPMTUD ----
+  var PROFILES = ['wireguard_ipv4', 'wireguard_ipv6', 'vxlan_ipv4', 'vxlan_ipv6', 'ipsec_esp_nat_t', 'gre_ipv4', 'pppoe_wan', 'custom'];
+  reg(P + 'tunnel-mtu-plpmtud', function (i) {
+    var under = req(i, 'underlayMtuBytes', 'number'), prof = oneOf(i, 'tunnelProfile', PROFILES, 'wireguard_ipv4');
+    var custom = opt(i, 'customOverheadBytes', 'number', 60);
+    if (prof === 'custom' && (i.customOverheadBytes === undefined || i.customOverheadBytes === null)) throw E('E_MISSING', 'Missing required field "customOverheadBytes" for tunnelProfile "custom".');
+    var inner = oneOf(i, 'innerIpVersion', ['ipv4', 'ipv6'], 'ipv4'), always = opt(i, 'alwaysProbe', 'boolean', false);
+    var r = call(function () { return EN.pmtu({ underlayMtuBytes: under, tunnelProfile: prof, customOverheadBytes: custom, innerIpVersion: inner, alwaysProbe: always }); });
+    return { overheadBytes: r.overhead, tunnelMtu: r.tunnelMtu, mss: r.mss, baseMss: r.baseMss, tcpMtuProbing: r.mode, summary: r.say,
+      findings: lv(r.notes), sysctlConf: r.sysctl, nftablesClamp: r.nft, checkCmd: r.diag };
+  });
+
+  // ---- 3: Replication slot WAL guard ----
+  reg(P + 'replication-slot-wal-guard', function (i) {
+    var vol = req(i, 'walVolumeSizeGb', 'number'), mx = req(i, 'maxWalSizeGb', 'number'), rate = req(i, 'sustainedWalRateMbSec', 'number'), hrs = req(i, 'outageWindowHours', 'number');
+    var ver = opt(i, 'pgVersion', 'integer', 18);
+    if (ver < 13 || ver > 18) throw E('E_VALUE', 'Field "pgVersion" must be a PostgreSQL major version from 13 to 18.');
+    var r = call(function () { return EN.wal({ walVolumeSizeGb: vol, maxWalSizeGb: mx, sustainedWalRateMbSec: rate, desiredOutageWindowHours: hrs, pgVersion: ver }); });
+    return { maxSlotWalKeepSizeMb: r.keepMb, limitedByDisk: r.capped, walPerHourGb: r.ratePerHourGb, hoursToReachCap: r.fillHours,
+      idleSlotTimeoutAvailable: r.idleOn, idleSlotTimeoutSec: r.idleOn ? r.idleSec : null, outageSurvivedHours: r.deadHours,
+      findings: lv(r.notes), postgresqlConf: r.conf, watchdogSql: r.sql };
+  });
+
+  // ---- 4: merge-tree pipeline ----
+  reg(P + 'merge-tree-pipeline', function (i) {
+    var t = req(i, 'targetRef', 'string'), s = req(i, 'sourceRef', 'string'), msg = opt(i, 'commitMessage', 'string', ''), skip = opt(i, 'skipIfMerged', 'boolean', true);
+    var T2 = tpl();
+    var r = call(function () { return EN.merge({ targetBranchRef: t, sourceBranchRef: s, mergeCommitMessage: msg, skipIfMerged: skip }, T2); });
+    return { target: r.target, source: r.source, commitMessage: r.message, findings: lv(r.notes), bashScript: r.bash, nodeConflictCheck: r.node };
+  });
+
+  // ---- 5: HKDF subkey module ----
+  reg(P + 'hkdf-subkey-module', function (i) {
+    var dg = oneOf(i, 'digest', ['sha256', 'sha384', 'sha512'], 'sha256'), ikm = req(i, 'masterKeyBytes', 'number');
+    var enc = oneOf(i, 'encoding', ['hex', 'base64'], 'hex'), salt = opt(i, 'applicationSalt', 'string', ''), bind = opt(i, 'bindLength', 'boolean', false);
+    var ks = req(i, 'subkeys', 'array');
+    var keys = ks.map(function (k, n) {
+      if (k === null || typeof k !== 'object' || Array.isArray(k)) throw E('E_TYPE', 'Each entry of "subkeys" must be an object.');
+      var w = 'subkeys[' + n + '].';
+      if (typeof k.name !== 'string') throw E('E_TYPE', 'Field "' + w + 'name" must be a string.');
+      if (typeof k.purposeInfo !== 'string') throw E('E_TYPE', 'Field "' + w + 'purposeInfo" must be a string.');
+      if (typeof k.lengthBytes !== 'number') throw E('E_TYPE', 'Field "' + w + 'lengthBytes" must be a number.');
+      return { name: k.name, purposeInfo: k.purposeInfo, lengthBytes: k.lengthBytes };
+    });
+    var T2 = tpl();
+    var r = call(function () { return EN.hkdf({ digest: dg, masterKeyBytes: ikm, encoding: enc, applicationSalt: salt, bindLength: bind, subkeys: keys }, T2); });
+    return { hashLenBytes: r.hashLen, maxBytesPerLabel: r.maxOkm, moduleMinMasterKeyBytes: r.minIkm,
+      subkeys: r.metrics.map(function (m) { return { name: m.name, purposeInfo: m.purposeInfo, lengthBytes: m.lengthBytes, hmacBlocks: m.expandBlocks }; }),
+      findings: lv(r.notes), typescriptModule: r.module };
+  });
+
+})();
+</script>
+</body>
+</html>

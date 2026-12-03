@@ -1,0 +1,1064 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>HTTP Priority Scheduler</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Stage One Node FGT-2501 by Finister Global Trust: parses RFC 9218 Priority headers the way a server does, models urgency and incremental scheduling with starvation warnings, and builds or decodes HTTP/2 and HTTP/3 PRIORITY_UPDATE frames. Runs offline in one file.">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://finister.app/#marque-finister","name":"Marque Treyvaughn Finister","url":"https://finister.app/about"},{"@type":"Organization","@id":"https://finister.app/#finister-global-trust","name":"Finister Global Trust","url":"https://finister.app","founder":{"@id":"https://finister.app/#marque-finister"},"member":[{"@type":"Person","@id":"https://finister.app/#billy-bell-jr","name":"Billy Earl Bell Junior"},{"@type":"Person","@id":"https://finister.app/#gretta-marshall","name":"Gretta Janeen Marshall"},{"@type":"Person","@id":"https://finister.app/#vandre-pendergrass","name":"Vandre Lequan Pendergrass"},{"@type":"Person","@id":"https://finister.app/#markayla-wheat-finister","name":"Mar'Kayla Jataun Wheat-Finister"},{"@type":"Person","@id":"https://finister.app/#alonzo-coleman-jr","name":"Alonzo James Coleman Junior"}]},{"@type":"SoftwareApplication","name":"HTTP Priority Scheduler","identifier":"FGT-2501","applicationCategory":"DeveloperApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"softwareVersion":"1.0.0","description":"Checks HTTP Extensible Priorities (RFC 9218): parses the Priority field as an RFC 9651 Structured Field Dictionary and flags ignored urgency and incremental values (i=true, u=8), merges request and response signals, models a server scheduling streams by urgency and incremental with first-byte and completion times and same-urgency starvation warnings, and builds or decodes HTTP/2 (0x10) and HTTP/3 (0xF0700) PRIORITY_UPDATE frames with QUIC varints. Returns a verdict, findings and a SHA-256 fingerprint of the result.","author":{"@id":"https://finister.app/#finister-global-trust"},"publisher":{"@id":"https://finister.app/#finister-global-trust"}}]}</script>
+<script type="application/json" id="finister-tools-manifest">{"node":"FGT-2501","title":"HTTP Priority Scheduler","trust":"Finister Global Trust","tools":[{"id":"fgt.node2501.http-priority-scheduler","name":"HTTP Priority Scheduler","version":"1.0.0","node":"FGT-2501","description":"Checks HTTP Extensible Priorities (RFC 9218): parses the Priority field as an RFC 9651 Structured Field Dictionary and flags ignored urgency and incremental values (i=true, u=8), merges request and response signals, models a server scheduling streams by urgency and incremental with first-byte and completion times and same-urgency starvation warnings, and builds or decodes HTTP/2 (0x10) and HTTP/3 (0xF0700) PRIORITY_UPDATE frames with QUIC varints. Returns a verdict, findings and a SHA-256 fingerprint of the result.","entry":{"sync":"run","async":"runAsync"},"specs":["RFC 9218","RFC 9651","RFC 8941","RFC 9113","RFC 9114","RFC 9000","RFC 8785","FIPS 180-4"],"inputSchema":{"type":"object","additionalProperties":false,"properties":{"action":{"enum":["parse","schedule","frame","decode"],"description":"Defaults from the keys given: hex → decode, streams → schedule, streamId or push → frame, else parse"},"priority":{"type":"string","description":"parse and frame: the Priority field value"},"responsePriority":{"type":"string","description":"parse: the response Priority field value"},"merge":{"enum":["server-overrides","client-only"],"default":"server-overrides"},"protocol":{"enum":["h2","h3"],"default":"h2"},"streams":{"type":"array","maxItems":64,"items":{"type":"object","required":["id","bytes"],"properties":{"id":{"type":"integer","minimum":0},"name":{"type":"string"},"bytes":{"type":"integer","minimum":1},"at":{"type":"number","minimum":0,"description":"request time in ms"},"priority":{"type":"string"},"responsePriority":{"type":"string"}}}},"updates":{"type":"array","maxItems":128,"items":{"type":"object","required":["at","id","priority"],"properties":{"at":{"type":"number"},"id":{"type":"integer"},"priority":{"type":"string"}}}},"policy":{"enum":["id-order","sequential-first","shared"],"default":"id-order"},"chunkBytes":{"type":"integer","minimum":64,"maximum":1048576,"default":16384},"bytesPerMs":{"type":"number","exclusiveMinimum":0,"default":1250},"starveMs":{"type":"number","minimum":0,"default":50},"streamId":{"type":["integer","string"],"description":"frame: prioritized stream ID (h2) or element ID (h3); decimal string for values above 2^53"},"frameStreamId":{"type":["integer","string"],"default":0,"description":"frame, h2: Stream Identifier in the frame header"},"push":{"type":"boolean","default":false},"maxFrameSize":{"type":"integer","default":16384},"hex":{"type":"string","description":"decode: frame bytes as hex"}}},"outputSchema":{"oneOf":[{"type":"object","required":["ok","tool","version","action","verdict","counts","findings","fingerprint"],"properties":{"ok":{"const":true},"tool":{"const":"fgt.node2501.http-priority-scheduler"},"version":{"type":"string"},"action":{"type":"string"},"verdict":{"enum":["pass","warn","fail"]},"counts":{"type":"object"},"findings":{"type":"array","items":{"type":"object","required":["severity","code","message"],"properties":{"severity":{"enum":["error","warning","info"]},"code":{"type":"string"},"message":{"type":"string"},"ref":{"type":["string","null"]},"path":{"type":["string","null"]}}}},"effective":{"type":"object"},"canonicalField":{"type":"string"},"streams":{"type":"array"},"timeline":{"type":"array"},"completionOrder":{"type":"array"},"hex":{"type":"string"},"layout":{"type":"array"},"fingerprint":{"type":"object","properties":{"sha256":{"type":"string"},"source":{"type":"string"},"webcrypto":{"type":"string"}}}}},{"type":"object","required":["ok","errors"],"properties":{"ok":{"const":false},"errors":{"type":"array"}}}]},"examples":[{"input":{"action":"schedule","protocol":"h2","streams":[{"id":1,"name":"app.js","bytes":2000000,"priority":"u=3"},{"id":3,"name":"hero.jpg","bytes":100000,"priority":"u=3, i"},{"id":5,"name":"style.css","bytes":50000,"priority":"u=0"}]},"output":{"ok":true,"tool":"fgt.node2501.http-priority-scheduler","version":"1.0.0","action":"schedule","verdict":"warn","counts":{"error":0,"warning":1,"info":0},"findings":[{"severity":"warning","code":"STARVED_BY_NON_INCREMENTAL","message":"Stream 3 (hero.jpg) (u=3, i) waited 1600 ms in a row while non-incremental stream 1 at the same urgency held the connection. Servers are RECOMMENDED to avoid this starvation; try policy \"shared\", mark the big response i, or give it a lower urgency.","ref":"RFC 9218 §10","path":null}],"protocol":"h2","policy":"id-order","merge":"server-overrides","chunkBytes":16384,"bytesPerMs":1250,"starveMs":50,"totalBytes":2150000,"totalMs":1720,"completionOrder":[5,1,3],"streams":[{"id":1,"name":"app.js","bytes":2000000,"requestAtMs":0,"priority":"u=3","responsePriority":null,"urgency":3,"incremental":false,"urgencySource":"request","incrementalSource":"default","firstByteMs":40,"doneMs":1640,"ttfbMs":40,"completionMs":1640,"chunks":123,"maxSameUrgencyWaitMs":0},{"id":3,"name":"hero.jpg","bytes":100000,"requestAtMs":0,"priority":"u=3, i","responsePriority":null,"urgency":3,"incremental":true,"urgencySource":"request","incrementalSource":"request","firstByteMs":1640,"doneMs":1720,"ttfbMs":1640,"completionMs":1720,"chunks":7,"maxSameUrgencyWaitMs":1600},{"id":5,"name":"style.css","bytes":50000,"requestAtMs":0,"priority":"u=0","responsePriority":null,"urgency":0,"incremental":false,"urgencySource":"request","incrementalSource":"default","firstByteMs":0,"doneMs":40,"ttfbMs":0,"completionMs":40,"chunks":4,"maxSameUrgencyWaitMs":0}],"timeline":[{"stream":5,"startMs":0,"endMs":40,"bytes":50000,"u":0,"i":false},{"stream":1,"startMs":40,"endMs":1640,"bytes":2000000,"u":3,"i":false},{"stream":3,"startMs":1640,"endMs":1720,"bytes":100000,"u":3,"i":true}],"events":[],"model":"One connection, fixed rate, no RTT, loss or flow control. Each step sends one chunk from the stream the policy picks: highest urgency first (lowest u); within it, stream-ID order where a non-incremental head runs alone and leading incremental streams share round-robin.","fingerprint":{"sha256":"193cab5ebfe0fb293a3910096a60b99a14f9541b98023a70bf592f1233889fd5","of":"RFC 8785 JCS form of this result without the fingerprint member","source":"pure-js"}}}],"credit":"A Finister Global Trust tool. Founder Marque Treyvaughn Finister."}]}</script>
+<style>
+/* Layout: signal-flag header, preset strip, one working panel (mode tabs and inputs on the left, verdict on the right), then agents note and credits */
+:root{
+  --bg:#ECEFF3; --plate:#FFFFFF; --ink:#14202B; --muted:#53616E; --rule:#C8D0D8; --well:#F4F6F8;
+  --accent:#1D4E89; --accent-ink:#FFFFFF; --flag:#C2410C;
+  --ok:#1F7A4A; --warn:#9A5B00; --bad:#B3261E; --info:#53616E;
+  --display:"Avenir Next Condensed","Arial Narrow","Roboto Condensed","Helvetica Neue",Arial,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SFMono-Regular","Cascadia Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E151C; --plate:#16202A; --ink:#E2E9EF; --muted:#97A6B3; --rule:#2A3946; --well:#101922;
+  --accent:#8AB6E8; --accent-ink:#0E151C; --flag:#FF8A4C;
+  --ok:#5FD08F; --warn:#F2B35C; --bad:#FF8A80; --info:#97A6B3; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E151C; --plate:#16202A; --ink:#E2E9EF; --muted:#97A6B3; --rule:#2A3946; --well:#101922;
+  --accent:#8AB6E8; --accent-ink:#0E151C; --flag:#FF8A4C;
+  --ok:#5FD08F; --warn:#F2B35C; --bad:#FF8A80; --info:#97A6B3; color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--body)}
+.wrap{max-width:1200px;margin:0 auto;padding-block:20px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px;border-bottom:3px solid var(--ink);padding-bottom:12px}
+.eyebrow{font:600 12px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1{font:800 clamp(32px,6.5vw,54px)/.98 var(--display);margin:6px 0 0;letter-spacing:-.005em;text-wrap:balance}
+h1 .flag{display:inline-block;width:.42em;height:.62em;margin-left:.18em;vertical-align:.02em;background:linear-gradient(135deg,var(--flag) 50%,var(--accent) 50%)}
+.lede{max-width:64ch;color:var(--muted);margin:10px 0 0}
+.badge{font:600 12px var(--mono);border:1px solid var(--rule);background:var(--plate);padding:6px 10px;border-radius:3px;color:var(--muted)}
+.badge b{color:var(--accent)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0}
+.presets span{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:4px}
+.chip{font:600 14px var(--body);background:var(--plate);color:var(--ink);border:1px solid var(--rule);border-radius:99px;padding:6px 13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.panel{background:var(--plate);border:1px solid var(--rule);border-radius:6px;padding:18px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px}
+@media (max-width:880px){.panel{grid-template-columns:minmax(0,1fr)}}
+.col{min-width:0;display:flex;flex-direction:column;gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font:600 13.5px var(--body)}
+.field small{color:var(--muted);font-size:12.5px}
+.pair{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+textarea,input{width:100%;font:13.5px/1.45 var(--mono);color:var(--ink);background:var(--well);border:1px solid var(--rule);border-radius:4px;padding:9px 10px}
+textarea{resize:vertical}
+.chip:focus-visible,.btn:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{font:700 14px var(--body);border-radius:4px;padding:8px 13px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--accent)}
+.verdict{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:600 15px var(--body)}
+.pill{font:800 12px var(--mono);letter-spacing:.1em;padding:4px 10px;border-radius:99px;border:1.5px solid currentColor}
+.pill.pass{color:var(--ok)}.pill.warn{color:var(--warn)}.pill.fail{color:var(--bad)}
+.counts{font:600 13px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:4px;overflow:hidden;margin:0}
+.summary div{background:var(--well);padding:8px 10px;min-width:0}
+.summary dt{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.summary dd{margin:2px 0 0;font:600 14px var(--mono);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sub{font:700 13px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:6px 0 -4px}
+.findings{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.findings li{border-left:4px solid var(--info);background:var(--well);padding:6px 10px;font-size:14.5px;min-width:0}
+.findings li.error{border-color:var(--bad)}.findings li.warning{border-color:var(--warn)}
+.findings .meta{display:flex;flex-wrap:wrap;gap:4px 10px;font:600 11.5px var(--mono);color:var(--muted);margin-bottom:2px}
+.findings .sev{letter-spacing:.06em;text-transform:uppercase}
+.findings li.error .sev{color:var(--bad)}.findings li.warning .sev{color:var(--warn)}
+.findings .msg{overflow-wrap:anywhere}
+.tbl{overflow-x:auto;border:1px solid var(--rule);border-radius:4px}
+table{border-collapse:collapse;width:100%;font:12.5px/1.4 var(--mono)}
+th,td{text-align:left;padding:6px 9px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--muted);background:var(--well);white-space:nowrap}
+td{overflow-wrap:anywhere;min-width:70px}
+tr:last-child td{border-bottom:0}
+pre{margin:0;background:var(--well);border:1px solid var(--rule);border-radius:4px;padding:10px;overflow:auto;max-height:360px;font:12px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.digest{font:600 13px var(--mono);overflow-wrap:anywhere;background:var(--well);border:1px solid var(--rule);border-radius:4px;padding:8px 10px}
+.digest small{display:block;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+details summary{cursor:pointer;font:600 13.5px var(--body);color:var(--accent)}
+section.agents,footer.credits{margin-top:28px;background:var(--plate);border:1px solid var(--rule);border-radius:6px;padding:18px}
+section.agents h2,footer.credits h2{font:700 21px var(--display);margin:0 0 6px}
+section.agents p{margin:0 0 8px;max-width:76ch;color:var(--muted)}
+section.agents code{font:12.5px var(--mono);background:var(--well);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+footer.credits .mk{font:700 13px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--flag)}
+footer.credits ul{margin:8px 0;padding-left:18px}
+footer.credits blockquote{margin:12px 0 0;padding:10px 14px;border-left:3px solid var(--accent);background:var(--well);font-style:italic;max-width:75ch}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.tabs{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--rule);border-radius:4px;overflow:hidden;background:var(--well)}
+.tab{flex:1 1 auto;font:700 13.5px var(--body);background:transparent;color:var(--ink);border:0;border-right:1px solid var(--rule);padding:8px 10px;cursor:pointer}
+.tab:last-child{border-right:0}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.tab:focus-visible,select:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+select{width:100%;font:13.5px var(--body);color:var(--ink);background:var(--well);border:1px solid var(--rule);border-radius:4px;padding:8px 9px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:520px){.trio{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pair{grid-template-columns:minmax(0,1fr)}}
+.check{display:flex;gap:8px;align-items:center;font:600 13.5px var(--body)}
+.check input{width:auto}
+#fgt2501-streams{min-height:200px}
+#fgt2501-updates{min-height:70px}
+.wf{border:1px solid var(--rule);border-radius:4px;background:var(--well);padding:8px;overflow-x:auto}
+.wf svg{display:block;width:100%;min-width:420px;height:auto}
+.wf .lbl{font:600 11.5px var(--mono);fill:var(--ink)}
+.wf .ax{font:11px var(--mono);fill:var(--muted)}
+.wf .grid{stroke:var(--rule);stroke-width:1}
+.wf .seg-n{fill:var(--accent)}
+.wf .seg-i{fill:var(--ok)}
+.wf .wait{fill:var(--rule);opacity:.55}
+.wf .starved{fill:none;stroke:var(--warn);stroke-width:1.5;stroke-dasharray:4 3}
+.wf .ttfb{stroke:var(--flag);stroke-width:2}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font:600 12px var(--mono);color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:10px;margin-right:5px;vertical-align:-1px}
+.hexbox{font:600 13.5px/1.6 var(--mono);overflow-wrap:anywhere;background:var(--well);border:1px solid var(--rule);border-radius:4px;padding:8px 10px}
+.note{font-size:13px;color:var(--muted);margin:0}
+
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Stage One Node · FGT-2501 · Finister Global Trust</div>
+      <h1>HTTP Priority Scheduler<span class="flag" aria-hidden="true"></span></h1>
+      <p class="lede">Check what a server will actually do with an RFC 9218 Priority signal. Read a Priority header the way a server parses it, watch a model server schedule streams by urgency and incremental, and build or decode PRIORITY_UPDATE frames for HTTP/2 and HTTP/3. Everything runs in this tab, with no network calls.</p>
+    </div>
+    <span class="badge">link-ready · <b>window.FinisterTools</b></span>
+  </header>
+
+  <div class="presets" role="group" aria-label="Examples">
+    <span>Examples</span>
+    <button class="chip" type="button" id="fgt2501-preset-itrue" data-preset="itrue" aria-pressed="false">i=true trap</button>
+    <button class="chip" type="button" id="fgt2501-preset-urange" data-preset="urange" aria-pressed="false">u=8 out of range</button>
+    <button class="chip" type="button" id="fgt2501-preset-starve" data-preset="starve" aria-pressed="false">Same-urgency starvation</button>
+    <button class="chip" type="button" id="fgt2501-preset-shared" data-preset="shared" aria-pressed="false">Starvation avoided</button>
+    <button class="chip" type="button" id="fgt2501-preset-update" data-preset="update" aria-pressed="false">Reprioritize mid-load</button>
+    <button class="chip" type="button" id="fgt2501-preset-merge" data-preset="merge" aria-pressed="false">RFC 9218 §8 server override</button>
+    <button class="chip" type="button" id="fgt2501-preset-badframe" data-preset="badframe" aria-pressed="false">HTTP/2 frame on the wrong stream</button>
+    <button class="chip" type="button" id="fgt2501-preset-h3frame" data-preset="h3frame" aria-pressed="false">HTTP/3 frame</button>
+    <button class="chip" type="button" id="fgt2501-preset-decode" data-preset="decode" aria-pressed="false">Decode hex</button>
+  </div>
+
+  <main class="panel">
+    <form class="col" id="fgt2501-form" novalidate>
+      <div class="tabs" role="tablist" aria-label="What to check">
+        <button class="tab" type="button" role="tab" id="fgt2501-tab-parse" aria-controls="fgt2501-pane-parse" aria-selected="true">Header</button>
+        <button class="tab" type="button" role="tab" id="fgt2501-tab-schedule" aria-controls="fgt2501-pane-schedule" aria-selected="false">Scheduler</button>
+        <button class="tab" type="button" role="tab" id="fgt2501-tab-frame" aria-controls="fgt2501-pane-frame" aria-selected="false">Build frame</button>
+        <button class="tab" type="button" role="tab" id="fgt2501-tab-decode" aria-controls="fgt2501-pane-decode" aria-selected="false">Decode frame</button>
+      </div>
+
+      <div class="col" role="tabpanel" id="fgt2501-pane-parse" aria-labelledby="fgt2501-tab-parse">
+        <div class="field"><label for="fgt2501-priority">Request Priority header</label><input type="text" id="fgt2501-priority" autocomplete="off" spellcheck="false"><small>The field value only, for example <code>u=5, i</code></small></div>
+        <div class="field"><label for="fgt2501-response-priority">Response Priority header <small>(optional)</small></label><input type="text" id="fgt2501-response-priority" autocomplete="off" spellcheck="false"></div>
+        <div class="field"><label for="fgt2501-merge">When both are present</label><select id="fgt2501-merge"><option value="server-overrides">Response values replace request values (§8 example)</option><option value="client-only">Use only the request</option></select><small>RFC 9218 leaves merging to the implementation.</small></div>
+      </div>
+
+      <div class="col" role="tabpanel" id="fgt2501-pane-schedule" aria-labelledby="fgt2501-tab-schedule" hidden>
+        <div class="pair">
+          <div class="field"><label for="fgt2501-schedule-protocol">Protocol</label><select id="fgt2501-schedule-protocol"><option value="h2">HTTP/2</option><option value="h3">HTTP/3</option></select></div>
+          <div class="field"><label for="fgt2501-policy">Same-urgency policy</label><select id="fgt2501-policy"><option value="id-order">Stream-ID order (§10)</option><option value="sequential-first">Non-incremental first</option><option value="shared">Shared, avoids starvation</option></select></div>
+        </div>
+        <div class="trio">
+          <div class="field"><label for="fgt2501-chunk">Chunk bytes</label><input type="number" id="fgt2501-chunk" min="64" step="1" inputmode="numeric"></div>
+          <div class="field"><label for="fgt2501-rate">Mbit/s</label><input type="number" id="fgt2501-rate" min="0.01" step="any" inputmode="decimal"></div>
+          <div class="field"><label for="fgt2501-starve">Starved after ms</label><input type="number" id="fgt2501-starve" min="0" step="any" inputmode="decimal"></div>
+        </div>
+        <div class="field"><label for="fgt2501-streams">Streams (JSON)</label><textarea id="fgt2501-streams" spellcheck="false"></textarea><small>Each stream: <code>id</code>, <code>bytes</code>, and optional <code>name</code>, <code>priority</code>, <code>responsePriority</code>, <code>at</code> (ms).</small></div>
+        <div class="field"><label for="fgt2501-updates">PRIORITY_UPDATE frames (JSON, optional)</label><textarea id="fgt2501-updates" spellcheck="false"></textarea><small>Each: <code>at</code> (ms), <code>id</code>, <code>priority</code>. Parameters left out go back to their defaults.</small></div>
+      </div>
+
+      <div class="col" role="tabpanel" id="fgt2501-pane-frame" aria-labelledby="fgt2501-tab-frame" hidden>
+        <div class="pair">
+          <div class="field"><label for="fgt2501-frame-protocol">Protocol</label><select id="fgt2501-frame-protocol"><option value="h2">HTTP/2 (type 0x10)</option><option value="h3">HTTP/3 (type 0xF0700)</option></select></div>
+          <div class="field"><label for="fgt2501-stream-id">Prioritized stream ID</label><input type="text" id="fgt2501-stream-id" autocomplete="off" spellcheck="false" inputmode="numeric"></div>
+        </div>
+        <div class="field"><label for="fgt2501-frame-priority">Priority Field Value</label><input type="text" id="fgt2501-frame-priority" autocomplete="off" spellcheck="false"></div>
+        <div class="field" id="fgt2501-fsid-wrap"><label for="fgt2501-frame-stream-id">Frame header Stream Identifier</label><input type="text" id="fgt2501-frame-stream-id" autocomplete="off" spellcheck="false" inputmode="numeric"><small>Must be 0. Change it to see what a receiver does.</small></div>
+        <label class="check"><input type="checkbox" id="fgt2501-push"> Reprioritize a pushed response</label>
+      </div>
+
+      <div class="col" role="tabpanel" id="fgt2501-pane-decode" aria-labelledby="fgt2501-tab-decode" hidden>
+        <div class="field"><label for="fgt2501-decode-protocol">Protocol</label><select id="fgt2501-decode-protocol"><option value="h2">HTTP/2</option><option value="h3">HTTP/3</option></select></div>
+        <div class="field"><label for="fgt2501-hex">Frame bytes (hex)</label><textarea id="fgt2501-hex" spellcheck="false" style="min-height:90px"></textarea><small>Spaces, colons and 0x are fine.</small></div>
+      </div>
+
+      <div class="row"><button class="btn" type="submit" id="fgt2501-run">Check</button><small style="color:var(--muted)">Checks again as you type.</small></div>
+    </form>
+    <section class="col" id="fgt2501-out" aria-live="polite" aria-label="Result"></section>
+  </main>
+
+  <section class="agents" aria-labelledby="ag">
+    <h2 id="ag">For agents and other pages</h2>
+    <p>The checker is one pure function that takes a JSON object and returns a JSON object; this page calls the same function. Call <code>window.FinisterTools["fgt.node2501.http-priority-scheduler"].run({action:"parse", priority:"u=2, i=true"})</code>, or use <code>action</code> <code>"schedule"</code> with <code>streams</code>, <code>"frame"</code> with <code>protocol</code>, <code>streamId</code> and <code>priority</code>, or <code>"decode"</code> with <code>hex</code>. Read <code>verdict</code> (pass, warn or fail) and <code>findings</code>. Bad input returns <code>{ok:false, errors:[{code, message}]}</code>.</p>
+    <p><code>run()</code> fingerprints the result with the built-in SHA-256, so it is synchronous and gives the same digest on https, file:// and in sandboxed frames. <code>runAsync()</code> returns a Promise of the same result and also checks that digest against WebCrypto when the page has it. Stream IDs above 2^53 go in as decimal strings; HTTP/3 varints use BigInt up to 2^62-1. Input and output schemas, spec citations and a tested example are in <code>&lt;script id="finister-tools-manifest"&gt;</code>. Form fields and results keep stable ids that start with <code>fgt2501-</code>, and <code>#fgt2501-verdict</code> carries <code>data-verdict</code> for headless checks.</p>
+    <p>The scheduler is a model: one connection at a fixed rate, with no round trips, loss, congestion or flow control. Its first-byte and completion times show ordering, not real network timings.</p>
+  </section>
+
+  <footer class="credits">
+    <div class="mk">A Finister Global Trust tool</div>
+    <h2>Founder Marque Treyvaughn Finister</h2>
+    <div>Trust members:</div>
+    <ul>
+      <li>Billy Earl Bell Junior</li>
+      <li>Gretta Janeen Marshall</li>
+      <li>Vandre Lequan Pendergrass</li>
+      <li>Mar'Kayla Jataun Wheat-Finister</li>
+      <li>Alonzo James Coleman Junior</li>
+    </ul>
+    <blockquote>GOD has the Bible explain and Holy Spirit breathe life into in Jesus Christ the Christ name amen And GOD is able to make all grace abound toward you, that you,always having sufficiency in all things, may have abundance for every good work.</blockquote>
+  </footer>
+</div>
+
+<script>
+/* FGT-2501 engine: RFC 9218 Extensible Priorities. Pure functions, no DOM, no network. */
+(function (root) {
+'use strict';
+var ID = 'fgt.node2501.http-priority-scheduler';
+var VERSION = '1.0.0';
+var MAX_VARINT = (1n << 62n) - 1n;
+
+/* ---------- findings ---------- */
+function F() { this.list = []; }
+F.prototype.add = function (severity, code, message, ref, path) {
+  this.list.push({ severity: severity, code: code, message: message, ref: ref || null, path: path == null ? null : path });
+};
+function counts(list) {
+  var c = { error: 0, warning: 0, info: 0 };
+  list.forEach(function (f) { c[f.severity]++; });
+  return c;
+}
+function verdictOf(c) { return c.error ? 'fail' : c.warning ? 'warn' : 'pass'; }
+
+/* ---------- RFC 9651 / RFC 8941 Structured Field parser ---------- */
+function SFError(msg, pos) { this.message = msg; this.pos = pos; }
+function isDigit(c) { return c >= '0' && c <= '9'; }
+function isLcAlpha(c) { return c >= 'a' && c <= 'z'; }
+function isAlpha(c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+var TCHAR = "!#$%&'*+-.^_`|~";
+function isTchar(c) { return isAlpha(c) || isDigit(c) || TCHAR.indexOf(c) >= 0; }
+
+function Parser(s) { this.s = s; this.i = 0; }
+Parser.prototype.peek = function () { return this.i < this.s.length ? this.s[this.i] : ''; };
+Parser.prototype.eof = function () { return this.i >= this.s.length; };
+Parser.prototype.fail = function (m) { throw new SFError(m, this.i); };
+Parser.prototype.sp = function () { while (this.peek() === ' ') this.i++; };
+Parser.prototype.ows = function () { while (this.peek() === ' ' || this.peek() === '\t') this.i++; };
+
+Parser.prototype.key = function () {
+  var c = this.peek();
+  if (!(isLcAlpha(c) || c === '*')) this.fail('a key must start with a lowercase letter or "*"' + (c ? ', found "' + c + '"' : ''));
+  var start = this.i;
+  while (!this.eof()) {
+    c = this.peek();
+    if (isLcAlpha(c) || isDigit(c) || c === '_' || c === '-' || c === '.' || c === '*') this.i++; else break;
+  }
+  return this.s.slice(start, this.i);
+};
+Parser.prototype.params = function () {
+  var p = {}, order = [];
+  while (this.peek() === ';') {
+    this.i++; this.sp();
+    var k = this.key(), v = { type: 'boolean', value: true };
+    if (this.peek() === '=') { this.i++; v = this.bare(); }
+    if (!(k in p)) order.push(k);
+    p[k] = v;
+  }
+  var out = {}; order.forEach(function (k) { out[k] = p[k]; });
+  return out;
+};
+Parser.prototype.bare = function () {
+  var c = this.peek();
+  if (c === '-' || isDigit(c)) return this.number();
+  if (c === '"') return this.string();
+  if (c === '*' || isAlpha(c)) return this.token();
+  if (c === ':') return this.bytes();
+  if (c === '?') return this.boolean();
+  if (c === '@') return this.date();
+  if (c === '%') return this.display();
+  this.fail(c ? 'unexpected "' + c + '" where a value should start' : 'value missing at end of input');
+};
+Parser.prototype.number = function () {
+  var sign = 1, isDec = false, num = '';
+  if (this.peek() === '-') { sign = -1; this.i++; }
+  if (!isDigit(this.peek())) this.fail('a digit must follow "-"');
+  while (!this.eof()) {
+    var c = this.peek();
+    if (isDigit(c)) { num += c; this.i++; }
+    else if (!isDec && c === '.') { if (num.length > 12) this.fail('a decimal allows at most 12 digits before "."'); num += c; isDec = true; this.i++; }
+    else break;
+    if (!isDec && num.length > 15) this.fail('an integer allows at most 15 digits');
+    if (isDec && num.length > 16) this.fail('a decimal allows at most 16 characters');
+  }
+  if (!isDec) return { type: 'integer', value: sign * parseInt(num, 10) };
+  if (num[num.length - 1] === '.') this.fail('a decimal cannot end with "."');
+  if (num.length - num.indexOf('.') - 1 > 3) this.fail('a decimal allows at most 3 fractional digits');
+  return { type: 'decimal', value: sign * parseFloat(num) };
+};
+Parser.prototype.string = function () {
+  this.i++; var out = '';
+  for (;;) {
+    if (this.eof()) this.fail('string is not closed');
+    var c = this.s[this.i++];
+    if (c === '\\') {
+      if (this.eof()) this.fail('string ends after "\\"');
+      var n = this.s[this.i++];
+      if (n !== '"' && n !== '\\') this.fail('only \\" and \\\\ escapes are allowed in a string');
+      out += n;
+    } else if (c === '"') return { type: 'string', value: out };
+    else if (c < ' ' || c > '~') this.fail('string holds a character outside printable ASCII');
+    else out += c;
+  }
+};
+Parser.prototype.token = function () {
+  var start = this.i; this.i++;
+  while (!this.eof()) { var c = this.peek(); if (isTchar(c) || c === ':' || c === '/') this.i++; else break; }
+  return { type: 'token', value: this.s.slice(start, this.i) };
+};
+Parser.prototype.bytes = function () {
+  this.i++; var start = this.i;
+  while (!this.eof() && this.peek() !== ':') {
+    if (!/[A-Za-z0-9+\/=]/.test(this.peek())) this.fail('byte sequence holds a character outside base64');
+    this.i++;
+  }
+  if (this.eof()) this.fail('byte sequence is not closed with ":"');
+  var v = this.s.slice(start, this.i); this.i++;
+  return { type: 'bytes', value: v };
+};
+Parser.prototype.boolean = function () {
+  this.i++; var c = this.peek();
+  if (c === '1') { this.i++; return { type: 'boolean', value: true }; }
+  if (c === '0') { this.i++; return { type: 'boolean', value: false }; }
+  this.fail('a Boolean is written ?1 or ?0');
+};
+Parser.prototype.date = function () {
+  this.i++; var n = this.number();
+  if (n.type !== 'integer') this.fail('a Date must be an integer');
+  return { type: 'date', value: n.value };
+};
+Parser.prototype.display = function () {
+  this.i++;
+  if (this.peek() !== '"') this.fail('a Display String starts with %"');
+  this.i++; var bytes = [];
+  for (;;) {
+    if (this.eof()) this.fail('Display String is not closed');
+    var c = this.s[this.i++];
+    if (c < ' ' || c > '~') this.fail('Display String holds a character outside printable ASCII');
+    if (c === '%') {
+      var h = this.s.slice(this.i, this.i + 2);
+      if (!/^[0-9a-f]{2}$/.test(h)) this.fail('Display String needs two lowercase hex digits after "%"');
+      bytes.push(parseInt(h, 16)); this.i += 2;
+    } else if (c === '"') {
+      var txt = utf8Decode(bytes);
+      if (txt === null) this.fail('Display String is not valid UTF-8');
+      return { type: 'displaystring', value: txt };
+    } else bytes.push(c.charCodeAt(0));
+  }
+};
+Parser.prototype.innerList = function () {
+  this.i++; var items = [];
+  for (;;) {
+    this.sp();
+    if (this.peek() === ')') { this.i++; return { type: 'innerlist', value: items, params: this.params() }; }
+    if (this.eof()) this.fail('inner list is not closed');
+    var it = this.bare(); it.params = this.params(); items.push(it);
+    var c = this.peek();
+    if (c !== ' ' && c !== ')') this.fail('inner list items must be separated by a space');
+  }
+};
+Parser.prototype.member = function () {
+  if (this.peek() === '(') return this.innerList();
+  var it = this.bare(); it.params = this.params(); return it;
+};
+function utf8Decode(bytes) {
+  var out = '', i = 0;
+  while (i < bytes.length) {
+    var b = bytes[i], cp, need;
+    if (b < 0x80) { cp = b; need = 0; }
+    else if (b >= 0xC2 && b <= 0xDF) { cp = b & 0x1F; need = 1; }
+    else if (b >= 0xE0 && b <= 0xEF) { cp = b & 0x0F; need = 2; }
+    else if (b >= 0xF0 && b <= 0xF4) { cp = b & 0x07; need = 3; }
+    else return null;
+    for (var k = 1; k <= need; k++) {
+      var n = bytes[i + k];
+      if (n === undefined || (n & 0xC0) !== 0x80) return null;
+      cp = (cp << 6) | (n & 0x3F);
+    }
+    if ((need === 2 && (cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF))) || (need === 3 && (cp < 0x10000 || cp > 0x10FFFF))) return null;
+    out += String.fromCodePoint(cp); i += need + 1;
+  }
+  return out;
+}
+
+/* RFC 9651 §4.2.2: parse a Dictionary. Returns {ok, dict, order} or {ok:false, error, pos}. */
+function parseDictionary(text) {
+  for (var j = 0; j < text.length; j++) {
+    var cc = text.charCodeAt(j);
+    if (cc > 0x7E || (cc < 0x20 && cc !== 0x09)) return { ok: false, error: 'the field holds a non-ASCII or control character', pos: j };
+  }
+  var p = new Parser(text), dict = {}, order = [];
+  try {
+    p.sp();
+    if (p.eof()) return { ok: true, dict: dict, order: order };
+    for (;;) {
+      var k = p.key(), m;
+      if (p.peek() === '=') { p.i++; m = p.member(); }
+      else m = { type: 'boolean', value: true, params: p.params() };
+      if (!(k in dict)) order.push(k); else m.duplicate = true;
+      dict[k] = m;
+      p.ows();
+      if (p.eof()) break;
+      if (p.peek() !== ',') p.fail('expected "," between members, found "' + p.peek() + '"');
+      p.i++; p.ows();
+      if (p.eof()) p.fail('trailing "," after the last member');
+    }
+    return { ok: true, dict: dict, order: order };
+  } catch (e) {
+    if (e instanceof SFError) return { ok: false, error: e.message, pos: e.pos };
+    throw e;
+  }
+}
+
+function describeItem(m) {
+  if (m.type === 'innerlist') return 'Inner List';
+  return { integer: 'Integer', decimal: 'Decimal', string: 'String', token: 'Token', bytes: 'Byte Sequence', boolean: 'Boolean', date: 'Date', displaystring: 'Display String' }[m.type];
+}
+function aType(m) { var t = describeItem(m); return (/^[AEIOU]/.test(t) ? 'an ' : 'a ') + t; }
+function itemText(m) {
+  switch (m.type) {
+    case 'boolean': return m.value ? '?1' : '?0';
+    case 'string': return JSON.stringify(m.value);
+    case 'bytes': return ':' + m.value + ':';
+    case 'date': return '@' + m.value;
+    case 'innerlist': return '(' + m.value.map(itemText).join(' ') + ')';
+    default: return String(m.value);
+  }
+}
+
+/* ---------- RFC 9218 §4 interpretation ---------- */
+/* Returns {u, i, uSet, iSet, parsed, members, findings} ; where = label for messages */
+function interpretPriority(text, where, fl, opts) {
+  opts = opts || {};
+  var res = { field: text, u: 3, i: false, uSet: false, iSet: false, parsed: true, members: [] };
+  if (text == null) return res;
+  var r = parseDictionary(text);
+  if (!r.ok) {
+    res.parsed = false;
+    fl.add('error', 'SF_PARSE_FAILED', where + ': "' + text + '" is not a valid Structured Field Dictionary (' + r.error + ' at character ' + (r.pos + 1) + '). The whole field is ignored, so u=3 and i=?0 apply.' + (opts.frame ? ' In a PRIORITY_UPDATE frame a receiver MAY treat this as a connection error (PROTOCOL_ERROR in HTTP/2, H3_GENERAL_PROTOCOL_ERROR in HTTP/3).' : ''), opts.frame ? 'RFC 9218 §7; RFC 9651 §4.2' : 'RFC 9218 §4; RFC 9651 §4.2');
+    return res;
+  }
+  r.order.forEach(function (k) {
+    var m = r.dict[k];
+    res.members.push({ key: k, type: describeItem(m), value: itemText(m), params: Object.keys(m.params || {}) });
+    if (m.duplicate) fl.add('warning', 'DUPLICATE_KEY', where + ': "' + k + '" appears more than once. The last value wins (' + itemText(m) + ').', 'RFC 9651 §4.2.2');
+  });
+  if ('u' in r.dict) {
+    var u = r.dict.u;
+    if (u.type !== 'integer') {
+      fl.add('error', 'URGENCY_WRONG_TYPE', where + ': u=' + itemText(u) + ' is ' + aType(u) + ', not an Integer, so it is ignored and urgency stays 3.', 'RFC 9218 §4, §4.1');
+    } else if (u.value < 0 || u.value > 7) {
+      fl.add('error', 'URGENCY_OUT_OF_RANGE', where + ': u=' + u.value + ' is outside 0 to 7. It is ignored, not clamped to ' + (u.value < 0 ? 0 : 7) + ', so urgency stays 3.', 'RFC 9218 §4, §4.1');
+    } else { res.u = u.value; res.uSet = true; }
+    if (u.params && Object.keys(u.params).length) fl.add('info', 'MEMBER_PARAMS', where + ': parameters on u (;' + Object.keys(u.params).join(';') + ') carry no meaning in RFC 9218 and are ignored.', 'RFC 9218 §4');
+  }
+  if ('i' in r.dict) {
+    var iv = r.dict.i;
+    if (iv.type !== 'boolean') {
+      var hint = '';
+      if (iv.type === 'token' && (iv.value === 'true' || iv.value === 'false')) hint = ' "' + iv.value + '" parses as a Token, not a Boolean. Write i (or i=?1) for true, or leave i out for false.';
+      else if (iv.type === 'integer' && (iv.value === 0 || iv.value === 1)) hint = ' ' + iv.value + ' parses as an Integer. Write i (or i=?1) for true, or leave i out for false.';
+      else hint = ' Write i (or i=?1) for true, or leave i out for false.';
+      fl.add('error', 'INCREMENTAL_WRONG_TYPE', where + ': i=' + itemText(iv) + ' is ' + aType(iv) + ', not a Boolean, so it is ignored and the response is sent non-incrementally.' + hint, 'RFC 9218 §4.2; RFC 8941 §3.3.6');
+    } else { res.i = iv.value; res.iSet = true; }
+  }
+  r.order.forEach(function (k) {
+    if (k !== 'u' && k !== 'i') fl.add('info', 'UNKNOWN_PARAMETER', where + ': "' + k + '" is not defined by RFC 9218 and is ignored.', 'RFC 9218 §4, §4.3');
+  });
+  return res;
+}
+
+function canonicalField(u, i) {
+  var parts = [];
+  if (u !== 3) parts.push('u=' + u);
+  if (i) parts.push('i');
+  return parts.join(', ');
+}
+
+/* ---------- QUIC varint (RFC 9000 §16) ---------- */
+function toBig(v, name) {
+  if (typeof v === 'bigint') return v;
+  if (typeof v === 'number') { if (!Number.isInteger(v) || v < 0) throw new InputError('BAD_INTEGER', name + ' must be a whole number of 0 or more'); if (!Number.isSafeInteger(v)) throw new InputError('UNSAFE_INTEGER', name + ' is above 2^53; pass it as a decimal string'); return BigInt(v); }
+  if (typeof v === 'string' && /^(0|[1-9][0-9]*|0x[0-9a-fA-F]+)$/.test(v.trim())) return BigInt(v.trim());
+  throw new InputError('BAD_INTEGER', name + ' must be a whole number (number, decimal string or 0x hex string)');
+}
+function varintEncode(v) {
+  if (v < 0n || v > MAX_VARINT) throw new InputError('VARINT_RANGE', 'value ' + v + ' is above 2^62-1, the largest QUIC variable-length integer');
+  var len, prefix;
+  if (v <= 63n) { len = 1; prefix = 0n; }
+  else if (v <= 16383n) { len = 2; prefix = 1n; }
+  else if (v <= 1073741823n) { len = 4; prefix = 2n; }
+  else { len = 8; prefix = 3n; }
+  var x = v | (prefix << BigInt(len * 8 - 2)), out = [];
+  for (var k = len - 1; k >= 0; k--) out.push(Number((x >> BigInt(k * 8)) & 0xFFn));
+  return out;
+}
+function varintDecode(bytes, pos) {
+  if (pos >= bytes.length) return null;
+  var len = 1 << (bytes[pos] >> 6);
+  if (pos + len > bytes.length) return null;
+  var v = BigInt(bytes[pos] & 0x3F);
+  for (var k = 1; k < len; k++) v = (v << 8n) | BigInt(bytes[pos + k]);
+  var minimal = varintEncode(v).length === len;
+  return { value: v, length: len, minimal: minimal };
+}
+function bigOut(v) { return v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v.toString(); }
+function hex(bytes) { return bytes.map(function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
+function hexSpaced(bytes) { return bytes.map(function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(' '); }
+function asciiBytes(s) { var a = []; for (var k = 0; k < s.length; k++) a.push(s.charCodeAt(k) & 0xFF); return a; }
+function u32(v) { return [(v >>> 24) & 0xFF, (v >>> 16) & 0xFF, (v >>> 8) & 0xFF, v & 0xFF]; }
+
+function InputError(code, message) { this.code = code; this.message = message; }
+
+/* ---------- PRIORITY_UPDATE encoder ---------- */
+function checkFieldAscii(field) {
+  for (var k = 0; k < field.length; k++) { var c = field.charCodeAt(k); if (c > 0x7E || c < 0x20) throw new InputError('FIELD_NOT_ASCII', 'priority holds a character outside printable ASCII at position ' + (k + 1)); }
+}
+function encodeFrame(inp, fl) {
+  var protocol = inp.protocol || 'h2';
+  var field = inp.priority == null ? '' : String(inp.priority);
+  checkFieldAscii(field);
+  var push = !!inp.push;
+  var interp = interpretPriority(field, 'Priority Field Value', fl, { frame: true });
+  var fieldBytes = asciiBytes(field);
+  var out = { protocol: protocol, push: push, priorityFieldValue: field, effective: { u: interp.u, i: interp.i }, canonicalField: canonicalField(interp.u, interp.i) };
+  if (protocol === 'h2') {
+    var sid = toBig(inp.streamId == null ? 1 : inp.streamId, 'streamId');
+    var hdrSid = toBig(inp.frameStreamId == null ? 0 : inp.frameStreamId, 'frameStreamId');
+    if (sid > 0x7FFFFFFFn) throw new InputError('STREAM_ID_RANGE', 'streamId must fit in 31 bits (at most 2147483647)');
+    if (hdrSid > 0x7FFFFFFFn) throw new InputError('STREAM_ID_RANGE', 'frameStreamId must fit in 31 bits');
+    var sidN = Number(sid), hdrN = Number(hdrSid);
+    var maxFrame = inp.maxFrameSize == null ? 16384 : inp.maxFrameSize;
+    var payload = u32(sidN).concat(fieldBytes);
+    var bytes = [(payload.length >> 16) & 0xFF, (payload.length >> 8) & 0xFF, payload.length & 0xFF, 0x10, 0x00].concat(u32(hdrN)).concat(payload);
+    if (hdrN !== 0) fl.add('error', 'H2_FRAME_STREAM_NOT_ZERO', 'The frame header carries Stream Identifier ' + hdrN + '. PRIORITY_UPDATE MUST be sent on stream 0x0; the receiver treats anything else as a connection error of type PROTOCOL_ERROR.', 'RFC 9218 §7.1');
+    if (sidN === 0) fl.add('error', 'H2_PRIORITIZED_ZERO', 'Prioritized Stream ID is 0x0. The receiver MUST treat this as a connection error of type PROTOCOL_ERROR.', 'RFC 9218 §7.1');
+    else if (sidN % 2 === 0) {
+      if (!push) fl.add('warning', 'H2_EVEN_ID', 'Stream ' + sidN + ' is even, so it is a server push stream, not a request. That is only valid for a pushed response (set push to true); a client MUST NOT name a push stream still in the idle state.', 'RFC 9218 §7.1; RFC 9113 §5.1.1');
+      else fl.add('info', 'H2_PUSH_STREAM', 'Reprioritizing push stream ' + sidN + '. It must be reserved or open, not idle. Most browsers no longer accept server push.', 'RFC 9218 §7.1');
+    } else if (push) fl.add('warning', 'H2_PUSH_ODD', 'push is true but stream ' + sidN + ' is odd, so it is a client request stream, not a push stream.', 'RFC 9113 §5.1.1');
+    if (payload.length > maxFrame) fl.add('error', 'H2_FRAME_TOO_LARGE', 'Payload is ' + payload.length + ' bytes, above the peer\'s SETTINGS_MAX_FRAME_SIZE of ' + maxFrame + '. The receiver answers with FRAME_SIZE_ERROR.', 'RFC 9113 §4.2');
+    fl.add('info', 'H2_CLIENT_ONLY', 'Only clients send PRIORITY_UPDATE. A client that receives one MUST treat it as a connection error of type PROTOCOL_ERROR. Prioritized idle streams plus active streams must stay within SETTINGS_MAX_CONCURRENT_STREAMS.', 'RFC 9218 §7.1');
+    out.frameType = '0x10';
+    out.layout = [
+      { field: 'Length (24)', value: payload.length, hex: hexSpaced(bytes.slice(0, 3)) },
+      { field: 'Type (8)', value: '0x10 PRIORITY_UPDATE', hex: '10' },
+      { field: 'Unused Flags (8)', value: 0, hex: '00' },
+      { field: 'Reserved (1) + Stream Identifier (31)', value: hdrN, hex: hexSpaced(bytes.slice(5, 9)) },
+      { field: 'Reserved (1) + Prioritized Stream ID (31)', value: sidN, hex: hexSpaced(bytes.slice(9, 13)) },
+      { field: 'Priority Field Value', value: field, hex: hexSpaced(fieldBytes) }
+    ];
+    out.bytes = bytes.length; out.hex = hex(bytes); out.hexSpaced = hexSpaced(bytes);
+  } else if (protocol === 'h3') {
+    var eid = toBig(inp.streamId == null ? 0 : inp.streamId, 'streamId');
+    if (eid > MAX_VARINT) throw new InputError('VARINT_RANGE', 'streamId is above 2^62-1');
+    var type = push ? 0xF0701n : 0xF0700n;
+    var tB = varintEncode(type), eB = varintEncode(eid);
+    var body = eB.concat(fieldBytes), lB = varintEncode(BigInt(body.length));
+    var all = tB.concat(lB).concat(body);
+    if (!push && (eid & 3n) !== 0n) {
+      var kind = ['client-initiated bidirectional', 'server-initiated bidirectional', 'client-initiated unidirectional', 'server-initiated unidirectional'][Number(eid & 3n)];
+      fl.add('error', 'H3_NOT_REQUEST_STREAM', 'Stream ' + eid + ' is ' + kind + ' (ID mod 4 = ' + (eid & 3n) + '). Type 0xF0700 must name a request stream, a client-initiated bidirectional stream (ID divisible by 4); otherwise H3_ID_ERROR.', 'RFC 9218 §7.2; RFC 9000 §2.1');
+    }
+    if (push) fl.add('info', 'H3_PUSH_ID', 'Type 0xF0701 carries a Push ID, not a stream ID. A Push ID above MAX_PUSH_ID or not yet promised MUST be treated as H3_ID_ERROR.', 'RFC 9218 §7.2');
+    fl.add('info', 'H3_CONTROL_STREAM', 'Send this frame on the client\'s control stream: the unidirectional stream whose first byte is stream type 0x00 (usually stream ID 2). On any other stream the server answers with H3_FRAME_UNEXPECTED. Servers MUST NOT send it.', 'RFC 9218 §7.2; RFC 9114 §6.2.1');
+    out.frameType = push ? '0xF0701' : '0xF0700';
+    out.layout = [
+      { field: 'Type (i)', value: out.frameType, hex: hexSpaced(tB) },
+      { field: 'Length (i)', value: body.length, hex: hexSpaced(lB) },
+      { field: push ? 'Prioritized Element ID (i) = Push ID' : 'Prioritized Element ID (i) = Stream ID', value: bigOut(eid), hex: hexSpaced(eB) },
+      { field: 'Priority Field Value', value: field, hex: hexSpaced(fieldBytes) }
+    ];
+    out.bytes = all.length; out.hex = hex(all); out.hexSpaced = hexSpaced(all);
+  } else throw new InputError('BAD_PROTOCOL', 'protocol must be "h2" or "h3"');
+  return out;
+}
+
+/* ---------- PRIORITY_UPDATE decoder ---------- */
+function parseHex(h) {
+  var s = String(h).replace(/0x/gi, '').replace(/[\s:,_-]/g, '');
+  if (!/^[0-9a-fA-F]*$/.test(s) || s.length % 2) throw new InputError('BAD_HEX', 'hex must be pairs of hex digits (spaces, colons and 0x are allowed)');
+  var b = []; for (var k = 0; k < s.length; k += 2) b.push(parseInt(s.slice(k, k + 2), 16));
+  if (!b.length) throw new InputError('BAD_HEX', 'hex is empty');
+  return b;
+}
+function bytesToAscii(b) { var s = ''; for (var k = 0; k < b.length; k++) s += String.fromCharCode(b[k]); return s; }
+function decodeFrame(inp, fl) {
+  var b = parseHex(inp.hex), protocol = inp.protocol || 'h2', out = { protocol: protocol, bytes: b.length };
+  if (protocol === 'h2') {
+    if (b.length < 9) throw new InputError('SHORT_FRAME', 'an HTTP/2 frame header is 9 bytes; got ' + b.length);
+    var len = (b[0] << 16) | (b[1] << 8) | b[2], type = b[3], flags = b[4], hdr = ((b[5] & 0x7F) << 24 | b[6] << 16 | b[7] << 8 | b[8]) >>> 0;
+    out.length = len; out.type = '0x' + type.toString(16); out.flags = flags; out.frameStreamId = hdr;
+    if (type !== 0x10) fl.add('error', 'H2_NOT_PRIORITY_UPDATE', 'Frame type is 0x' + type.toString(16) + ', not 0x10 PRIORITY_UPDATE.', 'RFC 9218 §7.1');
+    if (b.length !== 9 + len) fl.add('error', 'H2_LENGTH_MISMATCH', 'Length field says ' + len + ' payload bytes but ' + (b.length - 9) + ' follow the header.', 'RFC 9113 §4.1');
+    if (b[5] & 0x80) fl.add('info', 'H2_RESERVED_BIT', 'The reserved bit before Stream Identifier is set; receivers ignore it.', 'RFC 9113 §4.1');
+    if (hdr !== 0) fl.add('error', 'H2_FRAME_STREAM_NOT_ZERO', 'Stream Identifier is ' + hdr + '. It MUST be 0x0; the receiver answers with PROTOCOL_ERROR.', 'RFC 9218 §7.1');
+    if (flags) fl.add('info', 'H2_FLAGS', 'Flags byte is 0x' + flags.toString(16) + '. PRIORITY_UPDATE defines no flags; they are ignored.', 'RFC 9218 §7.1');
+    if (b.length < 13) { fl.add('error', 'H2_SHORT_PAYLOAD', 'Payload is shorter than the 4-byte Prioritized Stream ID; the receiver answers with FRAME_SIZE_ERROR.', 'RFC 9218 §7.1'); return out; }
+    var sid = ((b[9] & 0x7F) << 24 | b[10] << 16 | b[11] << 8 | b[12]) >>> 0;
+    out.prioritizedStreamId = sid;
+    if (sid === 0) fl.add('error', 'H2_PRIORITIZED_ZERO', 'Prioritized Stream ID is 0x0: PROTOCOL_ERROR.', 'RFC 9218 §7.1');
+    else if (sid % 2 === 0) fl.add('info', 'H2_PUSH_STREAM', 'Stream ' + sid + ' is even, a push stream. Valid only if it is reserved or open, not idle.', 'RFC 9218 §7.1');
+    var fv = b.slice(13, 9 + Math.max(len, 4));
+    out.priorityFieldValue = bytesToAscii(fv);
+  } else if (protocol === 'h3') {
+    var t = varintDecode(b, 0);
+    if (!t) throw new InputError('SHORT_FRAME', 'the frame type varint is cut short');
+    var l = varintDecode(b, t.length);
+    if (!l) throw new InputError('SHORT_FRAME', 'the length varint is cut short');
+    out.type = '0x' + t.value.toString(16).toUpperCase(); out.length = bigOut(l.value);
+    var push = t.value === 0xF0701n;
+    if (t.value !== 0xF0700n && !push) fl.add('error', 'H3_NOT_PRIORITY_UPDATE', 'Frame type is ' + out.type + ', not 0xF0700 or 0xF0701.', 'RFC 9218 §7.2');
+    out.push = push;
+    var start = t.length + l.length, end = start + Number(l.value);
+    if (end !== b.length) fl.add('error', 'H3_LENGTH_MISMATCH', 'Length says ' + l.value + ' bytes but ' + (b.length - start) + ' follow.', 'RFC 9114 §7.1');
+    var e = varintDecode(b, start);
+    if (!e || start + e.length > Math.min(end, b.length)) { fl.add('error', 'H3_SHORT_PAYLOAD', 'The Prioritized Element ID is missing or cut short: H3_FRAME_ERROR.', 'RFC 9114 §7.1'); return out; }
+    out.prioritizedElementId = bigOut(e.value);
+    [['type', t], ['length', l], ['element ID', e]].forEach(function (x) { if (!x[1].minimal) fl.add('info', 'VARINT_NOT_MINIMAL', 'The ' + x[0] + ' uses a ' + x[1].length + '-byte varint where a shorter one fits. That is allowed, but frame types must use the shortest form in HTTP/3.', 'RFC 9000 §16; RFC 9114 §7.2.8'); });
+    if (!push && (e.value & 3n) !== 0n) fl.add('error', 'H3_NOT_REQUEST_STREAM', 'Element ID ' + e.value + ' is not a client-initiated bidirectional stream (ID mod 4 = ' + (e.value & 3n) + '): H3_ID_ERROR.', 'RFC 9218 §7.2');
+    out.priorityFieldValue = bytesToAscii(b.slice(start + e.length, Math.min(end, b.length)));
+  } else throw new InputError('BAD_PROTOCOL', 'protocol must be "h2" or "h3"');
+  var fv2 = out.priorityFieldValue;
+  for (var k = 0; k < fv2.length; k++) { var c = fv2.charCodeAt(k); if (c > 0x7E || c < 0x20) { fl.add('error', 'FIELD_NOT_ASCII', 'Priority Field Value holds byte 0x' + c.toString(16) + ' at offset ' + k + '.', 'RFC 9218 §7'); out.effective = { u: 3, i: false }; return out; } }
+  var interp = interpretPriority(fv2, 'Priority Field Value', fl, { frame: true });
+  out.effective = { u: interp.u, i: interp.i };
+  return out;
+}
+
+/* ---------- Scheduler (RFC 9218 §10 model) ---------- */
+var POLICIES = ['id-order', 'sequential-first', 'shared'];
+function round3(x) { return Math.round(x * 1000) / 1000; }
+
+function schedule(inp, fl) {
+  var protocol = inp.protocol || 'h2';
+  if (protocol !== 'h2' && protocol !== 'h3') throw new InputError('BAD_PROTOCOL', 'protocol must be "h2" or "h3"');
+  var policy = inp.policy || 'id-order';
+  if (POLICIES.indexOf(policy) < 0) throw new InputError('BAD_POLICY', 'policy must be one of ' + POLICIES.join(', '));
+  var chunk = inp.chunkBytes == null ? 16384 : inp.chunkBytes;
+  var rate = inp.bytesPerMs == null ? 1250 : inp.bytesPerMs;
+  var starveMs = inp.starveMs == null ? 50 : inp.starveMs;
+  var merge = inp.merge || 'server-overrides';
+  if (!Number.isInteger(chunk) || chunk < 64 || chunk > 1048576) throw new InputError('BAD_CHUNK', 'chunkBytes must be a whole number from 64 to 1048576');
+  if (typeof rate !== 'number' || !(rate > 0) || rate > 1e7) throw new InputError('BAD_RATE', 'bytesPerMs must be a number above 0 and at most 10000000');
+  if (typeof starveMs !== 'number' || !(starveMs >= 0)) throw new InputError('BAD_STARVE', 'starveMs must be 0 or more');
+  if (merge !== 'server-overrides' && merge !== 'client-only') throw new InputError('BAD_MERGE', 'merge must be "server-overrides" or "client-only"');
+  if (!Array.isArray(inp.streams) || !inp.streams.length) throw new InputError('NO_STREAMS', 'streams must be a non-empty array');
+  if (inp.streams.length > 64) throw new InputError('TOO_MANY_STREAMS', 'at most 64 streams');
+  var seen = {}, streams = [], total = 0;
+  inp.streams.forEach(function (s, k) {
+    if (!s || typeof s !== 'object') throw new InputError('BAD_STREAM', 'streams[' + k + '] must be an object');
+    if (!Number.isInteger(s.id) || s.id < 0 || s.id > 2147483647) throw new InputError('BAD_STREAM_ID', 'streams[' + k + '].id must be a whole number');
+    if (seen[s.id]) throw new InputError('DUPLICATE_STREAM', 'stream ' + s.id + ' is listed twice');
+    seen[s.id] = true;
+    if (!Number.isInteger(s.bytes) || s.bytes < 1 || s.bytes > 1e9) throw new InputError('BAD_BYTES', 'streams[' + k + '].bytes must be a whole number from 1 to 1000000000');
+    var at = s.at == null ? 0 : s.at;
+    if (typeof at !== 'number' || !(at >= 0) || at > 1e7) throw new InputError('BAD_AT', 'streams[' + k + '].at must be milliseconds from 0 to 10000000');
+    if (s.priority != null && typeof s.priority !== 'string') throw new InputError('BAD_PRIORITY', 'streams[' + k + '].priority must be a string (the Priority header value)');
+    if (s.responsePriority != null && typeof s.responsePriority !== 'string') throw new InputError('BAD_PRIORITY', 'streams[' + k + '].responsePriority must be a string');
+    total += s.bytes;
+    var label = 'Stream ' + s.id + (s.name ? ' (' + s.name + ')' : '');
+    if (protocol === 'h2' && s.id % 2 === 0) fl.add('error', 'H2_REQUEST_EVEN_ID', label + ': HTTP/2 requests use odd stream IDs (client-initiated). Even IDs belong to server push.', 'RFC 9113 §5.1.1', 'streams/' + k + '/id');
+    if (protocol === 'h3' && s.id % 4 !== 0) fl.add('error', 'H3_REQUEST_ID', label + ': HTTP/3 request streams are client-initiated bidirectional, so the ID must be divisible by 4.', 'RFC 9000 §2.1; RFC 9114 §6.1', 'streams/' + k + '/id');
+    var client = interpretPriority(s.priority == null ? null : s.priority, label + ' request Priority', fl);
+    var server = s.responsePriority == null ? null : interpretPriority(s.responsePriority, label + ' response Priority', fl);
+    streams.push({ id: s.id, name: s.name || null, bytes: s.bytes, at: at, client: client, server: server, remaining: s.bytes, first: null, end: null, chunks: 0, wait: 0, maxWait: 0, blockers: {}, src: s });
+  });
+  if (total > 2e9) throw new InputError('TOO_MUCH', 'total bytes above 2000000000');
+  if (Math.ceil(total / chunk) > 200000) throw new InputError('TOO_MANY_CHUNKS', 'more than 200000 chunks; raise chunkBytes');
+  var byId = {}; streams.forEach(function (s) { byId[s.id] = s; });
+  var updates = (inp.updates || []).map(function (u, k) {
+    if (!u || !Number.isInteger(u.id) || !byId[u.id]) throw new InputError('BAD_UPDATE', 'updates[' + k + '].id must name a listed stream');
+    if (typeof u.at !== 'number' || !(u.at >= 0)) throw new InputError('BAD_UPDATE', 'updates[' + k + '].at must be milliseconds');
+    if (typeof u.priority !== 'string') throw new InputError('BAD_UPDATE', 'updates[' + k + '].priority must be the Priority Field Value string');
+    return { at: u.at, id: u.id, priority: u.priority, k: k, applied: false };
+  }).sort(function (a, b) { return a.at - b.at || a.k - b.k; });
+  if (updates.length > 128) throw new InputError('TOO_MANY_UPDATES', 'at most 128 updates');
+
+  function eff(s) {
+    var u = s.client.u, i = s.client.i, srcU = s.client.uSet ? 'request' : 'default', srcI = s.client.iSet ? 'request' : 'default';
+    if (s.updated) { srcU = s.client.uSet ? 'PRIORITY_UPDATE' : 'default (omitted in PRIORITY_UPDATE)'; srcI = s.client.iSet ? 'PRIORITY_UPDATE' : 'default (omitted in PRIORITY_UPDATE)'; }
+    if (merge === 'server-overrides' && s.server) {
+      if (s.server.uSet) { u = s.server.u; srcU = 'response'; }
+      if (s.server.iSet) { i = s.server.i; srcI = 'response'; }
+    }
+    return { u: u, i: i, srcU: srcU, srcI: srcI };
+  }
+
+  var t = 0, segs = [], rr = {}, events = [], guard = 0, uq = 0;
+  function applyUpdates() {
+    while (uq < updates.length && updates[uq].at <= t + 1e-9) {
+      var up = updates[uq++], s = byId[up.id];
+      var before = eff(s);
+      if (s.remaining <= 0) { fl.add('info', 'UPDATE_AFTER_DONE', 'PRIORITY_UPDATE for stream ' + up.id + ' at ' + up.at + ' ms arrives after the response finished; a server can discard it.', 'RFC 9218 §7.1'); continue; }
+      s.client = interpretPriority(up.priority, 'PRIORITY_UPDATE for stream ' + up.id + ' at ' + up.at + ' ms', fl, { frame: true });
+      s.updated = true;
+      var after = eff(s);
+      events.push({ atMs: round3(t), stream: up.id, kind: 'PRIORITY_UPDATE', from: canonicalField(before.u, before.i) || '(defaults)', to: canonicalField(after.u, after.i) || '(defaults)' });
+    }
+  }
+  while (true) {
+    if (++guard > 400000) throw new InputError('LOOP', 'simulation did not finish');
+    applyUpdates();
+    var active = streams.filter(function (s) { return s.remaining > 0 && s.at <= t + 1e-9; });
+    if (!active.length) {
+      var pending = streams.filter(function (s) { return s.remaining > 0; });
+      if (!pending.length) break;
+      var next = Math.min.apply(null, pending.map(function (s) { return s.at; }));
+      if (uq < updates.length && updates[uq].at < next) next = updates[uq].at;
+      t = next; continue;
+    }
+    var e = {}; active.forEach(function (s) { e[s.id] = eff(s); });
+    var top = Math.min.apply(null, active.map(function (s) { return e[s.id].u; }));
+    var bucket = active.filter(function (s) { return e[s.id].u === top; }).sort(function (a, b) { return a.id - b.id; });
+    var parts;
+    var nonInc = bucket.filter(function (s) { return !e[s.id].i; });
+    var inc = bucket.filter(function (s) { return e[s.id].i; });
+    if (policy === 'sequential-first') parts = nonInc.length ? [nonInc[0]] : inc;
+    else if (policy === 'id-order') {
+      if (!e[bucket[0].id].i) parts = [bucket[0]];
+      else { parts = []; for (var q = 0; q < bucket.length && e[bucket[q].id].i; q++) parts.push(bucket[q]); }
+    } else parts = inc.concat(nonInc.length ? [nonInc[0]] : []).sort(function (a, b) { return a.id - b.id; });
+    var last = rr[top], pick = null;
+    for (var z = 0; z < parts.length; z++) if (last == null || parts[z].id > last) { pick = parts[z]; break; }
+    if (!pick) pick = parts[0];
+    rr[top] = pick.id;
+    var send = Math.min(chunk, pick.remaining), dt = send / rate;
+    if (pick.first == null) pick.first = t;
+    pick.remaining -= send; pick.chunks++;
+    var tail = segs[segs.length - 1];
+    if (tail && tail.stream === pick.id && Math.abs(tail.end - t) < 1e-9) { tail.end = t + dt; tail.bytes += send; }
+    else segs.push({ stream: pick.id, start: t, end: t + dt, bytes: send, u: top, i: e[pick.id].i });
+    active.forEach(function (s) {
+      if (s === pick) { s.wait = 0; return; }
+      if (e[s.id].u === top) {
+        s.wait += dt; s.blockers[pick.id] = e[pick.id].i ? 'i' : 'n';
+        if (s.wait > s.maxWait) { s.maxWait = s.wait; s.maxWaitBlockers = Object.keys(s.blockers).map(Number); s.maxWaitBlockedByNonInc = Object.keys(s.blockers).some(function (k) { return s.blockers[k] === 'n'; }); }
+      } else { s.wait = 0; s.blockers = {}; }
+    });
+    t += dt;
+    if (pick.remaining <= 0) pick.end = t;
+  }
+
+  var finals = streams.map(function (s) {
+    var ef = eff(s);
+    return {
+      id: s.id, name: s.name, bytes: s.bytes, requestAtMs: round3(s.at),
+      priority: s.src.priority == null ? null : s.src.priority,
+      responsePriority: s.src.responsePriority == null ? null : s.src.responsePriority,
+      urgency: ef.u, incremental: ef.i, urgencySource: ef.srcU, incrementalSource: ef.srcI,
+      firstByteMs: round3(s.first), doneMs: round3(s.end),
+      ttfbMs: round3(s.first - s.at), completionMs: round3(s.end - s.at),
+      chunks: s.chunks, maxSameUrgencyWaitMs: round3(s.maxWait)
+    };
+  });
+  streams.forEach(function (s) {
+    var ef = eff(s), label = 'Stream ' + s.id + (s.name ? ' (' + s.name + ')' : '');
+    if (s.maxWait > starveMs && s.maxWaitBlockers) {
+      var by = s.maxWaitBlockers.join(', ');
+      if (ef.i && s.maxWaitBlockedByNonInc) fl.add('warning', 'STARVED_BY_NON_INCREMENTAL', label + ' (u=' + ef.u + ', i) waited ' + round3(s.maxWait) + ' ms in a row while non-incremental stream ' + by + ' at the same urgency held the connection. Servers are RECOMMENDED to avoid this starvation; try policy "shared", mark the big response i, or give it a lower urgency.', 'RFC 9218 §10');
+      else if (!ef.i) fl.add('info', 'SEQUENTIAL_WAIT', label + ' (u=' + ef.u + ', non-incremental) waited ' + round3(s.maxWait) + ' ms in a row behind stream ' + by + ' at the same urgency.', 'RFC 9218 §4.2, §10');
+      else fl.add('info', 'SHARED_WAIT', label + ' waited ' + round3(s.maxWait) + ' ms in a row behind stream ' + by + ' at the same urgency.', 'RFC 9218 §10');
+    }
+  });
+  var bigDefault = streams.filter(function (s) { var ef = eff(s); return ef.u === 3 && !ef.i && !s.client.uSet && !s.client.iSet && s.bytes >= 1048576; });
+  bigDefault.forEach(function (s) { fl.add('info', 'UNANNOTATED_LARGE', 'Stream ' + s.id + ' is ' + s.bytes + ' bytes with no Priority signal, so it runs at u=3 non-incremental, sharing the bucket where a page\'s main resources usually sit.', 'RFC 9218 §4.1, §4.2'); });
+  if (inp.updates && inp.updates.length) fl.add('info', 'UPDATE_GRANULARITY', 'PRIORITY_UPDATE takes effect at the next chunk boundary in this model.', null);
+
+  var order = streams.slice().sort(function (a, b) { return a.end - b.end || a.id - b.id; }).map(function (s) { return s.id; });
+  return {
+    protocol: protocol, policy: policy, merge: merge, chunkBytes: chunk, bytesPerMs: rate, starveMs: starveMs,
+    totalBytes: total, totalMs: round3(t), completionOrder: order,
+    streams: finals.sort(function (a, b) { return a.id - b.id; }),
+    timeline: segs.map(function (g) { return { stream: g.stream, startMs: round3(g.start), endMs: round3(g.end), bytes: g.bytes, u: g.u, i: g.i }; }),
+    events: events,
+    model: 'One connection, fixed rate, no RTT, loss or flow control. Each step sends one chunk from the stream the policy picks: highest urgency first (lowest u); within it, ' + ({ 'id-order': 'stream-ID order where a non-incremental head runs alone and leading incremental streams share round-robin', 'sequential-first': 'all non-incremental streams in ID order first, then incremental round-robin', 'shared': 'incremental streams and the first non-incremental stream share round-robin' })[policy] + '.'
+  };
+}
+
+/* ---------- SHA-256 (FIPS 180-4, 32-bit words) and JCS ---------- */
+var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function utf8(s) { var out = []; for (var k = 0; k < s.length; k++) { var c = s.codePointAt(k); if (c > 0xFFFF) k++; if (c < 0x80) out.push(c); else if (c < 0x800) out.push(0xC0 | c >> 6, 0x80 | c & 63); else if (c < 0x10000) out.push(0xE0 | c >> 12, 0x80 | c >> 6 & 63, 0x80 | c & 63); else out.push(0xF0 | c >> 18, 0x80 | c >> 12 & 63, 0x80 | c >> 6 & 63, 0x80 | c & 63); } return out; }
+function sha256(bytes) {
+  var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  var l = bytes.length, m = bytes.slice(); m.push(0x80);
+  while (m.length % 64 !== 56) m.push(0);
+  var bits = l * 8, hi = Math.floor(bits / 0x100000000), lo = bits >>> 0;
+  m.push(hi >>> 24 & 255, hi >>> 16 & 255, hi >>> 8 & 255, hi & 255, lo >>> 24 & 255, lo >>> 16 & 255, lo >>> 8 & 255, lo & 255);
+  var W = new Array(64);
+  for (var o = 0; o < m.length; o += 64) {
+    for (var j = 0; j < 16; j++) W[j] = (m[o + 4 * j] << 24 | m[o + 4 * j + 1] << 16 | m[o + 4 * j + 2] << 8 | m[o + 4 * j + 3]) >>> 0;
+    for (j = 16; j < 64; j++) {
+      var x = W[j - 15], y = W[j - 2];
+      var s0 = ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ (x >>> 3)) >>> 0;
+      var s1 = ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ (y >>> 10)) >>> 0;
+      W[j] = (W[j - 16] + s0 + W[j - 7] + s1) >>> 0;
+    }
+    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (j = 0; j < 64; j++) {
+      var S1 = ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) >>> 0;
+      var ch = ((e & f) ^ (~e & g)) >>> 0;
+      var t1 = (h + S1 + ch + K[j] + W[j]) >>> 0;
+      var S0 = ((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) >>> 0;
+      var mj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+      var t2 = (S0 + mj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H = [H[0] + a, H[1] + b, H[2] + c, H[3] + d, H[4] + e, H[5] + f, H[6] + g, H[7] + h].map(function (v) { return v >>> 0; });
+  }
+  return H.map(function (v) { return ('0000000' + v.toString(16)).slice(-8); }).join('');
+}
+function jcs(v) {
+  if (v === null || typeof v === 'boolean' || typeof v === 'string') return JSON.stringify(v);
+  if (typeof v === 'number') { if (!isFinite(v)) throw new Error('non-finite'); return JSON.stringify(v); }
+  if (Array.isArray(v)) return '[' + v.map(jcs).join(',') + ']';
+  return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + jcs(v[k]); }).join(',') + '}';
+}
+
+/* ---------- entry ---------- */
+var INPUT_KEYS = { action: 1, priority: 1, responsePriority: 1, protocol: 1, streams: 1, updates: 1, policy: 1, chunkBytes: 1, bytesPerMs: 1, starveMs: 1, merge: 1, streamId: 1, frameStreamId: 1, push: 1, maxFrameSize: 1, hex: 1 };
+function run(input) {
+  try {
+    if (typeof input === 'string') { try { input = JSON.parse(input); } catch (e) { return { ok: false, errors: [{ code: 'BAD_JSON', message: 'input is not valid JSON' }] }; } }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: [{ code: 'BAD_INPUT', message: 'input must be a JSON object' }] };
+    var unknown = Object.keys(input).filter(function (k) { return !INPUT_KEYS[k]; });
+    if (unknown.length) return { ok: false, errors: [{ code: 'UNKNOWN_FIELD', message: 'unknown field(s): ' + unknown.join(', ') }] };
+    var action = input.action || (input.hex != null ? 'decode' : input.streams ? 'schedule' : input.streamId != null || input.push != null ? 'frame' : 'parse');
+    var fl = new F(), body;
+    if (action === 'parse') {
+      if (input.priority != null && typeof input.priority !== 'string') throw new InputError('BAD_PRIORITY', 'priority must be a string');
+      if (input.responsePriority != null && typeof input.responsePriority !== 'string') throw new InputError('BAD_PRIORITY', 'responsePriority must be a string');
+      var req = interpretPriority(input.priority == null ? '' : input.priority, 'Request Priority', fl);
+      var resp = input.responsePriority == null ? null : interpretPriority(input.responsePriority, 'Response Priority', fl);
+      var u = req.u, i = req.i;
+      if (resp && (input.merge || 'server-overrides') === 'server-overrides') { if (resp.uSet) u = resp.u; if (resp.iSet) i = resp.i; }
+      if (resp) fl.add('info', 'MERGE_IS_A_CHOICE', 'RFC 9218 gives no merging rule; here the response\'s u and i replace the request\'s when present (the §8 example). An omitted response parameter means "no change", not the default.', 'RFC 9218 §8');
+      body = { request: summarize(req), response: resp ? summarize(resp) : null, effective: { u: u, i: i }, canonicalField: canonicalField(u, i), meaning: meaning(u, i) };
+    } else if (action === 'schedule') body = schedule(input, fl);
+    else if (action === 'frame') body = encodeFrame(input, fl);
+    else if (action === 'decode') body = decodeFrame(input, fl);
+    else return { ok: false, errors: [{ code: 'BAD_ACTION', message: 'action must be parse, schedule, frame or decode' }] };
+    var c = counts(fl.list);
+    var result = { ok: true, tool: ID, version: VERSION, action: action, verdict: verdictOf(c), counts: c, findings: fl.list };
+    Object.keys(body).forEach(function (k) { result[k] = body[k]; });
+    var canon = jcs(result);
+    result.fingerprint = { sha256: sha256(utf8(canon)), of: 'RFC 8785 JCS form of this result without the fingerprint member', source: 'pure-js' };
+    return result;
+  } catch (err) {
+    if (err instanceof InputError) return { ok: false, errors: [{ code: err.code, message: err.message }] };
+    return { ok: false, errors: [{ code: 'INTERNAL', message: String(err && err.message || err) }] };
+  }
+}
+function summarize(r) { return { field: r.field, parsed: r.parsed, u: r.u, i: r.i, uSet: r.uSet, iSet: r.iSet, members: r.members }; }
+function meaning(u, i) {
+  return 'Urgency ' + u + ' of 0 (most urgent) to 7 (background)' + (u === 3 ? ', the default' : '') + '; ' + (i ? 'incremental: the client can use partial data, so it may share bandwidth with other incremental responses of the same urgency.' : 'not incremental: the client needs the whole response, so it is best sent alone, in request order, within its urgency.');
+}
+function runAsync(input) {
+  var r = run(input);
+  if (!r.ok) return Promise.resolve(r);
+  var subtle = root.crypto && root.crypto.subtle;
+  if (!subtle) { r.fingerprint.webcrypto = 'unavailable'; return Promise.resolve(r); }
+  var copy = JSON.parse(JSON.stringify(r)); delete copy.fingerprint;
+  return subtle.digest('SHA-256', new Uint8Array(utf8(jcs(copy)))).then(function (buf) {
+    var h = Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+    r.fingerprint.webcrypto = h === r.fingerprint.sha256 ? 'match' : 'mismatch';
+    if (h !== r.fingerprint.sha256) r.fingerprint.webcryptoSha256 = h;
+    return r;
+  }, function () { r.fingerprint.webcrypto = 'unavailable'; return r; });
+}
+
+root.FinisterTools = root.FinisterTools || {};
+root.FinisterTools[ID] = {
+  id: ID, version: VERSION, node: 'FGT-2501', run: run, runAsync: runAsync,
+  internals: { parseDictionary: parseDictionary, varintEncode: varintEncode, varintDecode: varintDecode, sha256: function (s) { return sha256(utf8(s)); }, jcs: jcs }
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function(){
+'use strict';
+var TOOL=window.FinisterTools['fgt.node2501.http-priority-scheduler'];
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function pretty(a){return '[\n'+a.map(function(x){return '  '+JSON.stringify(x);}).join(',\n')+'\n]';}
+var STARVE_STREAMS=[{id:1,name:'app.js',bytes:2000000,priority:'u=3'},{id:3,name:'hero.jpg',bytes:100000,priority:'u=3, i'},{id:5,name:'style.css',bytes:50000,priority:'u=0'}];
+var PRESETS={
+  itrue:{mode:'parse',priority:'u=2, i=true',responsePriority:''},
+  urange:{mode:'parse',priority:'u=8, i',responsePriority:''},
+  starve:{mode:'schedule',protocol:'h2',policy:'id-order',streams:STARVE_STREAMS,updates:[]},
+  shared:{mode:'schedule',protocol:'h2',policy:'shared',streams:STARVE_STREAMS,updates:[]},
+  badframe:{mode:'frame',protocol:'h2',streamId:'5',frameStreamId:'3',priority:'u=0',push:false},
+  h3frame:{mode:'frame',protocol:'h3',streamId:'4',frameStreamId:'0',priority:'u=2, i',push:false},
+  merge:{mode:'parse',priority:'u=5, i',responsePriority:'u=1'},
+  update:{mode:'schedule',protocol:'h3',policy:'id-order',streams:[{id:0,name:'index.html',bytes:60000,priority:'u=0'},{id:4,name:'photo-1.jpg',bytes:120000,priority:'u=4, i'},{id:8,name:'photo-2.jpg',bytes:120000,priority:'u=4, i'}],updates:[{at:20,id:8,priority:'u=1'}]},
+  decode:{mode:'decode',protocol:'h3',hex:'80 0f 07 00 07 04 75 3d 32 2c 20 69'}
+};
+var F={
+  pri:$('fgt2501-priority'),resp:$('fgt2501-response-priority'),merge:$('fgt2501-merge'),
+  sproto:$('fgt2501-schedule-protocol'),policy:$('fgt2501-policy'),chunk:$('fgt2501-chunk'),rate:$('fgt2501-rate'),starve:$('fgt2501-starve'),streams:$('fgt2501-streams'),updates:$('fgt2501-updates'),
+  fproto:$('fgt2501-frame-protocol'),sid:$('fgt2501-stream-id'),fsid:$('fgt2501-frame-stream-id'),fpri:$('fgt2501-frame-priority'),push:$('fgt2501-push'),
+  dproto:$('fgt2501-decode-protocol'),hex:$('fgt2501-hex')
+};
+var mode='parse';
+function setMode(m){
+  mode=m;
+  ['parse','schedule','frame','decode'].forEach(function(k){
+    $('fgt2501-tab-'+k).setAttribute('aria-selected',k===m?'true':'false');
+    $('fgt2501-tab-'+k).tabIndex=k===m?0:-1;
+    $('fgt2501-pane-'+k).hidden=k!==m;
+  });
+  syncFrame();
+}
+function syncFrame(){ $('fgt2501-fsid-wrap').hidden=F.fproto.value!=='h2'; }
+function num(el,name){var v=el.value.trim();if(v==='')return undefined;if(!/^-?\d+(\.\d+)?$/.test(v))throw {code:'BAD_INPUT',message:name+' must be a number'};return Number(v);}
+function input(){
+  if(mode==='parse'){var o={action:'parse',priority:F.pri.value};if(F.resp.value.trim()!=='')o.responsePriority=F.resp.value;o.merge=F.merge.value;return o;}
+  if(mode==='schedule'){
+    var s,u;
+    try{s=JSON.parse(F.streams.value);}catch(e){throw {code:'BAD_JSON',message:'Streams must be a JSON array of objects, for example [{"id":1,"bytes":50000,"priority":"u=1"}]'};}
+    var ut=F.updates.value.trim();
+    try{u=ut?JSON.parse(ut):[];}catch(e){throw {code:'BAD_JSON',message:'Updates must be a JSON array, or empty'};}
+    var o2={action:'schedule',protocol:F.sproto.value,policy:F.policy.value,streams:s,updates:u};
+    var c=num(F.chunk,'Chunk size'),r=num(F.rate,'Bandwidth'),st=num(F.starve,'Starvation threshold');
+    if(c!==undefined)o2.chunkBytes=c; if(r!==undefined)o2.bytesPerMs=r*125; if(st!==undefined)o2.starveMs=st;
+    return o2;
+  }
+  if(mode==='frame'){
+    var o3={action:'frame',protocol:F.fproto.value,priority:F.fpri.value,push:F.push.checked};
+    if(F.sid.value.trim()!=='')o3.streamId=F.sid.value.trim();
+    if(F.fproto.value==='h2'&&F.fsid.value.trim()!=='')o3.frameStreamId=F.fsid.value.trim();
+    return o3;
+  }
+  return {action:'decode',protocol:F.dproto.value,hex:F.hex.value};
+}
+function load(name){
+  var p=PRESETS[name];
+  if(p.mode==='parse'){F.pri.value=p.priority;F.resp.value=p.responsePriority||'';F.merge.value='server-overrides';}
+  if(p.mode==='schedule'){F.sproto.value=p.protocol;F.policy.value=p.policy;F.streams.value=pretty(p.streams);F.updates.value=p.updates.length?pretty(p.updates):'';F.chunk.value='16384';F.rate.value='10';F.starve.value='50';}
+  if(p.mode==='frame'){F.fproto.value=p.protocol;F.sid.value=p.streamId;F.fsid.value=p.frameStreamId;F.fpri.value=p.priority;F.push.checked=!!p.push;}
+  if(p.mode==='decode'){F.dproto.value=p.protocol;F.hex.value=p.hex;}
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(c){c.setAttribute('aria-pressed',c.getAttribute('data-preset')===name?'true':'false');});
+  setMode(p.mode);run();
+}
+var seq=0;
+function run(){
+  var my=++seq,inp;
+  try{inp=input();}catch(e){render({ok:false,errors:[e]});return;}
+  render(TOOL.run(inp));
+  TOOL.runAsync(inp).then(function(r){if(my===seq)render(r);},function(){});
+}
+function copyBtn(id,text){
+  var b=$(id);if(!b)return;
+  b.addEventListener('click',function(){
+    function sel(){var pre=$(b.getAttribute('data-target'));var rg=document.createRange();rg.selectNodeContents(pre);var s=getSelection();s.removeAllRanges();s.addRange(rg);b.textContent='Selected, press copy';}
+    try{navigator.clipboard.writeText(text).then(function(){b.textContent='Copied';},sel);}catch(e){sel();}
+  });
+}
+function dl(pairs){return '<dl class="summary">'+pairs.map(function(p){return '<div><dt>'+esc(p[0])+'</dt><dd>'+esc(p[1])+'</dd></div>';}).join('')+'</dl>';}
+function ms(v){return v==null?'n/a':(Math.round(v*10)/10)+' ms';}
+function waterfall(r){
+  var rows=r.streams,W=760,L=150,R=12,top=22,rh=26,H=top+rows.length*rh+8,span=r.totalMs||1;
+  var x=function(t){return L+(W-L-R)*t/span;};
+  var idx={};rows.forEach(function(s,k){idx[s.id]=k;});
+  var g='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-labelledby="fgt2501-wf-title"><title id="fgt2501-wf-title">Send waterfall: which stream the server sends at each moment</title>';
+  for(var k=0;k<=4;k++){var t=span*k/4,xx=x(t);g+='<line class="grid" x1="'+xx+'" x2="'+xx+'" y1="'+(top-4)+'" y2="'+(H-6)+'"></line><text class="ax" x="'+xx+'" y="12" text-anchor="'+(k===0?'start':k===4?'end':'middle')+'">'+esc(Math.round(t))+' ms</text>';}
+  var starved={};r.findings.forEach(function(f){if(f.code==='STARVED_BY_NON_INCREMENTAL'){var m=/^Stream (\d+)/.exec(f.message);if(m)starved[m[1]]=1;}});
+  rows.forEach(function(s,k){
+    var y=top+k*rh;
+    g+='<text class="lbl" x="4" y="'+(y+15)+'">'+esc(('#'+s.id+' '+(s.name||'')).slice(0,20))+' u='+s.urgency+(s.incremental?' i':'')+'</text>';
+    var a=x(s.requestAtMs),b=x(s.doneMs);
+    if(b>a)g+='<rect class="wait" x="'+a+'" y="'+(y+6)+'" width="'+(b-a)+'" height="10"></rect>';
+    if(starved[s.id])g+='<rect class="starved" x="'+a+'" y="'+(y+3)+'" width="'+Math.max(b-a,2)+'" height="16"></rect>';
+  });
+  r.timeline.forEach(function(sg){
+    var k=idx[sg.stream],y=top+k*rh,a=x(sg.startMs),w=Math.max(x(sg.endMs)-a,0.8);
+    g+='<rect class="'+(sg.i?'seg-i':'seg-n')+'" x="'+a+'" y="'+(y+4)+'" width="'+w+'" height="14"><title>Stream '+sg.stream+': '+sg.bytes+' bytes, '+Math.round(sg.startMs*10)/10+' to '+Math.round(sg.endMs*10)/10+' ms</title></rect>';
+  });
+  rows.forEach(function(s,k){var y=top+k*rh,xx=x(s.firstByteMs);g+='<line class="ttfb" x1="'+xx+'" x2="'+xx+'" y1="'+(y+2)+'" y2="'+(y+20)+'"></line>';});
+  g+='</svg>';
+  return '<div class="wf" id="fgt2501-waterfall">'+g+'</div><div class="legend"><span><i style="background:var(--accent)"></i>non-incremental send</span><span><i style="background:var(--ok)"></i>incremental send</span><span><i style="background:var(--rule)"></i>open, waiting</span><span><i style="background:var(--flag);width:3px"></i>first byte</span><span><i style="border:1.5px dashed var(--warn);background:transparent"></i>starved</span></div>';
+}
+function render(r){
+  var o=$('fgt2501-out'),h='';
+  if(!r.ok){
+    o.innerHTML='<div class="verdict" id="fgt2501-verdict" data-verdict="error"><span class="pill fail">INPUT</span>Fix the input to run</div><ul class="findings" id="fgt2501-findings">'+r.errors.map(function(e){return '<li class="error"><div class="meta"><span class="sev">error</span><span>'+esc(e.code)+'</span></div><div class="msg">'+esc(e.message)+'</div></li>';}).join('')+'</ul>';
+    return;
+  }
+  var labels={
+    parse:{pass:'The server will read this as you meant it',warn:'Read, with findings to review',fail:'Part of this signal is ignored'},
+    schedule:{pass:'No stream starves in this model',warn:'A stream starves at its urgency',fail:'The stream setup has errors'},
+    frame:{pass:'A well-formed frame',warn:'Well-formed, with findings to review',fail:'A receiver rejects or ignores this frame'},
+    decode:{pass:'A well-formed frame',warn:'Well-formed, with findings to review',fail:'A receiver rejects or ignores this frame'}
+  }[r.action];
+  h+='<div class="verdict" id="fgt2501-verdict" data-verdict="'+r.verdict+'"><span class="pill '+r.verdict+'">'+r.verdict.toUpperCase()+'</span>'+labels[r.verdict]+'<span class="counts">'+r.counts.error+' error · '+r.counts.warning+' warning · '+r.counts.info+' note</span></div>';
+  if(r.action==='parse'){
+    h+=dl([['Urgency',r.effective.u],['Incremental',r.effective.i?'yes (i)':'no'],['Shortest field',r.canonicalField||'(empty: all defaults)']]);
+    h+='<p class="note">'+esc(r.meaning)+'</p>';
+  }else if(r.action==='schedule'){
+    h+=dl([['Finish order','#'+r.completionOrder.join(', #')],['All done',ms(r.totalMs)],['Policy',r.policy],['Bytes',String(r.totalBytes)]]);
+    h+=waterfall(r);
+  }else if(r.action==='frame'){
+    h+=dl([['Frame type',r.frameType],['Bytes',r.bytes],['Urgency / incremental',r.effective.u+' / '+(r.effective.i?'yes':'no')]]);
+    h+='<div class="hexbox" id="fgt2501-hex-out">'+esc(r.hexSpaced)+'</div><div class="row"><button class="btn ghost" type="button" id="fgt2501-copy-hex" data-target="fgt2501-hex-out">Copy hex</button></div>';
+  }else{
+    var pid=r.prioritizedStreamId!=null?r.prioritizedStreamId:r.prioritizedElementId;
+    h+=dl([['Frame type',r.type||'n/a'],['Prioritized ID',pid==null?'missing':pid],['Field value',r.priorityFieldValue==null?'missing':JSON.stringify(r.priorityFieldValue)],['Urgency / incremental',r.effective?r.effective.u+' / '+(r.effective.i?'yes':'no'):'n/a']]);
+  }
+  h+='<div class="sub">Findings</div><ul class="findings" id="fgt2501-findings">'+(r.findings.length?r.findings.map(function(f){
+    return '<li class="'+f.severity+'"><div class="meta"><span class="sev">'+(f.severity==='info'?'note':f.severity)+'</span><span>'+esc(f.code)+'</span>'+(f.path?'<span>at '+esc(f.path)+'</span>':'')+(f.ref?'<span>'+esc(f.ref)+'</span>':'')+'</div><div class="msg">'+esc(f.message)+'</div></li>';
+  }).join(''):'<li><div class="msg">Nothing to report.</div></li>')+'</ul>';
+  if(r.action==='parse'){
+    var mem=r.request.members.concat(r.response?r.response.members.map(function(m){return {key:m.key,type:m.type,value:m.value,params:m.params,resp:1};}):[]);
+    if(mem.length)h+='<div class="sub">Parsed members</div><div class="tbl"><table id="fgt2501-members"><thead><tr><th>Field</th><th>Key</th><th>Type</th><th>Value</th><th>Params</th></tr></thead><tbody>'+mem.map(function(m){return '<tr><td>'+(m.resp?'response':'request')+'</td><td>'+esc(m.key)+'</td><td>'+esc(m.type)+'</td><td>'+esc(m.value)+'</td><td>'+esc(m.params.join(', '))+'</td></tr>';}).join('')+'</tbody></table></div>';
+  }
+  if(r.action==='schedule'){
+    h+='<div class="sub">Per stream</div><div class="tbl"><table id="fgt2501-streams-out"><thead><tr><th>Stream</th><th>u / i</th><th>From</th><th>First byte</th><th>Complete</th><th>Longest wait</th></tr></thead><tbody>'+r.streams.map(function(s){return '<tr><td>#'+s.id+(s.name?' '+esc(s.name):'')+'</td><td>'+s.urgency+' / '+(s.incremental?'i':'-')+'</td><td>'+esc(s.urgencySource)+(s.incrementalSource!==s.urgencySource?', i: '+esc(s.incrementalSource):'')+'</td><td>'+ms(s.ttfbMs)+'</td><td>'+ms(s.completionMs)+'</td><td>'+ms(s.maxSameUrgencyWaitMs)+'</td></tr>';}).join('')+'</tbody></table></div>';
+    if(r.events.length)h+='<div class="sub">Reprioritizations</div><div class="tbl"><table><thead><tr><th>At</th><th>Stream</th><th>From</th><th>To</th></tr></thead><tbody>'+r.events.map(function(e){return '<tr><td>'+ms(e.atMs)+'</td><td>#'+e.stream+'</td><td>'+esc(e.from)+'</td><td>'+esc(e.to)+'</td></tr>';}).join('')+'</tbody></table></div>';
+    h+='<p class="note">'+esc(r.model)+' Times are model outputs, not measurements.</p>';
+  }
+  if(r.action==='frame'||r.action==='decode'){
+    if(r.layout)h+='<div class="sub">Layout</div><div class="tbl"><table id="fgt2501-layout"><thead><tr><th>Field</th><th>Value</th><th>Bytes</th></tr></thead><tbody>'+r.layout.map(function(l){return '<tr><td>'+esc(l.field)+'</td><td>'+esc(l.value)+'</td><td>'+esc(l.hex)+'</td></tr>';}).join('')+'</tbody></table></div>';
+  }
+  var fp=r.fingerprint;
+  h+='<div class="sub">Result fingerprint</div><div class="digest" id="fgt2501-sha256"><small>SHA-256 of the canonical result · '+esc(fp.source)+(fp.webcrypto?' · WebCrypto '+esc(fp.webcrypto):'')+'</small>'+esc(fp.sha256)+'</div>';
+  var js=JSON.stringify(r,null,2);
+  h+='<details><summary>JSON output</summary><div class="row" style="margin:6px 0"><button class="btn ghost" type="button" id="fgt2501-copy-json" data-target="fgt2501-json">Copy JSON</button></div><pre id="fgt2501-json">'+esc(js)+'</pre></details>';
+  var open={};Array.prototype.forEach.call(o.querySelectorAll('details'),function(d,i){open[i]=d.open;});
+  o.innerHTML=h;
+  Array.prototype.forEach.call(o.querySelectorAll('details'),function(d,i){if(open[i])d.open=true;});
+  copyBtn('fgt2501-copy-json',js);if(r.hexSpaced)copyBtn('fgt2501-copy-hex',r.hexSpaced);
+}
+var timer;
+Object.keys(F).forEach(function(k){var el=F[k];el.addEventListener(el.tagName==='SELECT'||el.type==='checkbox'?'change':'input',function(){if(el===F.fproto)syncFrame();clearTimeout(timer);timer=setTimeout(run,200);});});
+$('fgt2501-form').addEventListener('submit',function(e){e.preventDefault();run();});
+var tabs=['parse','schedule','frame','decode'];
+tabs.forEach(function(k,i){
+  var t=$('fgt2501-tab-'+k);
+  t.addEventListener('click',function(){setMode(k);run();});
+  t.addEventListener('keydown',function(e){var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;e.preventDefault();var n=tabs[(i+d+tabs.length)%tabs.length];setMode(n);$('fgt2501-tab-'+n).focus();run();});
+});
+Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(c){c.addEventListener('click',function(){load(c.getAttribute('data-preset'));});});
+['decode','h3frame','starve'].forEach(function(n){var p=PRESETS[n];if(p.mode==='schedule'){F.sproto.value=p.protocol;F.policy.value=p.policy;F.streams.value=pretty(p.streams);F.updates.value='';}if(p.mode==='frame'){F.fproto.value=p.protocol;F.sid.value=p.streamId;F.fsid.value=p.frameStreamId;F.fpri.value=p.priority;}if(p.mode==='decode'){F.dproto.value=p.protocol;F.hex.value=p.hex;}});
+var start='itrue',hs=(location.hash||'').slice(1);if(PRESETS[hs])start=hs;
+load(start);
+})();
+
+</script>
+
+</body>
+</html>
+
+</body></html>

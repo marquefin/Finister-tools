@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dog Watch: Dev Utility Engines Set 25</title>
+<meta name="description" content="Five browser-side developer calculators: DNSSEC DS records, Linux conntrack sizing, PostgreSQL TOAST strategy, git blame ignore-revs and mailmap files, and Node.js Web Streams backpressure.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  --bg:#E6ECEF; --surface:#F7FAFB; --ink:#12263A; --muted:#4D6275; --line:#B9C6CF;
+  --accent:#F2C230; --accent-ink:#12263A; --warn:#A8231C; --warn-bg:#FBE9E7; --ok:#1F6F5C; --ok-bg:#E2F3EE;
+  --code-bg:#12263A; --code-ink:#DCE7EE; --field:#FFFFFF;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0E1C2B; --surface:#162A3F; --ink:#E3ECF2; --muted:#9DB0C0; --line:#2C4660;
+    --warn:#FF9A8F; --warn-bg:#3A1C1A; --ok:#6FD3B8; --ok-bg:#12332C;
+    --code-bg:#09131E; --code-ink:#DCE7EE; --field:#0E1C2B;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0E1C2B; --surface:#162A3F; --ink:#E3ECF2; --muted:#9DB0C0; --line:#2C4660;
+  --warn:#FF9A8F; --warn-bg:#3A1C1A; --ok:#6FD3B8; --ok-bg:#12332C;
+  --code-bg:#09131E; --code-ink:#DCE7EE; --field:#0E1C2B;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1rem;line-height:1.55}
+.wrap{max-width:60rem;margin:0 auto;padding:0 1rem}
+header.top{padding:2rem 0 1rem}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(3rem,13vw,6rem);line-height:.9;margin:0;letter-spacing:-.01em}
+.sub{margin:.75rem 0 0;max-width:38rem;color:var(--muted)}
+nav.tabs{display:flex;gap:.25rem;overflow-x:auto;padding:.5rem 0;margin-top:1rem;border-bottom:2px solid var(--ink)}
+nav.tabs button{flex:0 0 auto;font:700 1.15rem/1 var(--display);padding:.6rem .9rem;border:0;background:transparent;color:var(--ink);cursor:pointer;border-radius:2px 2px 0 0}
+nav.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+section.tool{display:none;padding:1.5rem 0 2rem}
+section.tool.on{display:block}
+h2{font-family:var(--display);font-weight:700;font-size:2rem;line-height:1.05;margin:0 0 .5rem}
+h3{font-family:var(--display);font-weight:700;font-size:1.35rem;margin:1.75rem 0 .5rem}
+p.lede{max-width:42rem;margin:0 0 1.25rem}
+.grid{display:grid;gap:.9rem;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))}
+.full{grid-column:1/-1}
+label{display:block;font-weight:500;font-size:.95rem}
+label small{display:block;font-weight:400;color:var(--muted);font-size:.85rem}
+input,select,textarea{width:100%;margin-top:.3rem;padding:.55rem .6rem;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:3px}
+textarea{font-family:var(--mono);font-size:.85rem;min-height:6.5rem;resize:vertical}
+.figs{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));margin:0 0 1rem}
+.figs div{background:var(--surface);border-left:4px solid var(--ink);padding:.6rem .75rem}
+.figs dt{font-size:.85rem;color:var(--muted)}
+.figs dd{margin:0;font:700 1.6rem/1.15 var(--display);overflow-wrap:anywhere}
+.msg{padding:.6rem .75rem;margin:.5rem 0;border-radius:3px;font-size:.95rem}
+.msg.warn{background:var(--warn-bg);color:var(--warn);border-left:4px solid var(--warn)}
+.msg.ok{background:var(--ok-bg);color:var(--ok);border-left:4px solid var(--ok)}
+.msg.note{background:var(--surface);border-left:4px solid var(--line)}
+.out{margin:.9rem 0;border-radius:3px;overflow:hidden;background:var(--code-bg)}
+.out-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.4rem .6rem .4rem .8rem;color:var(--code-ink);font-size:.9rem;font-weight:500;border-bottom:1px solid rgba(220,231,238,.18)}
+.out-head button{font:500 .85rem var(--body);background:var(--accent);color:var(--accent-ink);border:0;border-radius:2px;padding:.3rem .7rem;cursor:pointer}
+.out pre{margin:0;padding:.8rem;overflow-x:auto;color:var(--code-ink);font:400 .82rem/1.5 var(--mono);white-space:pre}
+details.fix{margin-top:1.5rem;background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:.75rem 1rem}
+details.fix summary{cursor:pointer;font-weight:600}
+details.fix ul{margin:.6rem 0 0;padding-left:1.1rem}
+details.fix li{margin:.35rem 0}
+code{font-family:var(--mono);font-size:.88em}
+footer{border-top:2px solid var(--ink);padding:1.25rem 0 2rem;color:var(--muted);font-size:.9rem}
+footer p{margin:.3rem 0;max-width:44rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <h1>Dog Watch</h1>
+  <p class="sub">Dev Utility Engines, Set 25, from Finister Global Trust. Five calculators that run entirely in your browser. Nothing you type leaves this page.</p>
+  <nav class="tabs" role="tablist" aria-label="Engines">
+    <button role="tab" data-t="ds">DNSSEC DS</button>
+    <button role="tab" data-t="conntrack">Conntrack</button>
+    <button role="tab" data-t="toast">Postgres TOAST</button>
+    <button role="tab" data-t="blame">Git blame</button>
+    <button role="tab" data-t="streams">Web Streams</button>
+  </nav>
+</header>
+
+<main>
+<!-- 1 DS -->
+<section class="tool" id="p-ds" role="tabpanel">
+  <h2>DNSKEY to parent DS record</h2>
+  <p class="lede">Paste a DNSKEY record (or just its Base64 key) and get the key tag and the DS record your registrar needs. Per RFC 4034, the digest covers the lowercase wire-format owner name followed by the binary DNSKEY RDATA.</p>
+  <div class="grid">
+    <label class="full">DNSKEY record or Base64 public key
+      <small>A full line from <code>dig DNSKEY</code> fills in flags and algorithm for you.</small>
+      <textarea id="ds-key" spellcheck="false">cloudflare.com. 3600 IN DNSKEY 257 3 13 mdsswUyr3DPW132mOi8V9xESWE8jTo0dxCjjnopKl+GqJxpVXckHAeF+KkxLbxILfDLUT0rAK9iUzy1L53eKGQ==</textarea></label>
+    <label>Zone name<input id="ds-zone" value="cloudflare.com" autocapitalize="off" spellcheck="false"></label>
+    <label>Flags<select id="ds-flags"><option value="257">257, key-signing key</option><option value="256">256, zone-signing key</option></select></label>
+    <label>Algorithm<select id="ds-alg"><option value="8">8, RSASHA256</option><option value="13" selected>13, ECDSA P-256</option><option value="14">14, ECDSA P-384</option><option value="15">15, Ed25519</option><option value="16">16, Ed448</option></select></label>
+    <label>Digest type<select id="ds-dig"><option value="2">2, SHA-256</option><option value="4">4, SHA-384</option></select></label>
+  </div>
+  <h3>Result</h3>
+  <div id="ds-out"></div>
+  <div id="ds-self" class="msg note"></div>
+  <details class="fix"><summary>What changed from the original spec</summary><ul>
+    <li>RFC 8624 was obsoleted by RFC 9904 in November 2025. The algorithm guidance now lives in the IANA DNSSEC registries; the recommendations themselves (no SHA-1 digests, prefer algorithm 13) did not change.</li>
+    <li>Added key-length checks per algorithm, label and name length checks, and a clear error for non-ASCII names (convert those to punycode first). The original accepted any bytes and would emit a DS for a truncated key.</li>
+    <li>Added a cross-check command using <code>dnssec-dsfromkey</code>. The original <code>delv</code> command only tells you whether the live chain validates, not whether this DS is right before you publish it.</li>
+    <li>The page tests itself against the RFC 4034 section 5.4 example on load.</li>
+  </ul></details>
+</section>
+
+<!-- 2 conntrack -->
+<section class="tool" id="p-conntrack" role="tabpanel">
+  <h2>Conntrack table sizing</h2>
+  <p class="lede">Estimates how many tracked flows a Linux firewall, NAT gateway or Kubernetes node holds at steady state, then sizes <code>nf_conntrack_max</code>, the hash table and the kernel memory ceiling.</p>
+  <div class="grid">
+    <label>New connections per second, peak<input id="ct-rate" type="number" min="1" value="8000"></label>
+    <label>Average flow lifetime, seconds<input id="ct-avg" type="number" min="0" step="any" value="15"></label>
+    <label>Flows that never close cleanly, %<small>They sit until the established timeout.</small><input id="ct-ab" type="number" min="0" max="50" step="any" value="1"></label>
+    <label>Established timeout, seconds<small>Kernel default is 432000 (5 days).</small><input id="ct-est" type="number" min="60" value="7875"></label>
+    <label>TIME_WAIT timeout, seconds<small>Kernel default is 120.</small><input id="ct-tw" type="number" min="1" value="30"></label>
+    <label>Host RAM, GB<small>Optional. Used for a sanity check.</small><input id="ct-ram" type="number" min="0" step="any" value="16"></label>
+  </div>
+  <h3>Result</h3>
+  <div id="ct-out"></div>
+  <details class="fix"><summary>What changed from the original spec</summary><ul>
+    <li>The original defaulted the established timeout to 3600 seconds. Linux only starts TCP keepalive probes after 7200 seconds idle, so a 1-hour conntrack timeout silently drops idle SSH sessions and database pool connections through a NAT or stateful firewall. The default here is 7875 (keepalive time plus the full probe cycle), and the page warns when you go lower.</li>
+    <li>The spec listed host RAM as an input but the code never used it. It now checks the memory ceiling against RAM.</li>
+    <li>Inputs are no longer clamped silently. A 0% never-closed ratio is honoured.</li>
+    <li>Dropped the “Linux 4.9+” claim for live hash resizing; writing to the module parameter has worked for much longer.</li>
+    <li>The 320 bytes per entry is an estimate. The real size depends on kernel version and which conntrack extensions are loaded; check <code>/proc/slabinfo</code>.</li>
+    <li>On Kubernetes, kube-proxy sets <code>nf_conntrack_max</code> itself from <code>conntrack.maxPerCore</code> and <code>conntrack.min</code> and can overwrite your sysctl. Set it there.</li>
+  </ul></details>
+</section>
+
+<!-- 3 toast -->
+<section class="tool" id="p-toast" role="tabpanel">
+  <h2>Postgres TOAST strategy</h2>
+  <p class="lede">Predicts whether a large JSONB, TEXT or BYTEA value stays in the main heap or moves to the <code>pg_toast</code> table for a given <code>toast_tuple_target</code>, and what that does to rows per page.</p>
+  <div class="grid">
+    <label>Table<input id="tt-tbl" value="orders" autocapitalize="off" spellcheck="false"></label>
+    <label>Column<input id="tt-col" value="metadata_jsonb" autocapitalize="off" spellcheck="false"></label>
+    <label>Other bytes in the row<small>Tuple header plus the other columns.</small><input id="tt-fixed" type="number" min="24" value="120"></label>
+    <label>Average value size, bytes, uncompressed<input id="tt-blob" type="number" min="1" value="5200"></label>
+    <label>Dominant query<select id="tt-prof"><option value="point">Point lookups that read the value</option><option value="scan">Scans that skip the value</option></select></label>
+    <label>Compression<select id="tt-codec"><option value="lz4">lz4</option><option value="pglz">pglz</option></select></label>
+    <label>Compressed size, % of original<small>Measure yours; JSON varies widely.</small><input id="tt-ratio" type="number" min="1" max="100" step="any" value="44"></label>
+    <label>toast_tuple_target<small>Blank uses the suggestion for the query type.</small><input id="tt-target" type="number" min="128" max="8160" placeholder="auto"></label>
+  </div>
+  <h3>Result</h3>
+  <div id="tt-out"></div>
+  <details class="fix"><summary>What changed from the original spec</summary><ul>
+    <li>The trigger is fixed, not tunable. Postgres only runs the TOAST code when a row is wider than 2032 bytes (<code>TOAST_TUPLE_THRESHOLD</code> on 8 kB pages). <code>toast_tuple_target</code> sets how small it then tries to make the row. So lowering the target to 512 does nothing for rows under 2032 bytes. The original modelled the target as the trigger and would report rows as externalized that Postgres leaves alone.</li>
+    <li>The default target is 2032 bytes, not “about 2004”.</li>
+    <li>Compression is not unconditional. If the uncompressed row already fits the target, Postgres stores it inline and uncompressed. The original always applied the compression ratio first.</li>
+    <li>The 0.44 and 0.40 ratios were fixed constants presented as fact. They are now an editable input.</li>
+    <li>Rows per page now accounts for 8-byte alignment and the 8168 usable bytes on a page.</li>
+    <li><code>SET COMPRESSION</code> and a new target only affect values written afterwards. <code>VACUUM FULL</code> does not recompress existing values.</li>
+    <li>Identifiers are quoted in the generated SQL when they need it.</li>
+  </ul></details>
+</section>
+
+<!-- 4 blame -->
+<section class="tool" id="p-blame" role="tabpanel">
+  <h2>Blame ignore-revs and mailmap files</h2>
+  <p class="lede">Builds a <code>.git-blame-ignore-revs</code> file that <code>git blame</code> will accept (full commit IDs only) and a <code>.mailmap</code> that merges split contributor identities.</p>
+  <div class="grid">
+    <label class="full">Formatting commits, one per line
+      <small>Full commit ID, a space, then the reason.</small>
+      <textarea id="gb-revs" spellcheck="false">4b825dc642cb6eb9a060e54bf8d69288fbee4904 Run Prettier 3 across the TypeScript workspace
+a1b2c3d Rename src/lib to src/core</textarea></label>
+    <label class="full">Identity rules, one per line
+      <small>Proper name, proper email, old commit email, old commit name (optional), separated by commas.</small>
+      <textarea id="gb-map" spellcheck="false">Ada Lovelace, ada@analytical.org, alovelace@oldcorp.example, A. Lovelace
+Grace Hopper, grace@navy.example, ghopper@users.noreply.example</textarea></label>
+  </div>
+  <h3>Result</h3>
+  <div id="gb-out"></div>
+  <details class="fix"><summary>What changed from the original spec</summary><ul>
+    <li>The original threw on the first bad commit ID and produced nothing. This version reports every bad line, tells you how to expand it, and still builds the file from the valid ones.</li>
+    <li>The verification command used a hard-coded placeholder identity. It now uses your first rule.</li>
+    <li>Duplicate commit IDs are removed, and a mix of 40- and 64-character IDs is flagged, since one repository uses one hash format.</li>
+    <li>The proper email is kept exactly as typed. Mailmap matching of the old email is case-insensitive, so only that side is lowercased.</li>
+    <li><code>log.mailmap</code> is already on by default in current Git, so it is left out of the setup.</li>
+  </ul></details>
+</section>
+
+<!-- 5 streams -->
+<section class="tool" id="p-streams" role="tabpanel">
+  <h2>Web Streams backpressure</h2>
+  <p class="lede">In WHATWG streams a bare <code>highWaterMark</code> counts chunks, not bytes. This compares that mistake against byte-based queues and generates a pipeline module with the right strategy on every queue.</p>
+  <div class="grid">
+    <label>Concurrent streams<input id="ws-n" type="number" min="1" value="150"></label>
+    <label>Chunk size, KiB<input id="ws-chunk" type="number" min="1" step="any" value="64"></label>
+    <label>TransformStream stages<input id="ws-stages" type="number" min="0" value="2"></label>
+    <label>Memory budget per stream, KiB<input id="ws-budget" type="number" min="1" step="any" value="1024"></label>
+  </div>
+  <h3>Result</h3>
+  <div id="ws-out"></div>
+  <details class="fix"><summary>What changed from the original spec</summary><ul>
+    <li>The original’s “capped” figure was too low. A queue keeps accepting chunks until its total reaches the high-water mark, so it can overshoot by almost one whole chunk, and it always holds at least one. The bound shown here is high-water mark plus one chunk per queue, and the high-water mark is set so that bound fits your budget. When chunks are too large for the budget to be reachable, the page says so.</li>
+    <li>The generated byte source put <code>highWaterMark</code> inside the underlying-source object, where it is ignored. It belongs in the second constructor argument. Fixed.</li>
+    <li>Classic <code>node:stream</code> defaults to 65536 bytes since Node 22, not 16384.</li>
+    <li>Defaults differ per queue: a ReadableStream and the writable side of a TransformStream default to 1 chunk, the readable side of a TransformStream to 0. The count-of-64 comparison is a worst case with a fast producer and a stalled consumer, not typical usage.</li>
+    <li>Chunks being processed inside <code>transform()</code> are on top of the queue figures: one per stage.</li>
+  </ul></details>
+</section>
+</main>
+
+<footer>
+  <p>A Finister Global Trust tool by Marque Treyvaughn Finister. Members: Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar’Kayla Jataun Wheat-Finister, Alonzo James Coleman Junior.</p>
+  <p>To God, who is able to make all grace abound. 2 Corinthians 9:8.</p>
+  <p>These are estimates from closed-form models. Check the output against your own system before changing production.</p>
+</footer>
+</div>
+
+<script id="engine">
+var Engine = (function () {
+  'use strict';
+  var fmt = function (n) { return Number(n).toLocaleString('en-US'); };
+
+  /* ---------- 1. DNSSEC DS ---------- */
+  function b64ToBytes(s) {
+    var c = String(s).replace(/\s+/g, '');
+    if (!c) throw new Error('Paste the Base64 public key.');
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(c) || c.length % 4 !== 0) throw new Error('The public key is not valid Base64. Check for missing characters or padding.');
+    var bin = atob(c), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function ownerWire(fqdn) {
+    var clean = String(fqdn).trim().toLowerCase().replace(/\.$/, '');
+    if (clean === '') return new Uint8Array([0]);
+    if (/[^\x21-\x7e]/.test(clean)) throw new Error('The zone name has spaces or non-ASCII characters. Convert internationalized names to punycode (xn--) first.');
+    if (clean.indexOf('\\') >= 0) throw new Error('Escaped characters in the zone name are not supported.');
+    var bytes = [], labels = clean.split('.');
+    for (var i = 0; i < labels.length; i++) {
+      var l = labels[i];
+      if (!l.length) throw new Error('The zone name has an empty label (two dots in a row).');
+      if (l.length > 63) throw new Error('Label “' + l.slice(0, 20) + '…” is longer than 63 bytes.');
+      bytes.push(l.length);
+      for (var j = 0; j < l.length; j++) bytes.push(l.charCodeAt(j));
+    }
+    bytes.push(0);
+    if (bytes.length > 255) throw new Error('The zone name is longer than 255 bytes in wire format.');
+    return new Uint8Array(bytes);
+  }
+  function keyTag(rdata) {
+    var ac = 0;
+    for (var i = 0; i < rdata.length; i++) ac += (i & 1) ? rdata[i] : rdata[i] << 8;
+    ac += (ac >>> 16) & 0xffff;
+    return ac & 0xffff;
+  }
+  function parseDnskey(text) {
+    var t = String(text).replace(/;[^\n]*/g, ' ').replace(/[()]/g, ' ');
+    var m = t.match(/(?:^|\s)DNSKEY\s+(\d+)\s+(\d+)\s+(\d+)\s+([A-Za-z0-9+/=\s]+)/i);
+    if (!m) return null;
+    var first = t.trim().split(/\s+/)[0], owner = null;
+    if (!/^(\d+|IN|DNSKEY)$/i.test(first)) owner = first.replace(/\.$/, '') || '.';
+    return { owner: owner, flags: +m[1], protocol: +m[2], algorithm: +m[3], key: m[4].replace(/\s+/g, '') };
+  }
+  var KEYLEN = { 13: 64, 14: 96, 15: 32, 16: 57 };
+  var HASH = { 1: 'SHA-1', 2: 'SHA-256', 4: 'SHA-384' };
+  async function dsRecord(inp) {
+    var warnings = [];
+    var pub = b64ToBytes(inp.publicKeyBase64);
+    var alg = inp.algorithm;
+    if (KEYLEN[alg] && pub.length !== KEYLEN[alg]) throw new Error('Algorithm ' + alg + ' keys are exactly ' + KEYLEN[alg] + ' bytes; this one decodes to ' + pub.length + '. The key is truncated or the algorithm is wrong.');
+    if (alg === 8) {
+      var eLen = pub[0], off = 1;
+      if (eLen === 0) { eLen = (pub[1] << 8) | pub[2]; off = 3; }
+      var bits = (pub.length - off - eLen) * 8;
+      if (!(bits > 0)) throw new Error('This does not parse as an RSA public key (RFC 3110 format).');
+      if (bits < 2048) warnings.push('RSA modulus is about ' + bits + ' bits. Use 2048 or more.');
+      warnings.push('Algorithm 8 works everywhere but gives larger responses. For new zones the IANA registry (RFC 9904) favours algorithm 13.');
+    }
+    if (inp.flags !== 257) warnings.push('Flags are ' + inp.flags + ', so the Secure Entry Point bit is not set. Parent DS records normally point at the key with flags 257.');
+    if (inp.digestType === 4) warnings.push('Some registrars and registries only accept digest type 2 (SHA-256). Check before submitting a type 4 record.');
+    if (inp.digestType === 1) warnings.push('SHA-1 digests must not be used for new delegations.');
+    var rdata = new Uint8Array(4 + pub.length);
+    rdata[0] = (inp.flags >>> 8) & 0xff; rdata[1] = inp.flags & 0xff; rdata[2] = 3; rdata[3] = alg;
+    rdata.set(pub, 4);
+    var tag = keyTag(rdata);
+    var ow = ownerWire(inp.zone);
+    var buf = new Uint8Array(ow.length + rdata.length);
+    buf.set(ow, 0); buf.set(rdata, ow.length);
+    var h = new Uint8Array(await crypto.subtle.digest(HASH[inp.digestType], buf));
+    var hex = '';
+    for (var i = 0; i < h.length; i++) hex += (h[i] < 16 ? '0' : '') + h[i].toString(16);
+    hex = hex.toUpperCase();
+    var zone = String(inp.zone).trim().toLowerCase().replace(/\.$/, '');
+    var fq = zone === '' ? '.' : zone + '.';
+    return {
+      keyTag: tag, digestHex: hex, warnings: warnings, rdataLen: rdata.length, ownerLen: ow.length,
+      record: fq + ' 3600 IN DS ' + tag + ' ' + alg + ' ' + inp.digestType + ' ' + hex,
+      verify: '# Cross-check this DS against the live DNSKEY before you publish it:\n' +
+        'dig +noall +answer DNSKEY ' + fq + ' | dnssec-dsfromkey -a ' + HASH[inp.digestType] + ' -f - ' + fq + '\n\n' +
+        '# After the registrar publishes it, confirm the parent has it and the chain validates:\n' +
+        'dig +short DS ' + fq + '\n' + 'delv ' + fq + ' SOA +rtrace'
+    };
+  }
+
+  /* ---------- 2. conntrack ---------- */
+  function conntrack(inp) {
+    var rate = inp.rate, avg = inp.avg, ab = inp.abandonedPct / 100, est = inp.est, tw = inp.tw;
+    if (!(rate >= 1)) throw new Error('Enter at least 1 new connection per second.');
+    if (!(avg >= 0) || !(ab >= 0 && ab <= 0.5) || !(est >= 60) || !(tw >= 1)) throw new Error('Check the inputs: lifetime 0 or more, never-closed 0 to 50%, established timeout 60 or more, TIME_WAIT 1 or more.');
+    var warnings = [];
+    var defaultOcc = Math.ceil(rate * (avg + 120) + rate * ab * 432000);
+    var tunedOcc = Math.ceil(rate * (avg + tw) + rate * ab * est);
+    var max = Math.max(65536, Math.pow(2, Math.ceil(Math.log2(tunedOcc * 2.5))));
+    var buckets = max / 2;
+    var bytes = max * 320 + buckets * 8;
+    var mib = bytes / 1048576;
+    if (est < 7875) warnings.push('An established timeout under 7875 seconds expires idle connections before default TCP keepalives (7200 s idle, then 9 probes 75 s apart) can refresh them. Idle SSH sessions and pooled database connections crossing this host will hang. Either keep 7875 or more, or lower net.ipv4.tcp_keepalive_time on the endpoints to less than ' + est + '.');
+    if (inp.ramGb > 0) {
+      var pct = bytes / (inp.ramGb * 1073741824) * 100;
+      if (pct > 5) warnings.push('A full table would use about ' + pct.toFixed(1) + '% of RAM in kernel memory that cannot be swapped. Reduce the timeouts or add RAM.');
+    }
+    if (max > 4194304) warnings.push('This is a very large table. Confirm the load figures, and consider exempting high-volume traffic from tracking with a notrack rule.');
+    return {
+      defaultOcc: defaultOcc, tunedOcc: tunedOcc, max: max, buckets: buckets, mib: mib, warnings: warnings,
+      sysctl: '# /etc/sysctl.d/99-netfilter-conntrack.conf\n' +
+        'net.netfilter.nf_conntrack_max = ' + max + '\n' +
+        'net.netfilter.nf_conntrack_tcp_timeout_established = ' + est + '\n' +
+        'net.netfilter.nf_conntrack_tcp_timeout_time_wait = ' + tw + '\n\n' +
+        '# Apply now:\nsudo sysctl --system',
+      hash: '# Resize the hash table now:\n' +
+        'echo ' + buckets + ' | sudo tee /sys/module/nf_conntrack/parameters/hashsize\n\n' +
+        '# Keep it across reboots:\n' +
+        'echo "options nf_conntrack hashsize=' + buckets + '" | sudo tee /etc/modprobe.d/nf_conntrack.conf',
+      diag: '# Current fill level:\nsysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max net.netfilter.nf_conntrack_buckets\n\n' +
+        '# Per-CPU counters; watch drop and insert_failed:\nsudo conntrack -S\n\n' +
+        '# Real bytes per entry on this kernel:\nsudo grep nf_conntrack /proc/slabinfo',
+      text: 'With kernel defaults the model predicts about ' + fmt(defaultOcc) + ' tracked flows at steady state; with your timeouts, about ' + fmt(tunedOcc) + '. The limit below leaves 2.5 times headroom, rounded up to a power of two, with one hash bucket per two entries. Memory is the ceiling when the table is full, not what it uses day to day.'
+    };
+  }
+
+  /* ---------- 3. TOAST ---------- */
+  var THRESH = 2032, CHUNK = 1996, PTR = 18, PAGE = 8168;
+  function qident(s) {
+    return String(s).trim().split('.').map(function (p) {
+      return /^[a-z_][a-z0-9_$]*$/.test(p) ? p : '"' + p.replace(/"/g, '""') + '"';
+    }).join('.');
+  }
+  function toast(inp) {
+    if (!String(inp.table).trim() || !String(inp.column).trim()) throw new Error('Enter a table and a column name.');
+    if (!(inp.fixed >= 24)) throw new Error('Other bytes in the row must be at least 24 (the tuple header).');
+    if (!(inp.blob >= 1)) throw new Error('Enter the average value size in bytes.');
+    if (!(inp.ratioPct >= 1 && inp.ratioPct <= 100)) throw new Error('Compressed size must be between 1 and 100%.');
+    var suggested = inp.profile === 'point' ? 4080 : 512;
+    var target = inp.target == null ? suggested : inp.target;
+    if (!(target >= 128 && target <= 8160)) throw new Error('toast_tuple_target must be between 128 and 8160.');
+    var raw = inp.fixed + inp.blob, comp = Math.min(inp.blob, Math.ceil(inp.blob * inp.ratioPct / 100));
+    var state, tuple, chunks = 0, notes = [];
+    if (raw <= THRESH) { state = 'untouched'; tuple = raw; }
+    else if (raw <= target) { state = 'inline-raw'; tuple = raw; }
+    else if (inp.fixed + comp <= target) { state = 'inline-compressed'; tuple = inp.fixed + comp; }
+    else { state = 'external'; tuple = inp.fixed + PTR; chunks = Math.ceil(comp / CHUNK); }
+    if (tuple > PAGE - 4) throw new Error('The other columns alone do not fit on a page. Check the row size.');
+    var aligned = Math.ceil(tuple / 8) * 8;
+    var rows = Math.max(1, Math.floor(PAGE / (aligned + 4)));
+    var verdict;
+    if (state === 'untouched') {
+      verdict = 'The row is ' + fmt(raw) + ' bytes, under the fixed 2032-byte trigger, so Postgres never runs TOAST on it. The value stays inline and uncompressed whatever toast_tuple_target is.';
+      if (inp.profile === 'scan') notes.push('Lowering the target will not move this value out of the heap. If scans really need narrow rows, move the column to a side table.');
+    } else if (state === 'inline-raw') {
+      verdict = 'The row is ' + fmt(raw) + ' bytes, over the trigger but within the ' + target + '-byte target, so Postgres leaves the value inline and uncompressed. Reads need no pg_toast lookup.';
+    } else if (state === 'inline-compressed') {
+      verdict = 'Postgres compresses the value to about ' + fmt(comp) + ' bytes, which brings the row to ' + fmt(tuple) + ' bytes, within the ' + target + '-byte target. It stays inline. Reads need no pg_toast lookup but pay for decompression.';
+    } else {
+      verdict = 'Even compressed to about ' + fmt(comp) + ' bytes the row exceeds the ' + target + '-byte target, so the value moves to pg_toast in ' + chunks + ' chunk' + (chunks === 1 ? '' : 's') + '. The heap row shrinks to ' + fmt(tuple) + ' bytes. Each read of the value costs a pg_toast index lookup plus ' + chunks + ' chunk fetch' + (chunks === 1 ? '' : 'es') + '.';
+      if (inp.profile === 'point') notes.push('For point lookups you want this inline. The compressed row would need a target of at least ' + (inp.fixed + comp) + (inp.fixed + comp > 8160 ? ', which is over the 8160 maximum, so it cannot stay inline.' : '.'));
+    }
+    if (state !== 'external' && inp.profile === 'scan' && state !== 'untouched') notes.push('For scans that skip this value you want it out of line. Lower the target below ' + (inp.fixed + comp) + '.');
+    var t = qident(inp.table), c = qident(inp.column);
+    var lit = String(inp.table).trim().replace(/'/g, "''");
+    return {
+      state: state, target: target, suggested: suggested, comp: comp, tuple: tuple, chunks: chunks, rows: rows, verdict: verdict, notes: notes,
+      ddl: '-- Compression method for values written from now on (PostgreSQL 14+; lz4 needs a build with lz4 support):\n' +
+        'ALTER TABLE ' + t + ' ALTER COLUMN ' + c + ' SET COMPRESSION ' + inp.codec + ';\n\n' +
+        '-- Target row size once a row crosses the 2032-byte trigger (128 to 8160, default 2032):\n' +
+        'ALTER TABLE ' + t + ' SET (toast_tuple_target = ' + target + ');\n\n' +
+        '-- Neither statement rewrites existing rows.',
+      audit: '-- Heap size against the TOAST table and its index:\n' +
+        'SELECT c.relname,\n       pg_size_pretty(pg_relation_size(c.oid)) AS heap,\n       pg_size_pretty(pg_total_relation_size(c.reltoastrelid)) AS toast_and_index\n' +
+        "FROM pg_class c\nWHERE c.oid = '" + lit + "'::regclass;\n\n" +
+        '-- Your real compression ratio and method, from a sample:\n' +
+        'SELECT pg_column_compression(' + c + ') AS method,\n       count(*),\n       round(avg(pg_column_size(' + c + '))) AS stored_bytes,\n       round(avg(octet_length(' + c + '::text))) AS text_bytes\n' +
+        'FROM ' + t + ' TABLESAMPLE SYSTEM (1)\nGROUP BY 1;'
+    };
+  }
+
+  /* ---------- 4. git blame / mailmap ---------- */
+  function blame(revText, mapText) {
+    var errors = [], warnings = [], seen = {}, lens = {}, n = 0;
+    var revLines = ['# Commits for git blame to skip: bulk formatting and mass renames.', '# Each entry must be a full 40-character (SHA-1) or 64-character (SHA-256) commit ID.'];
+    String(revText).split(/\r?\n/).forEach(function (line, i) {
+      var s = line.trim(); if (!s || s[0] === '#') return;
+      var m = s.match(/^(\S+)\s*(.*)$/), oid = m[1].toLowerCase(), reason = m[2].trim();
+      if (!/^[0-9a-f]+$/.test(oid)) { errors.push('Commit line ' + (i + 1) + ': “' + m[1] + '” is not a hex commit ID.'); return; }
+      if (oid.length !== 40 && oid.length !== 64) { errors.push('Commit line ' + (i + 1) + ': “' + m[1] + '” is ' + oid.length + ' characters. git blame stops with “fatal: invalid object name” on short IDs. Expand it with: git rev-parse ' + m[1]); return; }
+      if (seen[oid]) { warnings.push('Commit line ' + (i + 1) + ' repeats an earlier ID; kept once.'); return; }
+      seen[oid] = 1; lens[oid.length] = 1; n++;
+      revLines.push(''); if (reason) revLines.push('# ' + reason); revLines.push(oid);
+    });
+    if (lens[40] && lens[64]) warnings.push('The list mixes 40- and 64-character IDs. A repository uses one hash format, so one group is probably from somewhere else.');
+    var mapLines = ['# Contributor identities. Format: Proper Name <proper@email> [Commit Name] <commit@email>', '# See gitmailmap(5).'];
+    var rules = 0, firstCheck = null;
+    String(mapText).split(/\r?\n/).forEach(function (line, i) {
+      var s = line.trim(); if (!s || s[0] === '#') return;
+      var p = s.split(',').map(function (x) { return x.trim(); });
+      var name = p[0], email = p[1] || '', old = (p[2] || '').toLowerCase(), oldName = p[3] || '';
+      var bad = /[<>\n]/;
+      if (!name || bad.test(name) || bad.test(oldName)) { errors.push('Identity line ' + (i + 1) + ': names cannot be empty or contain < or >.'); return; }
+      var em = /^[^\s<>@]+@[^\s<>@]+$/;
+      if (!em.test(email) || !em.test(old)) { errors.push('Identity line ' + (i + 1) + ': needs a proper email and an old commit email, each like name@host.'); return; }
+      if (email.toLowerCase() === old && (!oldName || oldName === name)) { warnings.push('Identity line ' + (i + 1) + ' maps an identity to itself; skipped.'); return; }
+      mapLines.push(name + ' <' + email + '> ' + (oldName ? oldName + ' ' : '') + '<' + old + '>');
+      if (!firstCheck) firstCheck = (oldName || name) + ' <' + old + '>';
+      rules++;
+    });
+    var setup = '# Run in the repository root after committing both files:\n' +
+      'git config blame.ignoreRevsFile .git-blame-ignore-revs\n' +
+      'git config blame.markIgnoredLines true\n' +
+      'git config blame.markUnblamableLines true\n\n' +
+      '# Each contributor needs the config line above once; GitHub and GitLab read the file automatically.\n\n' +
+      '# Check the result:\n' +
+      (firstCheck ? 'git check-mailmap "' + firstCheck.replace(/"/g, '\\"') + '"\n' : '') +
+      'git shortlog -sne HEAD | head -n 15';
+    return { revs: n, rules: rules, errors: errors, warnings: warnings, ignoreRevs: revLines.join('\n') + '\n', mailmap: mapLines.join('\n') + '\n', setup: setup };
+  }
+
+  /* ---------- 5. Web Streams ---------- */
+  function streams(inp) {
+    var n = Math.floor(inp.streams), stages = Math.floor(inp.stages);
+    if (!(n >= 1) || !(stages >= 0) || !(inp.chunkKib > 0) || !(inp.budgetKib > 0)) throw new Error('Enter at least 1 stream, 0 or more stages, and positive chunk and budget sizes.');
+    var chunk = Math.round(inp.chunkKib * 1024), budget = Math.round(inp.budgetKib * 1024);
+    var queues = 1 + 2 * stages;
+    var count64 = n * queues * 64 * chunk;
+    var floorPer = queues * chunk;
+    var reachable = budget >= floorPer + queues;
+    var hwm = reachable ? Math.floor(budget / queues) - chunk : 1;
+    if (hwm < 1) hwm = 1;
+    var boundPer = queues * (hwm + chunk - 1);
+    var bounded = n * boundPer;
+    var warnings = [];
+    if (!reachable) warnings.push('The budget cannot be met. Every queue holds at least one whole chunk, so ' + queues + ' queues of ' + inp.chunkKib + ' KiB chunks need at least ' + (floorPer / 1024).toFixed(0) + ' KiB per stream. The high-water mark is set to 1 byte, which gives one chunk per queue. To go lower, read smaller chunks or remove a stage.');
+    var mod = "// Byte-bounded WHATWG stream helpers for Node.js (node:stream/web). No dependencies.\n" +
+"import { ByteLengthQueuingStrategy, ReadableStream, TransformStream } from 'node:stream/web';\n\n" +
+"// Per-queue high-water mark in bytes. A queue can exceed this by up to one chunk.\n" +
+"export const STAGE_HWM_BYTES = " + hwm + ";\n\n" +
+"/**\n * TransformStream with a byte-length strategy on both its writable and readable side,\n * so backpressure follows bytes rather than chunk count.\n */\n" +
+"export function createByteBoundedTransform(\n  transformChunk: (chunk: Uint8Array) => Promise<Uint8Array> | Uint8Array\n): TransformStream<Uint8Array, Uint8Array> {\n" +
+"  return new TransformStream<Uint8Array, Uint8Array>(\n    {\n      async transform(chunk, controller) {\n        controller.enqueue(await transformChunk(chunk));\n      }\n    },\n" +
+"    new ByteLengthQueuingStrategy({ highWaterMark: STAGE_HWM_BYTES }),\n    new ByteLengthQueuingStrategy({ highWaterMark: STAGE_HWM_BYTES })\n  );\n}\n\n" +
+"/**\n * Byte source. pullBytes fills the view it is given and resolves with the number of\n * bytes written, or 0 at end of data. For type 'bytes' the high-water mark is already\n * in bytes and must be passed in the second constructor argument.\n */\n" +
+"export function createByteSource(\n  pullBytes: (view: Uint8Array) => Promise<number>\n): ReadableStream<Uint8Array> {\n" +
+"  return new ReadableStream(\n    {\n      type: 'bytes',\n      autoAllocateChunkSize: " + Math.max(1024, Math.min(65536, chunk)) + ",\n" +
+"      async pull(controller) {\n        const request = controller.byobRequest;\n        if (!request || !request.view) return;\n        const view = request.view;\n" +
+"        const bytesRead = await pullBytes(\n          new Uint8Array(view.buffer, view.byteOffset, view.byteLength)\n        );\n" +
+"        if (bytesRead === 0) {\n          controller.close();\n          request.respond(0);\n        } else {\n          request.respond(bytesRead);\n        }\n      }\n    },\n" +
+"    { highWaterMark: STAGE_HWM_BYTES }\n  );\n}\n\n" +
+"// Usage:\n//   await createByteSource(read)\n//     .pipeThrough(createByteBoundedTransform(compress))\n//     .pipeTo(destination);\n";
+    return {
+      queues: queues, hwm: hwm, count64Mib: count64 / 1048576, boundedMib: bounded / 1048576, boundPerKib: boundPer / 1024,
+      reduction: (1 - bounded / count64) * 100, reachable: reachable, warnings: warnings, module: mod,
+      text: 'Each stream has ' + queues + ' internal queue' + (queues === 1 ? '' : 's') + ' (one for the source, two per transform stage). With a count of 64 on each, a stalled consumer lets every queue fill with 64 chunks. With a byte high-water mark of ' + fmt(hwm) + ', each queue stops asking for data once it holds that much, and can overshoot by at most one chunk.'
+    };
+  }
+
+  return { dsRecord: dsRecord, parseDnskey: parseDnskey, keyTag: keyTag, ownerWire: ownerWire, b64ToBytes: b64ToBytes, conntrack: conntrack, toast: toast, blame: blame, streams: streams, fmt: fmt };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var fmt = Engine.fmt;
+  var num = function (id) { var v = $(id).value.trim(); return v === '' ? NaN : Number(v); };
+  var block = function (title, text) { return '<div class="out"><div class="out-head"><span>' + esc(title) + '</span><button type="button" class="copy">Copy</button></div><pre>' + esc(text) + '</pre></div>'; };
+  var msgs = function (list, cls) { return list.map(function (m) { return '<div class="msg ' + cls + '">' + esc(m) + '</div>'; }).join(''); };
+  var figs = function (pairs) { return '<dl class="figs">' + pairs.map(function (p) { return '<div><dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd></div>'; }).join('') + '</dl>'; };
+  var fail = function (e) { return '<div class="msg warn">' + esc(e.message || e) + '</div>'; };
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.copy'); if (!b) return;
+    var text = b.closest('.out').querySelector('pre').textContent;
+    var done = function (ok) { b.textContent = ok ? 'Copied' : 'Select and copy'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); };
+    try { navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); }); } catch (err) { done(false); }
+  });
+
+  /* tabs */
+  var names = ['ds', 'conntrack', 'toast', 'blame', 'streams'];
+  var tabs = document.querySelectorAll('nav.tabs button');
+  function show(name) {
+    if (names.indexOf(name) < 0) name = 'ds';
+    tabs.forEach(function (t) { t.setAttribute('aria-selected', t.dataset.t === name ? 'true' : 'false'); });
+    names.forEach(function (n) { $('p-' + n).classList.toggle('on', n === name); });
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { try { location.hash = t.dataset.t; } catch (e) {} show(t.dataset.t); }); });
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
+  show(location.hash.slice(1));
+
+  /* 1 DS */
+  var dsSeq = 0;
+  function runDs(fromKey) {
+    var raw = $('ds-key').value, parsed = Engine.parseDnskey(raw), note = '';
+    if (parsed && fromKey) {
+      if (parsed.owner) $('ds-zone').value = parsed.owner;
+      if (parsed.flags === 256 || parsed.flags === 257) $('ds-flags').value = String(parsed.flags);
+      if ($('ds-alg').querySelector('option[value="' + parsed.algorithm + '"]')) $('ds-alg').value = String(parsed.algorithm);
+    }
+    var seq = ++dsSeq, out = $('ds-out');
+    if (parsed && parsed.protocol !== 3) { out.innerHTML = fail(new Error('The DNSKEY protocol field is ' + parsed.protocol + '. It must be 3.')); return; }
+    if (parsed && !$('ds-alg').querySelector('option[value="' + parsed.algorithm + '"]')) { out.innerHTML = fail(new Error('Algorithm ' + parsed.algorithm + ' is not supported here. Algorithms 5 and 7 (SHA-1 based) are deprecated; use 8, 13, 14, 15 or 16.')); return; }
+    if (parsed && parsed.flags !== 256 && parsed.flags !== 257) { out.innerHTML = fail(new Error('Flags ' + parsed.flags + ' are not supported here. Expected 256 or 257.')); return; }
+    Engine.dsRecord({ zone: $('ds-zone').value, flags: +$('ds-flags').value, algorithm: +$('ds-alg').value, digestType: +$('ds-dig').value, publicKeyBase64: parsed ? parsed.key : raw })
+      .then(function (r) {
+        if (seq !== dsSeq) return;
+        out.innerHTML = figs([['Key tag', String(r.keyTag)], ['DNSKEY RDATA', r.rdataLen + ' bytes'], ['Owner name on the wire', r.ownerLen + ' bytes']]) +
+          msgs(r.warnings, 'warn') + block('DS record for the parent zone', r.record) + block('Digest', r.digestHex) + block('Verify', r.verify);
+      }, function (e) { if (seq === dsSeq) out.innerHTML = fail(e); });
+  }
+  $('ds-key').addEventListener('input', function () { runDs(true); });
+  ['ds-zone', 'ds-flags', 'ds-alg', 'ds-dig'].forEach(function (id) { $(id).addEventListener('input', function () { runDs(false); }); });
+  runDs(true);
+  // Self-test: RFC 4034 section 5.4 example (key tag 60485, SHA-1 DS digest).
+  (function () {
+    var k = 'AQOeiiR0GOMYkDshWoSKz9XzfwJr1AYtsmx3TGkJaNXVbfi/2pHm822aJ5iI9BMzNXxeYCmZDRD99WYwYqUSdjMmmAphXdvxegXd/M5+X7OrzKBaMbCVdFLUUh6DhweJBjEVv5f2wwjM9XzcnOf+EPbtG9DMBmADjFDc2w/rljwvFw==';
+    var pub = Engine.b64ToBytes(k), rd = new Uint8Array(4 + pub.length);
+    rd[0] = 1; rd[1] = 0; rd[2] = 3; rd[3] = 5; rd.set(pub, 4);
+    var ow = Engine.ownerWire('dskey.example.com'), buf = new Uint8Array(ow.length + rd.length);
+    buf.set(ow, 0); buf.set(rd, ow.length);
+    var tagOk = Engine.keyTag(rd) === 60485;
+    crypto.subtle.digest('SHA-1', buf).then(function (h) {
+      var hex = Array.prototype.map.call(new Uint8Array(h), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('').toUpperCase();
+      var ok = tagOk && hex === '2BB183AF5F22588179A53B0A98631FD1A292118A';
+      $('ds-self').className = 'msg ' + (ok ? 'ok' : 'warn');
+      $('ds-self').textContent = ok ? 'Self-test passed: this page reproduces the RFC 4034 section 5.4 example (key tag 60485 and its digest).' : 'Self-test failed in this browser. Do not trust the output above.';
+    }, function () { $('ds-self').textContent = 'Self-test could not run: WebCrypto is unavailable here.'; });
+  })();
+
+  /* 2 conntrack */
+  function runCt() {
+    try {
+      var r = Engine.conntrack({ rate: num('ct-rate'), avg: num('ct-avg'), abandonedPct: num('ct-ab'), est: num('ct-est'), tw: num('ct-tw'), ramGb: num('ct-ram') || 0 });
+      $('ct-out').innerHTML = figs([['Flows, kernel defaults', fmt(r.defaultOcc)], ['Flows, your timeouts', fmt(r.tunedOcc)], ['nf_conntrack_max', fmt(r.max)], ['Hash buckets', fmt(r.buckets)], ['Memory when full', r.mib.toFixed(1) + ' MiB']]) +
+        '<p>' + esc(r.text) + '</p>' + msgs(r.warnings, 'warn') + block('sysctl', r.sysctl) + block('Hash table', r.hash) + block('Check the live system', r.diag);
+    } catch (e) { $('ct-out').innerHTML = fail(e); }
+  }
+  ['ct-rate', 'ct-avg', 'ct-ab', 'ct-est', 'ct-tw', 'ct-ram'].forEach(function (id) { $(id).addEventListener('input', runCt); });
+  runCt();
+
+  /* 3 toast */
+  var LABEL = { untouched: 'Inline, TOAST not triggered', 'inline-raw': 'Inline, uncompressed', 'inline-compressed': 'Inline, compressed', external: 'Out of line in pg_toast' };
+  function runTt() {
+    try {
+      var tv = $('tt-target').value.trim();
+      var r = Engine.toast({ table: $('tt-tbl').value, column: $('tt-col').value, fixed: num('tt-fixed'), blob: num('tt-blob'), profile: $('tt-prof').value, codec: $('tt-codec').value, ratioPct: num('tt-ratio'), target: tv === '' ? null : Number(tv) });
+      $('tt-out').innerHTML = figs([['Where the value lives', LABEL[r.state]], ['Target used', r.target + ' B' + (tv === '' ? ' (suggested)' : '')], ['Heap row', fmt(r.tuple) + ' B'], ['Rows per 8 kB page', String(r.rows)], ['pg_toast chunks per row', String(r.chunks)]]) +
+        '<p>' + esc(r.verdict) + '</p>' + msgs(r.notes, 'note') + block('DDL', r.ddl) + block('Audit queries', r.audit);
+    } catch (e) { $('tt-out').innerHTML = fail(e); }
+  }
+  $('tt-codec').addEventListener('change', function () { $('tt-ratio').value = $('tt-codec').value === 'lz4' ? 44 : 40; });
+  ['tt-tbl', 'tt-col', 'tt-fixed', 'tt-blob', 'tt-prof', 'tt-codec', 'tt-ratio', 'tt-target'].forEach(function (id) { $(id).addEventListener('input', runTt); });
+  runTt();
+
+  /* 4 blame */
+  function runGb() {
+    var r = Engine.blame($('gb-revs').value, $('gb-map').value);
+    $('gb-out').innerHTML = figs([['Commits accepted', String(r.revs)], ['Identity rules', String(r.rules)], ['Lines rejected', String(r.errors.length)]]) +
+      msgs(r.errors, 'warn') + msgs(r.warnings, 'note') + block('.git-blame-ignore-revs', r.ignoreRevs) + block('.mailmap', r.mailmap) + block('Set up and verify', r.setup);
+  }
+  ['gb-revs', 'gb-map'].forEach(function (id) { $(id).addEventListener('input', runGb); });
+  runGb();
+
+  /* 5 streams */
+  function runWs() {
+    try {
+      var r = Engine.streams({ streams: num('ws-n'), chunkKib: num('ws-chunk'), stages: num('ws-stages'), budgetKib: num('ws-budget') });
+      $('ws-out').innerHTML = figs([['Queues per stream', String(r.queues)], ['Count of 64, worst case', r.count64Mib.toFixed(1) + ' MiB'], ['Byte strategy, worst case', r.boundedMib.toFixed(1) + ' MiB'], ['Per stream', r.boundPerKib.toFixed(0) + ' KiB'], ['High-water mark', fmt(r.hwm) + ' B'], ['Reduction', r.reduction.toFixed(1) + '%']]) +
+        '<p>' + esc(r.text) + '</p>' + msgs(r.warnings, 'warn') + block('byte-bounded-streams.ts', r.module);
+    } catch (e) { $('ws-out').innerHTML = fail(e); }
+  }
+  ['ws-n', 'ws-chunk', 'ws-stages', 'ws-budget'].forEach(function (id) { $(id).addEventListener('input', runWs); });
+  runWs();
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 25,
+ "setName": "Dog Watch",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-25-dog-watch-pe8vs7/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set25-dog-watch.dnssec-ds-record",
+   "name": "DNSKEY to Parent DS Record",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Builds the DS record a parent zone publishes for a DNSSEC key: reads a DNSKEY record in zone-file form (or a bare Base64 public key with the zone, flags and algorithm), checks the key length for ECDSA P-256 and P-384, Ed25519 and Ed448 and the RSA modulus size, computes the RFC 4034 key tag and the SHA-256 or SHA-384 digest over the owner name and DNSKEY RDATA, and returns the DS line, warnings and dig, dnssec-dsfromkey and delv commands to cross-check it.",
+   "specs": [
+    "RFC 4034 DS record, key tag (Appendix B) and digest",
+    "RFC 4509 SHA-256 DS digests",
+    "RFC 6605 ECDSA P-256 and P-384",
+    "RFC 8080 Ed25519 and Ed448",
+    "RFC 3110 RSA public key format"
+   ],
+   "async": true,
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "dnskey": {
+      "type": "string",
+      "description": "A DNSKEY record line, for example \"example.com. 3600 IN DNSKEY 257 3 13 <key>\", or a bare Base64 public key."
+     },
+     "zone": {
+      "type": "string",
+      "description": "Zone name. Needed when the DNSKEY text has no owner name; when it has one, this must match it."
+     },
+     "flags": {
+      "enum": [
+       257,
+       256
+      ],
+      "description": "DNSKEY flags for a bare key: 257 key-signing key (default) or 256 zone-signing key. With a record, must match it."
+     },
+     "algorithm": {
+      "enum": [
+       8,
+       13,
+       14,
+       15,
+       16
+      ],
+      "description": "Algorithm for a bare key: 8 RSASHA256, 13 ECDSA P-256 (default), 14 ECDSA P-384, 15 Ed25519, 16 Ed448. With a record, must match it."
+     },
+     "digestType": {
+      "enum": [
+       2,
+       4
+      ],
+      "default": 2,
+      "description": "DS digest type: 2 SHA-256 (default) or 4 SHA-384."
+     }
+    },
+    "required": [
+     "dnskey"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "zone": {
+      "type": "string",
+      "description": "Owner name used, fully qualified."
+     },
+     "flags": {
+      "type": "integer"
+     },
+     "algorithm": {
+      "type": "integer"
+     },
+     "digestType": {
+      "type": "integer"
+     },
+     "keyTag": {
+      "type": "integer"
+     },
+     "digestHex": {
+      "type": "string",
+      "description": "Digest in uppercase hex."
+     },
+     "dnskeyRdataBytes": {
+      "type": "integer"
+     },
+     "ownerWireBytes": {
+      "type": "integer"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings."
+     },
+     "dsRecord": {
+      "type": "string"
+     },
+     "verifyCmd": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "zone",
+     "flags",
+     "algorithm",
+     "digestType",
+     "keyTag",
+     "digestHex",
+     "dnskeyRdataBytes",
+     "ownerWireBytes",
+     "findings",
+     "dsRecord",
+     "verifyCmd"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "dnskey": "cloudflare.com. 3600 IN DNSKEY 257 3 13 mdsswUyr3DPW132mOi8V9xESWE8jTo0dxCjjnopKl+GqJxpVXckHAeF+KkxLbxILfDLUT0rAK9iUzy1L53eKGQ==",
+     "zone": "cloudflare.com",
+     "flags": 257,
+     "algorithm": 13,
+     "digestType": 2
+    },
+    "output": {
+     "ok": true,
+     "zone": "cloudflare.com.",
+     "flags": 257,
+     "algorithm": 13,
+     "digestType": 2,
+     "keyTag": 2371,
+     "digestHex": "32996839A6D808AFE3EB4A795A0E6A7A39A76FC52FF228B22B76F6D63826F2B9",
+     "dnskeyRdataBytes": 68,
+     "ownerWireBytes": 16,
+     "findings": [],
+     "dsRecord": "cloudflare.com. 3600 IN DS 2371 13 2 32996839A6D808AFE3EB4A795A0E6A7A39A76FC52FF228B22B76F6D63826F2B9",
+     "verifyCmd": "# Cross-check this DS against the live DNSKEY before you publish it:\ndig +noall +answer DNSKEY cloudflare.com. | dnssec-dsfromkey -a SHA-256 -f - cloudflare.com.\n\n# After the registrar publishes it, confirm the parent has it and the chain validates:\ndig +short DS cloudflare.com.\ndelv cloudflare.com. SOA +rtrace"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set25-dog-watch.conntrack-sizing",
+   "name": "Linux conntrack Table Sizer",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Models how many flows Linux netfilter conntrack tracks at steady state from a new-connection rate, average connection lifetime and the share of connections that never close, with kernel default timeouts and with yours. Sets nf_conntrack_max to 2.5 times that, rounded up to a power of two (at least 65,536), with one hash bucket per two entries, and gives the kernel memory when the table is full. Warns when the established timeout is shorter than default TCP keepalives, when a full table would use over 5% of RAM, and when the table is very large, and gives the sysctl drop-in, hashsize commands and conntrack checks.",
+   "specs": [
+    "Linux nf_conntrack_max, nf_conntrack_buckets and hashsize",
+    "Linux nf_conntrack_tcp_timeout_established and _time_wait",
+    "Linux TCP keepalive defaults (tcp_keepalive_time, _intvl, _probes)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "connectionsPerSec": {
+      "type": "number",
+      "description": "New connections per second; at least 1."
+     },
+     "avgLifetimeSec": {
+      "type": "number",
+      "description": "Average connection lifetime in seconds; 0 or more."
+     },
+     "neverClosedPct": {
+      "type": "number",
+      "description": "Percent of connections that never close cleanly; 0 to 50."
+     },
+     "establishedTimeoutSec": {
+      "type": "number",
+      "description": "nf_conntrack_tcp_timeout_established in seconds; at least 60."
+     },
+     "timeWaitSec": {
+      "type": "number",
+      "description": "nf_conntrack_tcp_timeout_time_wait in seconds; at least 1."
+     },
+     "ramGb": {
+      "type": "number",
+      "description": "Host RAM in GB for the memory check; 0 or omitted skips it.",
+      "default": 0
+     }
+    },
+    "required": [
+     "connectionsPerSec",
+     "avgLifetimeSec",
+     "neverClosedPct",
+     "establishedTimeoutSec",
+     "timeWaitSec"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "flowsKernelDefaults": {
+      "type": "integer"
+     },
+     "flowsYourTimeouts": {
+      "type": "integer"
+     },
+     "nfConntrackMax": {
+      "type": "integer"
+     },
+     "hashBuckets": {
+      "type": "integer"
+     },
+     "memoryWhenFullMib": {
+      "type": "number"
+     },
+     "summary": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings."
+     },
+     "sysctlConf": {
+      "type": "string"
+     },
+     "hashsizeCmd": {
+      "type": "string"
+     },
+     "diagnosticCmd": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "flowsKernelDefaults",
+     "flowsYourTimeouts",
+     "nfConntrackMax",
+     "hashBuckets",
+     "memoryWhenFullMib",
+     "summary",
+     "findings",
+     "sysctlConf",
+     "hashsizeCmd",
+     "diagnosticCmd"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "connectionsPerSec": 8000,
+     "avgLifetimeSec": 15,
+     "neverClosedPct": 1,
+     "establishedTimeoutSec": 7875,
+     "timeWaitSec": 30,
+     "ramGb": 16
+    },
+    "output": {
+     "ok": true,
+     "flowsKernelDefaults": 35640000,
+     "flowsYourTimeouts": 990000,
+     "nfConntrackMax": 4194304,
+     "hashBuckets": 2097152,
+     "memoryWhenFullMib": 1296,
+     "summary": "With kernel defaults the model predicts about 35,640,000 tracked flows at steady state; with your timeouts, about 990,000. The limit below leaves 2.5 times headroom, rounded up to a power of two, with one hash bucket per two entries. Memory is the ceiling when the table is full, not what it uses day to day.",
+     "findings": [
+      {
+       "level": "warning",
+       "message": "A full table would use about 7.9% of RAM in kernel memory that cannot be swapped. Reduce the timeouts or add RAM."
+      }
+     ],
+     "sysctlConf": "# /etc/sysctl.d/99-netfilter-conntrack.conf\nnet.netfilter.nf_conntrack_max = 4194304\nnet.netfilter.nf_conntrack_tcp_timeout_established = 7875\nnet.netfilter.nf_conntrack_tcp_timeout_time_wait = 30\n\n# Apply now:\nsudo sysctl --system",
+     "hashsizeCmd": "# Resize the hash table now:\necho 2097152 | sudo tee /sys/module/nf_conntrack/parameters/hashsize\n\n# Keep it across reboots:\necho \"options nf_conntrack hashsize=2097152\" | sudo tee /etc/modprobe.d/nf_conntrack.conf",
+     "diagnosticCmd": "# Current fill level:\nsysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max net.netfilter.nf_conntrack_buckets\n\n# Per-CPU counters; watch drop and insert_failed:\nsudo conntrack -S\n\n# Real bytes per entry on this kernel:\nsudo grep nf_conntrack /proc/slabinfo"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set25-dog-watch.postgres-toast",
+   "name": "PostgreSQL TOAST Strategy Planner",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Works out where PostgreSQL stores a large column value from the rest of the row, the value size, its compressed size with lz4 or pglz, and toast_tuple_target: untouched below the fixed 2,032-byte trigger, inline uncompressed, inline compressed, or out of line in pg_toast in 1,996-byte chunks. Reports the heap row size, rows per 8 kB page and chunks per read, suggests a target for point lookups (4080) or scans that skip the value (512), and writes the ALTER TABLE statements and audit queries with quoted identifiers.",
+   "specs": [
+    "PostgreSQL TOAST (TOAST_TUPLE_THRESHOLD, TOAST_MAX_CHUNK_SIZE)",
+    "PostgreSQL toast_tuple_target storage parameter",
+    "PostgreSQL 14+ column compression (lz4, pglz)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "table": {
+      "type": "string",
+      "description": "Table name, optionally schema-qualified."
+     },
+     "column": {
+      "type": "string",
+      "description": "Column name."
+     },
+     "otherRowBytes": {
+      "type": "number",
+      "description": "Bytes of the rest of the row, including the 24-byte tuple header; at least 24."
+     },
+     "valueBytes": {
+      "type": "number",
+      "description": "Average size of the value in bytes; at least 1."
+     },
+     "workload": {
+      "enum": [
+       "point",
+       "scan"
+      ],
+      "default": "point",
+      "description": "point: lookups that read the value (suggests 4080); scan: scans that skip it (suggests 512)."
+     },
+     "compression": {
+      "enum": [
+       "lz4",
+       "pglz"
+      ],
+      "default": "lz4"
+     },
+     "compressedPct": {
+      "type": "number",
+      "description": "Compressed size as a percent of the original, 1 to 100; default 44 for lz4 and 40 for pglz, as the page sets it."
+     },
+     "toastTupleTarget": {
+      "type": "number",
+      "description": "toast_tuple_target, 128 to 8160; omit to use the suggested value."
+     }
+    },
+    "required": [
+     "table",
+     "column",
+     "otherRowBytes",
+     "valueBytes"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "storage": {
+      "enum": [
+       "untouched",
+       "inline-raw",
+       "inline-compressed",
+       "external"
+      ]
+     },
+     "storageLabel": {
+      "type": "string"
+     },
+     "targetUsed": {
+      "type": "integer"
+     },
+     "targetSuggested": {
+      "type": "integer"
+     },
+     "targetIsSuggested": {
+      "type": "boolean"
+     },
+     "compressedBytes": {
+      "type": "integer"
+     },
+     "heapRowBytes": {
+      "type": "integer"
+     },
+     "rowsPerPage": {
+      "type": "integer"
+     },
+     "toastChunks": {
+      "type": "integer"
+     },
+     "verdict": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's notes."
+     },
+     "ddl": {
+      "type": "string"
+     },
+     "auditSql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "storage",
+     "storageLabel",
+     "targetUsed",
+     "targetSuggested",
+     "targetIsSuggested",
+     "compressedBytes",
+     "heapRowBytes",
+     "rowsPerPage",
+     "toastChunks",
+     "verdict",
+     "findings",
+     "ddl",
+     "auditSql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "table": "orders",
+     "column": "metadata_jsonb",
+     "otherRowBytes": 120,
+     "valueBytes": 5200,
+     "workload": "point",
+     "compression": "lz4",
+     "compressedPct": 44
+    },
+    "output": {
+     "ok": true,
+     "storage": "inline-compressed",
+     "storageLabel": "Inline, compressed",
+     "targetUsed": 4080,
+     "targetSuggested": 4080,
+     "targetIsSuggested": true,
+     "compressedBytes": 2288,
+     "heapRowBytes": 2408,
+     "rowsPerPage": 3,
+     "toastChunks": 0,
+     "verdict": "Postgres compresses the value to about 2,288 bytes, which brings the row to 2,408 bytes, within the 4080-byte target. It stays inline. Reads need no pg_toast lookup but pay for decompression.",
+     "findings": [],
+     "ddl": "-- Compression method for values written from now on (PostgreSQL 14+; lz4 needs a build with lz4 support):\nALTER TABLE orders ALTER COLUMN metadata_jsonb SET COMPRESSION lz4;\n\n-- Target row size once a row crosses the 2032-byte trigger (128 to 8160, default 2032):\nALTER TABLE orders SET (toast_tuple_target = 4080);\n\n-- Neither statement rewrites existing rows.",
+     "auditSql": "-- Heap size against the TOAST table and its index:\nSELECT c.relname,\n       pg_size_pretty(pg_relation_size(c.oid)) AS heap,\n       pg_size_pretty(pg_total_relation_size(c.reltoastrelid)) AS toast_and_index\nFROM pg_class c\nWHERE c.oid = 'orders'::regclass;\n\n-- Your real compression ratio and method, from a sample:\nSELECT pg_column_compression(metadata_jsonb) AS method,\n       count(*),\n       round(avg(pg_column_size(metadata_jsonb))) AS stored_bytes,\n       round(avg(octet_length(metadata_jsonb::text))) AS text_bytes\nFROM orders TABLESAMPLE SYSTEM (1)\nGROUP BY 1;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set25-dog-watch.blame-ignore-mailmap",
+   "name": "git blame Ignore-Revs and Mailmap Builder",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Builds a .git-blame-ignore-revs file from commit IDs with optional reasons, rejecting abbreviated IDs (git blame stops on them) and anything that is not a full 40- or 64-character hex ID, dropping repeats and warning when SHA-1 and SHA-256 IDs are mixed. Builds a .mailmap from \"Proper Name, proper email, old commit email, optional old commit name\" lines, rejecting bad names and emails and skipping self-mappings, and gives the git config lines plus check-mailmap and shortlog checks.",
+   "specs": [
+    "git blame --ignore-revs-file and blame.ignoreRevsFile",
+    "gitmailmap(5) .mailmap format",
+    "git check-mailmap"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ignoreRevs": {
+      "type": "string",
+      "default": "",
+      "description": "One commit per line: a full commit ID, then an optional reason. Lines starting with # are skipped."
+     },
+     "mailmap": {
+      "type": "string",
+      "default": "",
+      "description": "One identity per line: Proper Name, proper email, old commit email, optional old commit name. Lines starting with # are skipped."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "commitsAccepted": {
+      "type": "integer"
+     },
+     "identityRules": {
+      "type": "integer"
+     },
+     "linesRejected": {
+      "type": "integer"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "error",
+          "warning"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Rejected lines (level error), then the page's other remarks (level warning)."
+     },
+     "ignoreRevsFile": {
+      "type": "string"
+     },
+     "mailmapFile": {
+      "type": "string"
+     },
+     "setupCmd": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "commitsAccepted",
+     "identityRules",
+     "linesRejected",
+     "findings",
+     "ignoreRevsFile",
+     "mailmapFile",
+     "setupCmd"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "ignoreRevs": "4b825dc642cb6eb9a060e54bf8d69288fbee4904 Run Prettier 3 across the TypeScript workspace\na1b2c3d Rename src/lib to src/core",
+     "mailmap": "Ada Lovelace, ada@analytical.org, alovelace@oldcorp.example, A. Lovelace\nGrace Hopper, grace@navy.example, ghopper@users.noreply.example"
+    },
+    "output": {
+     "ok": true,
+     "commitsAccepted": 1,
+     "identityRules": 2,
+     "linesRejected": 1,
+     "findings": [
+      {
+       "level": "error",
+       "message": "Commit line 2: “a1b2c3d” is 7 characters. git blame stops with “fatal: invalid object name” on short IDs. Expand it with: git rev-parse a1b2c3d"
+      }
+     ],
+     "ignoreRevsFile": "# Commits for git blame to skip: bulk formatting and mass renames.\n# Each entry must be a full 40-character (SHA-1) or 64-character (SHA-256) commit ID.\n\n# Run Prettier 3 across the TypeScript workspace\n4b825dc642cb6eb9a060e54bf8d69288fbee4904\n",
+     "mailmapFile": "# Contributor identities. Format: Proper Name <proper@email> [Commit Name] <commit@email>\n# See gitmailmap(5).\nAda Lovelace <ada@analytical.org> A. Lovelace <alovelace@oldcorp.example>\nGrace Hopper <grace@navy.example> <ghopper@users.noreply.example>\n",
+     "setupCmd": "# Run in the repository root after committing both files:\ngit config blame.ignoreRevsFile .git-blame-ignore-revs\ngit config blame.markIgnoredLines true\ngit config blame.markUnblamableLines true\n\n# Each contributor needs the config line above once; GitHub and GitLab read the file automatically.\n\n# Check the result:\ngit check-mailmap \"A. Lovelace <alovelace@oldcorp.example>\"\ngit shortlog -sne HEAD | head -n 15"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set25-dog-watch.web-streams-backpressure",
+   "name": "Web Streams Byte Backpressure Sizer",
+   "version": "1.0.0",
+   "set": 25,
+   "setName": "Dog Watch",
+   "description": "Compares worst-case memory for WHATWG streams pipelines when every queue uses the default count of 64 chunks with a byte-length strategy sized to a per-stream budget: one queue for the source plus two per TransformStream stage, a high-water mark that leaves room for one chunk of overshoot, and the reduction. Warns when the budget cannot hold one chunk per queue, and writes a Node.js TypeScript module (node:stream/web) with a byte-bounded TransformStream and a byte source.",
+   "specs": [
+    "WHATWG Streams queuing strategies (ByteLengthQueuingStrategy, CountQueuingStrategy)",
+    "WHATWG Streams readable byte streams and TransformStream",
+    "Node.js node:stream/web"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "streams": {
+      "type": "number",
+      "description": "Concurrent streams; at least 1, rounded down."
+     },
+     "chunkKib": {
+      "type": "number",
+      "description": "Chunk size in KiB; must come to at least 1 byte (0.0005 KiB) after rounding to whole bytes."
+     },
+     "transformStages": {
+      "type": "number",
+      "description": "TransformStream stages per pipeline; 0 or more, rounded down."
+     },
+     "budgetKib": {
+      "type": "number",
+      "description": "Memory budget per stream in KiB; more than 0."
+     }
+    },
+    "required": [
+     "streams",
+     "chunkKib",
+     "transformStages",
+     "budgetKib"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "queuesPerStream": {
+      "type": "integer"
+     },
+     "worstCaseCount64Mib": {
+      "type": "number"
+     },
+     "worstCaseByteStrategyMib": {
+      "type": "number"
+     },
+     "perStreamKib": {
+      "type": "number"
+     },
+     "highWaterMarkBytes": {
+      "type": "integer"
+     },
+     "reductionPct": {
+      "type": "number"
+     },
+     "budgetReachable": {
+      "type": "boolean"
+     },
+     "summary": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings."
+     },
+     "moduleTs": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "queuesPerStream",
+     "worstCaseCount64Mib",
+     "worstCaseByteStrategyMib",
+     "perStreamKib",
+     "highWaterMarkBytes",
+     "reductionPct",
+     "budgetReachable",
+     "summary",
+     "findings",
+     "moduleTs"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "streams": 150,
+     "chunkKib": 64,
+     "transformStages": 2,
+     "budgetKib": 1024
+    },
+    "output": {
+     "ok": true,
+     "queuesPerStream": 5,
+     "worstCaseCount64Mib": 3000,
+     "worstCaseByteStrategyMib": 149.99914169311523,
+     "perStreamKib": 1023.994140625,
+     "highWaterMarkBytes": 144179,
+     "reductionPct": 95.00002861022949,
+     "budgetReachable": true,
+     "summary": "Each stream has 5 internal queues (one for the source, two per transform stage). With a count of 64 on each, a stalled consumer lets every queue fill with 64 chunks. With a byte high-water mark of 144,179, each queue stops asking for data once it holds that much, and can overshoot by at most one chunk.",
+     "findings": [],
+     "moduleTs": "// Byte-bounded WHATWG stream helpers for Node.js (node:stream/web). No dependencies.\nimport { ByteLengthQueuingStrategy, ReadableStream, TransformStream } from 'node:stream/web';\n\n// Per-queue high-water mark in bytes. A queue can exceed this by up to one chunk.\nexport const STAGE_HWM_BYTES = 144179;\n\n/**\n * TransformStream with a byte-length strategy on both its writable and readable side,\n * so backpressure follows bytes rather than chunk count.\n */\nexport function createByteBoundedTransform(\n  transformChunk: (chunk: Uint8Array) => Promise<Uint8Array> | Uint8Array\n): TransformStream<Uint8Array, Uint8Array> {\n  return new TransformStream<Uint8Array, Uint8Array>(\n    {\n      async transform(chunk, controller) {\n        controller.enqueue(await transformChunk(chunk));\n      }\n    },\n    new ByteLengthQueuingStrategy({ highWaterMark: STAGE_HWM_BYTES }),\n    new ByteLengthQueuingStrategy({ highWaterMark: STAGE_HWM_BYTES })\n  );\n}\n\n/**\n * Byte source. pullBytes fills the view it is given and resolves with the number of\n * bytes written, or 0 at end of data. For type 'bytes' the high-water mark is already\n * in bytes and must be passed in the second constructor argument.\n */\nexport function createByteSource(\n  pullBytes: (view: Uint8Array) => Promise<number>\n): ReadableStream<Uint8Array> {\n  return new ReadableStream(\n    {\n      type: 'bytes',\n      autoAllocateChunkSize: 65536,\n      async pull(controller) {\n        const request = controller.byobRequest;\n        if (!request || !request.view) return;\n        const view = request.view;\n        const bytesRead = await pullBytes(\n          new Uint8Array(view.buffer, view.byteOffset, view.byteLength)\n        );\n        if (bytesRead === 0) {\n          controller.close();\n          request.respond(0);\n        } else {\n          request.respond(bytesRead);\n        }\n      }\n    },\n    { highWaterMark: STAGE_HWM_BYTES }\n  );\n}\n\n// Usage:\n//   await createByteSource(read)\n//     .pipeThrough(createByteBoundedTransform(compress))\n//     .pipeTo(destination);\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Dog Watch (Set 25), first page: the engines are the page's own global Engine functions dsRecord (async), parseDnskey,
+  // conntrack, toast, blame and streams. Each tool hands the engine what the page's form hands it. The DS tool reads a
+  // pasted DNSKEY record the way the page does: its owner, flags and algorithm are used, and an explicit field that
+  // disagrees with the record is refused, because the digest covers those values.
+  var ENG = root.Engine;
+  if (!ENG || typeof ENG.dsRecord !== 'function' || typeof ENG.parseDnskey !== 'function' || typeof ENG.conntrack !== 'function' ||
+      typeof ENG.toast !== 'function' || typeof ENG.blame !== 'function' || typeof ENG.streams !== 'function') throw new Error('Dog Watch engines did not load.');
+  var P = 'fgt.set25-dog-watch.';
+  function call(fn, o) { try { return fn(o); } catch (e) { throw (e && e.code) ? e : E('E_VALUE', String((e && e.message) || e)); } }
+  function lv(list, level) { return (list || []).map(function (t) { return { level: level, message: String(t) }; }); }
+  function bare(z) { return String(z).trim().toLowerCase().replace(/\.$/, ''); }
+
+  // ---- 1: DNSKEY to parent DS record ----
+  reg(P + 'dnssec-ds-record', function (i) {
+    var raw = req(i, 'dnskey', 'string');
+    var zone = opt(i, 'zone', 'string', undefined), flags = opt(i, 'flags', 'number', undefined), alg = opt(i, 'algorithm', 'number', undefined);
+    var dig = oneOf(i, 'digestType', [2, 4], 2);
+    var parsed = ENG.parseDnskey(raw), key = raw;
+    if (parsed) {
+      if (parsed.protocol !== 3) throw E('E_VALUE', 'The DNSKEY protocol field is ' + parsed.protocol + '. It must be 3.');
+      if ([8, 13, 14, 15, 16].indexOf(parsed.algorithm) < 0) throw E('E_VALUE', 'Algorithm ' + parsed.algorithm + ' is not supported here. Algorithms 5 and 7 (SHA-1 based) are deprecated; use 8, 13, 14, 15 or 16.');
+      if (parsed.flags !== 256 && parsed.flags !== 257) throw E('E_VALUE', 'Flags ' + parsed.flags + ' are not supported here. Expected 256 or 257.');
+      if (flags !== undefined && flags !== parsed.flags) throw E('E_VALUE', 'Field "flags" is ' + flags + ' but the DNSKEY record says ' + parsed.flags + '. The DS digest covers the flags, so they must match.');
+      if (alg !== undefined && alg !== parsed.algorithm) throw E('E_VALUE', 'Field "algorithm" is ' + alg + ' but the DNSKEY record says ' + parsed.algorithm + '. The DS digest covers the algorithm, so they must match.');
+      if (parsed.owner) {
+        if (zone !== undefined && bare(zone) !== bare(parsed.owner)) throw E('E_VALUE', 'Field "zone" is ' + zone + ' but the DNSKEY record\'s owner is ' + parsed.owner + '. The DS digest covers the owner name, so they must match.');
+        zone = parsed.owner;
+      }
+      flags = parsed.flags; alg = parsed.algorithm; key = parsed.key;
+    }
+    if (zone === undefined || zone === '') throw E('E_MISSING', 'Missing required field "zone" (the DNSKEY text has no owner name).');
+    if (flags === undefined) flags = 257;
+    if (alg === undefined) alg = 13;
+    if (flags !== 256 && flags !== 257) throw E('E_VALUE', 'Field "flags" must be one of: 257, 256.');
+    if ([8, 13, 14, 15, 16].indexOf(alg) < 0) throw E('E_VALUE', 'Field "algorithm" must be one of: 8, 13, 14, 15, 16.');
+    return Promise.resolve().then(function () { return ENG.dsRecord({ zone: zone, flags: flags, algorithm: alg, digestType: dig, publicKeyBase64: key }); })
+      .then(function (r) {
+        var z = bare(zone);
+        return { zone: z === '' ? '.' : z + '.', flags: flags, algorithm: alg, digestType: dig, keyTag: r.keyTag, digestHex: r.digestHex,
+          dnskeyRdataBytes: r.rdataLen, ownerWireBytes: r.ownerLen, findings: lv(r.warnings, 'warning'), dsRecord: r.record, verifyCmd: r.verify };
+      }, function (e) { throw (e && e.code) ? e : E('E_VALUE', String((e && e.message) || e)); });
+  });
+
+  // ---- 2: conntrack table sizing ----
+  reg(P + 'conntrack-sizing', function (i) {
+    var r = call(ENG.conntrack, { rate: req(i, 'connectionsPerSec', 'number'), avg: req(i, 'avgLifetimeSec', 'number'),
+      abandonedPct: req(i, 'neverClosedPct', 'number'), est: req(i, 'establishedTimeoutSec', 'number'), tw: req(i, 'timeWaitSec', 'number'),
+      ramGb: opt(i, 'ramGb', 'number', 0) });
+    return { flowsKernelDefaults: r.defaultOcc, flowsYourTimeouts: r.tunedOcc, nfConntrackMax: r.max, hashBuckets: r.buckets, memoryWhenFullMib: r.mib,
+      summary: r.text, findings: lv(r.warnings, 'warning'), sysctlConf: r.sysctl, hashsizeCmd: r.hash, diagnosticCmd: r.diag };
+  });
+
+  // ---- 3: Postgres TOAST strategy ----
+  var LABEL = { untouched: 'Inline, TOAST not triggered', 'inline-raw': 'Inline, uncompressed', 'inline-compressed': 'Inline, compressed', external: 'Out of line in pg_toast' };
+  reg(P + 'postgres-toast', function (i) {
+    var codec = oneOf(i, 'compression', ['lz4', 'pglz'], 'lz4');
+    var target = opt(i, 'toastTupleTarget', 'number', null);
+    var r = call(ENG.toast, { table: req(i, 'table', 'string'), column: req(i, 'column', 'string'), fixed: req(i, 'otherRowBytes', 'number'),
+      blob: req(i, 'valueBytes', 'number'), profile: oneOf(i, 'workload', ['point', 'scan'], 'point'), codec: codec,
+      ratioPct: opt(i, 'compressedPct', 'number', codec === 'lz4' ? 44 : 40), target: target });
+    return { storage: r.state, storageLabel: LABEL[r.state], targetUsed: r.target, targetSuggested: r.suggested, targetIsSuggested: target === null,
+      compressedBytes: r.comp, heapRowBytes: r.tuple, rowsPerPage: r.rows, toastChunks: r.chunks, verdict: r.verdict,
+      findings: lv(r.notes, 'info'), ddl: r.ddl, auditSql: r.audit };
+  });
+
+  // ---- 4: blame ignore-revs and mailmap ----
+  reg(P + 'blame-ignore-mailmap', function (i) {
+    var r = ENG.blame(opt(i, 'ignoreRevs', 'string', ''), opt(i, 'mailmap', 'string', ''));
+    return { commitsAccepted: r.revs, identityRules: r.rules, linesRejected: r.errors.length,
+      findings: lv(r.errors, 'error').concat(lv(r.warnings, 'warning')), ignoreRevsFile: r.ignoreRevs, mailmapFile: r.mailmap, setupCmd: r.setup };
+  });
+
+  // ---- 5: Web Streams backpressure ----
+  reg(P + 'web-streams-backpressure', function (i) {
+    var o = { streams: req(i, 'streams', 'number'), chunkKib: req(i, 'chunkKib', 'number'), stages: req(i, 'transformStages', 'number'), budgetKib: req(i, 'budgetKib', 'number') };
+    var r = call(ENG.streams, o);
+    // The page rounds the chunk size to whole bytes; below half a byte it then divides by zero and shows NaN or Infinity. The tool refuses that.
+    if (Math.round(o.chunkKib * 1024) < 1) throw E('E_VALUE', 'The chunk size must come to at least 1 byte (0.0005 KiB or more).');
+    return { queuesPerStream: r.queues, worstCaseCount64Mib: r.count64Mib, worstCaseByteStrategyMib: r.boundedMib, perStreamKib: r.boundPerKib,
+      highWaterMarkBytes: r.hwm, reductionPct: r.reduction, budgetReachable: r.reachable, summary: r.text,
+      findings: lv(r.warnings, 'warning'), moduleTs: r.module };
+  });
+
+})();
+</script>
+</body>
+</html>

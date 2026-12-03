@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite159 — Infra Sizing Engines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #E4EAEE;
+    --paper-line: #B7C4CA;
+    --ink: #14232B;
+    --ink-soft: #4A5C64;
+    --navy: #1B2A33;
+    --navy-line: #34474F;
+    --navy-ink: #DCE6E9;
+    --navy-ink-soft: #93A6AC;
+    --signal: #C1440E;
+    --signal-soft: #E7C3B4;
+    --readout: #3E7C59;
+    --readout-soft: #C9DCCE;
+    --card: #EFF2F1;
+    --font-display: 'Space Grotesk', 'Arial Narrow', sans-serif;
+    --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+  }
+  :root[data-theme="dark"], :root:not([data-theme="light"]) {
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #10181C;
+      --paper-line: #2A3A41;
+      --ink: #DCE6E9;
+      --ink-soft: #8FA3AA;
+      --navy: #060A0C;
+      --navy-line: #23323A;
+      --navy-ink: #DCE6E9;
+      --navy-ink-soft: #7C8E94;
+      --signal: #E2703A;
+      --signal-soft: #4A2D22;
+      --readout: #6FAE85;
+      --readout-soft: #22332A;
+      --card: #16212630;
+      --card: #16212630;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #10181C;
+    --paper-line: #2A3A41;
+    --ink: #DCE6E9;
+    --ink-soft: #8FA3AA;
+    --navy: #060A0C;
+    --navy-line: #23323A;
+    --navy-ink: #DCE6E9;
+    --navy-ink-soft: #7C8E94;
+    --signal: #E2703A;
+    --signal-soft: #4A2D22;
+    --readout: #6FAE85;
+    --readout-soft: #22332A;
+    --card: #16212630;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    background-image:
+      linear-gradient(var(--paper-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
+    background-size: 28px 28px;
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  .frame {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    min-height: 100vh;
+  }
+
+  /* ---- Sidebar ---- */
+  .sidebar {
+    background: var(--navy);
+    color: var(--navy-ink);
+    padding: 28px 22px 22px;
+    border-right: 1px solid var(--navy-line);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .brand {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.15rem;
+    letter-spacing: 0.01em;
+    color: var(--navy-ink);
+    margin: 0 0 2px;
+  }
+  .brand-sub {
+    font-size: 0.72rem;
+    color: var(--navy-ink-soft);
+    margin: 0 0 26px;
+    line-height: 1.5;
+  }
+  .index-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--navy-line);
+  }
+  .index-item {
+    border-bottom: 1px solid var(--navy-line);
+  }
+  .index-btn {
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--navy-ink-soft);
+    text-align: left;
+    padding: 11px 4px;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    cursor: pointer;
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    transition: color 0.15s ease;
+  }
+  .index-btn:hover { color: var(--navy-ink); }
+  .index-btn.active { color: var(--signal); }
+  .index-num {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.6;
+    min-width: 1.4em;
+  }
+  .index-btn.active .index-num { opacity: 1; }
+  .index-label {
+    line-height: 1.35;
+  }
+  .index-rail {
+    margin-top: 26px;
+    padding-top: 16px;
+    border-top: 1px solid var(--navy-line);
+    font-size: 0.7rem;
+    color: var(--navy-ink-soft);
+    line-height: 1.6;
+  }
+
+  /* ---- Main ---- */
+  main {
+    padding: 40px 56px 80px;
+    max-width: 880px;
+  }
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 24px;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 18px;
+    margin-bottom: 30px;
+  }
+  .engine-num {
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.7rem;
+    line-height: 1.2;
+    margin: 4px 0 6px;
+    max-width: 34ch;
+  }
+  .subhead {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+    max-width: 60ch;
+    line-height: 1.5;
+  }
+  .rail {
+    text-align: right;
+    font-size: 0.72rem;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    padding-top: 6px;
+  }
+
+  section.block {
+    margin-bottom: 34px;
+  }
+  .block-title {
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ink);
+    border-bottom: 1px solid var(--paper-line);
+    padding-bottom: 6px;
+    margin-bottom: 14px;
+  }
+  p.prose {
+    font-family: var(--font-mono);
+    font-size: 0.86rem;
+    line-height: 1.65;
+    color: var(--ink);
+    max-width: 68ch;
+    margin: 0 0 10px;
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px 22px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field label {
+    font-size: 0.72rem;
+    color: var(--ink-soft);
+    line-height: 1.4;
+  }
+  .field .unit {
+    color: var(--ink-soft);
+    font-size: 0.68rem;
+  }
+  .field input[type="number"] {
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    background: var(--card);
+    border: 1px solid var(--paper-line);
+    border-bottom: 2px solid var(--ink);
+    padding: 9px 10px;
+    color: var(--ink);
+    outline: none;
+  }
+  .field input[type="number"]:focus {
+    border-bottom-color: var(--signal);
+  }
+  .field.checkbox-field {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .field.checkbox-field label { order: 2; }
+  .field.checkbox-field input { order: 1; width: 16px; height: 16px; accent-color: var(--signal); }
+
+  .readout-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1px;
+    background: var(--paper-line);
+    border: 1px solid var(--paper-line);
+    margin-top: 22px;
+  }
+  .readout {
+    background: var(--card);
+    padding: 16px 16px 14px;
+  }
+  .readout-label {
+    font-size: 0.66rem;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+    line-height: 1.4;
+  }
+  .readout-value {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--signal);
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+  }
+  .readout-value .unit-tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--ink-soft);
+    font-weight: 400;
+    margin-left: 4px;
+  }
+
+  .code-panel {
+    position: relative;
+    background: var(--navy);
+    color: var(--navy-ink);
+    border: 1px solid var(--navy-line);
+    overflow: hidden;
+  }
+  .code-panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--navy-line);
+    font-size: 0.68rem;
+    color: var(--navy-ink-soft);
+  }
+  .copy-btn {
+    background: none;
+    border: 1px solid var(--navy-line);
+    color: var(--navy-ink-soft);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--navy-ink); border-color: var(--navy-ink-soft); }
+  pre.code-body {
+    margin: 0;
+    padding: 16px 18px;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    max-height: 420px;
+    white-space: pre;
+  }
+
+  .rail-footer {
+    margin-top: 6px;
+    font-size: 0.7rem;
+    color: var(--ink-soft);
+  }
+
+  .pane {
+    animation: settle 0.22s ease;
+  }
+  @keyframes settle {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pane { animation: none; }
+  }
+
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 1px;
+  }
+
+  @media (max-width: 860px) {
+    .frame { grid-template-columns: 1fr; }
+    .sidebar { position: relative; height: auto; }
+    main { padding: 28px 20px 60px; }
+    .field-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="frame">
+  <nav class="sidebar" aria-label="Engine index">
+    <p class="brand">Suite159 Engines</p>
+    <p class="brand-sub">Infra sizing &amp; config compiler toolkit — ten calculators for capacity math that's usually guessed at.</p>
+    <ul class="index-list" id="indexList"></ul>
+    <div class="index-rail">Every output below is computed client-side from the inputs you enter — nothing is sent anywhere.</div>
+  </nav>
+
+  <main id="main"></main>
+</div>
+
+<script>
+// ============================================================================
+// Engine calculation logic (ported 1:1 from suite159Engines.ts)
+// ============================================================================
+
+function calculateDnsRateLimiterConfig(input) {
+  const mapEntries = Math.pow(2, Math.ceil(Math.log2(input.uniqueSubnets * 1.75)));
+  const tokensPerNsFixed = Math.floor((input.targetQpsPerIp / 1e9) * 65536);
+  const bpfCode = `// Linux eBPF Per-CPU Hash DNS Rate Limiter (Port 53 UDP)
+// Capacity: ${mapEntries} subnets | Limit: ${input.targetQpsPerIp} QPS (Burst: ${input.burstAllowance})
+#include <vmlinux.h>
+#include <bpf/bpf_helpers.h>
+#include <bpf/bpf_endian.h>
+
+struct token_bucket {
+    __u64 last_update_ns;
+    __u32 tokens;
+};
+
+struct {
+    __uint(type, BPF_MAP_TYPE_PERCPU_HASH);
+    __uint(max_entries, ${mapEntries});
+    __type(key, __u32); // IPv4 subnet
+    __type(value, struct token_bucket);
+} dns_rate_map SEC(".maps");
+
+SEC("xdp")
+int xdp_dns_filter(struct xdp_md *ctx) {
+    void *data = (void *)(long)ctx->data;
+    void *data_end = (void *)(long)ctx->data_end;
+
+    struct ethhdr *eth = data;
+    if ((void *)(eth + 1) > data_end || eth->h_proto != bpf_htons(ETH_P_IP))
+        return XDP_PASS;
+
+    struct iphdr *ip = (void *)(eth + 1);
+    if ((void *)(ip + 1) > data_end || ip->protocol != IPPROTO_UDP)
+        return XDP_PASS;
+
+    struct udphdr *udp = (void *)(ip + 1);
+    if ((void *)(udp + 1) > data_end || udp->dest != bpf_htons(53))
+        return XDP_PASS;
+
+    __u32 src_ip = ip->saddr;
+    __u64 now = bpf_ktime_get_ns();
+    struct token_bucket *bucket = bpf_map_lookup_elem(&dns_rate_map, &src_ip);
+
+    if (bucket) {
+        __u64 delta = now - bucket->last_update_ns;
+        bucket->tokens += (__u32)((delta * ${tokensPerNsFixed}) >> 16);
+        if (bucket->tokens > ${input.burstAllowance})
+            bucket->tokens = ${input.burstAllowance};
+
+        bucket->last_update_ns = now;
+        if (bucket->tokens < 1)
+            return XDP_DROP;
+
+        bucket->tokens -= 1;
+    }
+    return XDP_PASS;
+}
+char _license[] SEC("license") = "GPL";`;
+  return { mapEntries, tokensPerNsFixed, bpfCode };
+}
+
+function calculateDuckDbIoAlignmentConfig(input) {
+  const sectorAlignmentBytes = input.is4KnStorage ? 4096 : 512;
+  const blockSizeBytes = 256 * 1024;
+  const bufferPoolMb = Math.floor(input.memoryLimitGb * 1024 * 0.85);
+  const cppInitSnippet = `// DuckDB Direct I/O Memory Alignment Configuration
+// Physical Alignment: ${sectorAlignmentBytes} Bytes | Block Size: ${blockSizeBytes} Bytes
+#include "duckdb.hpp"
+
+void initialize_direct_io_database(const std::string &db_path) {
+    duckdb::DBConfig config;
+    config.options.threads = ${input.targetThreads};
+    config.options.maximum_memory = ${bufferPoolMb} * 1024 * 1024;
+
+    config.options.use_direct_io = true;
+
+    duckdb::DuckDB db(db_path, &config);
+    duckdb::Connection con(db);
+
+    con.Query("PRAGMA preserve_insertion_order = false;");
+    con.Query("PRAGMA enable_progress_bar = false;");
+}`;
+  return { sectorAlignmentBytes, blockSizeBytes, bufferPoolMb, cppInitSnippet };
+}
+
+function calculateCgroupShaperConfig(input) {
+  const mtu = input.mtuBytes || 1500;
+  const rateBytesPerSec = (input.bandwidthMbps * 1e6) / 8;
+  const burstCapacityBytes = Math.max(mtu * 2, Math.ceil((rateBytesPerSec * input.burstDurationMs) / 1000));
+  const tokensPerNsFixed = Math.floor((rateBytesPerSec / 1e9) * 65536);
+  const bpfCode = `// Linux eBPF cgroup v2 Egress Bandwidth Shaper
+// Bandwidth: ${input.bandwidthMbps} Mbps | Burst Buffer: ${burstCapacityBytes} Bytes
+#include <vmlinux.h>
+#include <bpf/bpf_helpers.h>
+
+struct {
+    __uint(type, BPF_MAP_TYPE_ARRAY);
+    __uint(max_entries, 1);
+    __type(key, __u32);
+    __type(value, __u64);
+} shaper_state SEC(".maps");
+
+SEC("cgroup_skb/egress")
+int egress_shaper(struct __sk_buff *skb) {
+    __u32 key = 0;
+    __u64 *state = bpf_map_lookup_elem(&shaper_state, &key);
+    if (!state) return 1;
+
+    __u64 now = bpf_ktime_get_ns();
+    __u64 last_time = state[0];
+    __u64 tokens = state[1];
+
+    __u64 elapsed = now - last_time;
+    tokens += (elapsed * ${tokensPerNsFixed}) >> 16;
+    if (tokens > ${burstCapacityBytes})
+        tokens = ${burstCapacityBytes};
+
+    __u32 pkt_len = skb->len;
+    if (tokens < pkt_len)
+        return 0;
+
+    tokens -= pkt_len;
+    state[0] = now;
+    state[1] = tokens;
+    return 1;
+}
+char _license[] SEC("license") = "GPL";`;
+  return { burstCapacityBytes, tokensPerNsFixed, bpfCode };
+}
+
+function calculateKeeperQueueConfig(input) {
+  const maxTasksInQueue = Math.max(1000, Math.ceil((input.dailyDdlCount / 24) * input.restartHorizonHours * 1.25));
+  const taskLifetimeSec = input.restartHorizonHours * 3600;
+  const xmlConfig = `<clickhouse>
+  <!-- ClickHouse Keeper Distributed DDL Queue Bounds -->
+  <!-- Target: ${input.clusterNodeCount} Nodes | Max Queue: ${maxTasksInQueue} Tasks (${input.restartHorizonHours}h Retention) -->
+  <distributed_ddl>
+    <path>/clickhouse/task_queue/ddl</path>
+    <max_tasks_in_queue>${maxTasksInQueue}</max_tasks_in_queue>
+    <ddl_task_lifetime>${taskLifetimeSec}</ddl_task_lifetime>
+    <cleanup_delay_period>300</cleanup_delay_period>
+  </distributed_ddl>
+</clickhouse>`;
+  const auditSql = `-- Verification Query: Inspect Keeper DDL Queue Depth and Task Execution:
+SELECT
+    name,
+    value,
+    ctime,
+    mtime
+FROM system.zookeeper
+WHERE path = '/clickhouse/task_queue/ddl'
+ORDER BY ctime DESC
+LIMIT 20;`;
+  return { maxTasksInQueue, taskLifetimeSec, xmlConfig, auditSql };
+}
+
+function calculateBroadcastLagConfig(input) {
+  const requiredCapacity = Math.ceil(input.incomingMsgsPerSec * (input.slowSubscriberP99LatencyMs / 1000) * 1.6);
+  const channelCapacity = Math.max(64, Math.min(65536, Math.pow(2, Math.ceil(Math.log2(Math.max(requiredCapacity, 1))))));
+  const memoryFootprintMb = Math.ceil((channelCapacity * input.avgMsgSizeBytes) / (1024 * 1024));
+  const rustCode = `// Rust Tokio Broadcast Circular Ring Buffer Sizer
+// Capacity: ${channelCapacity} items | RAM Footprint: ~${memoryFootprintMb}MB | P99 Slack: ${input.slowSubscriberP99LatencyMs}ms
+use tokio::sync::broadcast;
+use tokio::time::{sleep, Duration};
+
+pub fn create_resilient_broadcast_hub<T: Clone>() -> (broadcast::Sender<T>, usize) {
+    let (tx, _) = broadcast::channel(${channelCapacity});
+    (tx, ${channelCapacity})
+}
+
+pub async fn run_safe_subscriber<T: Clone>(mut rx: broadcast::Receiver<T>, mut handler: impl FnMut(T)) {
+    loop {
+        match rx.recv().await {
+            Ok(msg) => handler(msg),
+            Err(broadcast::error::RecvError::Lagged(missed)) => {
+                eprintln!("Subscriber lagged behind by {} messages. Resynchronizing state...", missed);
+            }
+            Err(broadcast::error::RecvError::Closed) => break,
+        }
+    }
+}`;
+  return { channelCapacity, memoryFootprintMb, rustCode };
+}
+
+function calculateReplicationSlotLagConfig(input) {
+  const projectedWalGb = (input.walGenerationMbPerSec * input.maxSubscriberDowntimeHours * 3600) / 1024;
+  const maxSlotWalKeepSizeGb = Math.min(Math.ceil(projectedWalGb * 1.1), Math.floor(input.diskHeadroomGb * 0.8));
+  const inactiveSlotTimeoutSec = Math.max(3600, input.maxSubscriberDowntimeHours * 3600 * 1.25);
+  const confSnippet = `# Postgres 18 Logical Replication Slot WAL Retention
+# Projected WAL during downtime: ${projectedWalGb.toFixed(1)} GB | Headroom budget: ${input.diskHeadroomGb} GB
+max_slot_wal_keep_size = '${maxSlotWalKeepSizeGb}GB'
+idle_replication_slot_timeout = '${Math.round(inactiveSlotTimeoutSec)}s'`;
+  const auditSql = `-- Replication slot lag audit
+SELECT slot_name, active, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)) AS unconsumed_wal
+FROM pg_replication_slots
+WHERE slot_type = 'logical'
+ORDER BY pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn) DESC;`;
+  return { maxSlotWalKeepSizeGb, inactiveSlotTimeoutSec, confSnippet, auditSql };
+}
+
+function calculateDraHealthQuorumConfig(input) {
+  const quorumFraction = Math.min(0.9, Math.max(0.5, 1 - input.falseEvictionTolerance * 10));
+  const minVotingWindowSec = Math.max(30, Math.ceil((1 / Math.max(input.historicalFlapRatePerHour, 0.01)) * 3600 * 0.05));
+  const hysteresisSec = minVotingWindowSec * 2;
+  const quorumDeviceCount = Math.ceil(input.devicePoolSize * quorumFraction);
+  const goSnippet = `// DRA Device Health Quorum Controller (Go)
+// Pool: ${input.devicePoolSize} devices | Quorum: ${quorumDeviceCount} (${(quorumFraction * 100).toFixed(0)}%)
+const (
+    VotingWindow   = ${minVotingWindowSec} * time.Second
+    HysteresisTime = ${hysteresisSec} * time.Second
+    QuorumRequired = ${quorumDeviceCount}
+)
+
+func (c *HealthController) shouldEvictPool(unhealthyReports int, since time.Time) bool {
+    if time.Since(since) < VotingWindow {
+        return false
+    }
+    if unhealthyReports < QuorumRequired {
+        return false
+    }
+    return time.Since(c.lastEvictionAt) > HysteresisTime
+}`;
+  return { quorumFraction, minVotingWindowSec, hysteresisSec, quorumDeviceCount, goSnippet };
+}
+
+function calculateSlotMigrationConfig(input) {
+  const targetBytesPerSec = (input.targetMigrationRateMbps * 1e6) / 8;
+  const migrateBatchSize = Math.max(10, Math.min(1000, Math.floor(targetBytesPerSec / Math.max(input.avgKeySizeBytes, 1) / 10)));
+  const totalBatches = Math.ceil(input.keysPerSlot / migrateBatchSize);
+  const askRetryBaseMs = 50;
+  const askRetryMaxMs = 2000;
+  const luaScript = `-- Redis 8 slot migration batch driver
+-- Batch size: ${migrateBatchSize} keys | Estimated batches per slot: ${totalBatches}
+local cursor = "0"
+local migrated = 0
+repeat
+    local result = redis.call("CLUSTER", "GETKEYSINSLOT", KEYS[1], ${migrateBatchSize})
+    for _, key in ipairs(result) do
+        redis.call("MIGRATE", ARGV[1], ARGV[2], key, 0, 5000)
+        migrated = migrated + 1
+    end
+until #result == 0
+return migrated`;
+  const retryWrapper = `// Client-side ASK retry backoff (pseudocode)
+// Base: ${askRetryBaseMs}ms | Max: ${askRetryMaxMs}ms
+function askWithBackoff(cmd, attempt = 0) {
+  const delay = Math.min(${askRetryMaxMs}, ${askRetryBaseMs} * 2 ** attempt);
+  return sleep(delay).then(() => sendAsking(cmd));
+}`;
+  return { migrateBatchSize, totalBatches, askRetryBaseMs, askRetryMaxMs, luaScript, retryWrapper };
+}
+
+function calculateEnvoyOriginalDstConfig(input) {
+  const usableFds = Math.floor(input.sidecarFdUlimit * 0.8);
+  const maxConnectionsPerDest = Math.max(2, Math.floor(usableFds / Math.max(input.uniqueDestinationCount, 1)));
+  const maxPendingRequests = maxConnectionsPerDest * 4;
+  const globalConnectionCeiling = maxConnectionsPerDest * input.uniqueDestinationCount;
+  const yamlSnippet = `# Envoy original_dst cluster circuit breakers
+# Destinations: ${input.uniqueDestinationCount} | FD budget (usable): ${usableFds}
+circuit_breakers:
+  thresholds:
+    - priority: DEFAULT
+      max_connections: ${maxConnectionsPerDest}
+      max_pending_requests: ${maxPendingRequests}
+      max_requests: ${maxConnectionsPerDest * 8}
+      max_retries: 3
+# Global ceiling across all original_dst destinations: ${globalConnectionCeiling} connections`;
+  return { maxConnectionsPerDest, maxPendingRequests, globalConnectionCeiling, yamlSnippet };
+}
+
+function calculateAsyncInsertConfig(input) {
+  const bufferWindowMs = Math.min(input.targetLatencySlaMs * 0.8, 1000);
+  const asyncInsertBusyTimeoutMs = Math.max(50, Math.round(bufferWindowMs));
+  const projectedBufferedRows = Math.ceil(input.writerInsertsPerSec * (bufferWindowMs / 1000));
+  const asyncInsertMaxDataSizeBytes = Math.max(1024 * 1024, projectedBufferedRows * input.avgPayloadBytes);
+  const partsPerHour = Math.ceil(3600000 / asyncInsertBusyTimeoutMs);
+  const xmlProfile = `<profiles>
+  <default>
+    <!-- ClickHouse async_insert buffer sizing -->
+    <!-- Rows/flush: ~${projectedBufferedRows} | Projected parts/hr: ${partsPerHour} -->
+    <async_insert>1</async_insert>
+    <async_insert_max_data_size>${asyncInsertMaxDataSizeBytes}</async_insert_max_data_size>
+    <async_insert_busy_timeout_ms>${asyncInsertBusyTimeoutMs}</async_insert_busy_timeout_ms>
+    <wait_for_async_insert>0</wait_for_async_insert>
+  </default>
+</profiles>`;
+  const mergePressureQuery = `-- Part-count growth / merge pressure check
+SELECT table, count() AS active_parts, sum(rows) AS total_rows
+FROM system.parts
+WHERE active AND database = currentDatabase()
+GROUP BY table
+ORDER BY active_parts DESC;`;
+  return { asyncInsertBusyTimeoutMs, asyncInsertMaxDataSizeBytes, projectedBufferedRows, partsPerHour, xmlProfile, mergePressureQuery };
+}
+
+// ============================================================================
+// Engine registry — drives the UI
+// ============================================================================
+const ENGINES = [
+  {
+    id: 'dns-rate-limiter',
+    name: 'LibbpfXdpPerCpuHashDnsRateLimiter',
+    tag: 'eBPF XDP · Per-CPU Hash DNS Rate Limiter',
+    problem: 'Authoritative edge DNS resolvers handling millions of queries per second over UDP port 53 face distributed reflection / water-torture attacks. Naively sized BPF_MAP_TYPE_HASH maps for per-source-IP token buckets cause cross-CPU atomic locking overhead and cache-line bouncing, dropping packet validation throughput from 35M pps to under 6M pps.',
+    fields: [
+      { key: 'targetQpsPerIp', label: 'Target QPS per source IP', unit: 'queries/sec', def: 50 },
+      { key: 'burstAllowance', label: 'Burst allowance', unit: 'tokens', def: 200 },
+      { key: 'uniqueSubnets', label: 'Distinct querying subnets', unit: 'count', def: 250000 },
+      { key: 'cpuCores', label: 'CPU cores', unit: 'cores', def: 32 },
+    ],
+    run: (v) => calculateDnsRateLimiterConfig(v),
+    readouts: (r) => [
+      { label: 'Per-CPU hash map entries', value: r.mapEntries.toLocaleString(), unit: '' },
+      { label: 'Fixed-point token rate', value: r.tokensPerNsFixed.toLocaleString(), unit: '×2⁻¹⁶/ns' },
+    ],
+    code: (r) => r.bpfCode,
+    codeLabel: 'xdp_dns_filter.bpf.c',
+  },
+  {
+    id: 'duckdb-io-alignment',
+    name: 'DuckDbAsynchronousIoBufferAlignmentGovernor',
+    tag: 'DuckDB · Direct I/O Block Alignment Sizer',
+    problem: "In serverless embedded analytical runtimes, if DuckDB's block allocation size fails to align to the host storage controller's page boundaries, the kernel aborts async Direct I/O read vectors with EINVAL and falls back to blocking synchronous reads, stalling worker threads.",
+    fields: [
+      { key: 'targetThreads', label: 'Target worker threads', unit: 'threads', def: 8 },
+      { key: 'memoryLimitGb', label: 'Memory limit', unit: 'GB', def: 16 },
+      { key: 'is4KnStorage', label: '4Kn sector storage (vs. 512e)', unit: '', def: true, type: 'checkbox' },
+    ],
+    run: (v) => calculateDuckDbIoAlignmentConfig(v),
+    readouts: (r) => [
+      { label: 'Sector alignment', value: r.sectorAlignmentBytes, unit: 'bytes' },
+      { label: 'Block size', value: r.blockSizeBytes.toLocaleString(), unit: 'bytes' },
+      { label: 'Buffer pool', value: r.bufferPoolMb.toLocaleString(), unit: 'MB' },
+    ],
+    code: (r) => r.cppInitSnippet,
+    codeLabel: 'direct_io_init.cpp',
+  },
+  {
+    id: 'cgroup-shaper',
+    name: 'LinuxBpfCgroupDeviceIngressTrafficShaper',
+    tag: 'eBPF cgroup-bpf · Bandwidth Token Bucket Sizer',
+    problem: 'On multi-tenant container hosts, standard tc-htb qdiscs introduce root-qdisc lock contention under concurrency. cgroup-bpf egress shaping avoids that lock, but an uncalibrated token bucket depth causes bursty TCP streams to see severe jitter and premature window drops.',
+    fields: [
+      { key: 'bandwidthMbps', label: 'Bandwidth quota', unit: 'Mbps', def: 500 },
+      { key: 'burstDurationMs', label: 'Max allowable burst', unit: 'ms', def: 100 },
+      { key: 'mtuBytes', label: 'MTU', unit: 'bytes', def: 1500 },
+    ],
+    run: (v) => calculateCgroupShaperConfig(v),
+    readouts: (r) => [
+      { label: 'Burst capacity', value: r.burstCapacityBytes.toLocaleString(), unit: 'bytes' },
+      { label: 'Fixed-point refill rate', value: r.tokensPerNsFixed.toLocaleString(), unit: '×2⁻¹⁶/ns' },
+    ],
+    code: (r) => r.bpfCode,
+    codeLabel: 'egress_shaper.bpf.c',
+  },
+  {
+    id: 'ch-keeper-queue',
+    name: 'ClickHouseDistributedReplicaQueueCompactionSizer',
+    tag: 'ClickHouse Keeper · Distributed DDL Queue Sizer',
+    problem: 'ON CLUSTER schema changes create task entries in Keeper\'s distributed queue. If replicas are mid rolling-restart while DDL churn continues, unconsumed tasks pile up; once max_tasks_in_queue is exceeded, Keeper request latency spikes and blocks all cluster DDL.',
+    fields: [
+      { key: 'clusterNodeCount', label: 'Cluster node count', unit: 'nodes', def: 48 },
+      { key: 'dailyDdlCount', label: 'Daily DDL operations', unit: 'ops/day', def: 1200 },
+      { key: 'restartHorizonHours', label: 'Rolling restart horizon', unit: 'hours', def: 4 },
+    ],
+    run: (v) => calculateKeeperQueueConfig(v),
+    readouts: (r) => [
+      { label: 'max_tasks_in_queue', value: r.maxTasksInQueue.toLocaleString(), unit: 'tasks' },
+      { label: 'ddl_task_lifetime', value: r.taskLifetimeSec.toLocaleString(), unit: 'sec' },
+    ],
+    code: (r) => r.xmlConfig + '\n\n' + r.auditSql,
+    codeLabel: 'keeper_ddl.xml + audit.sql',
+  },
+  {
+    id: 'tokio-broadcast',
+    name: 'TokioBroadcastLaggingReceiverBackpressurePacer',
+    tag: 'Rust Tokio · Broadcast Ring Buffer Sizer',
+    problem: 'tokio::sync::broadcast uses a fixed-capacity ring buffer. If one slow subscriber falls behind, the buffer overwrites unconsumed messages and the subscriber fails with RecvError::Lagged — an undersized channel turns a brief micro-spike into a hard error.',
+    fields: [
+      { key: 'incomingMsgsPerSec', label: 'Peak incoming rate', unit: 'msgs/sec', def: 20000 },
+      { key: 'slowSubscriberP99LatencyMs', label: 'Slow subscriber P99 latency', unit: 'ms', def: 40 },
+      { key: 'avgMsgSizeBytes', label: 'Average message size', unit: 'bytes', def: 256 },
+    ],
+    run: (v) => calculateBroadcastLagConfig(v),
+    readouts: (r) => [
+      { label: 'Channel capacity', value: r.channelCapacity.toLocaleString(), unit: 'items' },
+      { label: 'RAM footprint', value: r.memoryFootprintMb, unit: 'MB' },
+    ],
+    code: (r) => r.rustCode,
+    codeLabel: 'broadcast_hub.rs',
+  },
+  {
+    id: 'pg-slot-lag',
+    name: 'PostgresLogicalReplicationSlotLagCompactionSizer',
+    tag: 'Postgres 18 · Logical Replication Slot WAL Retention Sizer',
+    problem: "Logical replication slots pin WAL until every subscriber acknowledges consumption. If a downstream consumer disconnects during a deploy, the slot's restart_lsn never advances and pg_wal grows unbounded until the data disk fills and writes halt cluster-wide.",
+    fields: [
+      { key: 'walGenerationMbPerSec', label: 'WAL generation rate', unit: 'MB/sec', def: 4 },
+      { key: 'maxSubscriberDowntimeHours', label: 'Max expected subscriber downtime', unit: 'hours', def: 2 },
+      { key: 'diskHeadroomGb', label: 'Disk headroom budget', unit: 'GB', def: 200 },
+    ],
+    run: (v) => calculateReplicationSlotLagConfig(v),
+    readouts: (r) => [
+      { label: 'max_slot_wal_keep_size', value: r.maxSlotWalKeepSizeGb, unit: 'GB' },
+      { label: 'idle_replication_slot_timeout', value: Math.round(r.inactiveSlotTimeoutSec).toLocaleString(), unit: 'sec' },
+    ],
+    code: (r) => r.confSnippet + '\n\n' + r.auditSql,
+    codeLabel: 'postgresql.conf + audit.sql',
+  },
+  {
+    id: 'k8s-dra-quorum',
+    name: 'K8sDraDeviceHealthQuorumEvictionSizer',
+    tag: 'Kubernetes 1.36 · DRA Device Health Quorum Sizer',
+    problem: 'Dynamic Resource Allocation device plugins report health per node independently. Without a fleet-calibrated quorum threshold, a few flaky health reports trigger mass eviction storms across an accelerator pool — or mask a genuine hardware fault entirely.',
+    fields: [
+      { key: 'devicePoolSize', label: 'Device pool size', unit: 'devices', def: 512 },
+      { key: 'historicalFlapRatePerHour', label: 'Historical flap rate', unit: 'flaps/hour', def: 3 },
+      { key: 'falseEvictionTolerance', label: 'Acceptable false-eviction rate', unit: 'fraction (0–1)', def: 0.01 },
+    ],
+    run: (v) => calculateDraHealthQuorumConfig(v),
+    readouts: (r) => [
+      { label: 'Quorum fraction', value: (r.quorumFraction * 100).toFixed(0), unit: '%' },
+      { label: 'Quorum device count', value: r.quorumDeviceCount, unit: 'devices' },
+      { label: 'Voting window', value: r.minVotingWindowSec, unit: 'sec' },
+      { label: 'Hysteresis', value: r.hysteresisSec, unit: 'sec' },
+    ],
+    code: (r) => r.goSnippet,
+    codeLabel: 'health_controller.go',
+  },
+  {
+    id: 'redis-slot-migration',
+    name: 'RedisClusterMigratingSlotStallDetectionSizer',
+    tag: 'Redis 8 Cluster · Slot Migration Stall Sizer',
+    problem: "During CLUSTER SETSLOT MIGRATING, large hash-tagged key groups can stall mid-migration if client ASK-redirect retries aren't paced against migration throughput, leaving a slot half-migrated and silently dropping write availability for affected keys.",
+    fields: [
+      { key: 'avgKeySizeBytes', label: 'Average key size', unit: 'bytes', def: 512 },
+      { key: 'keysPerSlot', label: 'Keys per slot', unit: 'keys', def: 40000 },
+      { key: 'targetMigrationRateMbps', label: 'Target migration rate', unit: 'Mbps', def: 100 },
+    ],
+    run: (v) => calculateSlotMigrationConfig(v),
+    readouts: (r) => [
+      { label: 'MIGRATE batch size', value: r.migrateBatchSize.toLocaleString(), unit: 'keys' },
+      { label: 'Estimated batches / slot', value: r.totalBatches.toLocaleString(), unit: '' },
+    ],
+    code: (r) => r.luaScript + '\n\n' + r.retryWrapper,
+    codeLabel: 'migrate_batch.lua + ask_retry.js',
+  },
+  {
+    id: 'envoy-original-dst',
+    name: 'EnvoyOriginalDstConnectionPoolSaturationSizer',
+    tag: "Envoy · original_dst Connection Pool Sizer",
+    problem: "Envoy sidecars using the original_dst cluster type open a distinct upstream connection pool per unique destination. In highly fan-out meshes, uncapped per-destination limits exhaust file descriptors on the sidecar under connection churn, surfacing as silent 503 UO errors.",
+    fields: [
+      { key: 'uniqueDestinationCount', label: 'Unique upstream destinations', unit: 'count', def: 400 },
+      { key: 'perDestinationRps', label: 'Per-destination request rate', unit: 'req/sec', def: 15 },
+      { key: 'sidecarFdUlimit', label: 'Sidecar FD ulimit', unit: 'file descriptors', def: 65536 },
+    ],
+    run: (v) => calculateEnvoyOriginalDstConfig(v),
+    readouts: (r) => [
+      { label: 'max_connections / dest', value: r.maxConnectionsPerDest, unit: '' },
+      { label: 'max_pending_requests', value: r.maxPendingRequests, unit: '' },
+      { label: 'Global connection ceiling', value: r.globalConnectionCeiling.toLocaleString(), unit: '' },
+    ],
+    code: (r) => r.yamlSnippet,
+    codeLabel: 'original_dst_cluster.yaml',
+  },
+  {
+    id: 'ch-async-insert',
+    name: 'ClickHouseAsyncInsertBufferFlushCoalescingSizer',
+    tag: 'ClickHouse 24.x · Async Insert Buffer Flush Sizer',
+    problem: "async_insert buffers small inserts before flushing a merged block. Mistuned async_insert_max_data_size / busy_timeout_ms either flush too often — creating excessive small parts and merge pressure — or buffer too long, breaching write-latency SLAs.",
+    fields: [
+      { key: 'writerInsertsPerSec', label: 'Per-writer insert rate', unit: 'inserts/sec', def: 300 },
+      { key: 'avgPayloadBytes', label: 'Average payload size', unit: 'bytes', def: 800 },
+      { key: 'targetLatencySlaMs', label: 'Target write-latency SLA', unit: 'ms', def: 500 },
+    ],
+    run: (v) => calculateAsyncInsertConfig(v),
+    readouts: (r) => [
+      { label: 'async_insert_busy_timeout_ms', value: r.asyncInsertBusyTimeoutMs, unit: 'ms' },
+      { label: 'async_insert_max_data_size', value: r.asyncInsertMaxDataSizeBytes.toLocaleString(), unit: 'bytes' },
+      { label: 'Projected parts / hour', value: r.partsPerHour.toLocaleString(), unit: '' },
+    ],
+    code: (r) => r.xmlProfile + '\n\n' + r.mergePressureQuery,
+    codeLabel: 'async_insert.xml + merge_check.sql',
+  },
+];
+
+window.FinisterEngine159 = Object.freeze({ run(id, v) {
+  const eng = ENGINES.find(e => e.id === id); if (!eng) throw new Error('Unknown engine ' + id);
+  const r = eng.run(Object.assign({}, v));
+  return { result: Object.assign({}, r), readouts: eng.readouts(r).map(x => ({ label: x.label, value: `${x.value}`, unit: x.unit })), code: eng.code(r) };
+} });
+
+// ============================================================================
+// UI wiring
+// ============================================================================
+const state = { activeId: ENGINES[0].id, values: {} };
+ENGINES.forEach(e => {
+  state.values[e.id] = {};
+  e.fields.forEach(f => { state.values[e.id][f.key] = f.def; });
+});
+
+function renderIndex() {
+  const list = document.getElementById('indexList');
+  list.innerHTML = '';
+  ENGINES.forEach((e, i) => {
+    const li = document.createElement('li');
+    li.className = 'index-item';
+    const btn = document.createElement('button');
+    btn.className = 'index-btn' + (e.id === state.activeId ? ' active' : '');
+    btn.setAttribute('aria-current', e.id === state.activeId ? 'true' : 'false');
+    btn.innerHTML = `<span class="index-num">${String(i + 1).padStart(2, '0')}</span><span class="index-label">${e.tag}</span>`;
+    btn.addEventListener('click', () => { state.activeId = e.id; renderIndex(); renderMain(); });
+    li.appendChild(btn);
+    list.appendChild(li);
+  });
+}
+
+function fmtBytes(n) {
+  return n.toLocaleString();
+}
+
+function renderMain() {
+  const engine = ENGINES.find(e => e.id === state.activeId);
+  const idx = ENGINES.indexOf(engine) + 1;
+  const main = document.getElementById('main');
+
+  const fieldsHtml = engine.fields.map(f => {
+    const val = state.values[engine.id][f.key];
+    if (f.type === 'checkbox') {
+      return `
+        <div class="field checkbox-field">
+          <input type="checkbox" id="f-${f.key}" ${val ? 'checked' : ''} data-key="${f.key}">
+          <label for="f-${f.key}">${f.label}</label>
+        </div>`;
+    }
+    return `
+      <div class="field">
+        <label for="f-${f.key}">${f.label} <span class="unit">${f.unit ? '· ' + f.unit : ''}</span></label>
+        <input type="number" id="f-${f.key}" value="${val}" step="any" data-key="${f.key}">
+      </div>`;
+  }).join('');
+
+  main.innerHTML = `
+    <div class="pane">
+      <div class="header-row">
+        <div>
+          <div class="engine-num">Engine ${String(idx).padStart(2, '0')} / ${ENGINES.length} — ${engine.tag}</div>
+          <h1>${engine.name}</h1>
+          <p class="subhead">${engine.problem}</p>
+        </div>
+        <div class="rail">Suite159<br>infra sizing &amp; config compiler</div>
+      </div>
+
+      <section class="block">
+        <div class="block-title">Inputs</div>
+        <div class="field-grid">${fieldsHtml}</div>
+      </section>
+
+      <section class="block">
+        <div class="block-title">Computed sizing</div>
+        <div class="readout-strip" id="readoutStrip"></div>
+      </section>
+
+      <section class="block">
+        <div class="block-title">Generated artifact</div>
+        <div class="code-panel">
+          <div class="code-panel-head">
+            <span id="codeLabel"></span>
+            <button class="copy-btn" id="copyBtn">copy</button>
+          </div>
+          <pre class="code-body" id="codeBody"></pre>
+        </div>
+      </section>
+    </div>
+  `;
+
+  engine.fields.forEach(f => {
+    const el = document.getElementById('f-' + f.key);
+    el.addEventListener('input', () => {
+      state.values[engine.id][f.key] = f.type === 'checkbox' ? el.checked : parseFloat(el.value) || 0;
+      compute();
+    });
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    const text = document.getElementById('codeBody').textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      const btn = document.getElementById('copyBtn');
+      const orig = btn.textContent;
+      btn.textContent = 'copied';
+      setTimeout(() => { btn.textContent = orig; }, 1200);
+    } catch (e) { /* clipboard unavailable — silently ignore */ }
+  });
+
+  compute();
+}
+
+function compute() {
+  const engine = ENGINES.find(e => e.id === state.activeId);
+  let result;
+  try {
+    result = engine.run(state.values[engine.id]);
+  } catch (e) {
+    document.getElementById('readoutStrip').innerHTML = `<div class="readout"><div class="readout-label">error</div><div class="readout-value" style="font-size:0.9rem;">Check inputs — one or more values are out of range.</div></div>`;
+    return;
+  }
+  const readouts = engine.readouts(result);
+  document.getElementById('readoutStrip').innerHTML = readouts.map(r => `
+    <div class="readout">
+      <div class="readout-label">${r.label}</div>
+      <div class="readout-value">${r.value}<span class="unit-tag">${r.unit}</span></div>
+    </div>
+  `).join('');
+  document.getElementById('codeLabel').textContent = engine.codeLabel;
+  document.getElementById('codeBody').textContent = engine.code(result);
+}
+
+renderIndex();
+renderMain();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 159,
+ "setName": "Suite159 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-159-suite159-engines-ccpglh/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite159.xdp-percpu-dns-rate-limiter",
+   "name": "eBPF XDP Per-CPU Hash DNS Rate Limiter",
+   "version": "1.0.0",
+   "set": 159,
+   "setName": "Suite159 Engines",
+   "description": "Sizes the map as the distinct subnets times 1.75, rounded up to a power of two, and the refill rate as the queries per second per source over 10^9, times 65,536, rounded down. Writes an eBPF C XDP program with a BPF_MAP_TYPE_PERCPU_HASH token-bucket map of that size that, for UDP to port 53, looks up the bucket for the full source IPv4 address (the comment calls the key a subnet), refills it, caps it at the burst allowance and drops the packet when no token is left. Nothing in the program ever creates a bucket, so with the map as the code leaves it every packet passes and nothing is limited, which a kernel test run confirms. The refill rate is 0 for any rate below about 15,259 queries a second (the starting 50 included), so a bucket that something else filled never refills and, once its tokens are spent, drops every query from that address for good, which a kernel test run also shows. The CPU core count is never used. The code needs ETH_P_IP, a macro that vmlinux.h (generated from kernel BTF) does not define, so it does not compile until it is defined. The map size is 0 for 0 subnets; a negative subnet count is refused (NaN).",
+   "specs": [
+    "Linux XDP and BPF_MAP_TYPE_PERCPU_HASH",
+    "Token bucket rate limiting with 16-bit fixed-point refill"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "targetQpsPerIp": {
+      "type": "number",
+      "default": 50,
+      "description": "Target queries per second per source IP. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "burstAllowance": {
+      "type": "number",
+      "default": 200,
+      "description": "Burst allowance in tokens; written into the code as given. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "uniqueSubnets": {
+      "type": "number",
+      "default": 250000,
+      "description": "Distinct querying subnets. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "cpuCores": {
+      "type": "number",
+      "default": 32,
+      "description": "CPU cores; never used. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "mapEntries": {
+      "type": "number"
+     },
+     "tokensPerNsFixed": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "mapEntries",
+     "tokensPerNsFixed",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "targetQpsPerIp": 50,
+     "burstAllowance": 200,
+     "uniqueSubnets": 250000,
+     "cpuCores": 32
+    },
+    "output": {
+     "ok": true,
+     "mapEntries": 524288,
+     "tokensPerNsFixed": 0,
+     "code": "// Linux eBPF Per-CPU Hash DNS Rate Limiter (Port 53 UDP)\n// Capacity: 524288 subnets | Limit: 50 QPS (Burst: 200)\n#include <vmlinux.h>\n#include <bpf/bpf_helpers.h>\n#include <bpf/bpf_endian.h>\n\nstruct token_bucket {\n    __u64 last_update_ns;\n    __u32 tokens;\n};\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_PERCPU_HASH);\n    __uint(max_entries, 524288);\n    __type(key, __u32); // IPv4 subnet\n    __type(value, struct token_bucket);\n} dns_rate_map SEC(\".maps\");\n\nSEC(\"xdp\")\nint xdp_dns_filter(struct xdp_md *ctx) {\n    void *data = (void *)(long)ctx->data;\n    void *data_end = (void *)(long)ctx->data_end;\n\n    struct ethhdr *eth = data;\n    if ((void *)(eth + 1) > data_end || eth->h_proto != bpf_htons(ETH_P_IP))\n        return XDP_PASS;\n\n    struct iphdr *ip = (void *)(eth + 1);\n    if ((void *)(ip + 1) > data_end || ip->protocol != IPPROTO_UDP)\n        return XDP_PASS;\n\n    struct udphdr *udp = (void *)(ip + 1);\n    if ((void *)(udp + 1) > data_end || udp->dest != bpf_htons(53))\n        return XDP_PASS;\n\n    __u32 src_ip = ip->saddr;\n    __u64 now = bpf_ktime_get_ns();\n    struct token_bucket *bucket = bpf_map_lookup_elem(&dns_rate_map, &src_ip);\n\n    if (bucket) {\n        __u64 delta = now - bucket->last_update_ns;\n        bucket->tokens += (__u32)((delta * 0) >> 16);\n        if (bucket->tokens > 200)\n            bucket->tokens = 200;\n\n        bucket->last_update_ns = now;\n        if (bucket->tokens < 1)\n            return XDP_DROP;\n\n        bucket->tokens -= 1;\n    }\n    return XDP_PASS;\n}\nchar _license[] SEC(\"license\") = \"GPL\";"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite159.duckdb-direct-io-alignment-sizer",
+   "name": "DuckDB Direct I/O Block Alignment Sizer",
+   "version": "1.0.0",
+   "set": 159,
+   "setName": "Suite159 Engines",
+   "description": "Takes a sector alignment of 4,096 bytes for 4Kn storage and 512 otherwise, a fixed 262,144-byte block size and a buffer pool of the memory limit in GB times 1,024 times 0.85, rounded down, in MB. Writes C++ that sets the thread count, maximum_memory to the buffer pool written as MB * 1024 * 1024 and use_direct_io = true on a DuckDB DBConfig, opens the database and turns off insertion-order preservation and the progress bar. The sector alignment and block size appear only in a comment: nothing in the code sets or checks an alignment or block size, and the storage choice changes only that comment. The memory figure is multiplied as plain int literals, so any buffer pool of 2,048 MB or more (a memory limit from about 2.353 GB, the starting 16 GB included) overflows int; a compiler warns of the overflow and the value that results is wrong (for 13,926 MB, about 1.6 GiB instead of about 13.6 GiB). A negative memory limit gives a negative buffer pool. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "DuckDB C++ API (duckdb::DBConfig, DuckDB, Connection)",
+    "C++ integer literal overflow"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "targetThreads": {
+      "type": "number",
+      "default": 8,
+      "description": "Target worker threads; written into the code as given. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "memoryLimitGb": {
+      "type": "number",
+      "default": 16,
+      "description": "Memory limit in GB. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "is4KnStorage": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the storage has 4Kn sectors (otherwise 512e), as the page's checkbox. Omitted or null uses the page's starting value (true)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "sectorAlignmentBytes": {
+      "type": "number"
+     },
+     "blockSizeBytes": {
+      "type": "number"
+     },
+     "bufferPoolMb": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "sectorAlignmentBytes",
+     "blockSizeBytes",
+     "bufferPoolMb",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "targetThreads": 8,
+     "memoryLimitGb": 16,
+     "is4KnStorage": true
+    },
+    "output": {
+     "ok": true,
+     "sectorAlignmentBytes": 4096,
+     "blockSizeBytes": 262144,
+     "bufferPoolMb": 13926,
+     "code": "// DuckDB Direct I/O Memory Alignment Configuration\n// Physical Alignment: 4096 Bytes | Block Size: 262144 Bytes\n#include \"duckdb.hpp\"\n\nvoid initialize_direct_io_database(const std::string &db_path) {\n    duckdb::DBConfig config;\n    config.options.threads = 8;\n    config.options.maximum_memory = 13926 * 1024 * 1024;\n\n    config.options.use_direct_io = true;\n\n    duckdb::DuckDB db(db_path, &config);\n    duckdb::Connection con(db);\n\n    con.Query(\"PRAGMA preserve_insertion_order = false;\");\n    con.Query(\"PRAGMA enable_progress_bar = false;\");\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite159.cgroup-egress-token-bucket-sizer",
+   "name": "eBPF cgroup Egress Token Bucket Sizer",
+   "version": "1.0.0",
+   "set": 159,
+   "setName": "Suite159 Engines",
+   "description": "Turns the bandwidth in Mbps into bytes a second (times 10^6 over 8), sets the burst capacity to the larger of twice the MTU and that rate times the burst duration in seconds, rounded up, and the refill rate to bytes a second over 10^9 times 65,536, rounded down. Writes an eBPF C cgroup_skb/egress program that keeps the last refill time and the tokens in an array map and drops a packet (returns 0) when there are fewer tokens than its length. The map's value is declared as a single __u64, yet the program reads and writes a second one (state[1]) past it, so the kernel's verifier refuses to load the program, which a kernel load confirms. The tokens are only stored after a packet that fits, so a dropped packet does not consume them. An MTU of 0 is read as 1,500. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "Linux cgroup v2 BPF_PROG_TYPE_CGROUP_SKB (egress)",
+    "BPF_MAP_TYPE_ARRAY value size and verifier bounds",
+    "Token bucket with 16-bit fixed-point refill"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "bandwidthMbps": {
+      "type": "number",
+      "default": 500,
+      "description": "Bandwidth quota in Mbps. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "burstDurationMs": {
+      "type": "number",
+      "default": 100,
+      "description": "Largest allowed burst in ms. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "mtuBytes": {
+      "type": "number",
+      "default": 1500,
+      "description": "MTU in bytes. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 is read as the page reads it: 1,500."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "burstCapacityBytes": {
+      "type": "number"
+     },
+     "tokensPerNsFixed": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "burstCapacityBytes",
+     "tokensPerNsFixed",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "bandwidthMbps": 500,
+     "burstDurationMs": 100,
+     "mtuBytes": 1500
+    },
+    "output": {
+     "ok": true,
+     "burstCapacityBytes": 6250000,
+     "tokensPerNsFixed": 4096,
+     "code": "// Linux eBPF cgroup v2 Egress Bandwidth Shaper\n// Bandwidth: 500 Mbps | Burst Buffer: 6250000 Bytes\n#include <vmlinux.h>\n#include <bpf/bpf_helpers.h>\n\nstruct {\n    __uint(type, BPF_MAP_TYPE_ARRAY);\n    __uint(max_entries, 1);\n    __type(key, __u32);\n    __type(value, __u64);\n} shaper_state SEC(\".maps\");\n\nSEC(\"cgroup_skb/egress\")\nint egress_shaper(struct __sk_buff *skb) {\n    __u32 key = 0;\n    __u64 *state = bpf_map_lookup_elem(&shaper_state, &key);\n    if (!state) return 1;\n\n    __u64 now = bpf_ktime_get_ns();\n    __u64 last_time = state[0];\n    __u64 tokens = state[1];\n\n    __u64 elapsed = now - last_time;\n    tokens += (elapsed * 4096) >> 16;\n    if (tokens > 6250000)\n        tokens = 6250000;\n\n    __u32 pkt_len = skb->len;\n    if (tokens < pkt_len)\n        return 0;\n\n    tokens -= pkt_len;\n    state[0] = now;\n    state[1] = tokens;\n    return 1;\n}\nchar _license[] SEC(\"license\") = \"GPL\";"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite159.clickhouse-keeper-ddl-queue-sizer",
+   "name": "ClickHouse Keeper Distributed DDL Queue Sizer",
+   "version": "1.0.0",
+   "set": 159,
+   "setName": "Suite159 Engines",
+   "description": "Sets max_tasks_in_queue to the daily DDL count over 24, times the rolling-restart horizon in hours, times 1.25, rounded up, and at least 1,000, and the task lifetime to the horizon in seconds. Writes a ClickHouse <distributed_ddl> server config with that queue bound, a lifetime and a cleanup period of 300 seconds, followed by a SQL query that lists the newest entries under the queue's Keeper path. ClickHouse has no setting called ddl_task_lifetime, which the page writes: the lifetime setting is task_max_lifetime, so the lifetime written is ignored and stays at the 7-day default. The floor of 1,000 is also ClickHouse's own default, so while 800 or fewer DDLs fall within the horizon nothing changes. The node count appears only in a comment. Both settings are whole numbers in ClickHouse, so a negative or fractional value written does not load. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "ClickHouse server setting distributed_ddl (max_tasks_in_queue, task_max_lifetime, cleanup_delay_period)",
+    "ClickHouse system.zookeeper table"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterNodeCount": {
+      "type": "number",
+      "default": 48,
+      "description": "Cluster node count; only in a comment. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "dailyDdlCount": {
+      "type": "number",
+      "default": 1200,
+      "description": "DDL operations a day. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "restartHorizonHours": {
+      "type": "number",
+      "default": 4,
+      "description": "Rolling-restart horizon in hours. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "maxTasksInQueue": {
+      "type": "number"
+     },
+     "taskLifetimeSec": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "maxTasksInQueue",
+     "taskLifetimeSec",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterNodeCount": 48,
+     "dailyDdlCount": 1200,
+     "restartHorizonHours": 4
+    },
+    "output": {
+     "ok": true,
+     "maxTasksInQueue": 1000,
+     "taskLifetimeSec": 14400,
+     "code": "<clickhouse>\n  \u003c!-- ClickHouse Keeper Distributed DDL Queue Bounds -->\n  \u003c!-- Target: 48 Nodes | Max Queue: 1000 Tasks (4h Retention) -->\n  <distributed_ddl>\n    <path>/clickhouse/task_queue/ddl<\/path>\n    <max_tasks_in_queue>1000<\/max_tasks_in_queue>\n    <ddl_task_lifetime>14400<\/ddl_task_lifetime>\n    <cleanup_delay_period>300<\/cleanup_delay_period>\n  <\/distributed_ddl>\n<\/clickhouse>\n\n-- Verification Query: Inspect Keeper DDL Queue Depth and Task Execution:\nSELECT\n    name,\n    value,\n    ctime,\n    mtime\nFROM system.zookeeper\nWHERE path = '/clickhouse/task_queue/ddl'\nORDER BY ctime DESC\nLIMIT 20;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite159.tokio-broadcast-ring-buffer-sizer",
+   "name": "Tokio Broadcast Ring Buffer Sizer",
+   "version": "1.0.0",
+   "set": 159,
+   "setName": "Suite159 Engines",
+   "description": "Needs the peak rate times the slow subscriber's P99 latency in seconds times 1.6, rounded up, and sets the channel capacity to that rounded up to a power of two, between 64 and 65,536; the memory is the capacity times the message size, in MiB rounded up (returned as MB, as the page labels it). Writes Rust that creates a tokio broadcast channel of that capacity and a subscriber loop that logs RecvError::Lagged and carries on. Nothing in it paces, blocks or slows the sender: when a subscriber falls behind by more than the capacity it still loses the oldest messages, only reported by Lagged, and above the 65,536 cap the need is not met without a warning. The code imports sleep and Duration and never uses them. Memory counts only the payload bytes, not tokio's per-slot overhead. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "tokio::sync::broadcast (channel, Receiver::recv, RecvError::Lagged)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "incomingMsgsPerSec": {
+      "type": "number",
+      "default": 20000,
+      "description": "Peak incoming messages a second. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "slowSubscriberP99LatencyMs": {
+      "type": "number",
+      "default": 40,
+      "description": "Slow subscriber P99 latency in ms. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "avgMsgSizeBytes": {
+      "type": "number",
+      "default": 256,
+      "description": "Average message size in bytes. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "channelCapacity": {
+      "type": "number"
+     },
+     "memoryFootprintMb": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "channelCapacity",
+     "memoryFootprintMb",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "incomingMsgsPerSec": 20000,
+     "slowSubscriberP99LatencyMs": 40,
+     "avgMsgSizeBytes": 256
+    },
+    "output": {
+     "ok": true,
+     "channelCapacity": 2048,
+     "memoryFootprintMb": 1,
+     "code": "// Rust Tokio Broadcast Circular Ring Buffer Sizer\n// Capacity: 2048 items | RAM Footprint: ~1MB | P99 Slack: 40ms\nuse tokio::sync::broadcast;\nuse tokio::time::{sleep, Duration};\n\npub fn create_resilient_broadcast_hub<T: Clone>() -> (broadcast::Sender<T>, usize) {\n    let (tx, _) = broadcast::channel(2048);\n    (tx, 2048)\n}\n\npub async fn run_safe_subscriber<T: Clone>(mut rx: broadcast::Receiver<T>, mut handler: impl FnMut(T)) {\n    loop {\n        match rx.recv().await {\n            Ok(msg) => handler(msg),\n            Err(broadcast::error::RecvError::Lagged(missed)) => {\n                eprintln!(\"Subscriber lagged behind by {} messages. Resynchronizing state...\", missed);\n            }\n            Err(broadcast::error::RecvError::Closed) => break,\n        }\n    }\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite159.postgres-replication-slot-wal-retention-sizer",
+   "name": "Postgres 18 Replication Slot WAL Retention Sizer",
+   "version": "1.0.0",
+   "set": 159,
+   "setName": "Suite159 Engines",
+   "description": "Projects the WAL written during the subscriber's longest downtime as MB a second times hours times 3,600 over 1,024 in GB, sets max_slot_wal_keep_size to the smaller of that times 1.1, rounded up, and the disk headroom times 0.8, rounded down, and sets idle_replication_slot_timeout to the larger of an hour and the downtime times 1.25, in seconds rounded to whole seconds. Writes the two postgresql.conf lines followed by a SQL query of each logical slot's retained and unconsumed WAL. Both settings exist in PostgreSQL 18 (the timeout in seconds; both reload without a restart), and either limit invalidates a slot when reached, so the subscriber must then be rebuilt. When the headroom caps the size below the projected WAL, a downtime as long as the one entered loses the slot without a warning. max_slot_wal_keep_size takes no value below -1 MB, so a negative size written (a negative rate, downtime or headroom) does not load. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "PostgreSQL 18 max_slot_wal_keep_size and idle_replication_slot_timeout",
+    "PostgreSQL pg_replication_slots, pg_wal_lsn_diff"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "walGenerationMbPerSec": {
+      "type": "number",
+      "default": 4,
+      "description": "WAL generation in MB a second. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "maxSubscriberDowntimeHours": {
+      "type": "number",
+      "default": 2,
+      "description": "Longest expected subscriber downtime in hours. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "diskHeadroomGb": {
+      "type": "number",
+      "default": 200,
+      "description": "Disk headroom budget in GB. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "maxSlotWalKeepSizeGb": {
+      "type": "number"
+     },
+     "idleReplicationSlotTimeoutSec": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "maxSlotWalKeepSizeGb",
+     "idleReplicationSlotTimeoutSec",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "walGenerationMbPerSec": 4,
+     "maxSubscriberDowntimeHours": 2,
+     "diskHeadroomGb": 200
+    },
+    "output": {
+     "ok": true,
+     "maxSlotWalKeepSizeGb": 31,
+     "idleReplicationSlotTimeoutSec": 9000,
+     "code": "# Postgres 18 Logical Replication Slot WAL Retention\n# Projected WAL during downtime: 28.1 GB | Headroom budget: 200 GB\nmax_slot_wal_keep_size = '31GB'\nidle_replication_slot_timeout = '9000s'\n\n-- Replication slot lag audit\nSELECT slot_name, active, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal,\n       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)) AS unconsumed_wal\nFROM pg_replication_slots\nWHERE slot_type = 'logical'\nORDER BY pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn) DESC;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite159.k8s-dra-health-quorum-sizer",
+   "name": "Kubernetes DRA Device Health Quorum Sizer",
+   "version": "1.0.0",
+   "set": 159,
+   "setName": "Suite159 Engines",
+   "description": "Sets the quorum fraction to 1 less ten times the false-eviction tolerance, between 0.5 and 0.9, the quorum count to the pool times that fraction, rounded up, the voting window to 5% of an hour over the flap rate (a rate below 0.01 taken as 0.01), rounded up, at least 30 seconds, and the hysteresis to twice the window; the fraction is returned as the number the page rounds to a whole percent. Writes a Go fragment with those three constants and a shouldEvictPool method. The fragment has no package clause and no import of time, and HealthController is never defined, so it does not compile on its own. The quorum counts unhealthy reports against the whole pool, so the pool is evicted only once that many devices report unhealthy, and nothing in the code talks to the Kubernetes DRA API. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "Kubernetes Dynamic Resource Allocation device health",
+    "Go time.Duration constants"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "devicePoolSize": {
+      "type": "number",
+      "default": 512,
+      "description": "Device pool size. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "historicalFlapRatePerHour": {
+      "type": "number",
+      "default": 3,
+      "description": "Historical flap rate an hour. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "falseEvictionTolerance": {
+      "type": "number",
+      "default": 0.01,
+      "description": "Acceptable false-eviction rate (a fraction). Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "quorumFraction": {
+      "type": "number"
+     },
+     "quorumDeviceCount": {
+      "type": "number"
+     },
+     "votingWindowSec": {
+      "type": "number"
+     },
+     "hysteresisSec": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "quorumFraction",
+     "quorumDeviceCount",
+     "votingWindowSec",
+     "hysteresisSec",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "devicePoolSize": 512,
+     "historicalFlapRatePerHour": 3,
+     "falseEvictionTolerance": 0.01
+    },
+    "output": {
+     "ok": true,
+     "quorumFraction": 0.9,
+     "quorumDeviceCount": 461,
+     "votingWindowSec": 60,
+     "hysteresisSec": 120,
+     "code": "// DRA Device Health Quorum Controller (Go)\n// Pool: 512 devices | Quorum: 461 (90%)\nconst (\n    VotingWindow   = 60 * time.Second\n    HysteresisTime = 120 * time.Second\n    QuorumRequired = 461\n)\n\nfunc (c *HealthController) shouldEvictPool(unhealthyReports int, since time.Time) bool {\n    if time.Since(since) < VotingWindow {\n        return false\n    }\n    if unhealthyReports < QuorumRequired {\n        return false\n    }\n    return time.Since(c.lastEvictionAt) > HysteresisTime\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite159.redis-slot-migration-batch-sizer",
+   "name": "Redis Cluster Slot Migration Batch Sizer",
+   "version": "1.0.0",
+   "set": 159,
+   "setName": "Suite159 Engines",
+   "description": "Turns the migration rate in Mbps into bytes a second, sets the batch to that over the key size (below 1 taken as 1) over 10, rounded down, between 10 and 1,000 keys, and the batches per slot to the keys over that, rounded up; the ASK retry base and cap are fixed at 50 and 2,000 ms. Writes a Lua script that loops CLUSTER GETKEYSINSLOT and MIGRATE (a timeout of 5,000 ms, database 0) until the slot is empty, followed by a JavaScript ASK backoff sketch. The script passes the slot number as KEYS[1], where Redis expects key names, and moves keys it never declared, against Redis's guidance for scripts, though a Redis 7.0 server runs it and moves a test slot's keys to another server. It does the whole slot's migration inside one script, so the server serves nothing else meanwhile, and nothing sets the slot to MIGRATING or IMPORTING or changes its owner, so afterwards the cluster still sends the slot's clients to the source, where the keys are gone. The backoff never raises its attempt count, so every retry waits 50 ms, and sleep and sendAsking are never defined. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "Redis CLUSTER GETKEYSINSLOT, MIGRATE, CLUSTER SETSLOT",
+    "Redis EVAL scripts and declared keys (KEYS)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "avgKeySizeBytes": {
+      "type": "number",
+      "default": 512,
+      "description": "Average key size in bytes. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "keysPerSlot": {
+      "type": "number",
+      "default": 40000,
+      "description": "Keys per slot. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "targetMigrationRateMbps": {
+      "type": "number",
+      "default": 100,
+      "description": "Target migration rate in Mbps. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "migrateBatchSize": {
+      "type": "number"
+     },
+     "totalBatches": {
+      "type": "number"
+     },
+     "askRetryBaseMs": {
+      "type": "number"
+     },
+     "askRetryMaxMs": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "migrateBatchSize",
+     "totalBatches",
+     "askRetryBaseMs",
+     "askRetryMaxMs",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "avgKeySizeBytes": 512,
+     "keysPerSlot": 40000,
+     "targetMigrationRateMbps": 100
+    },
+    "output": {
+     "ok": true,
+     "migrateBatchSize": 1000,
+     "totalBatches": 40,
+     "askRetryBaseMs": 50,
+     "askRetryMaxMs": 2000,
+     "code": "-- Redis 8 slot migration batch driver\n-- Batch size: 1000 keys | Estimated batches per slot: 40\nlocal cursor = \"0\"\nlocal migrated = 0\nrepeat\n    local result = redis.call(\"CLUSTER\", \"GETKEYSINSLOT\", KEYS[1], 1000)\n    for _, key in ipairs(result) do\n        redis.call(\"MIGRATE\", ARGV[1], ARGV[2], key, 0, 5000)\n        migrated = migrated + 1\n    end\nuntil #result == 0\nreturn migrated\n\n// Client-side ASK retry backoff (pseudocode)\n// Base: 50ms | Max: 2000ms\nfunction askWithBackoff(cmd, attempt = 0) {\n  const delay = Math.min(2000, 50 * 2 ** attempt);\n  return sleep(delay).then(() => sendAsking(cmd));\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite159.envoy-original-dst-pool-sizer",
+   "name": "Envoy original_dst Connection Pool Sizer",
+   "version": "1.0.0",
+   "set": 159,
+   "setName": "Suite159 Engines",
+   "description": "Takes 80% of the sidecar's file-descriptor limit, rounded down, as usable, and sets max_connections to that over the destination count (below 1 taken as 1), rounded down, at least 2, max_pending_requests to 4 times that and max_requests to 8 times that; the \"global ceiling\" is max_connections times the destinations. Writes an Envoy circuit_breakers YAML fragment with those thresholds and 3 retries. Envoy applies circuit_breakers.thresholds to the whole cluster (per priority), and an original_dst cluster holds every destination as a host of one cluster, so the max_connections written caps all destinations together, not each one; a per-destination cap would go in per_host_thresholds, which supports only max_connections. So the real ceiling is max_connections itself, far below the file-descriptor budget the page divides. The per-destination request rate is never used. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "Envoy circuit_breakers thresholds and per_host_thresholds",
+    "Envoy ORIGINAL_DST cluster"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "uniqueDestinationCount": {
+      "type": "number",
+      "default": 400,
+      "description": "Unique upstream destinations. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "perDestinationRps": {
+      "type": "number",
+      "default": 15,
+      "description": "Requests a second per destination; never used. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "sidecarFdUlimit": {
+      "type": "number",
+      "default": 65536,
+      "description": "Sidecar file-descriptor limit. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "maxConnectionsPerDest": {
+      "type": "number"
+     },
+     "maxPendingRequests": {
+      "type": "number"
+     },
+     "maxRequests": {
+      "type": "number"
+     },
+     "globalConnectionCeiling": {
+      "type": "number"
+     },
+     "usableFds": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "maxConnectionsPerDest",
+     "maxPendingRequests",
+     "maxRequests",
+     "globalConnectionCeiling",
+     "usableFds",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "uniqueDestinationCount": 400,
+     "perDestinationRps": 15,
+     "sidecarFdUlimit": 65536
+    },
+    "output": {
+     "ok": true,
+     "maxConnectionsPerDest": 131,
+     "maxPendingRequests": 524,
+     "maxRequests": 1048,
+     "globalConnectionCeiling": 52400,
+     "usableFds": 52428,
+     "code": "# Envoy original_dst cluster circuit breakers\n# Destinations: 400 | FD budget (usable): 52428\ncircuit_breakers:\n  thresholds:\n    - priority: DEFAULT\n      max_connections: 131\n      max_pending_requests: 524\n      max_requests: 1048\n      max_retries: 3\n# Global ceiling across all original_dst destinations: 52400 connections"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite159.clickhouse-async-insert-flush-sizer",
+   "name": "ClickHouse Async Insert Buffer Flush Sizer",
+   "version": "1.0.0",
+   "set": 159,
+   "setName": "Suite159 Engines",
+   "description": "Takes a buffer window of 80% of the latency SLA, at most 1,000 ms; the busy timeout is that rounded, at least 50 ms; the rows a flush holds are the insert rate times the window in seconds, rounded up; the data size is those rows times the payload, at least 1 MiB; and the parts an hour are 3,600,000 ms over the timeout, rounded up. Writes a ClickHouse <profiles> settings block with async_insert on, those two settings and wait_for_async_insert = 0, followed by a SQL query of active parts per table. In current ClickHouse async_insert_busy_timeout_ms is an alias of async_insert_busy_timeout_max_ms and the adaptive busy timeout is on by default, so the value written is only the longest wait and flushes can come sooner (from 50 ms), giving more parts than projected. With wait_for_async_insert = 0 the server acknowledges an insert before it is written, so a client never sees the flush latency or a failed flush, which the SLA is meant to bound. A result the page would show as Infinity or NaN is refused.",
+   "specs": [
+    "ClickHouse async_insert, async_insert_max_data_size, async_insert_busy_timeout_max_ms (alias async_insert_busy_timeout_ms), async_insert_use_adaptive_busy_timeout, wait_for_async_insert"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "writerInsertsPerSec": {
+      "type": "number",
+      "default": 300,
+      "description": "Inserts a second per writer. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "avgPayloadBytes": {
+      "type": "number",
+      "default": 800,
+      "description": "Average payload in bytes. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     },
+     "targetLatencySlaMs": {
+      "type": "number",
+      "default": 500,
+      "description": "Target write-latency SLA in ms. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number, and an empty or unreadable box as 0); the box has no minimum, maximum or step. 0 stays 0, as an empty box does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "asyncInsertBusyTimeoutMs": {
+      "type": "number"
+     },
+     "asyncInsertMaxDataSizeBytes": {
+      "type": "number"
+     },
+     "projectedBufferedRows": {
+      "type": "number"
+     },
+     "partsPerHour": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "asyncInsertBusyTimeoutMs",
+     "asyncInsertMaxDataSizeBytes",
+     "projectedBufferedRows",
+     "partsPerHour",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "writerInsertsPerSec": 300,
+     "avgPayloadBytes": 800,
+     "targetLatencySlaMs": 500
+    },
+    "output": {
+     "ok": true,
+     "asyncInsertBusyTimeoutMs": 400,
+     "asyncInsertMaxDataSizeBytes": 1048576,
+     "projectedBufferedRows": 120,
+     "partsPerHour": 9000,
+     "code": "<profiles>\n  <default>\n    \u003c!-- ClickHouse async_insert buffer sizing -->\n    \u003c!-- Rows/flush: ~120 | Projected parts/hr: 9000 -->\n    <async_insert>1<\/async_insert>\n    <async_insert_max_data_size>1048576<\/async_insert_max_data_size>\n    <async_insert_busy_timeout_ms>400<\/async_insert_busy_timeout_ms>\n    <wait_for_async_insert>0<\/wait_for_async_insert>\n  <\/default>\n<\/profiles>\n\n-- Part-count growth / merge pressure check\nSELECT table, count() AS active_parts, sum(rows) AS total_rows\nFROM system.parts\nWHERE active AND database = currentDatabase()\nGROUP BY table\nORDER BY active_parts DESC;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite159: the page's ten engines are pure calculateX(input) functions in its ENGINES registry. Typing in a number box
+  // stores parseFloat(value) || 0 in that engine's saved values (so an empty or unreadable box is 0), a checkbox stores
+  // checked, and the engine runs on the saved values; it shows its readouts and one code block (two parts joined by a blank
+  // line where the page writes two). window.FinisterEngine159.run(id, values) runs the same engine, readout and code
+  // functions against a plain record. Each tool fills the record as the page's saved values would hold it and returns the
+  // engine's figures as numbers and the code exactly as the page shows it. A result the page would show as Infinity or NaN
+  // is refused (E_RANGE).
+  var EN = root.FinisterEngine159;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite159 engines did not load.');
+  function numBox(i, k, d) {   // omitted or null: the page's starting value; any other number as the page stores it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v || 0;
+  }
+  function nz(x) { return x === 0 ? 0 : x; }
+  function fin(x) { if (typeof x !== 'number' || !isFinite(x)) throw E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.'); return nz(x); }
+  function run(id, vals) {
+    var R; try { R = EN.run(id, vals); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (!R || !R.result || !R.readouts || typeof R.code !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    var shown = R.readouts.map(function (x) { return x.value; }).join('|') + '|' + R.code;
+    if (/Infinity|NaN|∞/.test(shown)) throw E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.');
+    return R;
+  }
+  function codeNum(re, s) { var m = re.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page output.'); return fin(Number(m[1])); }
+
+  reg('fgt.suite159.xdp-percpu-dns-rate-limiter', function (i) {
+    var R = run('dns-rate-limiter', { targetQpsPerIp: numBox(i, 'targetQpsPerIp', 50), burstAllowance: numBox(i, 'burstAllowance', 200),
+      uniqueSubnets: numBox(i, 'uniqueSubnets', 250000), cpuCores: numBox(i, 'cpuCores', 32) });
+    return { mapEntries: fin(R.result.mapEntries), tokensPerNsFixed: fin(R.result.tokensPerNsFixed), code: R.code };
+  });
+
+  reg('fgt.suite159.duckdb-direct-io-alignment-sizer', function (i) {
+    var R = run('duckdb-io-alignment', { targetThreads: numBox(i, 'targetThreads', 8), memoryLimitGb: numBox(i, 'memoryLimitGb', 16), is4KnStorage: opt(i, 'is4KnStorage', 'boolean', true) });
+    return { sectorAlignmentBytes: fin(R.result.sectorAlignmentBytes), blockSizeBytes: fin(R.result.blockSizeBytes), bufferPoolMb: fin(R.result.bufferPoolMb), code: R.code };
+  });
+
+  reg('fgt.suite159.cgroup-egress-token-bucket-sizer', function (i) {
+    var R = run('cgroup-shaper', { bandwidthMbps: numBox(i, 'bandwidthMbps', 500), burstDurationMs: numBox(i, 'burstDurationMs', 100), mtuBytes: numBox(i, 'mtuBytes', 1500) });
+    return { burstCapacityBytes: fin(R.result.burstCapacityBytes), tokensPerNsFixed: fin(R.result.tokensPerNsFixed), code: R.code };
+  });
+
+  reg('fgt.suite159.clickhouse-keeper-ddl-queue-sizer', function (i) {
+    var R = run('ch-keeper-queue', { clusterNodeCount: numBox(i, 'clusterNodeCount', 48), dailyDdlCount: numBox(i, 'dailyDdlCount', 1200), restartHorizonHours: numBox(i, 'restartHorizonHours', 4) });
+    return { maxTasksInQueue: fin(R.result.maxTasksInQueue), taskLifetimeSec: fin(R.result.taskLifetimeSec), code: R.code };
+  });
+
+  reg('fgt.suite159.tokio-broadcast-ring-buffer-sizer', function (i) {
+    var R = run('tokio-broadcast', { incomingMsgsPerSec: numBox(i, 'incomingMsgsPerSec', 20000), slowSubscriberP99LatencyMs: numBox(i, 'slowSubscriberP99LatencyMs', 40),
+      avgMsgSizeBytes: numBox(i, 'avgMsgSizeBytes', 256) });
+    return { channelCapacity: fin(R.result.channelCapacity), memoryFootprintMb: fin(R.result.memoryFootprintMb), code: R.code };
+  });
+
+  reg('fgt.suite159.postgres-replication-slot-wal-retention-sizer', function (i) {
+    var R = run('pg-slot-lag', { walGenerationMbPerSec: numBox(i, 'walGenerationMbPerSec', 4), maxSubscriberDowntimeHours: numBox(i, 'maxSubscriberDowntimeHours', 2),
+      diskHeadroomGb: numBox(i, 'diskHeadroomGb', 200) });
+    return { maxSlotWalKeepSizeGb: fin(R.result.maxSlotWalKeepSizeGb), idleReplicationSlotTimeoutSec: codeNum(/^idle_replication_slot_timeout = '(\S+)s'$/m, R.code), code: R.code };
+  });
+
+  reg('fgt.suite159.k8s-dra-health-quorum-sizer', function (i) {
+    var R = run('k8s-dra-quorum', { devicePoolSize: numBox(i, 'devicePoolSize', 512), historicalFlapRatePerHour: numBox(i, 'historicalFlapRatePerHour', 3),
+      falseEvictionTolerance: numBox(i, 'falseEvictionTolerance', 0.01) });
+    return { quorumFraction: fin(R.result.quorumFraction), quorumDeviceCount: fin(R.result.quorumDeviceCount), votingWindowSec: fin(R.result.minVotingWindowSec),
+      hysteresisSec: fin(R.result.hysteresisSec), code: R.code };
+  });
+
+  reg('fgt.suite159.redis-slot-migration-batch-sizer', function (i) {
+    var R = run('redis-slot-migration', { avgKeySizeBytes: numBox(i, 'avgKeySizeBytes', 512), keysPerSlot: numBox(i, 'keysPerSlot', 40000), targetMigrationRateMbps: numBox(i, 'targetMigrationRateMbps', 100) });
+    return { migrateBatchSize: fin(R.result.migrateBatchSize), totalBatches: fin(R.result.totalBatches), askRetryBaseMs: fin(R.result.askRetryBaseMs), askRetryMaxMs: fin(R.result.askRetryMaxMs), code: R.code };
+  });
+
+  reg('fgt.suite159.envoy-original-dst-pool-sizer', function (i) {
+    var R = run('envoy-original-dst', { uniqueDestinationCount: numBox(i, 'uniqueDestinationCount', 400), perDestinationRps: numBox(i, 'perDestinationRps', 15), sidecarFdUlimit: numBox(i, 'sidecarFdUlimit', 65536) });
+    return { maxConnectionsPerDest: fin(R.result.maxConnectionsPerDest), maxPendingRequests: fin(R.result.maxPendingRequests), maxRequests: codeNum(/^      max_requests: (\S+)$/m, R.code),
+      globalConnectionCeiling: fin(R.result.globalConnectionCeiling), usableFds: codeNum(/\| FD budget \(usable\): (\S+)$/m, R.code), code: R.code };
+  });
+
+  reg('fgt.suite159.clickhouse-async-insert-flush-sizer', function (i) {
+    var R = run('ch-async-insert', { writerInsertsPerSec: numBox(i, 'writerInsertsPerSec', 300), avgPayloadBytes: numBox(i, 'avgPayloadBytes', 800), targetLatencySlaMs: numBox(i, 'targetLatencySlaMs', 500) });
+    return { asyncInsertBusyTimeoutMs: fin(R.result.asyncInsertBusyTimeoutMs), asyncInsertMaxDataSizeBytes: fin(R.result.asyncInsertMaxDataSizeBytes),
+      projectedBufferedRows: fin(R.result.projectedBufferedRows), partsPerHour: fin(R.result.partsPerHour), code: R.code };
+  });
+
+})();
+</script>
+</body>
+</html>

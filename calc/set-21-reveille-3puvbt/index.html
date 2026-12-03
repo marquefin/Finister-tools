@@ -1,0 +1,1966 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reveille: Dev Utility Engines Set 21</title>
+<meta name="description" content="Five client-side developer engines: encrypted DNS SVCB records, Linux BBR with fq pacing, Postgres JIT thresholds from EXPLAIN, git worktree lifecycle, Node Buffer allocation scanner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Person", "@id": "https://finister.app/#marque-finister", "name": "Marque Treyvaughn Finister", "url": "https://finister.app/about" },
+    { "@type": "Organization", "@id": "https://finister.app/#finister-global-trust", "name": "Finister Global Trust", "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ] },
+    { "@type": "SoftwareApplication", "name": "Reveille: Dev Utility Engines Set 21", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (browser)",
+      "publisher": { "@id": "https://finister.app/#finister-global-trust" }, "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" } }
+  ]
+}
+</script>
+<style>
+:root{
+  --bg:#D7DBDD; --panel:#F4F5F3; --ink:#18222D; --muted:#4D5A65; --rule:#A7B0B6;
+  --navy:#1F3F8F; --red:#C8102E; --yellow:#F2C230; --white:#FFFFFF;
+  --code-bg:#E9ECEA; --field:#FFFFFF; --focus:#1F3F8F;
+  --hi:#B00D27; --med:#8A5A00; --lo:#2D6A3E; --info:#1F3F8F;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111922; --panel:#1A2530; --ink:#E3E7E9; --muted:#9BA8B2; --rule:#33414E;
+    --navy:#8FAEF5; --code-bg:#0E151C; --field:#131C25; --focus:#F2C230;
+    --hi:#FF7A8A; --med:#F2C230; --lo:#7DD79A; --info:#8FAEF5;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111922; --panel:#1A2530; --ink:#E3E7E9; --muted:#9BA8B2; --rule:#33414E;
+  --navy:#8FAEF5; --code-bg:#0E151C; --field:#131C25; --focus:#F2C230;
+  --hi:#FF7A8A; --med:#F2C230; --lo:#7DD79A; --info:#8FAEF5;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Barlow Semi Condensed","Arial Narrow","Roboto Condensed",system-ui,sans-serif;
+  font-size:17px;line-height:1.5;-webkit-text-size-adjust:100%}
+code,pre,textarea.code,.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+a{color:var(--navy)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 48px;display:grid;grid-template-columns:230px 1fr;gap:28px}
+header.mast{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 28px;border-bottom:2px solid var(--ink);padding-bottom:14px}
+.mast h1{margin:0;font-size:clamp(2.6rem,6vw,4.2rem);line-height:.9;font-weight:700;letter-spacing:-.01em}
+.mast p{margin:0;max-width:56ch;color:var(--muted)}
+
+/* The hoist: signal flags as navigation */
+nav.hoist{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);align-self:start;display:flex;flex-direction:column}
+nav.hoist .halyard{border-left:2px solid var(--ink);margin-left:18px;padding-left:0}
+.flagbtn{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;padding:8px 8px 8px 0;margin-left:-19px;border-radius:4px}
+.flagbtn svg{flex:none;width:54px;height:36px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.25))}
+.flagbtn .t{display:flex;flex-direction:column;line-height:1.15}
+.flagbtn .t b{font-weight:600;font-size:1.05rem}
+.flagbtn .t span{font-size:.86rem;color:var(--muted)}
+.flagbtn[aria-selected="true"] svg{transform:translateX(10px)}
+.flagbtn[aria-selected="true"] .t b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.flagbtn svg{transition:transform .18s ease}
+@media (prefers-reduced-motion: reduce){.flagbtn svg{transition:none}}
+.hoist .legend{font-size:.82rem;color:var(--muted);margin:14px 0 0;max-width:24ch}
+
+main{min-width:0}
+.wrap>*{min-width:0}
+html,body{overflow-x:hidden}
+section.engine{display:none}
+section.engine.on{display:block}
+.engine h2{overflow-wrap:anywhere;font-size:2rem;line-height:1.1;margin:0 0 6px;font-weight:700}
+.engine .lede{margin:0 0 18px;max-width:70ch;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 16px;background:var(--panel);padding:18px;border-radius:6px;border:1px solid var(--rule)}
+.grid .full{grid-column:1/-1}
+label{display:flex;flex-direction:column;gap:4px;font-weight:500;font-size:.95rem}
+label small{font-weight:400;color:var(--muted)}
+input[type=text],input[type=number],select,textarea{font:inherit;font-size:1rem;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:4px;padding:8px 10px;width:100%;max-width:100%}
+textarea{min-height:170px;resize:vertical;font-size:.88rem;line-height:1.45}
+fieldset{border:1px solid var(--rule);border-radius:4px;padding:8px 12px 10px;margin:0}
+legend{font-weight:500;font-size:.95rem;padding:0 4px}
+.checks{display:flex;flex-wrap:wrap;gap:6px 18px}
+.checks label{flex-direction:row;align-items:center;gap:8px;font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button.act{font:inherit;font-weight:600;background:var(--navy);color:var(--panel);border:0;border-radius:4px;padding:9px 16px;cursor:pointer}
+button.ghost{font:inherit;background:none;border:1px solid var(--rule);color:var(--ink);border-radius:4px;padding:8px 14px;cursor:pointer}
+.out{margin-top:18px}
+.block{margin:0 0 16px}
+.block h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px;font-size:1.1rem;font-weight:600}
+.block h3 button{font:inherit;font-size:.85rem;font-weight:500;background:none;border:1px solid var(--rule);color:var(--ink);border-radius:4px;padding:2px 10px;cursor:pointer}
+pre{margin:0;background:var(--code-bg);border:1px solid var(--rule);border-left:4px solid var(--navy);border-radius:4px;padding:12px 14px;overflow-x:auto;font-size:.84rem;line-height:1.55;white-space:pre}
+.notes{margin:0;padding-left:1.2em;max-width:76ch}
+.notes li{margin:0 0 6px}
+.err{color:var(--hi);font-weight:600}
+.stat{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0 0 14px}
+.stat div{display:flex;flex-direction:column}
+.stat b{font-size:1.5rem;line-height:1.1}
+.stat span{font-size:.85rem;color:var(--muted)}
+details.spec{margin-top:22px;border-top:1px solid var(--rule);padding-top:12px;max-width:80ch}
+details.spec summary{cursor:pointer;font-weight:600}
+.tablewrap{overflow-x:auto;border:1px solid var(--rule);border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{background:var(--code-bg);font-weight:600}
+.sev{font-weight:700;white-space:nowrap}
+.sev.HIGH{color:var(--hi)} .sev.MEDIUM{color:var(--med)} .sev.LOW{color:var(--lo)} .sev.INFO{color:var(--info)}
+
+footer{grid-column:1/-1;border-top:2px solid var(--ink);padding-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:20px;font-size:.95rem}
+footer h4{margin:0 0 4px;font-size:1rem}
+footer p,footer ul{margin:0;color:var(--muted)}
+footer ul{padding-left:1.1em}
+blockquote{margin:0;font-style:italic;max-width:52ch}
+.theme{margin-left:auto}
+
+@media (max-width:820px){
+  .wrap{grid-template-columns:1fr;gap:18px;padding:18px 14px 40px}
+  nav.hoist{position:static}
+  nav.hoist .halyard{display:flex;overflow-x:auto;border-left:0;border-top:2px solid var(--ink);margin:0;padding-top:0;gap:4px}
+  .flagbtn{flex-direction:column;align-items:flex-start;margin:0;padding:6px 6px 8px;min-width:96px}
+  .flagbtn svg{width:42px;height:28px}
+  .flagbtn[aria-selected="true"] svg{transform:translateY(6px)}
+  .flagbtn .t span{display:none}
+  .hoist .legend{display:none}
+  footer{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="mast">
+  <h1>Reveille</h1>
+  <p>Dev Utility Engines, Set 21. Five engines that run entirely in your browser: enter values or paste output, get configuration you can apply and commands to prove it worked.</p>
+  <button class="ghost theme" id="themeBtn" type="button" aria-label="Toggle light or dark theme">Theme</button>
+</header>
+
+<nav class="hoist" aria-label="Engines">
+  <div class="halyard" role="tablist">
+    <button class="flagbtn" role="tab" data-tab="dns" aria-controls="dns" aria-selected="true">
+      <svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#F2C230"/><rect y="5" width="30" height="10" fill="#1F3F8F"/></svg>
+      <span class="t"><b>Encrypted DNS</b><span>SVCB for DoQ, DoH, DoT</span></span></button>
+    <button class="flagbtn" role="tab" data-tab="bbr" aria-controls="bbr" aria-selected="false">
+      <svg viewBox="0 0 30 20" aria-hidden="true"><polygon points="0,0 30,0 21,10 30,20 0,20" fill="#C8102E"/></svg>
+      <span class="t"><b>BBR pacing</b><span>Linux sysctl and qdisc</span></span></button>
+    <button class="flagbtn" role="tab" data-tab="jit" aria-controls="jit" aria-selected="false">
+      <svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#1F3F8F"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect width="30" height="20" fill="none" stroke="#18222D" stroke-width=".6"/></svg>
+      <span class="t"><b>Postgres JIT</b><span>Thresholds from EXPLAIN</span></span></button>
+    <button class="flagbtn" role="tab" data-tab="worktree" aria-controls="worktree" aria-selected="false">
+      <svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#1F3F8F"/><rect x="5" y="3.33" width="20" height="13.33" fill="#fff"/><rect x="10" y="6.67" width="10" height="6.67" fill="#C8102E"/></svg>
+      <span class="t"><b>Git worktree</b><span>Create, lock, tear down</span></span></button>
+    <button class="flagbtn" role="tab" data-tab="buffer" aria-controls="buffer" aria-selected="false">
+      <svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><g fill="#1F3F8F"><rect x="0" y="0" width="7.5" height="5"/><rect x="15" y="0" width="7.5" height="5"/><rect x="7.5" y="5" width="7.5" height="5"/><rect x="22.5" y="5" width="7.5" height="5"/><rect x="0" y="10" width="7.5" height="5"/><rect x="15" y="10" width="7.5" height="5"/><rect x="7.5" y="15" width="7.5" height="5"/><rect x="22.5" y="15" width="7.5" height="5"/></g><rect width="30" height="20" fill="none" stroke="#18222D" stroke-width=".6"/></svg>
+      <span class="t"><b>Node Buffer</b><span>allocUnsafe scanner</span></span></button>
+  </div>
+  <p class="legend">Each engine flies its International Code of Signals flag: D, B, J, W, N.</p>
+</nav>
+
+<main>
+<!-- ============ ENGINE D: Encrypted DNS SVCB ============ -->
+<section class="engine on" id="dns" role="tabpanel">
+  <h2>Encrypted DNS service binding</h2>
+  <p class="lede">Builds RFC 9461 SVCB records that tell clients which encrypted transports your resolver speaks. Protocols that share a port go in one record; different ports get separate records with their own priority.</p>
+  <div class="grid">
+    <label>Resolver hostname<small>Must match the name on its TLS certificate</small><input type="text" id="d_fqdn" value="dns.example.net" autocomplete="off" spellcheck="false"></label>
+    <label>Where the record lives
+      <select id="d_mode">
+        <option value="named">Your zone: _dns.&lt;hostname&gt;</option>
+        <option value="ddr">On the resolver: _dns.resolver.arpa (DDR, RFC 9462)</option>
+      </select></label>
+    <label>TTL (seconds)<input type="number" id="d_ttl" value="3600" min="0" max="2147483647"></label>
+    <fieldset class="full"><legend>Transports and ports</legend>
+      <div class="checks">
+        <label><input type="checkbox" id="d_doq" checked> DoQ <input type="number" id="d_doq_p" value="853" min="1" max="65535" style="width:90px"></label>
+        <label><input type="checkbox" id="d_h3" checked> DoH over HTTP/3 <input type="number" id="d_h3_p" value="443" min="1" max="65535" style="width:90px"></label>
+        <label><input type="checkbox" id="d_h2"> DoH over HTTP/2 <input type="number" id="d_h2_p" value="443" min="1" max="65535" style="width:90px"></label>
+        <label><input type="checkbox" id="d_dot" checked> DoT <input type="number" id="d_dot_p" value="853" min="1" max="65535" style="width:90px"></label>
+      </div></fieldset>
+    <label class="full">DoH path template<small>Required for DoH. Must start with / and contain the dns variable</small><input type="text" id="d_path" value="/dns-query{?dns}" spellcheck="false"></label>
+    <label>IPv4 hints<small>Optional, comma separated</small><input type="text" id="d_v4" value="192.0.2.53" spellcheck="false"></label>
+    <label>IPv6 hints<small>Optional, comma separated</small><input type="text" id="d_v6" value="2001:db8::53" spellcheck="false"></label>
+    <div class="row full"><button class="act" type="button" id="d_go">Build records</button></div>
+  </div>
+  <div class="out" id="d_out"></div>
+  <details class="spec"><summary>What changed from the spec</summary>
+    <ul class="notes">
+      <li>The spec put every protocol in one record with one port. DoQ and DoT default to 853, DoH to 443, and an SVCB record carries a single port, so a DoQ plus DoH3 record would advertise DoH on 853. This engine groups by port and emits one record per group.</li>
+      <li>DoH has two ALPN ids, h2 and h3. Both are supported; the spec only had h3.</li>
+      <li>Port is now emitted whenever it differs from any listed protocol’s default, not only when it is neither 443 nor 853.</li>
+      <li>The spec’s claim that clients “automatically upgrade from port 53” describes DDR (RFC 9462), which reads _dns.resolver.arpa from the resolver itself, not a record in your authoritative zone. Both placements are offered and labelled.</li>
+      <li>Added RFC 3597 generic TYPE64 encoding for servers or DNS panels that don’t parse SVCB syntax, plus live transport probes.</li>
+    </ul></details>
+</section>
+
+<!-- ============ ENGINE B: BBR ============ -->
+<section class="engine" id="bbr" role="tabpanel">
+  <h2>BBR congestion control with fq pacing</h2>
+  <p class="lede">Sizes socket buffers from your bandwidth-delay product, checks your kernel, and produces persistent sysctl and qdisc settings. BBR only changes how this host sends; it does nothing for traffic it receives.</p>
+  <div class="grid">
+    <label>Link bandwidth (Gbps)<input type="number" id="b_bw" value="10" min="0.001" step="any"></label>
+    <label>Typical RTT to clients (ms)<input type="number" id="b_rtt" value="40" min="0.01" step="any"></label>
+    <label>Kernel release<small>Output of uname -r</small><input type="text" id="b_kver" value="6.8.0-45-generic" spellcheck="false"></label>
+    <label>Interface<input type="text" id="b_if" value="eth0" spellcheck="false"></label>
+    <label>NIC transmit queues
+      <select id="b_mq"><option value="mq">Multiqueue (most servers and cloud VMs)</option><option value="sq">Single queue</option></select></label>
+    <label>Traffic profile
+      <select id="b_prof"><option value="lat">Interactive, latency first (notsent_lowat 16 KiB)</option><option value="bulk">Bulk transfer, throughput first (128 KiB)</option></select></label>
+    <div class="row full"><button class="act" type="button" id="b_go">Build config</button></div>
+  </div>
+  <div class="out" id="b_out"></div>
+  <details class="spec"><summary>What changed from the spec</summary>
+    <ul class="notes">
+      <li>RFC 9438 is CUBIC, not BBR. BBR has no RFC; its current description is the IETF draft draft-ietf-ccwg-bbr.</li>
+      <li>Mainline Linux ships BBRv1 as tcp_bbr. BBRv2 and BBRv3 live in Google’s out-of-tree branch, so the engine is named for what sysctl actually enables.</li>
+      <li>fq is not mandatory since Linux 4.13, when TCP gained internal pacing. It is still recommended because qdisc pacing is cheaper. The engine checks your kernel and says which applies.</li>
+      <li>net.core.default_qdisc only affects qdiscs created later. The spec omitted re-creating the root qdisc, so the setting would silently do nothing until reboot.</li>
+      <li>The spec computed BDP and then didn’t use it. It now sizes rmem and wmem limits.</li>
+      <li>The “up to 50% throughput loss” figure is context-dependent and was dropped.</li>
+    </ul></details>
+</section>
+
+<!-- ============ ENGINE J: Postgres JIT ============ -->
+<section class="engine" id="jit" role="tabpanel">
+  <h2>Postgres JIT thresholds from a real plan</h2>
+  <p class="lede">Paste the text output of EXPLAIN (ANALYZE) for a query you care about. The engine reads the plan cost and the JIT timing block, measures how much of the run was compilation, and sets thresholds just above that cost.</p>
+  <div class="grid">
+    <label>Workload
+      <select id="j_wl"><option value="mixed">Mixed OLTP and reporting</option><option value="oltp">Pure OLTP</option><option value="olap">Analytics</option></select></label>
+    <label>Postgres major version<input type="number" id="j_ver" value="17" min="12" max="30"></label>
+    <label>Application role<input type="text" id="j_app" value="app_rw" spellcheck="false"></label>
+    <label>Reporting role<input type="text" id="j_rep" value="reporting" spellcheck="false"></label>
+    <label>Current jit_above_cost<input type="number" id="j_c1" value="100000" min="0"></label>
+    <label>Current jit_inline_above_cost<input type="number" id="j_c2" value="500000" min="0"></label>
+    <label>Current jit_optimize_above_cost<input type="number" id="j_c3" value="500000" min="0"></label>
+    <label class="full">EXPLAIN (ANALYZE) output<textarea id="j_plan" class="code" spellcheck="false"></textarea></label>
+    <div class="row full"><button class="act" type="button" id="j_go">Analyze plan</button><button class="ghost" type="button" id="j_sample">Load sample plan</button></div>
+  </div>
+  <div class="out" id="j_out"></div>
+  <details class="spec"><summary>What changed from the spec</summary>
+    <ul class="notes">
+      <li>The spec took core count and a latency SLA but never used them. This version uses evidence instead: plan cost and measured JIT time from your own query.</li>
+      <li>JIT fires on the planner’s cost estimate, not runtime. A cheap query with stale statistics can cross the threshold, so the engine tells you to check ANALYZE before raising limits.</li>
+      <li>The fixed “80–150 ms” overhead is replaced by your measured number.</li>
+      <li>Role-level settings replace a session SET/RESET, which is easy to forget in pooled connections.</li>
+      <li>Adds pg_jit_available() and a pg_stat_statements JIT audit (Postgres 15+) so you tune across all queries, not one.</li>
+    </ul></details>
+</section>
+
+<!-- ============ ENGINE W: Git worktree ============ -->
+<section class="engine" id="worktree" role="tabpanel">
+  <h2>Git worktree lifecycle</h2>
+  <p class="lede">Generates a guarded script that detects whether the branch exists locally, on the remote, or not at all, refuses to clobber a path, and tells you where a branch is already checked out instead of failing with a fatal error.</p>
+  <div class="grid">
+    <label>Mode
+      <select id="w_mode"><option value="branch">Work on a branch</option><option value="review">Review a ref or pull request (detached)</option></select></label>
+    <label>Branch name<input type="text" id="w_branch" value="hotfix/auth-leak" spellcheck="false"></label>
+    <label>Worktree path<input type="text" id="w_path" value="../worktrees/auth-hotfix" spellcheck="false"></label>
+    <label>Base for new branches<input type="text" id="w_base" value="origin/main" spellcheck="false"></label>
+    <label>Remote<input type="text" id="w_remote" value="origin" spellcheck="false"></label>
+    <label>Pull request number<small>Review mode, GitHub-style refs</small><input type="text" id="w_pr" value="" placeholder="e.g. 482" spellcheck="false"></label>
+    <label>Lock reason<small>Optional, for paths on removable or network drives</small><input type="text" id="w_lock" value="" spellcheck="false"></label>
+    <label>Setup command<small>Runs inside the new tree, e.g. npm ci</small><input type="text" id="w_setup" value="npm ci" spellcheck="false"></label>
+    <div class="row full"><button class="act" type="button" id="w_go">Build scripts</button></div>
+  </div>
+  <div class="out" id="w_out"></div>
+  <details class="spec"><summary>What changed from the spec</summary>
+    <ul class="notes">
+      <li>git worktree add -b fails if the branch already exists. The script now checks local and remote refs and picks the right form.</li>
+      <li>New branches are created with --no-track. Starting from origin/main otherwise sets main as the upstream, which makes a bare git pull or status misleading.</li>
+      <li>The spec said worktrees avoid recompiling dependencies. They don’t share node_modules or target directories; each new tree needs its own install. What you keep is your main tree’s build, untouched.</li>
+      <li>“.git/worktrees locking directives” is git worktree lock --reason, now generated, with unlock before removal.</li>
+      <li>Teardown refuses to run on uncommitted changes, and keeps git branch -d (which refuses unmerged work) rather than -D.</li>
+    </ul></details>
+</section>
+
+<!-- ============ ENGINE N: Node Buffer ============ -->
+<section class="engine" id="buffer" role="tabpanel">
+  <h2>Node Buffer allocation scanner</h2>
+  <p class="lede">Paste JavaScript or TypeScript. The scanner finds Buffer.allocUnsafe, allocUnsafeSlow and the deprecated Buffer constructor, follows each buffer for the next 20 lines, and reports whether stale memory can reach a socket, file or caller.</p>
+  <div class="grid">
+    <label class="full">Source code<textarea id="n_src" class="code" spellcheck="false"></textarea></label>
+    <div class="checks full"><label><input type="checkbox" id="n_strict"> Strict policy: any unsafe buffer without full fill or a bounded slice is high severity</label></div>
+    <div class="row full"><button class="act" type="button" id="n_go">Scan code</button><button class="ghost" type="button" id="n_sample">Load sample code</button></div>
+  </div>
+  <div class="out" id="n_out"></div>
+  <details class="spec"><summary>What changed from the spec</summary>
+    <ul class="notes">
+      <li>The spec’s “performance mode” was allocUnsafe followed by fill(0). That is Buffer.alloc with extra steps and no speed gain. The real fast path is to expose only the bytes you wrote, which the generated module does.</li>
+      <li>allocUnsafe calls under half of Buffer.poolSize (4 KiB by default) return slices of a shared 8 KiB pool. A subarray hides the tail, but buf.buffer still exposes the whole pool, so strict mode zeroes the tail too.</li>
+      <li>--zero-fill-buffers is a Node runtime option, not a V8 feature, and it cancels the performance reason for using allocUnsafe. It is offered as a stopgap.</li>
+      <li>The spec described a scanner but shipped only a wrapper. This one actually scans. It is a pattern-based heuristic, not a parser, and says so in its findings.</li>
+    </ul></details>
+</section>
+</main>
+
+<footer>
+  <div>
+    <h4>Finister Global Trust</h4>
+    <p>Founded by Marque Treyvaughn Finister. Members:</p>
+    <ul><li>Billy Earl Bell Junior</li><li>Gretta Janeen Marshall</li><li>Vandre Lequan Pendergrass</li><li>Mar’Kayla Jataun Wheat-Finister</li><li>Alonzo James Coleman Junior</li></ul>
+  </div>
+  <div>
+    <h4>2 Corinthians 9:8</h4>
+    <blockquote>“And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work.”</blockquote>
+    <p style="margin-top:10px">Everything runs locally in this page. Nothing you type is sent anywhere.</p>
+  </div>
+</footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+let IO = null;   // set only while a link-ready tool runs an engine; the page leaves it null
+const $ = (s, r) => (IO && !r) ? IO.q(s) : (r || document).querySelector(s);
+const enc = new TextEncoder();
+function sq(s){ return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+function el(tag, attrs, kids){
+  const n = document.createElement(tag);
+  if (attrs) for (const k in attrs){ if (k === 'text') n.textContent = attrs[k]; else if (k === 'cls') n.className = attrs[k]; else n.setAttribute(k, attrs[k]); }
+  (kids || []).forEach(c => n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+  return n;
+}
+function codeBlock(title, text){
+  const pre = el('pre', {text});
+  const btn = el('button', {type:'button', text:'Copy'});
+  btn.addEventListener('click', () => copy(text, btn));
+  return el('div', {cls:'block'}, [el('h3', null, [title, btn]), pre]);
+}
+function notesBlock(title, items, isErr){
+  const ul = el('ul', {cls:'notes'});
+  items.forEach(t => ul.appendChild(el('li', {text:t, cls: isErr ? 'err' : ''})));
+  return el('div', {cls:'block'}, [el('h3', {text:title}), ul]);
+}
+function statBlock(pairs){
+  const d = el('div', {cls:'stat'});
+  pairs.forEach(([v, l]) => d.appendChild(el('div', null, [el('b', {text:v}), el('span', {text:l})])));
+  return d;
+}
+function copy(text, btn){
+  const done = () => { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1400); };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, () => fallback());
+  } else fallback();
+  function fallback(){
+    const t = el('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); done(); } catch(e) { btn.textContent = 'Select and copy'; }
+    t.remove();
+  }
+}
+function render(id, nodes){ const o = $('#' + id); o.replaceChildren(...nodes); }
+function fmtBytes(n){
+  const u = ['B','KiB','MiB','GiB','TiB']; let i = 0; let v = n;
+  while (v >= 1024 && i < u.length - 1){ v /= 1024; i++; }
+  return (i === 0 ? v : v.toFixed(v >= 100 ? 0 : 1)) + ' ' + u[i];
+}
+function niceCeil(x){
+  if (!(x > 0)) return 0;
+  const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(x)) - 1));
+  return Math.ceil(x / p) * p;
+}
+function num(id){ return Number($('#' + id).value); }
+function val(id){ return $('#' + id).value.trim(); }
+
+/* ---------- tabs + hash ---------- */
+const tabs = Array.from(document.querySelectorAll('.flagbtn'));
+function show(name, push){
+  if (!document.getElementById(name)) name = 'dns';
+  tabs.forEach(t => { const on = t.dataset.tab === name; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; });
+  document.querySelectorAll('section.engine').forEach(s => s.classList.toggle('on', s.id === name));
+  if (push && location.hash !== '#' + name){ try { history.replaceState(null, '', '#' + name); } catch(e) { location.hash = name; } }
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => show(t.dataset.tab, true));
+  t.addEventListener('keydown', e => {
+    const d = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : (e.key === 'ArrowUp' || e.key === 'ArrowLeft') ? -1 : 0;
+    if (!d) return; e.preventDefault();
+    const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); show(n.dataset.tab, true);
+  });
+});
+window.addEventListener('hashchange', () => show(location.hash.slice(1), false));
+show(location.hash.slice(1) || 'dns', false);
+
+/* ---------- theme ---------- */
+(function(){
+  let saved = null; try { saved = localStorage.getItem('reveille-theme'); } catch(e) {}
+  if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+  $('#themeBtn').addEventListener('click', () => {
+    const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('reveille-theme', next); } catch(e) {}
+  });
+})();
+
+/* =========================================================
+   ENGINE D: RFC 9460/9461 SVCB for encrypted DNS
+   ========================================================= */
+const DEF_PORT = {doq:853, dot:853, h2:443, h3:443};
+const ORDER = ['doq','h3','h2','dot'];
+const LABEL = {doq:'DoQ', h3:'DoH3', h2:'DoH2', dot:'DoT'};
+function hostLabelsOk(h){
+  const ls = h.split('.');
+  if (ls.length < 2 || h.length > 253) return false;
+  if (/^\d+$/.test(ls[ls.length - 1])) return false;
+  return ls.every(l => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(l));
+}
+function nameWire(name){
+  const n = name.replace(/\.$/, '');
+  const out = [];
+  if (n) for (const l of n.split('.')){ const b = enc.encode(l); out.push(b.length, ...b); }
+  out.push(0);
+  return out;
+}
+function parseV4(s){
+  const m = s.split('.'); if (m.length !== 4) return null;
+  const b = m.map(x => /^\d{1,3}$/.test(x) ? +x : -1);
+  return b.every(x => x >= 0 && x <= 255) ? b : null;
+}
+function parseV6(s){
+  if (!/^[0-9a-fA-F:]+$/.test(s)) return null;
+  const parts = s.split('::'); if (parts.length > 2) return null;
+  const head = parts[0] ? parts[0].split(':') : [];
+  const tail = parts.length === 2 && parts[1] ? parts[1].split(':') : [];
+  if (parts.length === 1 && head.length !== 8) return null;
+  const fill = parts.length === 2 ? 8 - head.length - tail.length : 0;
+  if (parts.length === 2 && fill < 1) return null;
+  const g = [...head, ...Array(fill).fill('0'), ...tail];
+  if (g.length !== 8) return null;
+  const out = [];
+  for (const x of g){ if (!/^[0-9a-fA-F]{1,4}$/.test(x)) return null; const v = parseInt(x, 16); out.push(v >> 8, v & 255); }
+  return out;
+}
+function u16(n){ return [(n >> 8) & 255, n & 255]; }
+function param(key, bytes){ return [...u16(key), ...u16(bytes.length), ...bytes]; }
+function hex(bytes){ return bytes.map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase(); }
+function b64url(bytes){ let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+
+function buildDns(){
+  const errs = [], notes = [];
+  const fqdn = val('d_fqdn').replace(/^\.+|\.+$/g, '').toLowerCase();
+  const mode = $('#d_mode').value;
+  const ttl = num('d_ttl');
+  if (!hostLabelsOk(fqdn)) errs.push('Resolver hostname is not a valid DNS name (letters, digits, hyphens; at least two labels).');
+  if (!Number.isInteger(ttl) || ttl < 0 || ttl > 2147483647) errs.push('TTL must be a whole number of seconds between 0 and 2147483647.');
+  const protos = ORDER.filter(p => $('#d_' + p).checked);
+  if (!protos.length) errs.push('Select at least one transport.');
+  const port = {};
+  protos.forEach(p => {
+    const v = num('d_' + p + '_p');
+    if (!Number.isInteger(v) || v < 1 || v > 65535) errs.push(LABEL[p] + ' port must be 1 to 65535.');
+    port[p] = v;
+  });
+  const hasDoh = protos.includes('h2') || protos.includes('h3');
+  const path = val('d_path');
+  if (hasDoh){
+    if (!path.startsWith('/')) errs.push('DoH path template must start with “/”.');
+    else if (!/\{[?&]?[^}]*\bdns\b[^}]*\}/.test(path)) errs.push('DoH path template must contain the dns variable, e.g. /dns-query{?dns} (RFC 9461 §5).');
+    if (/["\\\s]/.test(path)) errs.push('DoH path template cannot contain quotes, backslashes or spaces.');
+  }
+  const v4 = val('d_v4') ? val('d_v4').split(/[\s,]+/).filter(Boolean) : [];
+  const v6 = val('d_v6') ? val('d_v6').split(/[\s,]+/).filter(Boolean) : [];
+  const v4b = v4.map(a => { const b = parseV4(a); if (!b) errs.push('Not an IPv4 address: ' + a); return b; });
+  const v6b = v6.map(a => { const b = parseV6(a); if (!b) errs.push('Not an IPv6 address: ' + a); return b; });
+  if (errs.length){ render('d_out', [notesBlock('Fix these first', errs, true)]); return; }
+
+  // group by port, preserving preference order
+  const groups = [];
+  protos.forEach(p => {
+    let g = groups.find(x => x.port === port[p]);
+    if (!g){ g = {port: port[p], list: []}; groups.push(g); }
+    g.list.push(p);
+  });
+  const owner = mode === 'ddr' ? '_dns.resolver.arpa.' : '_dns.' + fqdn + '.';
+  const pres = [], generic = [];
+  groups.forEach((g, i) => {
+    const prio = i + 1;
+    const doh = g.list.some(p => p === 'h2' || p === 'h3');
+    const needPort = g.list.some(p => DEF_PORT[p] !== g.port);
+    const pp = ['alpn="' + g.list.join(',') + '"'];
+    let wire = [...u16(prio), ...nameWire(fqdn)];
+    const alpnBytes = []; g.list.forEach(a => { const b = enc.encode(a); alpnBytes.push(b.length, ...b); });
+    wire = wire.concat(param(1, alpnBytes));
+    if (needPort){ pp.push('port=' + g.port); wire = wire.concat(param(3, u16(g.port))); }
+    if (v4.length){ pp.push('ipv4hint=' + v4.join(',')); wire = wire.concat(param(4, [].concat(...v4b))); }
+    if (v6.length){ pp.push('ipv6hint=' + v6.map(a => a.toLowerCase()).join(',')); wire = wire.concat(param(6, [].concat(...v6b))); }
+    if (doh){ pp.push('dohpath="' + path + '"'); wire = wire.concat(param(7, Array.from(enc.encode(path)))); }
+    pres.push(owner + ' ' + ttl + ' IN SVCB ' + prio + ' ' + fqdn + '. ' + pp.join(' '));
+    generic.push(owner + ' ' + ttl + ' IN TYPE64 \\# ' + wire.length + ' ' + hex(wire));
+    if (needPort) notes.push('Record ' + prio + ' carries port=' + g.port + ' because ' + g.list.filter(p => DEF_PORT[p] !== g.port).map(p => LABEL[p]).join(' and ') + ' would otherwise default to ' + g.list.filter(p => DEF_PORT[p] !== g.port).map(p => DEF_PORT[p]).join('/') + '.');
+  });
+  if (groups.length > 1) notes.push('Transports use ' + groups.length + ' different ports, so they are split into ' + groups.length + ' records. Lower SvcPriority is preferred; reorder if you want clients to try a different transport first.');
+
+  // verification
+  const q = [0,0, 1,0, 0,1, 0,0, 0,0, 0,0, 7, ...enc.encode('example'), 3, ...enc.encode('com'), 0, 0,1, 0,1];
+  const dnsParam = b64url(q);
+  const probeHost = v4[0] || fqdn;
+  const ver = [];
+  if (mode === 'ddr'){
+    ver.push('# Ask the resolver itself (replace with its unencrypted IP):');
+    ver.push('dig @' + (v4[0] || '<resolver-ip>') + ' +noall +answer _dns.resolver.arpa SVCB');
+  } else {
+    ver.push('# Published record (newer dig prints SVCB; TYPE64 works with any dig):');
+    ver.push('dig +noall +answer _dns.' + fqdn + ' SVCB');
+    ver.push('dig +noall +answer _dns.' + fqdn + ' TYPE64');
+  }
+  ver.push('');
+  ver.push('# Prove each advertised transport answers (kdig from Knot DNS 3.2+, curl with HTTP/3 support):');
+  protos.forEach(p => {
+    const pt = port[p];
+    if (p === 'dot') ver.push('kdig @' + probeHost + ' -p ' + pt + ' +tls-ca +tls-host=' + fqdn + ' example.com A');
+    if (p === 'doq') ver.push('kdig @' + probeHost + ' -p ' + pt + ' +quic +tls-ca +tls-host=' + fqdn + ' example.com A');
+    if (p === 'h2' || p === 'h3'){
+      let url = 'https://' + fqdn + (pt !== 443 ? ':' + pt : '') + path.replace(/\{[?&]?[^}]*\bdns\b[^}]*\}/, '?dns=' + dnsParam);
+      ver.push('curl -sS ' + (p === 'h3' ? '--http3-only' : '--http2') + " -H 'accept: application/dns-message' '" + url + "' | xxd | head");
+    }
+  });
+
+  notes.push('The target name ' + fqdn + ' must be covered by the resolver’s TLS certificate, or clients will refuse the upgrade.');
+  if (mode === 'ddr') notes.push('For verified DDR (RFC 9462 §4.2) the certificate must also list the resolver’s IP address that clients currently use on port 53. Without it, clients may ignore the designation.');
+  else notes.push('A record in your own zone helps clients that already know the resolver by name (and DNR, RFC 9463, which delivers the same parameters over DHCP or RAs). Opportunistic upgrade from a plain IP resolver needs the DDR placement.');
+  if (!v4.length && !v6.length) notes.push('No address hints given. Clients will need an extra A/AAAA lookup for ' + fqdn + ' before connecting.');
+
+  render('d_out', [
+    codeBlock('Zone file records (SVCB presentation format)', pres.join('\n')),
+    codeBlock('Generic RFC 3597 form, for servers that don’t parse SVCB', generic.join('\n')),
+    codeBlock('Verification', ver.join('\n')),
+    notesBlock('Notes', notes)
+  ]);
+}
+$('#d_go').addEventListener('click', buildDns);
+
+/* =========================================================
+   ENGINE B: BBR + fq
+   ========================================================= */
+function buildBbr(){
+  const errs = [], notes = [];
+  const bw = num('b_bw'), rtt = num('b_rtt');
+  const kv = val('b_kver'), iface = val('b_if');
+  const mq = $('#b_mq').value, prof = $('#b_prof').value;
+  if (!(bw > 0)) errs.push('Bandwidth must be greater than 0.');
+  if (!(rtt > 0)) errs.push('RTT must be greater than 0.');
+  if (!/^[A-Za-z0-9_.:-]{1,15}$/.test(iface)) errs.push('Interface name must be 1 to 15 characters of letters, digits, _ . : or -.');
+  const km = kv.match(/^(\d+)\.(\d+)/);
+  if (!km) errs.push('Kernel release should look like 6.8.0-45-generic.');
+  if (errs.length){ render('b_out', [notesBlock('Fix these first', errs, true)]); return; }
+  const kmaj = +km[1], kmin = +km[2];
+  const kn = kmaj * 1000 + kmin;
+  if (kn < 4009){
+    render('b_out', [notesBlock('This kernel can’t run BBR', ['BBR was merged in Linux 4.9. Kernel ' + kmaj + '.' + kmin + ' does not have tcp_bbr. Upgrade the kernel before applying any of this.'], true)]);
+    return;
+  }
+  const bdp = Math.ceil(bw * 1e9 * (rtt / 1000) / 8);
+  const MIN = 4 * 1048576, CAP = 512 * 1048576;
+  let target = Math.pow(2, Math.ceil(Math.log2(Math.max(2 * bdp, MIN))));
+  if (target > CAP){ notes.push('Twice the BDP exceeds 512 MiB, so buffers are capped there. A single flow this large is better served by parallel streams.'); target = CAP; }
+  const lowat = prof === 'lat' ? 16384 : 131072;
+
+  if (kn < 4013) notes.push('Kernel ' + kmaj + '.' + kmin + ' predates TCP internal pacing (4.13). BBR without the fq qdisc will not pace and will burst. fq is mandatory here.');
+  else notes.push('Kernel ' + kmaj + '.' + kmin + ' has TCP internal pacing, so BBR works without fq, but fq paces more cheaply. The config still uses fq.');
+  notes.push('This is BBRv1, the version in mainline Linux. It can take more than its share against CUBIC flows on shallow-buffered links; watch retransmits after rollout.');
+  notes.push('Only connections opened after the change use BBR. Existing sockets keep their congestion control until they reconnect.');
+  notes.push('Since 4.15 tcp_congestion_control is per network namespace. Containers with their own netns need it set inside the namespace too.');
+
+  const conf = [
+    '# /etc/sysctl.d/90-bbr-fq.conf',
+    '# Pacing qdisc for newly created queues (see the qdisc step below for existing ones)',
+    'net.core.default_qdisc = fq',
+    'net.ipv4.tcp_congestion_control = bbr',
+    '',
+    '# Bandwidth-delay product: ' + fmtBytes(bdp) + ' (' + bw + ' Gbps x ' + rtt + ' ms)',
+    '# Limits set to ' + fmtBytes(target) + ' (2x BDP, power of two): about half of a',
+    '# TCP buffer is usable window after overhead, so 2x BDP lets one flow fill the pipe.',
+    'net.core.rmem_max = ' + target,
+    'net.core.wmem_max = ' + target,
+    'net.ipv4.tcp_rmem = 4096 131072 ' + target,
+    'net.ipv4.tcp_wmem = 4096 16384 ' + target,
+    '',
+    '# Unsent bytes kept in the socket before it reports writable',
+    'net.ipv4.tcp_notsent_lowat = ' + lowat
+  ].join('\n');
+
+  const apply = [
+    'set -e',
+    '# Load the module now and on every boot',
+    'sudo modprobe tcp_bbr',
+    "echo tcp_bbr | sudo tee /etc/modules-load.d/bbr.conf >/dev/null",
+    'sysctl net.ipv4.tcp_available_congestion_control   # must list bbr',
+    '',
+    '# Save the file above, then load it',
+    'sudo sysctl -p /etc/sysctl.d/90-bbr-fq.conf',
+    '',
+    '# default_qdisc only applies to new qdiscs; rebuild the root on ' + iface,
+    '# (causes a sub-second transmit blip; run in a maintenance window)',
+    mq === 'mq'
+      ? 'sudo tc qdisc del dev ' + iface + ' root 2>/dev/null || true   # kernel re-attaches mq with fq children'
+      : 'sudo tc qdisc replace dev ' + iface + ' root fq',
+  ].join('\n');
+
+  const verify = [
+    'sysctl net.ipv4.tcp_congestion_control net.core.default_qdisc',
+    'tc qdisc show dev ' + iface + '            # expect fq ' + (mq === 'mq' ? 'under each mq class' : 'as root'),
+    'tc -s qdisc show dev ' + iface + ' | grep -E "fq|throttled"',
+    '',
+    '# Per-connection: look for bbr:(bw:...,mrtt:...) and pacing_rate',
+    "ss -tin state established '( sport = :443 )' | grep -E 'bbr|pacing_rate'",
+    '',
+    '# Roll back if needed',
+    'sudo sysctl -w net.ipv4.tcp_congestion_control=cubic'
+  ].join('\n');
+
+  render('b_out', [
+    statBlock([[fmtBytes(bdp), 'bandwidth-delay product'], [fmtBytes(target), 'buffer limit'], [fmtBytes(lowat), 'notsent_lowat']]),
+    codeBlock('sysctl file', conf),
+    codeBlock('Apply', apply),
+    codeBlock('Verify', verify),
+    notesBlock('Notes', notes)
+  ]);
+}
+$('#b_go').addEventListener('click', buildBbr);
+
+/* =========================================================
+   ENGINE J: Postgres JIT from EXPLAIN ANALYZE
+   ========================================================= */
+const SAMPLE_PLAN = `Aggregate  (cost=183412.55..183412.56 rows=1 width=40) (actual time=96.215..96.217 rows=1 loops=1)
+  ->  Index Scan using orders_customer_idx on orders  (cost=0.43..183100.12 rows=62486 width=12) (actual time=0.031..9.844 rows=6120 loops=1)
+        Index Cond: (customer_id = 4417)
+Planning Time: 0.412 ms
+JIT:
+  Functions: 7
+  Options: Inlining false, Optimization false, Expressions true, Deforming true
+  Timing: Generation 1.118 ms (Deform 0.402 ms), Inlining 0.000 ms, Optimization 18.630 ms, Emission 63.977 ms, Total 83.725 ms
+Execution Time: 97.104 ms`;
+$('#j_sample').addEventListener('click', () => { $('#j_plan').value = SAMPLE_PLAN; buildJit(); });
+function ident(s){ return /^[a-z_][a-z0-9_$]*$/.test(s) ? s : '"' + s.replace(/"/g, '""') + '"'; }
+
+function buildJit(){
+  const errs = [], notes = [];
+  const txt = $('#j_plan').value;
+  const ver = num('j_ver');
+  const wl = $('#j_wl').value;
+  const app = val('j_app') || 'app_rw', rep = val('j_rep') || 'reporting';
+  const cur = [num('j_c1'), num('j_c2'), num('j_c3')];
+  if (!txt.trim()) errs.push('Paste EXPLAIN (ANALYZE) output, or load the sample plan.');
+  const costM = txt.match(/cost=([\d.]+)\.\.([\d.]+)/);
+  if (txt.trim() && !costM) errs.push('No plan cost found. Run EXPLAIN (ANALYZE) without COSTS OFF and paste the text format.');
+  const execM = txt.match(/Execution Time:\s*([\d.]+)\s*ms/);
+  if (txt.trim() && !execM) errs.push('No “Execution Time” line. Use EXPLAIN (ANALYZE), not plain EXPLAIN.');
+  if (/^\s*[\[{]/.test(txt) || /^\s*</.test(txt)) errs.push('This looks like JSON or XML format. Use the default text format.');
+  if (errs.length){ render('j_out', [notesBlock('Fix these first', errs, true)]); return; }
+
+  const cost = parseFloat(costM[2]);
+  const exec = parseFloat(execM[1]);
+  const t = txt.match(/Timing:\s*Generation\s+([\d.]+)\s*ms[^\n]*?Inlining\s+([\d.]+)\s*ms,\s*Optimization\s+([\d.]+)\s*ms,\s*Emission\s+([\d.]+)\s*ms,\s*Total\s+([\d.]+)\s*ms/);
+  const o = txt.match(/Options:\s*Inlining\s+(true|false),\s*Optimization\s+(true|false)/);
+  const fnM = txt.match(/Functions:\s*(\d+)/);
+  const out = [];
+
+  let above = cur[0], inline = cur[1], optim = cur[2];
+  let verdict;
+  if (!t){
+    verdict = 'JIT did not run for this plan. Its cost of ' + Math.round(cost).toLocaleString() + (cost >= cur[0] ? ' is above your jit_above_cost, so JIT is probably off or Postgres was built without LLVM. Run SELECT pg_jit_available();' : ' is below jit_above_cost (' + cur[0].toLocaleString() + ').');
+    out.push(statBlock([[Math.round(cost).toLocaleString(), 'plan total cost'], [exec.toFixed(1) + ' ms', 'execution'], ['none', 'JIT time']]));
+  } else {
+    const gen = +t[1], inl = +t[2], opt = +t[3], emi = +t[4], tot = +t[5];
+    const share = exec > 0 ? tot / exec : 0;
+    const inlOn = o && o[1] === 'true', optOn = o && o[2] === 'true';
+    out.push(statBlock([
+      [Math.round(cost).toLocaleString(), 'plan total cost'],
+      [exec.toFixed(1) + ' ms', 'execution (includes JIT)'],
+      [tot.toFixed(1) + ' ms', 'JIT total'],
+      [Math.round(share * 100) + '%', 'of execution spent compiling']
+    ]));
+    const proposed = niceCeil(cost * 1.25);
+    if (share >= 0.10 && wl !== 'olap'){
+      above = Math.max(cur[0], proposed);
+      verdict = 'Compilation was ' + Math.round(share * 100) + '% of this query’s runtime (' + tot.toFixed(1) + ' of ' + exec.toFixed(1) + ' ms). JIT is costing more than it saves. Raise jit_above_cost to ' + above.toLocaleString() + ', 25% above this plan’s cost.';
+      if ((inlOn || optOn) && (inl + opt) / exec >= 0.05){
+        inline = Math.max(cur[1], above); optim = Math.max(cur[2], above);
+      }
+      if (exec - tot < 20) notes.push('Without JIT this query would take roughly ' + Math.max(0, exec - tot).toFixed(1) + ' ms. Expect that drop once the new threshold applies.');
+    } else if (share >= 0.10){
+      verdict = 'Compilation was ' + Math.round(share * 100) + '% of runtime, but for an analytics workload that can still pay off on larger inputs. Compare against SET jit = off for the same query before changing global thresholds.';
+    } else {
+      verdict = 'Compilation was only ' + Math.round(share * 100) + '% of runtime. JIT is not hurting this query; leave the thresholds alone.';
+    }
+    if (emi > gen + inl + opt) notes.push('Emission dominates (' + emi.toFixed(1) + ' ms for ' + (fnM ? fnM[1] : '?') + ' functions). That is machine-code generation and is mostly fixed cost per query, so it hits short queries hardest.');
+    if (inlOn) notes.push('Inlining ran (' + inl.toFixed(1) + ' ms). It only pays off on queries that process many rows through the same expressions.');
+  }
+  // keep ordering sane
+  inline = Math.max(inline, above); optim = Math.max(optim, above);
+
+  notes.push('The threshold compares the planner’s estimate, not runtime. If estimated rows are far from actual rows, run ANALYZE on the tables first; a bad estimate can push a cheap query over any threshold.');
+  notes.push('A threshold set from one query protects that query. Use the pg_stat_statements audit below to catch others near the line.');
+
+  const conf = wl === 'oltp'
+    ? ['-- Pure OLTP: JIT off for the application, on for reporting',
+       'ALTER ROLE ' + ident(app) + ' SET jit = off;',
+       'ALTER ROLE ' + ident(rep) + ' SET jit = on;',
+       '-- Takes effect on each role’s next connection (recycle your pool).'].join('\n')
+    : ['-- Cluster-wide thresholds (reload, no restart)',
+       'ALTER SYSTEM SET jit = on;',
+       'ALTER SYSTEM SET jit_above_cost = ' + above + ';',
+       'ALTER SYSTEM SET jit_inline_above_cost = ' + inline + ';',
+       'ALTER SYSTEM SET jit_optimize_above_cost = ' + optim + ';',
+       'SELECT pg_reload_conf();',
+       '',
+       '-- Optional: reporting role keeps the stock, more eager thresholds',
+       'ALTER ROLE ' + ident(rep) + ' SET jit_above_cost = 100000;'].join('\n');
+
+  const audit = [
+    'SELECT pg_jit_available();   -- false means no LLVM build, nothing to tune',
+    'SHOW jit; SHOW jit_above_cost; SHOW jit_inline_above_cost; SHOW jit_optimize_above_cost;'
+  ];
+  if (ver >= 15){
+    audit.push('', '-- Queries where compilation is a large share of runtime (pg_stat_statements, Postgres 15+)',
+      'SELECT left(query, 80) AS query, calls,',
+      '       round(mean_exec_time::numeric, 2) AS mean_ms,',
+      '       round(((jit_generation_time + jit_inlining_time + jit_optimization_time + jit_emission_time' + (ver >= 17 ? ' + jit_deform_time' : '') + ') / calls)::numeric, 2) AS jit_ms_per_call',
+      'FROM pg_stat_statements',
+      'WHERE jit_functions > 0 AND calls > 0',
+      'ORDER BY (jit_generation_time + jit_inlining_time + jit_optimization_time + jit_emission_time) / nullif(total_exec_time, 0) DESC',
+      'LIMIT 20;');
+  } else {
+    audit.push('', '-- pg_stat_statements has no JIT columns before Postgres 15; use auto_explain:',
+      "LOAD 'auto_explain';", 'SET auto_explain.log_min_duration = 0;', 'SET auto_explain.log_analyze = on;');
+  }
+
+  render('j_out', [...out, notesBlock('Verdict', [verdict]), codeBlock('Settings', conf), codeBlock('Audit', audit.join('\n')), notesBlock('Notes', notes)]);
+}
+$('#j_go').addEventListener('click', buildJit);
+
+/* =========================================================
+   ENGINE W: git worktree lifecycle
+   ========================================================= */
+function refError(b){
+  if (!b) return 'Branch name is empty.';
+  if (/[\s~^:?*\[\\\x00-\x1f\x7f]/.test(b)) return 'Branch name cannot contain spaces or any of ~ ^ : ? * [ \\';
+  if (b.includes('..')) return 'Branch name cannot contain “..”.';
+  if (b.includes('@{') || b === '@') return 'Branch name cannot be “@” or contain “@{”.';
+  if (/^[\/.-]|\/$|\.$|\/\/|\/\./.test(b)) return 'Branch name cannot start with / . or -, end with / or ., or have empty or dot-led components.';
+  if (/\.lock(\/|$)/.test(b)) return 'No component of a branch name may end in “.lock”.';
+  return null;
+}
+function buildWt(){
+  const errs = [], notes = [];
+  const mode = $('#w_mode').value;
+  const branch = val('w_branch'), path = val('w_path'), base = val('w_base') || 'origin/main';
+  const remote = val('w_remote') || 'origin', pr = val('w_pr'), lock = val('w_lock'), setup = val('w_setup');
+  if (!path) errs.push('Worktree path is empty.');
+  if (!/^[A-Za-z0-9._-]+$/.test(remote)) errs.push('Remote name should be a simple name like origin.');
+  if (mode === 'branch'){ const e = refError(branch); if (e) errs.push(e); }
+  if (mode === 'review' && pr && !/^\d+$/.test(pr)) errs.push('Pull request number must be digits only.');
+  if (mode === 'review' && !pr && !base) errs.push('Review mode needs a pull request number or a ref in the base field.');
+  if (errs.length){ render('w_out', [notesBlock('Fix these first', errs, true)]); return; }
+
+  const head = ['#!/usr/bin/env bash', 'set -euo pipefail', 'cd "$(git rev-parse --show-toplevel)"', '',
+    'REMOTE=' + sq(remote), 'WT_PATH=' + sq(path)];
+  let create;
+  if (mode === 'branch'){
+    create = head.concat([
+      'BRANCH=' + sq(branch), 'BASE=' + sq(base), '',
+      'if [ -e "$WT_PATH" ]; then echo "Path already exists: $WT_PATH" >&2; exit 1; fi',
+      'git fetch "$REMOTE" --prune', '',
+      '# Is the branch already checked out in another worktree?',
+      'existing="$(git worktree list --porcelain | awk -v want="branch refs/heads/$BRANCH" \'/^worktree /{p=substr($0,10)} $0==want{print p}\')"',
+      'if [ -n "$existing" ]; then',
+      '  echo "$BRANCH is already checked out at: $existing" >&2',
+      '  echo "Work there, or use review mode for a detached copy." >&2',
+      '  exit 1', 'fi', '',
+      'if git show-ref --verify --quiet "refs/heads/$BRANCH"; then',
+      '  git worktree add "$WT_PATH" "$BRANCH"',
+      'elif git show-ref --verify --quiet "refs/remotes/$REMOTE/$BRANCH"; then',
+      '  git worktree add --track -b "$BRANCH" "$WT_PATH" "$REMOTE/$BRANCH"',
+      'else',
+      '  git worktree add --no-track -b "$BRANCH" "$WT_PATH" "$BASE"',
+      '  echo "New branch. First push: git -C \\"$WT_PATH\\" push -u \\"$REMOTE\\" \\"$BRANCH\\""',
+      'fi'
+    ]);
+  } else {
+    create = head.concat(pr
+      ? ['PR=' + sq(pr), '', 'if [ -e "$WT_PATH" ]; then echo "Path already exists: $WT_PATH" >&2; exit 1; fi',
+         'git fetch "$REMOTE" "pull/$PR/head"', 'git worktree add --detach "$WT_PATH" FETCH_HEAD']
+      : ['REF=' + sq(base), '', 'if [ -e "$WT_PATH" ]; then echo "Path already exists: $WT_PATH" >&2; exit 1; fi',
+         'git fetch "$REMOTE" --prune', 'git worktree add --detach "$WT_PATH" "$REF"']);
+    notes.push('Detached worktrees never conflict with a branch checked out elsewhere. Commits made here are not on any branch; create one with git switch -c before you leave if you want to keep them.');
+    if (pr) notes.push('pull/<n>/head is GitHub’s ref layout. GitLab uses merge-requests/<n>/head; Bitbucket Cloud does not expose these refs.');
+  }
+  if (lock) create.push('', 'git worktree lock --reason ' + sq(lock) + ' "$WT_PATH"');
+  if (setup) create.push('', '# Each worktree has its own working files: dependencies are NOT shared', '(cd "$WT_PATH" && ' + setup + ')');
+  create.push('', 'echo "Ready: $WT_PATH"');
+
+  const teardown = ['#!/usr/bin/env bash', 'set -euo pipefail', 'cd "$(git rev-parse --show-toplevel)"', '',
+    'WT_PATH=' + sq(path)];
+  if (mode === 'branch') teardown.push('BRANCH=' + sq(branch));
+  teardown.push('',
+    'if [ -n "$(git -C "$WT_PATH" status --porcelain)" ]; then',
+    '  echo "Uncommitted changes in $WT_PATH. Commit or stash them first." >&2; exit 1', 'fi');
+  if (lock) teardown.push('git worktree unlock "$WT_PATH"');
+  teardown.push('git worktree remove "$WT_PATH"', 'git worktree prune -v');
+  if (mode === 'branch') teardown.push('', '# Safe delete: refuses if the branch has unmerged commits', 'git branch -d "$BRANCH"');
+
+  const inspect = [
+    'git worktree list -v              # shows locked and prunable trees',
+    'git worktree list --porcelain     # script-friendly',
+    '',
+    '# Moved or renamed a worktree folder by hand? Reconnect it:',
+    'git worktree repair ' + sq(path),
+    '',
+    '# Deleted a folder without git worktree remove? Clear stale entries:',
+    'git worktree prune -v --dry-run && git worktree prune -v'
+  ].join('\n');
+
+  if (mode === 'branch') notes.push('The new tree starts from ' + base + ' only when ' + branch + ' exists neither locally nor on ' + remote + '. Otherwise it uses the existing branch as-is.');
+  notes.push('Run these from anywhere inside the repository; the scripts move to its top level first, so relative paths resolve against the repo root.');
+
+  render('w_out', [codeBlock('Create', create.join('\n')), codeBlock('Tear down', teardown.join('\n')), codeBlock('Inspect and repair', inspect), notesBlock('Notes', notes)]);
+}
+$('#w_go').addEventListener('click', buildWt);
+$('#w_mode').addEventListener('change', buildWt);
+
+/* =========================================================
+   ENGINE N: Buffer allocation scanner
+   ========================================================= */
+const SAMPLE_SRC = `import { Buffer } from 'node:buffer';
+import net from 'node:net';
+
+export function frame(payload) {
+  const header = Buffer.allocUnsafe(8);
+  header.writeUInt32BE(payload.length, 0);
+  return Buffer.concat([header, payload]);
+}
+
+export function readChunk(fd, size) {
+  const chunk = Buffer.allocUnsafe(size);
+  const n = fs.readSync(fd, chunk, 0, size, null);
+  return chunk.subarray(0, n);
+}
+
+export function scratch() {
+  const tmp = Buffer.allocUnsafe(64);
+  tmp.fill(0);
+  return tmp;
+}
+
+socket.write(Buffer.allocUnsafe(16));
+const legacy = new Buffer(1024);`;
+$('#n_sample').addEventListener('click', () => { $('#n_src').value = SAMPLE_SRC; scanBuf(); });
+function reEsc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+function scanBuf(){
+  const src = $('#n_src').value;
+  const strict = $('#n_strict').checked;
+  if (!src.trim()){ render('n_out', [notesBlock('Nothing to scan', ['Paste source code, or load the sample.'], true)]); return; }
+  const lines = src.split(/\r?\n/);
+  const finds = [];
+  const add = (ln, sev, what, fix) => finds.push({ln, sev, what, fix});
+  const allocRe = /(?:(?:const|let|var)\s+([A-Za-z_$][\w$]*)(?:\s*:\s*[\w.<>]+)?\s*=\s*|([A-Za-z_$][\w$.]*)\s*=\s*)?Buffer\.(allocUnsafe(?:Slow)?)\s*\(([^)]*)\)/g;
+
+  lines.forEach((line, i) => {
+    const code = line.replace(/\/\/.*$/, '');
+    const ln = i + 1;
+    if (/\bnew\s+Buffer\s*\(/.test(code) || /(^|[^\w$.])Buffer\s*\(/.test(code)){
+      add(ln, 'HIGH', 'Deprecated Buffer constructor (DEP0005). With a number argument, Node 8 and earlier returned uninitialized memory.', 'Buffer.alloc(n) for sizes, Buffer.from(x) for data.');
+    }
+    let m; allocRe.lastIndex = 0;
+    while ((m = allocRe.exec(code))){
+      const v = m[1] || m[2];
+      const kind = m[3];
+      const slowNote = kind === 'allocUnsafeSlow' ? ' (unpooled, so stale bytes come from freed process memory rather than the shared pool)' : '';
+      if (!v){
+        add(ln, 'HIGH', kind + ' result is used inline, so nothing can write it first' + slowNote + '.', 'Use Buffer.alloc(' + (m[4] || 'n') + ').');
+        continue;
+      }
+      const base = v.split('.').pop();
+      const V = reEsc(v);
+      const win = lines.slice(i + 1, i + 21).map(l => l.replace(/\/\/.*$/, ''));
+      const first = re => { for (let k = 0; k < win.length; k++) if (re.test(win[k])) return k; return -1; };
+      const fillAt = first(new RegExp(V + '\\.fill\\s*\\('));
+      const writeAt = first(new RegExp('(' + V + '\\.(write\\w*|set)\\s*\\()|(\\.copy\\s*\\(\\s*' + V + '\\b)|(read(Sync)?\\s*\\([^,]*,\\s*' + V + '\\b)|(\\.(read|readInto)\\s*\\(\\s*' + V + '\\b)'));
+      const sliceAt = first(new RegExp(V + '\\.(subarray|slice)\\s*\\(\\s*0\\s*,'));
+      const escAt = first(new RegExp('(return\\s+' + V + '\\b(?!\\.(subarray|slice)))|(\\.(write|end|send|push|enqueue)\\s*\\(\\s*' + V + '\\s*[,)])|(\\[\\s*[^\\]]*\\b' + V + '\\b[^\\]]*\\]\\s*\\))|(resolve\\s*\\(\\s*' + V + '\\s*\\))'));
+      const where = k => 'line ' + (ln + 1 + k);
+      if (fillAt >= 0 && (escAt < 0 || fillAt < escAt) && (writeAt < 0 || fillAt <= writeAt)){
+        add(ln, 'INFO', base + ' is filled at ' + where(fillAt) + ' before use. That is safe but is just Buffer.alloc with extra steps' + slowNote + '.', 'Replace with Buffer.alloc(' + (m[4] || 'n') + ').');
+      } else if (writeAt >= 0 && (escAt < 0 || writeAt < escAt)){
+        if (sliceAt >= 0){
+          add(ln, strict ? 'MEDIUM' : 'LOW', base + ' is written at ' + where(writeAt) + ' and trimmed to the written length at ' + where(sliceAt) + '. The view is safe; its .buffer still exposes the pool' + slowNote + '.', strict ? 'Zero the tail before trimming: ' + base + '.fill(0, n), or use allocAndWrite below.' : 'Fine as is unless you hand ' + base + '.buffer to another API.');
+        } else {
+          add(ln, strict ? 'HIGH' : 'MEDIUM', base + ' is written at ' + where(writeAt) + ' but never trimmed. Any bytes the write didn’t cover are stale memory' + slowNote + '.', 'Trim to bytes written with subarray(0, n), or prove the write always covers the full length.');
+        }
+      } else if (escAt >= 0){
+        add(ln, 'HIGH', base + ' leaves this code at ' + where(escAt) + ' before anything writes it' + slowNote + '.', 'Use Buffer.alloc, or write it fully before it escapes.');
+      } else {
+        add(ln, 'HIGH', 'No fill, write or trim of ' + base + ' found in the next 20 lines' + slowNote + '.', 'Use Buffer.alloc unless the write is elsewhere and you can show it covers every byte.');
+      }
+    }
+  });
+
+  const counts = {HIGH:0, MEDIUM:0, LOW:0, INFO:0};
+  finds.forEach(f => counts[f.sev]++);
+  const nodes = [statBlock([[String(counts.HIGH), 'high'], [String(counts.MEDIUM), 'medium'], [String(counts.LOW), 'low'], [String(counts.INFO), 'info']])];
+  if (finds.length){
+    const tb = el('tbody');
+    finds.sort((a, b) => a.ln - b.ln).forEach(f => tb.appendChild(el('tr', null, [
+      el('td', {text:String(f.ln)}), el('td', {cls:'sev ' + f.sev, text:f.sev.toLowerCase()}), el('td', {text:f.what}), el('td', {text:f.fix})
+    ])));
+    const table = el('table', null, [el('thead', null, [el('tr', null, [el('th', {text:'Line'}), el('th', {text:'Severity'}), el('th', {text:'Finding'}), el('th', {text:'Fix'})])]), tb]);
+    nodes.push(el('div', {cls:'block'}, [el('h3', {text:'Findings'}), el('div', {cls:'tablewrap'}, [table])]));
+  } else {
+    nodes.push(notesBlock('Findings', ['No unsafe Buffer allocations or deprecated constructors found.']));
+  }
+
+  const mod = `// safe-buffer.ts: allocation helpers for node:buffer
+import { Buffer } from 'node:buffer';
+
+/** Default: zero-initialized. Buffer.alloc uses calloc and is fast for most sizes. */
+export function allocZeroed(size: number): Buffer {
+  return Buffer.alloc(size);
+}
+
+/**
+ * Fast path: skip zeroing, let \`writer\` fill the buffer, expose only what it wrote.
+ * \`writer\` must return the number of bytes it wrote.
+ */
+export function allocAndWrite(size: number, writer: (buf: Buffer) => number): Buffer {
+  const buf = Buffer.allocUnsafe(size);
+  let n: number;
+  try {
+    n = writer(buf);
+  } catch (err) {
+    buf.fill(0);
+    throw err;
+  }
+  if (!Number.isInteger(n) || n < 0 || n > size) {
+    buf.fill(0);
+    throw new RangeError(\`writer returned \${n}; expected an integer from 0 to \${size}\`);
+  }${strict ? `
+  // Strict: zero the unwritten tail so buf.buffer (the shared pool) cannot leak it
+  if (n < size) buf.fill(0, n);` : ''}
+  return buf.subarray(0, n);
+}
+
+/** Need an ArrayBuffer for another API? Copy, so the shared pool never escapes. */
+export function toOwnedArrayBuffer(view: Buffer): ArrayBuffer {
+  return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;
+}`;
+  const flags = [
+    '# CI: make deprecated Buffer() calls fail loudly, including inside dependencies',
+    'node --pending-deprecation --throw-deprecation --test',
+    '',
+    '# Stopgap while you fix findings: zero-fill every allocUnsafe at runtime.',
+    '# This removes the speed you used allocUnsafe for; it is a safety net, not a fix.',
+    'node --zero-fill-buffers dist/server.js',
+    '',
+    '# Or via environment, e.g. in a container:',
+    "NODE_OPTIONS='--zero-fill-buffers' node dist/server.js"
+  ].join('\n');
+  nodes.push(codeBlock('Helper module', mod), codeBlock('Runtime flags', flags),
+    notesBlock('About this scan', ['Pattern-based: it follows each buffer by name for 20 lines. It can miss writes in helper functions or aliased variables, and it does not understand control flow. Treat high findings as review items, not proof of a leak.']));
+  render('n_out', nodes);
+}
+$('#n_go').addEventListener('click', scanBuf);
+
+/* initial renders */
+buildDns(); buildBbr(); buildWt();
+$('#j_plan').value = SAMPLE_PLAN; buildJit();
+$('#n_src').value = SAMPLE_SRC; scanBuf();
+
+/* ---------- engines for the link-ready tools ---------- */
+const ENGINES = { dns: buildDns, bbr: buildBbr, jit: buildJit, wt: buildWt, buf: scanBuf };
+window.FinisterEngine21r = Object.freeze({
+  run(name, io){
+    const fn = ENGINES[name]; if (!fn) throw new Error('Unknown engine ' + name);
+    const prev = IO; IO = io;
+    try { return fn(); } finally { IO = prev; }
+  },
+  samplePlan: SAMPLE_PLAN,
+  sampleSource: SAMPLE_SRC
+});
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 21,
+ "setName": "Reveille",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-21-reveille-3puvbt/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set21-reveille.encrypted-dns-svcb",
+   "name": "Encrypted DNS SVCB Record Builder",
+   "version": "1.0.0",
+   "set": 21,
+   "setName": "Reveille",
+   "description": "Builds RFC 9461 SVCB records that advertise a resolver's encrypted transports (DoQ, DoH over HTTP/3 or HTTP/2, DoT) at _dns.<hostname> or, for Discovery of Designated Resolvers, at _dns.resolver.arpa. Transports that share a port go in one record and each other port gets its own record and priority; port= is written whenever a listed transport's default port differs, with ipv4hint, ipv6hint and dohpath. Also writes the RFC 3597 generic TYPE64 form with its wire-format hex, dig queries and kdig and curl probes for each transport, and checks the host name, TTL, ports, DoH path template and address hints.",
+   "specs": [
+    "RFC 9460 SVCB and HTTPS records",
+    "RFC 9461 SVCB for DNS servers (alpn, port, dohpath)",
+    "RFC 9462 Discovery of Designated Resolvers",
+    "RFC 9463 DNR",
+    "RFC 3597 unknown RR types",
+    "RFC 8484 DoH",
+    "RFC 9250 DoQ",
+    "RFC 7858 DoT"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "hostname": {
+      "type": "string",
+      "default": "dns.example.net",
+      "description": "The resolver's name, as on its TLS certificate. Leading and trailing dots are removed and it is lower-cased. Line breaks are dropped, as in the page's one-line box."
+     },
+     "placement": {
+      "enum": [
+       "named",
+       "ddr"
+      ],
+      "default": "named",
+      "description": "named: _dns.<hostname> in your zone; ddr: _dns.resolver.arpa on the resolver (RFC 9462)."
+     },
+     "ttl": {
+      "type": "number",
+      "default": 3600,
+      "description": "Seconds, a whole number from 0 to 2147483647. Omitted or null uses the page's starting value."
+     },
+     "doq": {
+      "type": "boolean",
+      "default": true,
+      "description": "Advertise DoQ."
+     },
+     "doqPort": {
+      "type": "number",
+      "default": 853,
+      "description": "DoQ port, 1 to 65535. Omitted or null uses the page's starting value."
+     },
+     "dohHttp3": {
+      "type": "boolean",
+      "default": true,
+      "description": "Advertise DoH over HTTP/3 (alpn h3)."
+     },
+     "dohHttp3Port": {
+      "type": "number",
+      "default": 443,
+      "description": "Port, 1 to 65535. Omitted or null uses the page's starting value."
+     },
+     "dohHttp2": {
+      "type": "boolean",
+      "default": false,
+      "description": "Advertise DoH over HTTP/2 (alpn h2)."
+     },
+     "dohHttp2Port": {
+      "type": "number",
+      "default": 443,
+      "description": "Port, 1 to 65535. Omitted or null uses the page's starting value."
+     },
+     "dot": {
+      "type": "boolean",
+      "default": true,
+      "description": "Advertise DoT."
+     },
+     "dotPort": {
+      "type": "number",
+      "default": 853,
+      "description": "DoT port, 1 to 65535. Omitted or null uses the page's starting value."
+     },
+     "dohPath": {
+      "type": "string",
+      "default": "/dns-query{?dns}",
+      "description": "URI template, needed for DoH: starts with / and holds the dns variable; no quotes, backslashes or spaces. Line breaks are dropped, as in the page's one-line box."
+     },
+     "ipv4Hints": {
+      "type": [
+       "array",
+       "string"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": "192.0.2.53",
+      "description": "IPv4 address hints, separated by commas or spaces; empty for none. A string, or an array joined with commas. Line breaks are dropped, as in the page's one-line box."
+     },
+     "ipv6Hints": {
+      "type": [
+       "array",
+       "string"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": "2001:db8::53",
+      "description": "IPv6 address hints, separated by commas or spaces; empty for none. A string, or an array joined with commas. Line breaks are dropped, as in the page's one-line box."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The page's notes in order."
+     },
+     "records": {
+      "type": "string",
+      "description": "SVCB records in zone-file presentation form, one per line."
+     },
+     "genericRecords": {
+      "type": "string",
+      "description": "The same records as TYPE64 in RFC 3597 \\# form, one per line."
+     },
+     "verification": {
+      "type": "string",
+      "description": "dig queries and per-transport kdig and curl probes."
+     }
+    },
+    "required": [
+     "ok",
+     "notes",
+     "records",
+     "genericRecords",
+     "verification"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "hostname": "dns.example.net",
+     "placement": "named",
+     "ttl": 3600,
+     "doq": true,
+     "doqPort": 853,
+     "dohHttp3": true,
+     "dohHttp3Port": 443,
+     "dohHttp2": false,
+     "dohHttp2Port": 443,
+     "dot": true,
+     "dotPort": 853,
+     "dohPath": "/dns-query{?dns}",
+     "ipv4Hints": "192.0.2.53",
+     "ipv6Hints": "2001:db8::53"
+    },
+    "output": {
+     "ok": true,
+     "notes": [
+      "Transports use 2 different ports, so they are split into 2 records. Lower SvcPriority is preferred; reorder if you want clients to try a different transport first.",
+      "The target name dns.example.net must be covered by the resolver’s TLS certificate, or clients will refuse the upgrade.",
+      "A record in your own zone helps clients that already know the resolver by name (and DNR, RFC 9463, which delivers the same parameters over DHCP or RAs). Opportunistic upgrade from a plain IP resolver needs the DDR placement."
+     ],
+     "records": "_dns.dns.example.net. 3600 IN SVCB 1 dns.example.net. alpn=\"doq,dot\" ipv4hint=192.0.2.53 ipv6hint=2001:db8::53\n_dns.dns.example.net. 3600 IN SVCB 2 dns.example.net. alpn=\"h3\" ipv4hint=192.0.2.53 ipv6hint=2001:db8::53 dohpath=\"/dns-query{?dns}\"",
+     "genericRecords": "_dns.dns.example.net. 3600 IN TYPE64 \\# 59 000103646E73076578616D706C65036E6574000001000803646F7103646F7400040004C00002350006001020010DB8000000000000000000000053\n_dns.dns.example.net. 3600 IN TYPE64 \\# 74 000203646E73076578616D706C65036E6574000001000302683300040004C00002350006001020010DB8000000000000000000000053000700102F646E732D71756572797B3F646E737D",
+     "verification": "# Published record (newer dig prints SVCB; TYPE64 works with any dig):\ndig +noall +answer _dns.dns.example.net SVCB\ndig +noall +answer _dns.dns.example.net TYPE64\n\n# Prove each advertised transport answers (kdig from Knot DNS 3.2+, curl with HTTP/3 support):\nkdig @192.0.2.53 -p 853 +quic +tls-ca +tls-host=dns.example.net example.com A\ncurl -sS --http3-only -H 'accept: application/dns-message' 'https://dns.example.net/dns-query?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE' | xxd | head\nkdig @192.0.2.53 -p 853 +tls-ca +tls-host=dns.example.net example.com A"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set21-reveille.bbr-fq-pacing",
+   "name": "BBR and fq Pacing Config Builder",
+   "version": "1.0.0",
+   "set": 21,
+   "setName": "Reveille",
+   "description": "Sizes Linux TCP buffers from the bandwidth-delay product (bandwidth times RTT): the limits are twice the BDP rounded up to a power of two, at least 4 MiB and capped at 512 MiB, with tcp_notsent_lowat of 16 KiB for interactive or 128 KiB for bulk traffic. Checks the kernel release (BBR needs 4.9; TCP internal pacing arrived in 4.13) and writes a sysctl.d file setting fq and bbr, the commands to load tcp_bbr, apply the file and rebuild the root qdisc (mq or single queue), and tc, ss and sysctl checks with a rollback.",
+   "specs": [
+    "Linux tcp_bbr (BBRv1) and draft-ietf-ccwg-bbr",
+    "Linux sch_fq and net.core.default_qdisc",
+    "Linux ip-sysctl (tcp_rmem, tcp_wmem, tcp_notsent_lowat)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "bandwidthGbps": {
+      "type": "number",
+      "default": 10,
+      "description": "Link bandwidth in Gbps; above 0. Omitted or null uses the page's starting value."
+     },
+     "rttMs": {
+      "type": "number",
+      "default": 40,
+      "description": "Typical RTT to clients in ms; above 0. Omitted or null uses the page's starting value."
+     },
+     "kernelRelease": {
+      "type": "string",
+      "default": "6.8.0-45-generic",
+      "description": "Output of uname -r; must start with major.minor. Line breaks are dropped, as in the page's one-line box."
+     },
+     "interface": {
+      "type": "string",
+      "default": "eth0",
+      "description": "Interface name, 1 to 15 of letters, digits, _ . : or -. Line breaks are dropped, as in the page's one-line box."
+     },
+     "txQueues": {
+      "enum": [
+       "mq",
+       "sq"
+      ],
+      "default": "mq",
+      "description": "mq: multiqueue NIC; sq: single queue."
+     },
+     "profile": {
+      "enum": [
+       "lat",
+       "bulk"
+      ],
+      "default": "lat",
+      "description": "lat: latency first (notsent_lowat 16 KiB); bulk: throughput first (128 KiB)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The page's notes in order."
+     },
+     "bandwidthDelayProduct": {
+      "type": "string",
+      "description": "As the page shows it, such as \"47.7 MiB\"."
+     },
+     "bufferLimit": {
+      "type": "string",
+      "description": "As the page shows it, such as \"128 MiB\"."
+     },
+     "bufferLimitBytes": {
+      "type": "integer"
+     },
+     "notsentLowat": {
+      "type": "string",
+      "description": "As the page shows it."
+     },
+     "notsentLowatBytes": {
+      "type": "integer"
+     },
+     "sysctlConf": {
+      "type": "string"
+     },
+     "applyCommands": {
+      "type": "string"
+     },
+     "verifyCommands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "notes",
+     "bandwidthDelayProduct",
+     "bufferLimit",
+     "bufferLimitBytes",
+     "notsentLowat",
+     "notsentLowatBytes",
+     "sysctlConf",
+     "applyCommands",
+     "verifyCommands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "bandwidthGbps": 10,
+     "rttMs": 40,
+     "kernelRelease": "6.8.0-45-generic",
+     "interface": "eth0",
+     "txQueues": "mq",
+     "profile": "lat"
+    },
+    "output": {
+     "ok": true,
+     "notes": [
+      "Kernel 6.8 has TCP internal pacing, so BBR works without fq, but fq paces more cheaply. The config still uses fq.",
+      "This is BBRv1, the version in mainline Linux. It can take more than its share against CUBIC flows on shallow-buffered links; watch retransmits after rollout.",
+      "Only connections opened after the change use BBR. Existing sockets keep their congestion control until they reconnect.",
+      "Since 4.15 tcp_congestion_control is per network namespace. Containers with their own netns need it set inside the namespace too."
+     ],
+     "bandwidthDelayProduct": "47.7 MiB",
+     "bufferLimit": "128 MiB",
+     "bufferLimitBytes": 134217728,
+     "notsentLowat": "16.0 KiB",
+     "notsentLowatBytes": 16384,
+     "sysctlConf": "# /etc/sysctl.d/90-bbr-fq.conf\n# Pacing qdisc for newly created queues (see the qdisc step below for existing ones)\nnet.core.default_qdisc = fq\nnet.ipv4.tcp_congestion_control = bbr\n\n# Bandwidth-delay product: 47.7 MiB (10 Gbps x 40 ms)\n# Limits set to 128 MiB (2x BDP, power of two): about half of a\n# TCP buffer is usable window after overhead, so 2x BDP lets one flow fill the pipe.\nnet.core.rmem_max = 134217728\nnet.core.wmem_max = 134217728\nnet.ipv4.tcp_rmem = 4096 131072 134217728\nnet.ipv4.tcp_wmem = 4096 16384 134217728\n\n# Unsent bytes kept in the socket before it reports writable\nnet.ipv4.tcp_notsent_lowat = 16384",
+     "applyCommands": "set -e\n# Load the module now and on every boot\nsudo modprobe tcp_bbr\necho tcp_bbr | sudo tee /etc/modules-load.d/bbr.conf >/dev/null\nsysctl net.ipv4.tcp_available_congestion_control   # must list bbr\n\n# Save the file above, then load it\nsudo sysctl -p /etc/sysctl.d/90-bbr-fq.conf\n\n# default_qdisc only applies to new qdiscs; rebuild the root on eth0\n# (causes a sub-second transmit blip; run in a maintenance window)\nsudo tc qdisc del dev eth0 root 2>/dev/null || true   # kernel re-attaches mq with fq children",
+     "verifyCommands": "sysctl net.ipv4.tcp_congestion_control net.core.default_qdisc\ntc qdisc show dev eth0            # expect fq under each mq class\ntc -s qdisc show dev eth0 | grep -E \"fq|throttled\"\n\n# Per-connection: look for bbr:(bw:...,mrtt:...) and pacing_rate\nss -tin state established '( sport = :443 )' | grep -E 'bbr|pacing_rate'\n\n# Roll back if needed\nsudo sysctl -w net.ipv4.tcp_congestion_control=cubic"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set21-reveille.postgres-jit-thresholds",
+   "name": "Postgres JIT Threshold Tuner",
+   "version": "1.0.0",
+   "set": 21,
+   "setName": "Reveille",
+   "description": "Reads the text output of EXPLAIN (ANALYZE): the top plan cost, Execution Time and the JIT block (functions, options and the Generation, Inlining, Optimization, Emission and Total timings). When compilation is 10% or more of the run outside an analytics workload, it raises jit_above_cost to 25% above the plan cost rounded up to two significant figures, and the inline and optimize thresholds too when inlining or optimization ran and took 5% or more; it never lowers a threshold. Writes ALTER SYSTEM settings (or per-role jit on and off for pure OLTP) and a pg_jit_available and pg_stat_statements JIT audit for Postgres 15+, or auto_explain before 15.",
+   "specs": [
+    "PostgreSQL JIT (jit, jit_above_cost, jit_inline_above_cost, jit_optimize_above_cost)",
+    "PostgreSQL EXPLAIN ANALYZE JIT output",
+    "pg_stat_statements JIT columns (15+, jit_deform_time 17+)",
+    "ALTER SYSTEM and ALTER ROLE SET"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "workload": {
+      "enum": [
+       "mixed",
+       "oltp",
+       "olap"
+      ],
+      "default": "mixed",
+      "description": "mixed OLTP and reporting, pure OLTP, or analytics."
+     },
+     "postgresVersion": {
+      "type": "number",
+      "default": 17,
+      "description": "Major version. Omitted or null uses the page's starting value."
+     },
+     "appRole": {
+      "type": "string",
+      "default": "app_rw",
+      "description": "Application role; empty uses app_rw. Quoted when not a plain lower-case name. Line breaks are dropped, as in the page's one-line box."
+     },
+     "reportingRole": {
+      "type": "string",
+      "default": "reporting",
+      "description": "Reporting role; empty uses reporting. Line breaks are dropped, as in the page's one-line box."
+     },
+     "currentJitAboveCost": {
+      "type": "number",
+      "default": 100000,
+      "description": "Omitted or null uses the page's starting value."
+     },
+     "currentJitInlineAboveCost": {
+      "type": "number",
+      "default": 500000,
+      "description": "Omitted or null uses the page's starting value."
+     },
+     "currentJitOptimizeAboveCost": {
+      "type": "number",
+      "default": 500000,
+      "description": "Omitted or null uses the page's starting value."
+     },
+     "explainAnalyze": {
+      "type": [
+       "array",
+       "string"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "EXPLAIN (ANALYZE) output in the default text format. Omitted or null uses the page's sample plan. An array of lines, or one string with line breaks; CR LF and lone CR become LF, as in the page's text area.",
+      "default": "Aggregate  (cost=183412.55..183412.56 rows=1 width=40) (actual time=96.215..96.217 rows=1 loops=1)\n  ->  Index Scan using orders_customer_idx on orders  (cost=0.43..183100.12 rows=62486 width=12) (actual time=0.031..9.844 rows=6120 loops=1)\n        Index Cond: (customer_id = 4417)\nPlanning Time: 0.412 ms\nJIT:\n  Functions: 7\n  Options: Inlining false, Optimization false, Expressions true, Deforming true\n  Timing: Generation 1.118 ms (Deform 0.402 ms), Inlining 0.000 ms, Optimization 18.630 ms, Emission 63.977 ms, Total 83.725 ms\nExecution Time: 97.104 ms"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "figures": {
+      "type": "array",
+      "description": "The figures the page shows, in order: plan total cost, execution, and either JIT time \"none\" or JIT total and compile share.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "value",
+        "label"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "verdict": {
+      "type": "string"
+     },
+     "settingsSql": {
+      "type": "string"
+     },
+     "auditSql": {
+      "type": "string"
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The page's notes in order."
+     }
+    },
+    "required": [
+     "ok",
+     "figures",
+     "verdict",
+     "settingsSql",
+     "auditSql",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "workload": "mixed",
+     "postgresVersion": 17,
+     "appRole": "app_rw",
+     "reportingRole": "reporting",
+     "currentJitAboveCost": 100000,
+     "currentJitInlineAboveCost": 500000,
+     "currentJitOptimizeAboveCost": 500000
+    },
+    "output": {
+     "ok": true,
+     "figures": [
+      {
+       "value": "183,413",
+       "label": "plan total cost"
+      },
+      {
+       "value": "97.1 ms",
+       "label": "execution (includes JIT)"
+      },
+      {
+       "value": "83.7 ms",
+       "label": "JIT total"
+      },
+      {
+       "value": "86%",
+       "label": "of execution spent compiling"
+      }
+     ],
+     "verdict": "Compilation was 86% of this query’s runtime (83.7 of 97.1 ms). JIT is costing more than it saves. Raise jit_above_cost to 230,000, 25% above this plan’s cost.",
+     "settingsSql": "-- Cluster-wide thresholds (reload, no restart)\nALTER SYSTEM SET jit = on;\nALTER SYSTEM SET jit_above_cost = 230000;\nALTER SYSTEM SET jit_inline_above_cost = 500000;\nALTER SYSTEM SET jit_optimize_above_cost = 500000;\nSELECT pg_reload_conf();\n\n-- Optional: reporting role keeps the stock, more eager thresholds\nALTER ROLE reporting SET jit_above_cost = 100000;",
+     "auditSql": "SELECT pg_jit_available();   -- false means no LLVM build, nothing to tune\nSHOW jit; SHOW jit_above_cost; SHOW jit_inline_above_cost; SHOW jit_optimize_above_cost;\n\n-- Queries where compilation is a large share of runtime (pg_stat_statements, Postgres 15+)\nSELECT left(query, 80) AS query, calls,\n       round(mean_exec_time::numeric, 2) AS mean_ms,\n       round(((jit_generation_time + jit_inlining_time + jit_optimization_time + jit_emission_time + jit_deform_time) / calls)::numeric, 2) AS jit_ms_per_call\nFROM pg_stat_statements\nWHERE jit_functions > 0 AND calls > 0\nORDER BY (jit_generation_time + jit_inlining_time + jit_optimization_time + jit_emission_time) / nullif(total_exec_time, 0) DESC\nLIMIT 20;",
+     "notes": [
+      "Without JIT this query would take roughly 13.4 ms. Expect that drop once the new threshold applies.",
+      "Emission dominates (64.0 ms for 7 functions). That is machine-code generation and is mostly fixed cost per query, so it hits short queries hardest.",
+      "The threshold compares the planner’s estimate, not runtime. If estimated rows are far from actual rows, run ANALYZE on the tables first; a bad estimate can push a cheap query over any threshold.",
+      "A threshold set from one query protects that query. Use the pg_stat_statements audit below to catch others near the line."
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set21-reveille.git-worktree-lifecycle",
+   "name": "Git Worktree Lifecycle Scripts",
+   "version": "1.0.0",
+   "set": 21,
+   "setName": "Reveille",
+   "description": "Writes guarded bash scripts for a git worktree. Branch mode refuses an existing path, stops with the location when the branch is already checked out elsewhere, and adds the worktree from the local branch, from the remote branch with --track, or as a new --no-track branch from a base. Review mode adds a detached worktree from a GitHub pull/<n>/head ref or any ref. Adds an optional git worktree lock --reason and a setup command run inside the new tree, a teardown that refuses uncommitted changes, unlocks, removes, prunes and deletes the branch with git branch -d, and list, repair and prune commands. Checks branch names against git check-ref-format rules.",
+   "specs": [
+    "git-worktree(1) add, lock, unlock, remove, prune, repair, list --porcelain",
+    "git-check-ref-format(1)",
+    "git-show-ref(1)",
+    "GitHub pull request refs"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "mode": {
+      "enum": [
+       "branch",
+       "review"
+      ],
+      "default": "branch",
+      "description": "branch: work on a branch; review: a detached copy of a ref or pull request."
+     },
+     "branch": {
+      "type": "string",
+      "default": "hotfix/auth-leak",
+      "description": "Branch name (branch mode). Line breaks are dropped, as in the page's one-line box."
+     },
+     "path": {
+      "type": "string",
+      "default": "../worktrees/auth-hotfix",
+      "description": "Worktree path, relative to the repository top level or absolute. Line breaks are dropped, as in the page's one-line box."
+     },
+     "base": {
+      "type": "string",
+      "default": "origin/main",
+      "description": "Base for a new branch, or the ref to review when no pull request is given; empty uses origin/main. Line breaks are dropped, as in the page's one-line box."
+     },
+     "remote": {
+      "type": "string",
+      "default": "origin",
+      "description": "Remote name; empty uses origin. Line breaks are dropped, as in the page's one-line box."
+     },
+     "pullRequest": {
+      "type": "string",
+      "default": "",
+      "description": "Pull request number, digits only (review mode); empty for none. Line breaks are dropped, as in the page's one-line box."
+     },
+     "lockReason": {
+      "type": "string",
+      "default": "",
+      "description": "Optional git worktree lock reason. Line breaks are dropped, as in the page's one-line box."
+     },
+     "setupCommand": {
+      "type": "string",
+      "default": "npm ci",
+      "description": "Optional command run inside the new tree. Line breaks are dropped, as in the page's one-line box."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The page's notes in order."
+     },
+     "createScript": {
+      "type": "string"
+     },
+     "teardownScript": {
+      "type": "string"
+     },
+     "inspectCommands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "notes",
+     "createScript",
+     "teardownScript",
+     "inspectCommands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "mode": "branch",
+     "branch": "hotfix/auth-leak",
+     "path": "../worktrees/auth-hotfix",
+     "base": "origin/main",
+     "remote": "origin",
+     "pullRequest": "",
+     "lockReason": "",
+     "setupCommand": "npm ci"
+    },
+    "output": {
+     "ok": true,
+     "notes": [
+      "The new tree starts from origin/main only when hotfix/auth-leak exists neither locally nor on origin. Otherwise it uses the existing branch as-is.",
+      "Run these from anywhere inside the repository; the scripts move to its top level first, so relative paths resolve against the repo root."
+     ],
+     "createScript": "#!/usr/bin/env bash\nset -euo pipefail\ncd \"$(git rev-parse --show-toplevel)\"\n\nREMOTE='origin'\nWT_PATH='../worktrees/auth-hotfix'\nBRANCH='hotfix/auth-leak'\nBASE='origin/main'\n\nif [ -e \"$WT_PATH\" ]; then echo \"Path already exists: $WT_PATH\" >&2; exit 1; fi\ngit fetch \"$REMOTE\" --prune\n\n# Is the branch already checked out in another worktree?\nexisting=\"$(git worktree list --porcelain | awk -v want=\"branch refs/heads/$BRANCH\" '/^worktree /{p=substr($0,10)} $0==want{print p}')\"\nif [ -n \"$existing\" ]; then\n  echo \"$BRANCH is already checked out at: $existing\" >&2\n  echo \"Work there, or use review mode for a detached copy.\" >&2\n  exit 1\nfi\n\nif git show-ref --verify --quiet \"refs/heads/$BRANCH\"; then\n  git worktree add \"$WT_PATH\" \"$BRANCH\"\nelif git show-ref --verify --quiet \"refs/remotes/$REMOTE/$BRANCH\"; then\n  git worktree add --track -b \"$BRANCH\" \"$WT_PATH\" \"$REMOTE/$BRANCH\"\nelse\n  git worktree add --no-track -b \"$BRANCH\" \"$WT_PATH\" \"$BASE\"\n  echo \"New branch. First push: git -C \\\"$WT_PATH\\\" push -u \\\"$REMOTE\\\" \\\"$BRANCH\\\"\"\nfi\n\n# Each worktree has its own working files: dependencies are NOT shared\n(cd \"$WT_PATH\" && npm ci)\n\necho \"Ready: $WT_PATH\"",
+     "teardownScript": "#!/usr/bin/env bash\nset -euo pipefail\ncd \"$(git rev-parse --show-toplevel)\"\n\nWT_PATH='../worktrees/auth-hotfix'\nBRANCH='hotfix/auth-leak'\n\nif [ -n \"$(git -C \"$WT_PATH\" status --porcelain)\" ]; then\n  echo \"Uncommitted changes in $WT_PATH. Commit or stash them first.\" >&2; exit 1\nfi\ngit worktree remove \"$WT_PATH\"\ngit worktree prune -v\n\n# Safe delete: refuses if the branch has unmerged commits\ngit branch -d \"$BRANCH\"",
+     "inspectCommands": "git worktree list -v              # shows locked and prunable trees\ngit worktree list --porcelain     # script-friendly\n\n# Moved or renamed a worktree folder by hand? Reconnect it:\ngit worktree repair '../worktrees/auth-hotfix'\n\n# Deleted a folder without git worktree remove? Clear stale entries:\ngit worktree prune -v --dry-run && git worktree prune -v"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set21-reveille.node-buffer-scanner",
+   "name": "Node Buffer Allocation Scanner",
+   "version": "1.0.0",
+   "set": 21,
+   "setName": "Reveille",
+   "description": "Scans JavaScript or TypeScript line by line (comments after // are ignored) for Buffer.allocUnsafe, Buffer.allocUnsafeSlow and the deprecated Buffer constructor (DEP0005). Follows each named buffer for the next 20 lines and rates it: filled before use (info), written and trimmed with subarray or slice(0, n) (low, medium when strict), written but never trimmed (medium, high when strict), escaping by return, write, end, send, push, enqueue, resolve or an array argument before any write (high), or untouched (high); an inline allocUnsafe is high. Writes a safe-buffer.ts helper module (with tail zeroing in strict mode) and Node runtime flags. It is a pattern-based heuristic, not a parser.",
+   "specs": [
+    "Node.js Buffer.alloc, allocUnsafe, allocUnsafeSlow and Buffer.poolSize",
+    "Node.js DEP0005 Buffer() constructor",
+    "Node.js --zero-fill-buffers, --pending-deprecation, --throw-deprecation"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "source": {
+      "type": [
+       "array",
+       "string"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Source code. Omitted or null uses the page's sample; empty or blank fails. An array of lines, or one string with line breaks; CR LF and lone CR become LF, as in the page's text area.",
+      "default": "import { Buffer } from 'node:buffer';\nimport net from 'node:net';\n\nexport function frame(payload) {\n  const header = Buffer.allocUnsafe(8);\n  header.writeUInt32BE(payload.length, 0);\n  return Buffer.concat([header, payload]);\n}\n\nexport function readChunk(fd, size) {\n  const chunk = Buffer.allocUnsafe(size);\n  const n = fs.readSync(fd, chunk, 0, size, null);\n  return chunk.subarray(0, n);\n}\n\nexport function scratch() {\n  const tmp = Buffer.allocUnsafe(64);\n  tmp.fill(0);\n  return tmp;\n}\n\nsocket.write(Buffer.allocUnsafe(16));\nconst legacy = new Buffer(1024);"
+     },
+     "strict": {
+      "type": "boolean",
+      "default": false,
+      "description": "Strict policy: any unsafe buffer without full fill or a bounded slice is high severity."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "counts": {
+      "type": "object",
+      "properties": {
+       "high": {
+        "type": "integer"
+       },
+       "medium": {
+        "type": "integer"
+       },
+       "low": {
+        "type": "integer"
+       },
+       "info": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "high",
+       "medium",
+       "low",
+       "info"
+      ],
+      "additionalProperties": false
+     },
+     "findings": {
+      "type": "array",
+      "description": "In line order.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "line": {
+         "type": "integer"
+        },
+        "severity": {
+         "enum": [
+          "high",
+          "medium",
+          "low",
+          "info"
+         ]
+        },
+        "finding": {
+         "type": "string"
+        },
+        "fix": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "line",
+        "severity",
+        "finding",
+        "fix"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The page's message when there are no findings; otherwise empty."
+     },
+     "helperModule": {
+      "type": "string",
+      "description": "safe-buffer.ts"
+     },
+     "runtimeFlags": {
+      "type": "string"
+     },
+     "aboutScan": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "counts",
+     "findings",
+     "notes",
+     "helperModule",
+     "runtimeFlags",
+     "aboutScan"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "strict": false
+    },
+    "output": {
+     "ok": true,
+     "counts": {
+      "high": 2,
+      "medium": 1,
+      "low": 1,
+      "info": 1
+     },
+     "findings": [
+      {
+       "line": 5,
+       "severity": "medium",
+       "finding": "header is written at line 6 but never trimmed. Any bytes the write didn’t cover are stale memory.",
+       "fix": "Trim to bytes written with subarray(0, n), or prove the write always covers the full length."
+      },
+      {
+       "line": 11,
+       "severity": "low",
+       "finding": "chunk is written at line 12 and trimmed to the written length at line 13. The view is safe; its .buffer still exposes the pool.",
+       "fix": "Fine as is unless you hand chunk.buffer to another API."
+      },
+      {
+       "line": 17,
+       "severity": "info",
+       "finding": "tmp is filled at line 18 before use. That is safe but is just Buffer.alloc with extra steps.",
+       "fix": "Replace with Buffer.alloc(64)."
+      },
+      {
+       "line": 22,
+       "severity": "high",
+       "finding": "allocUnsafe result is used inline, so nothing can write it first.",
+       "fix": "Use Buffer.alloc(16)."
+      },
+      {
+       "line": 23,
+       "severity": "high",
+       "finding": "Deprecated Buffer constructor (DEP0005). With a number argument, Node 8 and earlier returned uninitialized memory.",
+       "fix": "Buffer.alloc(n) for sizes, Buffer.from(x) for data."
+      }
+     ],
+     "notes": [],
+     "helperModule": "// safe-buffer.ts: allocation helpers for node:buffer\nimport { Buffer } from 'node:buffer';\n\n/** Default: zero-initialized. Buffer.alloc uses calloc and is fast for most sizes. */\nexport function allocZeroed(size: number): Buffer {\n  return Buffer.alloc(size);\n}\n\n/**\n * Fast path: skip zeroing, let `writer` fill the buffer, expose only what it wrote.\n * `writer` must return the number of bytes it wrote.\n */\nexport function allocAndWrite(size: number, writer: (buf: Buffer) => number): Buffer {\n  const buf = Buffer.allocUnsafe(size);\n  let n: number;\n  try {\n    n = writer(buf);\n  } catch (err) {\n    buf.fill(0);\n    throw err;\n  }\n  if (!Number.isInteger(n) || n < 0 || n > size) {\n    buf.fill(0);\n    throw new RangeError(`writer returned ${n}; expected an integer from 0 to ${size}`);\n  }\n  return buf.subarray(0, n);\n}\n\n/** Need an ArrayBuffer for another API? Copy, so the shared pool never escapes. */\nexport function toOwnedArrayBuffer(view: Buffer): ArrayBuffer {\n  return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;\n}",
+     "runtimeFlags": "# CI: make deprecated Buffer() calls fail loudly, including inside dependencies\nnode --pending-deprecation --throw-deprecation --test\n\n# Stopgap while you fix findings: zero-fill every allocUnsafe at runtime.\n# This removes the speed you used allocUnsafe for; it is a safety net, not a fix.\nnode --zero-fill-buffers dist/server.js\n\n# Or via environment, e.g. in a container:\nNODE_OPTIONS='--zero-fill-buffers' node dist/server.js",
+     "aboutScan": "Pattern-based: it follows each buffer by name for 20 lines. It can miss writes in helper functions or aliased variables, and it does not understand control flow. Treat high findings as review items, not proof of a leak."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Reveille (Set 21): the page's five engines (dns, bbr, jit, wt, buf) read the form through $('#id') and write their results
+  // with render(id, nodes). window.FinisterEngine21r.run(name, io) runs the same engine code against a plain record (io). Each
+  // tool fills that record as the page's form would hold the values (a box as text, a tick box as true or false, a select as its
+  // option value), runs the engine and reads back the blocks it rendered: code blocks by title, note lists, figures and the
+  // findings table. When the page shows only red "Fix these first" lines and no result, the tool fails with those lines.
+  var EN = root.FinisterEngine21r;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Reveille engines did not load.');
+  var P = 'fgt.set21-reveille.';
+
+  // A one-line box drops line breaks, as the browser does. A text area turns CR LF and lone CR into LF, as the browser does.
+  function box(i, k, d) { var v = opt(i, k, 'string', d); return v.replace(/[\r\n]/g, ''); }
+  function boxList(i, k, d) {   // a one-line box that holds a list: an array is joined with commas
+    var v = i[k] === undefined || i[k] === null ? d : i[k];
+    if (Array.isArray(v)) { if (v.some(function (x) { return typeof x !== 'string'; })) throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.'); v = v.join(','); }
+    else if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.');
+    return v.replace(/[\r\n]/g, '');
+  }
+  function area(i, k, d) {   // an array of lines, or one string with line breaks
+    var v = i[k] === undefined || i[k] === null ? d : i[k];
+    if (Array.isArray(v)) { if (v.some(function (x) { return typeof x !== 'string'; })) throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.'); v = v.join('\n'); }
+    else if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.');
+    return v.replace(/\r\n?/g, '\n');
+  }
+  function numBox(i, k, d) {   // omitted or null: the page's starting value
+    if (i[k] === undefined || i[k] === null) return String(d);
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return String(v);
+  }
+  function tick(i, k, d) { return opt(i, k, 'boolean', d); }
+
+  // The record an engine reads and writes in place of the page.
+  function makeIO(values) {
+    var els = {};
+    function q(sel) {
+      var id = String(sel).replace(/^#/, '');
+      if (!els[id]) {
+        var e = { value: '', checked: false, nodes: null, replaceChildren: function () { this.nodes = Array.prototype.slice.call(arguments); } };
+        if (Object.prototype.hasOwnProperty.call(values, id)) { var v = values[id]; if (typeof v === 'boolean') e.checked = v; else e.value = v; }
+        els[id] = e;
+      }
+      return els[id];
+    }
+    return { q: q, els: els };
+  }
+  // Reads the rendered nodes back: a code block (title and text), a note list (title, lines, red or not), figures, a table.
+  function readBlocks(nodes) {
+    return nodes.map(function (n) {
+      if (n.className === 'stat') return { kind: 'stat', items: Array.prototype.map.call(n.children, function (d) { return { value: d.querySelector('b').textContent, label: d.querySelector('span').textContent }; }) };
+      var h = n.querySelector('h3'), pre = n.querySelector('pre'), ul = n.querySelector('ul'), tb = n.querySelector('tbody');
+      if (pre) return { kind: 'code', title: h.firstChild.textContent, text: pre.textContent };
+      if (ul) { var lis = Array.prototype.slice.call(ul.children);
+        return { kind: 'notes', title: h.textContent, items: lis.map(function (li) { return li.textContent; }), err: lis.length > 0 && lis.every(function (li) { return li.className === 'err'; }) }; }
+      if (tb) return { kind: 'table', title: h.textContent, rows: Array.prototype.map.call(tb.children, function (tr) { return Array.prototype.map.call(tr.children, function (td) { return td.textContent; }); }) };
+      return { kind: 'other' };
+    });
+  }
+  function engineError(e) { return E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+  function runEngine(name, out, values) {
+    var io = makeIO(values);
+    try { EN.run(name, io); } catch (e) { throw engineError(e); }
+    var nodes = io.q(out).nodes;
+    if (!nodes) throw E('E_ENGINE', 'The page wrote no result.');
+    var bl = readBlocks(nodes);
+    if (bl.length && bl.every(function (b) { return b.kind === 'notes' && b.err; })) {
+      var msgs = []; bl.forEach(function (b) { msgs = msgs.concat(b.items); });
+      throw E('E_VALUE', msgs.join(' '));
+    }
+    var code = {}, notes = {};
+    bl.forEach(function (b) { if (b.kind === 'code') code[b.title] = b.text; else if (b.kind === 'notes') notes[b.title] = b.items; });
+    return { blocks: bl, code: code, notes: notes };
+  }
+  function need(o, k) { if (o[k] === undefined) throw E('E_ENGINE', 'The page did not write "' + k + '".'); return o[k]; }
+
+  // ---- 1 Encrypted DNS SVCB records ----
+  reg(P + 'encrypted-dns-svcb', function (i) {
+    var v = {
+      d_fqdn: box(i, 'hostname', 'dns.example.net'), d_mode: oneOf(i, 'placement', ['named', 'ddr'], 'named'), d_ttl: numBox(i, 'ttl', 3600),
+      d_doq: tick(i, 'doq', true), d_doq_p: numBox(i, 'doqPort', 853), d_h3: tick(i, 'dohHttp3', true), d_h3_p: numBox(i, 'dohHttp3Port', 443),
+      d_h2: tick(i, 'dohHttp2', false), d_h2_p: numBox(i, 'dohHttp2Port', 443), d_dot: tick(i, 'dot', true), d_dot_p: numBox(i, 'dotPort', 853),
+      d_path: box(i, 'dohPath', '/dns-query{?dns}'), d_v4: boxList(i, 'ipv4Hints', '192.0.2.53'), d_v6: boxList(i, 'ipv6Hints', '2001:db8::53')
+    };
+    var r = runEngine('dns', 'd_out', v);
+    return { notes: need(r.notes, 'Notes'), records: need(r.code, 'Zone file records (SVCB presentation format)'),
+      genericRecords: need(r.code, 'Generic RFC 3597 form, for servers that don’t parse SVCB'), verification: need(r.code, 'Verification') };
+  });
+
+  // ---- 2 BBR with fq pacing ----
+  function figure(st, label) { var f = st.filter(function (x) { return x.label === label; })[0]; if (!f) throw E('E_ENGINE', 'The page did not show "' + label + '".'); return f.value; }
+  function confNum(conf, key) { var m = new RegExp('^' + key.replace(/\./g, '\\.') + ' = (\\d+)$', 'm').exec(conf); if (!m) throw E('E_ENGINE', 'No ' + key + ' line.'); return Number(m[1]); }
+  reg(P + 'bbr-fq-pacing', function (i) {
+    var v = {
+      b_bw: numBox(i, 'bandwidthGbps', 10), b_rtt: numBox(i, 'rttMs', 40), b_kver: box(i, 'kernelRelease', '6.8.0-45-generic'), b_if: box(i, 'interface', 'eth0'),
+      b_mq: oneOf(i, 'txQueues', ['mq', 'sq'], 'mq'), b_prof: oneOf(i, 'profile', ['lat', 'bulk'], 'lat')
+    };
+    var r = runEngine('bbr', 'b_out', v);
+    var st = r.blocks[0] && r.blocks[0].kind === 'stat' ? r.blocks[0].items : [];
+    var conf = need(r.code, 'sysctl file');
+    return { notes: need(r.notes, 'Notes'), bandwidthDelayProduct: figure(st, 'bandwidth-delay product'), bufferLimit: figure(st, 'buffer limit'),
+      bufferLimitBytes: confNum(conf, 'net.core.rmem_max'), notsentLowat: figure(st, 'notsent_lowat'), notsentLowatBytes: confNum(conf, 'net.ipv4.tcp_notsent_lowat'),
+      sysctlConf: conf, applyCommands: need(r.code, 'Apply'), verifyCommands: need(r.code, 'Verify') };
+  });
+
+  // ---- 3 Postgres JIT thresholds from EXPLAIN ANALYZE ----
+  reg(P + 'postgres-jit-thresholds', function (i) {
+    var v = {
+      j_wl: oneOf(i, 'workload', ['mixed', 'oltp', 'olap'], 'mixed'), j_ver: numBox(i, 'postgresVersion', 17), j_app: box(i, 'appRole', 'app_rw'), j_rep: box(i, 'reportingRole', 'reporting'),
+      j_c1: numBox(i, 'currentJitAboveCost', 100000), j_c2: numBox(i, 'currentJitInlineAboveCost', 500000), j_c3: numBox(i, 'currentJitOptimizeAboveCost', 500000),
+      j_plan: area(i, 'explainAnalyze', EN.samplePlan)
+    };
+    var r = runEngine('jit', 'j_out', v);
+    var st = r.blocks[0] && r.blocks[0].kind === 'stat' ? r.blocks[0].items : [];
+    var verdict = need(r.notes, 'Verdict');
+    return { figures: st, verdict: verdict[0], settingsSql: need(r.code, 'Settings'), auditSql: need(r.code, 'Audit'), notes: need(r.notes, 'Notes') };
+  });
+
+  // ---- 4 Git worktree lifecycle ----
+  reg(P + 'git-worktree-lifecycle', function (i) {
+    var v = {
+      w_mode: oneOf(i, 'mode', ['branch', 'review'], 'branch'), w_branch: box(i, 'branch', 'hotfix/auth-leak'), w_path: box(i, 'path', '../worktrees/auth-hotfix'),
+      w_base: box(i, 'base', 'origin/main'), w_remote: box(i, 'remote', 'origin'), w_pr: box(i, 'pullRequest', ''), w_lock: box(i, 'lockReason', ''), w_setup: box(i, 'setupCommand', 'npm ci')
+    };
+    var r = runEngine('wt', 'w_out', v);
+    return { notes: need(r.notes, 'Notes'), createScript: need(r.code, 'Create'), teardownScript: need(r.code, 'Tear down'), inspectCommands: need(r.code, 'Inspect and repair') };
+  });
+
+  // ---- 5 Node Buffer allocation scanner ----
+  reg(P + 'node-buffer-scanner', function (i) {
+    var v = { n_src: area(i, 'source', EN.sampleSource), n_strict: tick(i, 'strict', false) };
+    var r = runEngine('buf', 'n_out', v);
+    var st = r.blocks[0] && r.blocks[0].kind === 'stat' ? r.blocks[0].items : [];
+    var cnt = function (l) { return Number(figure(st, l)); };
+    var tb = r.blocks.filter(function (b) { return b.kind === 'table'; })[0];
+    var findings = tb ? tb.rows.map(function (row) { return { line: Number(row[0]), severity: row[1], finding: row[2], fix: row[3] }; }) : [];
+    return { counts: { high: cnt('high'), medium: cnt('medium'), low: cnt('low'), info: cnt('info') }, findings: findings,
+      notes: tb ? [] : need(r.notes, 'Findings'), helperModule: need(r.code, 'Helper module'), runtimeFlags: need(r.code, 'Runtime flags'), aboutScan: need(r.notes, 'About this scan')[0] };
+  });
+
+})();
+</script>
+</body>
+</html>

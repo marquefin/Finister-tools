@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Suite163 Engines — Infra Sizing &amp; Config Compiler Toolkit</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1113;
+    --panel: #151a1d;
+    --panel-raised: #1a2124;
+    --rule: #263135;
+    --rule-soft: #1e2629;
+    --text: #dfe6e8;
+    --text-dim: #8a9aa0;
+    --text-faint: #5b6b70;
+    --signal: #5eead4;
+    --signal-dim: #2f6b62;
+    --amber: #e8a33d;
+    --danger: #d9724f;
+    --code-bg: #0a0d0e;
+    --focus: #5eead4;
+  }
+  :root:not([data-theme="light"]) { color-scheme: dark; }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f2f1ec;
+      --panel: #ffffff;
+      --panel-raised: #fbfaf6;
+      --rule: #d8d5c9;
+      --rule-soft: #e6e3d8;
+      --text: #1c2224;
+      --text-dim: #5c6469;
+      --text-faint: #93989a;
+      --signal: #0f766e;
+      --signal-dim: #a7e8de;
+      --amber: #a5680f;
+      --danger: #b1462c;
+      --code-bg: #14181a;
+      --focus: #0f766e;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1113; --panel: #151a1d; --panel-raised: #1a2124; --rule: #263135; --rule-soft: #1e2629;
+    --text: #dfe6e8; --text-dim: #8a9aa0; --text-faint: #5b6b70; --signal: #5eead4; --signal-dim: #2f6b62;
+    --amber: #e8a33d; --danger: #d9724f; --code-bg: #0a0d0e; --focus: #5eead4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', -apple-system, sans-serif, system-ui;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  ::selection { background: var(--signal-dim); color: var(--text); }
+
+  a { color: var(--signal); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+
+  /* ---- Shell / header ---- */
+  .masthead {
+    border-bottom: 1px solid var(--rule);
+    padding: 2.25rem clamp(1.25rem, 4vw, 3rem) 1.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .masthead-id {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    color: var(--text-faint);
+    margin: 0 0 0.5rem;
+  }
+  .masthead h1 {
+    margin: 0;
+    font-size: clamp(1.6rem, 3.2vw, 2.35rem);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    max-width: 30ch;
+  }
+  .masthead p.desc {
+    margin: 0.6rem 0 0;
+    color: var(--text-dim);
+    max-width: 46ch;
+    font-size: 0.97rem;
+  }
+  .masthead-meta {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .masthead-meta .rail-count { color: var(--signal); }
+
+  /* ---- Nav rail ---- */
+  .toc {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg);
+    border-bottom: 1px solid var(--rule);
+    padding: 0.7rem clamp(1.25rem, 4vw, 3rem);
+    display: flex;
+    gap: 1.4rem;
+    overflow-x: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.76rem;
+  }
+  .toc a {
+    color: var(--text-dim);
+    white-space: nowrap;
+    padding: 0.3rem 0;
+    border-bottom: 2px solid transparent;
+  }
+  .toc a:hover { color: var(--text); text-decoration: none; border-bottom-color: var(--rule); }
+  .toc .tag { color: var(--text-faint); margin-right: 0.35em; }
+
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 clamp(1.25rem, 4vw, 3rem) 4rem;
+  }
+
+  /* ---- Module ---- */
+  .module {
+    border-top: 1px solid var(--rule);
+    padding: 3rem 0;
+    scroll-margin-top: 4rem;
+  }
+  .module:first-of-type { border-top: none; padding-top: 2.5rem; }
+
+  .module-head {
+    display: flex;
+    gap: 1.25rem;
+    align-items: baseline;
+    flex-wrap: wrap;
+    margin-bottom: 0.9rem;
+  }
+  .module-tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--signal);
+    border: 1px solid var(--signal-dim);
+    border-radius: 3px;
+    padding: 0.15rem 0.5rem;
+    white-space: nowrap;
+  }
+  .module h2 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 600;
+  }
+  .module .rail {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-faint);
+  }
+
+  .module .problem {
+    color: var(--text-dim);
+    max-width: 76ch;
+    font-size: 0.94rem;
+    margin: 0 0 1.75rem;
+  }
+  .module .problem strong { color: var(--text); font-weight: 600; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 320px) 1fr;
+    gap: 1.75rem;
+    align-items: start;
+  }
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .inputs {
+    background: var(--panel);
+    border: 1px solid var(--rule-soft);
+    border-radius: 4px;
+    padding: 1.25rem;
+  }
+  .field { margin-bottom: 1.1rem; }
+  .field:last-of-type { margin-bottom: 1.4rem; }
+  .field label {
+    display: block;
+    font-size: 0.76rem;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--text-dim);
+    margin-bottom: 0.4rem;
+  }
+  .field .unit { color: var(--text-faint); }
+  .field input, .field select {
+    width: 100%;
+    background: var(--code-bg);
+    border: 1px solid var(--rule);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.9rem;
+    padding: 0.5rem 0.6rem;
+    border-radius: 3px;
+  }
+  .field input:focus, .field select:focus, button:focus-visible, .copy-btn:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  .field .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .field .toggle-row input[type="checkbox"] {
+    width: auto;
+    accent-color: var(--signal);
+  }
+
+  button.compute {
+    width: 100%;
+    background: var(--signal);
+    color: #06201c;
+    border: none;
+    border-radius: 3px;
+    padding: 0.6rem 0.8rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: filter 0.15s ease;
+  }
+  button.compute:hover { filter: brightness(1.08); }
+  button.compute:active { filter: brightness(0.95); }
+
+  .output-col { min-width: 0; }
+
+  .readout {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1px;
+    background: var(--rule-soft);
+    border: 1px solid var(--rule-soft);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 1rem;
+  }
+  .readout .stat {
+    background: var(--panel-raised);
+    padding: 0.9rem 1rem;
+  }
+  .readout .stat .k {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--text-faint);
+    letter-spacing: 0.03em;
+    margin-bottom: 0.3rem;
+  }
+  .readout .stat .v {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1.15rem;
+    color: var(--signal);
+    font-weight: 600;
+    word-break: break-word;
+  }
+  .readout .stat .v.warn { color: var(--amber); }
+
+  .code-panel {
+    position: relative;
+    background: var(--code-bg);
+    border: 1px solid var(--rule-soft);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .code-panel .code-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.55rem 0.9rem;
+    border-bottom: 1px solid var(--rule-soft);
+    background: var(--panel);
+  }
+  .code-panel .code-head .fname {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+  .copy-btn {
+    background: transparent;
+    border: 1px solid var(--rule);
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--text); border-color: var(--text-dim); }
+  .copy-btn.copied { color: var(--signal); border-color: var(--signal-dim); }
+
+  pre.code-body {
+    margin: 0;
+    padding: 1rem;
+    overflow-x: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.79rem;
+    line-height: 1.55;
+    color: #b9c4c7;
+    max-height: 420px;
+  }
+  pre.code-body .k1 { color: #7ec9e0; }
+  pre.code-body .k2 { color: var(--signal); }
+  pre.code-body .cm { color: var(--text-faint); }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    padding: 1.75rem clamp(1.25rem, 4vw, 3rem) 2.5rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.74rem;
+    color: var(--text-faint);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="masthead">
+  <div>
+    <p class="masthead-id">FINISTER GLOBAL TRUST / ENGINE INDEX</p>
+    <h1>Suite163 Engines</h1>
+    <p class="desc">Five deterministic sizing compilers for kernel-level packet rewriting, embedded analytical memory governance, hardware crypto pooling, columnar projection storage, and async micro-batch aggregation.</p>
+  </div>
+  <div class="masthead-meta">
+    <div><span class="rail-count">05</span> modules on file</div>
+    <div>rack: suite163-engines</div>
+  </div>
+</div>
+
+<nav class="toc" aria-label="Jump to module">
+  <a href="#m1"><span class="tag">01</span>QinQ Sizer</a>
+  <a href="#m2"><span class="tag">02</span>Arena Governor</a>
+  <a href="#m3"><span class="tag">03</span>AF_ALG Pool</a>
+  <a href="#m4"><span class="tag">04</span>Projection Sizer</a>
+  <a href="#m5"><span class="tag">05</span>Tumbling Window</a>
+</nav>
+
+<main>
+
+  <!-- MODULE 1 -->
+  <section class="module" id="m1">
+    <div class="module-head">
+      <span class="module-tag">eBPF / XDP</span>
+      <h2>LibbpfXdpVlanQinQPopPushAccelerationSizer</h2>
+    </div>
+    <p class="rail" style="margin-bottom:0.75rem;">Kernel-bypass 802.1ad QinQ double-tag sizer</p>
+    <p class="problem">Stripping an outer S-VLAN tag and rewriting the inner C-VLAN through Linux bridge sub-interfaces caps throughput near 12M pps on 100GbE. Doing it natively in XDP via <strong>bpf_xdp_adjust_head</strong> risks pointer invalidation and hardware checksum drops if the headroom delta isn't tracked precisely.</p>
+
+    <div class="grid">
+      <div class="inputs">
+        <div class="field">
+          <label for="m1-strip">Strip outer S-VLAN tag (802.1ad, 4B)</label>
+          <div class="toggle-row">
+            <input type="checkbox" id="m1-strip" checked>
+            <span class="mono" style="font-size:0.82rem;color:var(--text-dim);">enabled</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="m1-push">Push new C-VLAN tag (802.1Q, 4B)</label>
+          <div class="toggle-row">
+            <input type="checkbox" id="m1-push">
+            <span class="mono" style="font-size:0.82rem;color:var(--text-dim);">enabled</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="m1-vlan">Target customer VLAN ID</label>
+          <input type="number" id="m1-vlan" value="204" min="1" max="4094">
+        </div>
+        <button class="compute" onclick="runM1()">Compute headroom &amp; emit XDP</button>
+      </div>
+
+      <div class="output-col">
+        <div class="readout" id="m1-readout">
+          <div class="stat"><div class="k">HEADROOM DELTA</div><div class="v" id="m1-delta">−4 B</div></div>
+          <div class="stat"><div class="k">TARGET VLAN</div><div class="v" id="m1-vlan-out">204</div></div>
+          <div class="stat"><div class="k">CHECKSUM RISK</div><div class="v" id="m1-risk">aligned</div></div>
+        </div>
+        <div class="code-panel">
+          <div class="code-head">
+            <span class="fname">xdp_qinq_processor.c</span>
+            <button class="copy-btn" onclick="copyCode('m1-code', this)">Copy</button>
+          </div>
+          <pre class="code-body" id="m1-code"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODULE 2 -->
+  <section class="module" id="m2">
+    <div class="module-head">
+      <span class="module-tag">DuckDB</span>
+      <h2>DuckDbMemoryArenaBlockCompactionGovernor</h2>
+    </div>
+    <p class="rail" style="margin-bottom:0.75rem;">Embedded arena fragmentation &amp; compaction sizer</p>
+    <p class="problem">DuckDB's arena allocator leaves fragmented intermediate allocations behind after each query. Over 24–48 hours of continuous embedded operation, RSS climbs while live data memory stays flat — eventually tripping a cgroup OOM kill.</p>
+
+    <div class="grid">
+      <div class="inputs">
+        <div class="field">
+          <label>Queries per second <span class="unit">(qps)</span></label>
+          <input type="number" id="m2-qps" value="40" min="0.1" step="0.1">
+        </div>
+        <div class="field">
+          <label>Container memory limit <span class="unit">(MB)</span></label>
+          <input type="number" id="m2-mem" value="4096" min="128">
+        </div>
+        <div class="field">
+          <label>Avg intermediate hash table size <span class="unit">(MB)</span></label>
+          <input type="number" id="m2-inter" value="18" min="0.1" step="0.1">
+        </div>
+        <button class="compute" onclick="runM2()">Compute compaction cadence</button>
+      </div>
+
+      <div class="output-col">
+        <div class="readout" id="m2-readout">
+          <div class="stat"><div class="k">SAFE ALLOC CEILING</div><div class="v" id="m2-safe">2867 MB</div></div>
+          <div class="stat"><div class="k">COMPACT EVERY</div><div class="v" id="m2-cadence">159 queries</div></div>
+          <div class="stat"><div class="k">EST. CADENCE INTERVAL</div><div class="v" id="m2-interval">4.0 s</div></div>
+        </div>
+        <div class="code-panel">
+          <div class="code-head">
+            <span class="fname">arena_governor.py</span>
+            <button class="copy-btn" onclick="copyCode('m2-code', this)">Copy</button>
+          </div>
+          <pre class="code-body" id="m2-code"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODULE 3 -->
+  <section class="module" id="m3">
+    <div class="module-head">
+      <span class="module-tag">Linux Kernel Crypto</span>
+      <h2>LinuxKernelCryptoAsymmetricSessionRssSizer</h2>
+    </div>
+    <p class="rail" style="margin-bottom:0.75rem;">AF_ALG hardware accelerator session pool sizer</p>
+    <p class="problem">On-demand AF_ALG sockets for RSA/ECDSA offload pin kernel session structures per connection. Under traffic surges without pooling, kmalloc slab memory fragments and stalls kernel socket allocation.</p>
+
+    <div class="grid">
+      <div class="inputs">
+        <div class="field">
+          <label>Target ops/sec <span class="unit">(auth verifications)</span></label>
+          <input type="number" id="m3-ops" value="120000" min="1">
+        </div>
+        <div class="field">
+          <label>Worker cores</label>
+          <input type="number" id="m3-cores" value="16" min="1">
+        </div>
+        <div class="field">
+          <label>Key type</label>
+          <select id="m3-key">
+            <option value="2500">RSA-4096 (≈2,500 ops/core/s)</option>
+            <option value="6000">ECDSA P-384 (≈6,000 ops/core/s)</option>
+            <option value="9000">Ed25519 (≈9,000 ops/core/s)</option>
+          </select>
+        </div>
+        <button class="compute" onclick="runM3()">Compute pool size</button>
+      </div>
+
+      <div class="output-col">
+        <div class="readout" id="m3-readout">
+          <div class="stat"><div class="k">SOCKETS NEEDED</div><div class="v" id="m3-sockets">48</div></div>
+          <div class="stat"><div class="k">SLAB FOOTPRINT</div><div class="v" id="m3-slab">192 KB</div></div>
+          <div class="stat"><div class="k">OPS / CORE ASSUMED</div><div class="v" id="m3-hw">2,500</div></div>
+        </div>
+        <div class="code-panel">
+          <div class="code-head">
+            <span class="fname">af_alg_pool_init.c</span>
+            <button class="copy-btn" onclick="copyCode('m3-code', this)">Copy</button>
+          </div>
+          <pre class="code-body" id="m3-code"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODULE 4 -->
+  <section class="module" id="m4">
+    <div class="module-head">
+      <span class="module-tag">ClickHouse</span>
+      <h2>ClickHouseDistributedProjectionMaterializationSizer</h2>
+    </div>
+    <p class="rail" style="margin-bottom:0.75rem;">Projection storage overhead &amp; merge-pool sizer</p>
+    <p class="problem">Complex PROJECTIONs force background merges to re-sort every projection across consolidated parts. Undersized <span class="mono">max_bytes_to_merge_at_max_space_in_pool</span> stalls merges and locks table writes as parts accumulate.</p>
+
+    <div class="grid">
+      <div class="inputs">
+        <div class="field">
+          <label>Base table size on disk <span class="unit">(GB)</span></label>
+          <input type="number" id="m4-base" value="820" min="0.1" step="0.1">
+        </div>
+        <div class="field">
+          <label>Columns in projection</label>
+          <input type="number" id="m4-pcols" value="3" min="1">
+        </div>
+        <div class="field">
+          <label>Total columns in base table</label>
+          <input type="number" id="m4-tcols" value="22" min="1">
+        </div>
+        <button class="compute" onclick="runM4()">Compute storage &amp; merge budget</button>
+      </div>
+
+      <div class="output-col">
+        <div class="readout" id="m4-readout">
+          <div class="stat"><div class="k">EST. PROJECTION STORAGE</div><div class="v" id="m4-storage">+128.5 GB</div></div>
+          <div class="stat"><div class="k">MAX PARTS TO MERGE AT ONCE</div><div class="v" id="m4-merge">16</div></div>
+        </div>
+        <div class="code-panel">
+          <div class="code-head">
+            <span class="fname">projection_manifest.sql + storage.xml</span>
+            <button class="copy-btn" onclick="copyCode('m4-code', this)">Copy</button>
+          </div>
+          <pre class="code-body" id="m4-code"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODULE 5 -->
+  <section class="module" id="m5">
+    <div class="module-head">
+      <span class="module-tag">Rust / Tokio</span>
+      <h2>TokioAsyncBatchAggregationWindowGovernor</h2>
+    </div>
+    <p class="rail" style="margin-bottom:0.75rem;">Dynamic tumbling-window micro-batch sizer</p>
+    <p class="problem">Count-plus-timeout batching under Tokio causes racing flush futures during bursts, generating mutex contention on downstream connections and fragmented, undersized writes.</p>
+
+    <div class="grid">
+      <div class="inputs">
+        <div class="field">
+          <label>Target batch size <span class="unit">(items)</span></label>
+          <input type="number" id="m5-batch" value="5000" min="1">
+        </div>
+        <div class="field">
+          <label>Max flush timeout <span class="unit">(ms)</span></label>
+          <input type="number" id="m5-timeout" value="50" min="1">
+        </div>
+        <button class="compute" onclick="runM5()">Emit pipeline stage</button>
+      </div>
+
+      <div class="output-col">
+        <div class="readout" id="m5-readout">
+          <div class="stat"><div class="k">TARGET BATCH</div><div class="v" id="m5-batch-out">5,000 items</div></div>
+          <div class="stat"><div class="k">TIMEOUT CEILING</div><div class="v" id="m5-timeout-out">50 ms</div></div>
+        </div>
+        <div class="code-panel">
+          <div class="code-head">
+            <span class="fname">tumbling_window.rs</span>
+            <button class="copy-btn" onclick="copyCode('m5-code', this)">Copy</button>
+          </div>
+          <pre class="code-body" id="m5-code"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <span>Finister Global Trust — finister.app</span>
+  <span>suite163-engines · rack 163 of 45 catalogued racks</span>
+</footer>
+
+<script>
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function highlight(code){
+  return esc(code)
+    .replace(/(\/\/.*|#(?![include]).*|--.*|&lt;!--[\s\S]*?--&gt;)/g, '<span class="cm">$1</span>')
+    .replace(/\b(include|define|struct|void|int|char|return|if|else|for|while|SEC|import|def|global|try|except|pass|use|pub|async|fn|mut|loop|match|break|impl|let)\b/g, '<span class="k1">$1</span>');
+}
+
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+function setCode(id, text){
+  $el(id).innerHTML = highlight(text);
+}
+
+function copyCode(id, btn){
+  const text = $el(id).innerText;
+  const done = () => {
+    const original = btn.textContent;
+    btn.textContent = 'Copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = original; btn.classList.remove('copied'); }, 1400);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(done);
+  } else {
+    done();
+  }
+}
+
+/* ---------------- Module 1: QinQ ---------------- */
+function calcQinQ(strip, push, vlan){
+  const delta = (strip ? -4 : 0) + (push ? 4 : 0);
+  const risk = (delta % 4 === 0) ? 'aligned' : 'unaligned';
+  const code = `// Linux eBPF Native XDP 802.1ad / 802.1Q QinQ Acceleration
+// Headroom Delta: ${delta} Bytes | Target VLAN: ${vlan}
+#include <vmlinux.h>
+#include <bpf/bpf_helpers.h>
+#include <bpf/bpf_endian.h>
+
+#define ETH_P_8021Q  0x8100
+#define ETH_P_8021AD 0x88A8
+
+struct vlan_hdr {
+    __be16 h_vlan_TCI;
+    __be16 h_vlan_encapsulated_proto;
+};
+
+SEC("xdp")
+int xdp_qinq_processor(struct xdp_md *ctx) {
+    void *data = (void *)(long)ctx->data;
+    void *data_end = (void *)(long)ctx->data_end;
+
+    struct ethhdr *eth = data;
+    if ((void *)(eth + 1) > data_end)
+        return XDP_PASS;
+
+    if (eth->h_proto == bpf_htons(ETH_P_8021AD)) {
+        // Outer S-VLAN detected: strip service tag via negative head adjustment
+        if (bpf_xdp_adjust_head(ctx, 4))
+            return XDP_DROP;
+
+        data = (void *)(long)ctx->data;
+        data_end = (void *)(long)ctx->data_end;
+        eth = data;
+        if ((void *)(eth + 1) > data_end)
+            return XDP_DROP;
+
+        eth->h_proto = bpf_htons(ETH_P_8021Q);
+    }
+    return XDP_PASS;
+}
+char _license[] SEC("license") = "GPL";
+
+// Attachment:
+// ip link set dev eth0 xdp obj xdp_qinq_processor.o sec xdp
+// ethtool -S eth0 | grep -i xdp`;
+  return { delta, risk, code };
+}
+
+function runM1(){
+  const strip = $el('m1-strip').checked;
+  const push = $el('m1-push').checked;
+  const vlan = parseInt($el('m1-vlan').value, 10) || 0;
+  const r = calcQinQ(strip, push, vlan);
+  $el('m1-delta').textContent = (r.delta > 0 ? '+' : '') + r.delta + ' B';
+  $el('m1-vlan-out').textContent = vlan;
+  const riskEl = $el('m1-risk');
+  riskEl.textContent = r.risk;
+  riskEl.classList.toggle('warn', r.risk !== 'aligned');
+  setCode('m1-code', r.code);
+}
+
+/* ---------------- Module 2: Arena Governor ---------------- */
+function calcArena(qps, containerMb, interMb){
+  const maxSafeAllocMb = Math.floor(containerMb * 0.70);
+  const queriesBeforeCompaction = Math.max(100, Math.floor(maxSafeAllocMb / Math.max(1, interMb)));
+  const intervalSeconds = qps > 0 ? (queriesBeforeCompaction / qps) : 0;
+  const code = `# --- DuckDB Arena Memory Compaction Lifecycle Manager ---
+# Container Memory: ${containerMb}MB | Compaction Cadence: Every ${queriesBeforeCompaction} queries
+import duckdb
+import ctypes
+
+con = duckdb.connect(config={"max_memory": "${maxSafeAllocMb}MB"})
+query_counter = 0
+
+def execute_with_arena_governance(sql_query: str):
+    global query_counter
+    result = con.execute(sql_query).fetchdf()
+    query_counter += 1
+
+    if query_counter >= ${queriesBeforeCompaction}:
+        # Force database buffer manager checkpoint
+        con.execute("PRAGMA force_checkpoint;")
+        # Purge fragmented arena allocations back to OS via malloc_trim
+        try:
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:
+            pass
+        query_counter = 0
+
+    return result
+
+# Diagnostic:
+# con.execute("SELECT * FROM pragma_database_size();").fetchdf()`;
+  return { maxSafeAllocMb, queriesBeforeCompaction, intervalSeconds, code };
+}
+
+function runM2(){
+  const qps = parseFloat($el('m2-qps').value) || 0;
+  const mem = parseFloat($el('m2-mem').value) || 0;
+  const inter = parseFloat($el('m2-inter').value) || 0.1;
+  const r = calcArena(qps, mem, inter);
+  $el('m2-safe').textContent = r.maxSafeAllocMb.toLocaleString() + ' MB';
+  $el('m2-cadence').textContent = r.queriesBeforeCompaction.toLocaleString() + ' queries';
+  $el('m2-interval').textContent = r.intervalSeconds > 0 ? r.intervalSeconds.toFixed(1) + ' s' : '—';
+  setCode('m2-code', r.code);
+}
+
+/* ---------------- Module 3: AF_ALG Pool ---------------- */
+function calcCryptoPool(targetOps, cores, hwOpsPerCore){
+  const socketsNeeded = Math.max(cores, Math.ceil(targetOps / hwOpsPerCore));
+  const memPerSocketKb = 4;
+  const totalSlabKb = socketsNeeded * memPerSocketKb;
+  const code = `// Linux Kernel AF_ALG Crypto Session Pool Initialization
+// Target OPS: ${targetOps.toLocaleString()} | Sockets: ${socketsNeeded} | Slab Footprint: ${totalSlabKb}KB
+#include <sys/socket.h>
+#include <linux/if_alg.h>
+#include <unistd.h>
+#include <string.h>
+
+int af_alg_pool[${socketsNeeded}];
+
+void init_crypto_socket_pool(void) {
+    struct sockaddr_alg sa = {
+        .salg_family = AF_ALG,
+        .salg_type = "akcipher",
+        .salg_name = "rsa"
+    };
+
+    for (int i = 0; i < ${socketsNeeded}; i++) {
+        int tfm_fd = socket(AF_ALG, SOCK_SEQPACKET, 0);
+        bind(tfm_fd, (struct sockaddr *)&sa, sizeof(sa));
+        af_alg_pool[i] = accept(tfm_fd, NULL, 0);
+        close(tfm_fd); // TFM handle can be closed once session is accepted
+    }
+}
+
+// sysctl crypto queue limit check:
+// sysctl -a | grep crypto`;
+  return { socketsNeeded, totalSlabKb, code };
+}
+
+function runM3(){
+  const ops = parseFloat($el('m3-ops').value) || 0;
+  const cores = parseInt($el('m3-cores').value, 10) || 1;
+  const hw = parseFloat($el('m3-key').value);
+  const r = calcCryptoPool(ops, cores, hw);
+  $el('m3-sockets').textContent = r.socketsNeeded.toLocaleString();
+  $el('m3-slab').textContent = r.totalSlabKb.toLocaleString() + ' KB';
+  $el('m3-hw').textContent = hw.toLocaleString();
+  setCode('m3-code', r.code);
+}
+
+/* ---------------- Module 4: Projection Sizer ---------------- */
+function calcProjection(baseGb, pcols, tcols){
+  const ratio = pcols / Math.max(1, tcols);
+  const storageGb = Number((baseGb * ratio * 1.15).toFixed(2));
+  const mergePool = Math.max(16, Math.min(64, Math.ceil(ratio * 48)));
+  const code = `-- ClickHouse Projection Schema & Storage Policy
+-- Base Table: ${baseGb}GB | Est Projection Storage: +${storageGb}GB
+ALTER TABLE orders_stream ADD PROJECTION proj_customer_timeline (
+    SELECT customer_id, order_timestamp, order_amount
+    ORDER BY customer_id, order_timestamp
+);
+
+-- Materialize projection across existing parts:
+ALTER TABLE orders_stream MATERIALIZE PROJECTION proj_customer_timeline
+SETTINGS mutations_sync = 1;
+
+<!-- config.xml merge-pool override -->
+<clickhouse>
+  <merge_tree>
+    <max_bytes_to_merge_at_max_space_in_pool>107374182400</max_bytes_to_merge_at_max_space_in_pool>
+    <max_parts_to_merge_at_once>${mergePool}</max_parts_to_merge_at_once>
+  </merge_tree>
+</clickhouse>
+
+-- Diagnostic:
+-- SELECT * FROM system.projection_parts WHERE table = 'orders_stream';`;
+  return { storageGb, mergePool, code };
+}
+
+function runM4(){
+  const base = parseFloat($el('m4-base').value) || 0;
+  const pcols = parseFloat($el('m4-pcols').value) || 1;
+  const tcols = parseFloat($el('m4-tcols').value) || 1;
+  const r = calcProjection(base, pcols, tcols);
+  $el('m4-storage').textContent = '+' + r.storageGb.toLocaleString() + ' GB';
+  $el('m4-merge').textContent = r.mergePool;
+  setCode('m4-code', r.code);
+}
+
+/* ---------------- Module 5: Tumbling Window ---------------- */
+function tumblingWindowCode(batch, timeout){
+  return `// Rust Tokio Dynamic Tumbling Window Micro-Batch Engine
+// Target Batch: ${batch} items | Timeout Ceiling: ${timeout}ms
+use std::time::Duration;
+use tokio::sync::mpsc;
+use tokio::time::{sleep, Instant};
+
+pub async fn run_tumbling_window_sink<T>(
+    mut rx: mpsc::Receiver<T>,
+    sink_fn: impl Fn(Vec<T>),
+) {
+    let mut batch = Vec::with_capacity(${batch});
+    let max_delay = Duration::from_millis(${timeout});
+    let mut deadline = Instant::now() + max_delay;
+
+    loop {
+        let sleep_duration = deadline.saturating_duration_since(Instant::now());
+        tokio::select! {
+            Some(item) = rx.recv() => {
+                batch.push(item);
+                if batch.len() >= ${batch} {
+                    sink_fn(std::mem::replace(&mut batch, Vec::with_capacity(${batch})));
+                    deadline = Instant::now() + max_delay;
+                }
+            }
+            _ = sleep(sleep_duration) => {
+                if !batch.is_empty() {
+                    sink_fn(std::mem::replace(&mut batch, Vec::with_capacity(${batch})));
+                }
+                deadline = Instant::now() + max_delay;
+            }
+            else => break,
+        }
+    }
+}`;
+}
+
+function runM5(){
+  const batch = parseInt($el('m5-batch').value, 10) || 1;
+  const timeout = parseInt($el('m5-timeout').value, 10) || 1;
+  $el('m5-batch-out').textContent = batch.toLocaleString() + ' items';
+  $el('m5-timeout-out').textContent = timeout + ' ms';
+  setCode('m5-code', tumblingWindowCode(batch, timeout));
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine163 = Object.freeze({ run(name, values) {
+  const fn = {qinq: runM1, arena: runM2, afalg: runM3, projection: runM4, window: runM5}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+/* ---------------- Init all modules with defaults ---------------- */
+runM1(); runM2(); runM3(); runM4(); runM5();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 163,
+ "setName": "Suite163 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-163-suite163-engines-bbhwer/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite163.xdp-qinq-svlan-strip-emitter",
+   "name": "XDP QinQ S-VLAN Strip Emitter",
+   "version": "1.0.0",
+   "set": 163,
+   "setName": "Suite163 Engines",
+   "description": "Works out the headroom change for a QinQ (802.1ad) frame as -4 bytes when the outer tag is stripped plus 4 when a tag is pushed (so -4, 0 or +4, always a multiple of 4, so the checksum risk always reads aligned), and echoes the target VLAN as the page reads it. Writes an eBPF C program for XDP that, on a frame whose EtherType is 0x88A8, calls bpf_xdp_adjust_head(ctx, 4) and relabels the EtherType at the new offset 12 as 0x8100, then passes the frame. The same program is written whatever the options: the push option and the VLAN ID only change the comment line, and nothing is pushed or matched against the VLAN. Adjusting the head by 4 drops the first 4 bytes of the destination MAC, not the S-tag, so in a kernel test run the frame keeps its S-tag (now inside the shifted MAC addresses) with scrambled addresses, and the 0x8100 lands where the inner C-tag's TPID already was. The VLAN ID is not checked against 1 to 4094.",
+   "specs": [
+    "IEEE 802.1ad (QinQ) S-VLAN TPID 0x88A8, IEEE 802.1Q C-VLAN TPID 0x8100",
+    "Linux XDP bpf_xdp_adjust_head"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "stripOuterTag": {
+      "type": "boolean",
+      "default": true,
+      "description": "The page's \"strip outer S-VLAN\" checkbox. Omitted or null is true."
+     },
+     "pushTag": {
+      "type": "boolean",
+      "default": false,
+      "description": "The page's \"push tag\" checkbox; it changes only the headroom figure. Omitted or null is false."
+     },
+     "vlanId": {
+      "type": "number",
+      "default": 204,
+      "description": "Target VLAN ID; used only in the code's comment. Omitted or null uses the page's starting value. Any finite number is accepted and read as the page reads its box, with parseInt of the number as JavaScript writes it: a fraction is cut toward zero, and a number JavaScript writes in exponent form (1e21 and up, or below 1e-6) is read up to the \"e\" (1e21 is read as 1). No minimum or maximum is enforced. 0 or a value read as 0 shows 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "stripOuterTag": {
+      "type": "boolean"
+     },
+     "pushTag": {
+      "type": "boolean"
+     },
+     "headroomDeltaBytes": {
+      "type": "number"
+     },
+     "vlanId": {
+      "type": "number"
+     },
+     "checksumRisk": {
+      "type": "string",
+      "enum": [
+       "aligned",
+       "unaligned"
+      ]
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "stripOuterTag",
+     "pushTag",
+     "headroomDeltaBytes",
+     "vlanId",
+     "checksumRisk",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "stripOuterTag": true,
+     "pushTag": false,
+     "vlanId": 204
+    },
+    "output": {
+     "ok": true,
+     "stripOuterTag": true,
+     "pushTag": false,
+     "headroomDeltaBytes": -4,
+     "vlanId": 204,
+     "checksumRisk": "aligned",
+     "code": "// Linux eBPF Native XDP 802.1ad / 802.1Q QinQ Acceleration\n// Headroom Delta: -4 Bytes | Target VLAN: 204\n#include <vmlinux.h>\n#include <bpf/bpf_helpers.h>\n#include <bpf/bpf_endian.h>\n\n#define ETH_P_8021Q  0x8100\n#define ETH_P_8021AD 0x88A8\n\nstruct vlan_hdr {\n    __be16 h_vlan_TCI;\n    __be16 h_vlan_encapsulated_proto;\n};\n\nSEC(\"xdp\")\nint xdp_qinq_processor(struct xdp_md *ctx) {\n    void *data = (void *)(long)ctx->data;\n    void *data_end = (void *)(long)ctx->data_end;\n\n    struct ethhdr *eth = data;\n    if ((void *)(eth + 1) > data_end)\n        return XDP_PASS;\n\n    if (eth->h_proto == bpf_htons(ETH_P_8021AD)) {\n        // Outer S-VLAN detected: strip service tag via negative head adjustment\n        if (bpf_xdp_adjust_head(ctx, 4))\n            return XDP_DROP;\n\n        data = (void *)(long)ctx->data;\n        data_end = (void *)(long)ctx->data_end;\n        eth = data;\n        if ((void *)(eth + 1) > data_end)\n            return XDP_DROP;\n\n        eth->h_proto = bpf_htons(ETH_P_8021Q);\n    }\n    return XDP_PASS;\n}\nchar _license[] SEC(\"license\") = \"GPL\";\n\n// Attachment:\n// ip link set dev eth0 xdp obj xdp_qinq_processor.o sec xdp\n// ethtool -S eth0 | grep -i xdp"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite163.duckdb-arena-compaction-governor",
+   "name": "DuckDB Arena Compaction Governor",
+   "version": "1.0.0",
+   "set": 163,
+   "setName": "Suite163 Engines",
+   "description": "Sets the memory limit to 70% of the container memory, rounded down, and a compaction cadence of that limit over the intermediate memory per query (at least 1 MB), rounded down, but at least every 100 queries; the interval is that cadence over the query rate, as the page shows it to one decimal place, or null when the rate is 0 or less (the page shows a dash). Writes Python that opens an in-memory DuckDB with max_memory (an alias of memory_limit, which caps only the buffer manager) and, every that many queries, runs PRAGMA force_checkpoint and calls glibc malloc_trim(0). PRAGMA force_checkpoint does not checkpoint: it only makes a later CHECKPOINT run even when nothing changed. DuckDB on 64-bit Linux uses its own jemalloc allocator, so malloc_trim does not return its memory. Negative container memory gives a negative limit; the cadence never drops below 100.",
+   "specs": [
+    "DuckDB configuration max_memory / memory_limit",
+    "DuckDB PRAGMA force_checkpoint and CHECKPOINT",
+    "DuckDB jemalloc allocator",
+    "glibc malloc_trim(3)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "queriesPerSecond": {
+      "type": "number",
+      "default": 40,
+      "description": "Query rate per second. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number); no minimum or step is enforced."
+     },
+     "containerMemoryMB": {
+      "type": "number",
+      "default": 4096,
+      "description": "Container memory in MB. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number); no minimum or step is enforced."
+     },
+     "intermediateMBPerQuery": {
+      "type": "number",
+      "default": 18,
+      "description": "Intermediate memory per query in MB. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number); no minimum or step is enforced. 0 is read as the page reads an empty box: 0.1."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "maxMemoryMB": {
+      "type": "number"
+     },
+     "queriesBeforeCompaction": {
+      "type": "number"
+     },
+     "intervalSeconds": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "maxMemoryMB",
+     "queriesBeforeCompaction",
+     "intervalSeconds",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "queriesPerSecond": 40,
+     "containerMemoryMB": 4096,
+     "intermediateMBPerQuery": 18
+    },
+    "output": {
+     "ok": true,
+     "maxMemoryMB": 2867,
+     "queriesBeforeCompaction": 159,
+     "intervalSeconds": 4,
+     "code": "# --- DuckDB Arena Memory Compaction Lifecycle Manager ---\n# Container Memory: 4096MB | Compaction Cadence: Every 159 queries\nimport duckdb\nimport ctypes\n\ncon = duckdb.connect(config={\"max_memory\": \"2867MB\"})\nquery_counter = 0\n\ndef execute_with_arena_governance(sql_query: str):\n    global query_counter\n    result = con.execute(sql_query).fetchdf()\n    query_counter += 1\n\n    if query_counter >= 159:\n        # Force database buffer manager checkpoint\n        con.execute(\"PRAGMA force_checkpoint;\")\n        # Purge fragmented arena allocations back to OS via malloc_trim\n        try:\n            ctypes.CDLL(\"libc.so.6\").malloc_trim(0)\n        except Exception:\n            pass\n        query_counter = 0\n\n    return result\n\n# Diagnostic:\n# con.execute(\"SELECT * FROM pragma_database_size();\").fetchdf()"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite163.af-alg-crypto-session-pool-sizer",
+   "name": "AF_ALG Crypto Session Pool Sizer",
+   "version": "1.0.0",
+   "set": 163,
+   "setName": "Suite163 Engines",
+   "description": "Sizes a pool of kernel crypto sockets as the target operations a second over the assumed operations a core can do for the key type (2,500 for RSA-4096, 6,000 for ECDSA P-384, 9,000 for Ed25519), rounded up, but at least the core count, and a slab footprint of 4 KB a socket. Writes C that binds AF_ALG sockets to type \"akcipher\" and algorithm \"rsa\", whatever key type is chosen, and fills an array of that size with accepted sessions. Mainline Linux has no akcipher type in AF_ALG (its user-space interface offers hash, skcipher, aead and rng), so the bind fails; no call is checked, so every accept fails too and the pool holds -1 in each slot. The operation count in the comment is written with this browser's number format. A negative pool size, or one of 10^21 or more (written in exponent form), does not compile.",
+   "specs": [
+    "Linux kernel crypto user-space interface (AF_ALG)",
+    "socket(2), bind(2), accept(2)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "targetOpsPerSecond": {
+      "type": "number",
+      "default": 120000,
+      "description": "Target signing operations a second. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number); no minimum or step is enforced."
+     },
+     "cores": {
+      "type": "number",
+      "default": 16,
+      "description": "CPU cores. Omitted or null uses the page's starting value. Any finite number is accepted and read as the page reads its box, with parseInt of the number as JavaScript writes it: a fraction is cut toward zero, and a number JavaScript writes in exponent form (1e21 and up, or below 1e-6) is read up to the \"e\" (1e21 is read as 1). No minimum or maximum is enforced. 0, or a value read as 0, is read as the page reads an empty box: 1."
+     },
+     "keyType": {
+      "type": "string",
+      "enum": [
+       "rsa-4096",
+       "ecdsa-p384",
+       "ed25519"
+      ],
+      "default": "rsa-4096",
+      "description": "Key type, as the page's select: sets the assumed operations a core can do. Omitted or null is rsa-4096."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "keyType": {
+      "type": "string"
+     },
+     "opsPerCoreAssumed": {
+      "type": "number"
+     },
+     "socketsNeeded": {
+      "type": "number"
+     },
+     "slabKB": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "keyType",
+     "opsPerCoreAssumed",
+     "socketsNeeded",
+     "slabKB",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "targetOpsPerSecond": 120000,
+     "cores": 16,
+     "keyType": "rsa-4096"
+    },
+    "output": {
+     "ok": true,
+     "keyType": "rsa-4096",
+     "opsPerCoreAssumed": 2500,
+     "socketsNeeded": 48,
+     "slabKB": 192,
+     "code": "// Linux Kernel AF_ALG Crypto Session Pool Initialization\n// Target OPS: 120,000 | Sockets: 48 | Slab Footprint: 192KB\n#include <sys/socket.h>\n#include <linux/if_alg.h>\n#include <unistd.h>\n#include <string.h>\n\nint af_alg_pool[48];\n\nvoid init_crypto_socket_pool(void) {\n    struct sockaddr_alg sa = {\n        .salg_family = AF_ALG,\n        .salg_type = \"akcipher\",\n        .salg_name = \"rsa\"\n    };\n\n    for (int i = 0; i < 48; i++) {\n        int tfm_fd = socket(AF_ALG, SOCK_SEQPACKET, 0);\n        bind(tfm_fd, (struct sockaddr *)&sa, sizeof(sa));\n        af_alg_pool[i] = accept(tfm_fd, NULL, 0);\n        close(tfm_fd); // TFM handle can be closed once session is accepted\n    }\n}\n\n// sysctl crypto queue limit check:\n// sysctl -a | grep crypto"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite163.clickhouse-projection-storage-sizer",
+   "name": "ClickHouse Projection Storage Sizer",
+   "version": "1.0.0",
+   "set": 163,
+   "setName": "Suite163 Engines",
+   "description": "Estimates a projection's storage as the base table size times the projection columns over the table columns (at least 1), times 1.15, to 2 decimal places, and sets max_parts_to_merge_at_once to that column ratio times 48, rounded up, between 16 and 64. Writes one block that mixes ClickHouse SQL (add and materialize proj_customer_timeline on orders_stream, always over customer_id, order_timestamp and order_amount whatever the column counts) with a config.xml merge_tree fragment, so it cannot be run as SQL as written. max_parts_to_merge_at_once caps how many parts one merge takes (default 100), so the page lowers it rather than sizing a merge pool; the fragment also sets max_bytes_to_merge_at_max_space_in_pool to 100 GiB, below the 150 GiB default. More projection columns than table columns, or a negative size, are used as given.",
+   "specs": [
+    "ClickHouse projections (ADD / MATERIALIZE PROJECTION)",
+    "ClickHouse MergeTree settings max_parts_to_merge_at_once, max_bytes_to_merge_at_max_space_in_pool"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "baseTableGB": {
+      "type": "number",
+      "default": 820,
+      "description": "Base table size in GB. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number); no minimum or step is enforced."
+     },
+     "projectionColumns": {
+      "type": "number",
+      "default": 3,
+      "description": "Columns in the projection. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number); no minimum or step is enforced. 0 is read as the page reads an empty box: 1."
+     },
+     "tableColumns": {
+      "type": "number",
+      "default": 22,
+      "description": "Columns in the table. Omitted or null uses the page's starting value. Any finite number is used as given (the page reads its number box with parseFloat, which gives back the same number); no minimum or step is enforced. 0 is read as the page reads an empty box: 1."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "projectionStorageGB": {
+      "type": "number"
+     },
+     "maxPartsToMergeAtOnce": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "projectionStorageGB",
+     "maxPartsToMergeAtOnce",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "baseTableGB": 820,
+     "projectionColumns": 3,
+     "tableColumns": 22
+    },
+    "output": {
+     "ok": true,
+     "projectionStorageGB": 128.59,
+     "maxPartsToMergeAtOnce": 16,
+     "code": "-- ClickHouse Projection Schema & Storage Policy\n-- Base Table: 820GB | Est Projection Storage: +128.59GB\nALTER TABLE orders_stream ADD PROJECTION proj_customer_timeline (\n    SELECT customer_id, order_timestamp, order_amount\n    ORDER BY customer_id, order_timestamp\n);\n\n-- Materialize projection across existing parts:\nALTER TABLE orders_stream MATERIALIZE PROJECTION proj_customer_timeline\nSETTINGS mutations_sync = 1;\n\n\u003c!-- config.xml merge-pool override -->\n<clickhouse>\n  <merge_tree>\n    <max_bytes_to_merge_at_max_space_in_pool>107374182400<\/max_bytes_to_merge_at_max_space_in_pool>\n    <max_parts_to_merge_at_once>16<\/max_parts_to_merge_at_once>\n  <\/merge_tree>\n<\/clickhouse>\n\n-- Diagnostic:\n-- SELECT * FROM system.projection_parts WHERE table = 'orders_stream';"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite163.tokio-tumbling-window-batcher",
+   "name": "Tokio Tumbling Window Batcher",
+   "version": "1.0.0",
+   "set": 163,
+   "setName": "Suite163 Engines",
+   "description": "Writes Rust for a tokio micro-batch sink that collects items from an mpsc receiver and hands them on when the batch reaches the target size or the timeout passes. The loop never ends: once the channel closes, the receive branch is disabled but the sleep branch can always complete, so the else => break arm never runs (tokio runs else only when every branch is disabled). The deadline restarts after every timeout, even with nothing collected. A negative batch size or timeout, or one of 10^21 or more (exponent form), does not compile.",
+   "specs": [
+    "tokio::select!",
+    "tokio::sync::mpsc::Receiver::recv",
+    "tokio::time::sleep and Instant"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "batchSize": {
+      "type": "number",
+      "default": 5000,
+      "description": "Target batch size (items). Omitted or null uses the page's starting value. Any finite number is accepted and read as the page reads its box, with parseInt of the number as JavaScript writes it: a fraction is cut toward zero, and a number JavaScript writes in exponent form (1e21 and up, or below 1e-6) is read up to the \"e\" (1e21 is read as 1). No minimum or maximum is enforced. 0, or a value read as 0, is read as the page reads an empty box: 1."
+     },
+     "timeoutMs": {
+      "type": "number",
+      "default": 50,
+      "description": "Timeout ceiling in milliseconds. Omitted or null uses the page's starting value. Any finite number is accepted and read as the page reads its box, with parseInt of the number as JavaScript writes it: a fraction is cut toward zero, and a number JavaScript writes in exponent form (1e21 and up, or below 1e-6) is read up to the \"e\" (1e21 is read as 1). No minimum or maximum is enforced. 0, or a value read as 0, is read as the page reads an empty box: 1."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "batchSize": {
+      "type": "number"
+     },
+     "timeoutMs": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "batchSize",
+     "timeoutMs",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "batchSize": 5000,
+     "timeoutMs": 50
+    },
+    "output": {
+     "ok": true,
+     "batchSize": 5000,
+     "timeoutMs": 50,
+     "code": "// Rust Tokio Dynamic Tumbling Window Micro-Batch Engine\n// Target Batch: 5000 items | Timeout Ceiling: 50ms\nuse std::time::Duration;\nuse tokio::sync::mpsc;\nuse tokio::time::{sleep, Instant};\n\npub async fn run_tumbling_window_sink<T>(\n    mut rx: mpsc::Receiver<T>,\n    sink_fn: impl Fn(Vec<T>),\n) {\n    let mut batch = Vec::with_capacity(5000);\n    let max_delay = Duration::from_millis(50);\n    let mut deadline = Instant::now() + max_delay;\n\n    loop {\n        let sleep_duration = deadline.saturating_duration_since(Instant::now());\n        tokio::select! {\n            Some(item) = rx.recv() => {\n                batch.push(item);\n                if batch.len() >= 5000 {\n                    sink_fn(std::mem::replace(&mut batch, Vec::with_capacity(5000)));\n                    deadline = Instant::now() + max_delay;\n                }\n            }\n            _ = sleep(sleep_duration) => {\n                if !batch.is_empty() {\n                    sink_fn(std::mem::replace(&mut batch, Vec::with_capacity(5000)));\n                }\n                deadline = Instant::now() + max_delay;\n            }\n            else => break,\n        }\n    }\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite163: the page's five engines (runM1 to runM5, run by each module's Compute button and once at load) read the
+  // inputs by id (the two QinQ checkboxes with .checked; the VLAN, core, batch and timeout boxes with parseInt; the other
+  // boxes with parseFloat, each with a fallback when that gives 0 or nothing; the key select by its value), write figures
+  // with textContent and set the code block's innerHTML to the highlighted code. window.FinisterEngine163.run(name, values)
+  // runs the same engine code against a plain record: each tool fills it as the page's form would hold the values (a box as
+  // the text JavaScript writes for the number), runs the engine and returns what the page shows, as numbers, with the code
+  // as the page's code block reads (highlighting removed, entities decoded). Exact values are read from the code where it
+  // prints them as JavaScript writes numbers. A result the page would show as Infinity or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine163;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite163 engines did not load.');
+  function numBox(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return String(d);
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return String(v);
+  }
+  function bool(i, k, d) { return i[k] === undefined || i[k] === null ? d : typed(i, k, 'boolean'); }
+  function match(re, s) { var m = re.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page output.'); return m; }
+  function fin(x, what) { var v = Number(x); if (x === '' || !isFinite(v)) throw E('E_RANGE', 'The page would show ' + what + ' as ' + x + ', which is not a finite number; use other inputs.'); return v; }
+  function text(html) { return html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); }
+  var CODE = { qinq: 'm1-code', arena: 'm2-code', afalg: 'm3-code', projection: 'm4-code', window: 'm5-code' },
+      FIG = { qinq: ['m1-delta', 'm1-vlan-out', 'm1-risk'], arena: ['m2-safe', 'm2-cadence', 'm2-interval'], afalg: ['m3-sockets', 'm3-slab', 'm3-hw'],
+        projection: ['m4-storage', 'm4-merge'], window: ['m5-batch-out', 'm5-timeout-out'] };
+  function run(name, values) {
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var c = R && R[CODE[name]];
+    if (!c || typeof c.innerHTML !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    var figs = {}; FIG[name].forEach(function (id) { if (!R[id] || typeof R[id].textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.'); figs[id] = R[id].textContent; });
+    var code = text(c.innerHTML);
+    if (/Infinity|NaN/.test(Object.keys(figs).map(function (k) { return figs[k]; }).join('|') + '|' + code))
+      throw E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use other inputs.');
+    return { code: code, figs: figs, R: R };
+  }
+
+  reg('fgt.suite163.xdp-qinq-svlan-strip-emitter', function (i) {
+    var strip = bool(i, 'stripOuterTag', true), push = bool(i, 'pushTag', false);
+    var R = run('qinq', { 'm1-strip': strip, 'm1-push': push, 'm1-vlan': numBox(i, 'vlanId', 204) });
+    var h = match(/^\/\/ Headroom Delta: (\S+) Bytes \| Target VLAN: (\S+)$/m, R.code);
+    var risk = R.figs['m1-risk']; if (risk !== 'aligned' && risk !== 'unaligned') throw E('E_ENGINE', 'Unexpected page output.');
+    return { stripOuterTag: strip, pushTag: push, headroomDeltaBytes: fin(h[1], 'the headroom delta'), vlanId: fin(R.figs['m1-vlan-out'], 'the VLAN'),
+      checksumRisk: risk, code: R.code };
+  });
+
+  reg('fgt.suite163.duckdb-arena-compaction-governor', function (i) {
+    var R = run('arena', { 'm2-qps': numBox(i, 'queriesPerSecond', 40), 'm2-mem': numBox(i, 'containerMemoryMB', 4096), 'm2-inter': numBox(i, 'intermediateMBPerQuery', 18) });
+    var iv = R.figs['m2-interval'];
+    return { maxMemoryMB: fin(match(/config=\{"max_memory": "(\S+)MB"\}\)/, R.code)[1], 'the memory limit'),
+      queriesBeforeCompaction: fin(match(/if query_counter >= (\S+):/, R.code)[1], 'the compaction cadence'),
+      intervalSeconds: iv === '—' ? null : fin(match(/^(\S+) s$/, iv)[1], 'the cadence interval'), code: R.code };
+  });
+
+  reg('fgt.suite163.af-alg-crypto-session-pool-sizer', function (i) {
+    var key = oneOf(i, 'keyType', ['rsa-4096', 'ecdsa-p384', 'ed25519'], 'rsa-4096');
+    var hw = { 'rsa-4096': '2500', 'ecdsa-p384': '6000', ed25519: '9000' }[key];
+    var R = run('afalg', { 'm3-ops': numBox(i, 'targetOpsPerSecond', 120000), 'm3-cores': numBox(i, 'cores', 16), 'm3-key': hw });
+    var h = match(/^\/\/ Target OPS: .* \| Sockets: (\S+) \| Slab Footprint: (\S+)KB$/m, R.code);
+    return { keyType: key, opsPerCoreAssumed: +hw, socketsNeeded: fin(match(/^int af_alg_pool\[(\S+)\];$/m, R.code)[1], 'the socket count'),
+      slabKB: fin(h[2], 'the slab footprint'), code: R.code };
+  });
+
+  reg('fgt.suite163.clickhouse-projection-storage-sizer', function (i) {
+    var R = run('projection', { 'm4-base': numBox(i, 'baseTableGB', 820), 'm4-pcols': numBox(i, 'projectionColumns', 3), 'm4-tcols': numBox(i, 'tableColumns', 22) });
+    var h = match(/^-- Base Table: (\S+)GB \| Est Projection Storage: \+(\S+)GB$/m, R.code);
+    return { projectionStorageGB: fin(h[2], 'the projection storage'),
+      maxPartsToMergeAtOnce: fin(match(/<max_parts_to_merge_at_once>(\S+)<\/max_parts_to_merge_at_once>/, R.code)[1], 'the merge setting'), code: R.code };
+  });
+
+  reg('fgt.suite163.tokio-tumbling-window-batcher', function (i) {
+    var R = run('window', { 'm5-batch': numBox(i, 'batchSize', 5000), 'm5-timeout': numBox(i, 'timeoutMs', 50) });
+    var h = match(/^\/\/ Target Batch: (\S+) items \| Timeout Ceiling: (\S+)ms$/m, R.code);
+    return { batchSize: fin(h[1], 'the batch size'), timeoutMs: fin(h[2], 'the timeout'), code: R.code };
+  });
+
+})();
+</script>
+</body>
+</html>

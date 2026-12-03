@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dev Utility Engines Set 30 — Mail Call</title>
+<meta name="description" content="Five client-side developer engines: RFC 8945 TSIG keys and signed test vectors, Linux TCP window/BDP sizing, PostgreSQL work_mem budgeting, Git cruft-pack sizing, and Node.js Happy Eyeballs tuning.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Person", "@id": "https://finister.app/#marque-finister", "name": "Marque Treyvaughn Finister", "url": "https://finister.app/about" },
+    { "@type": "Organization", "@id": "https://finister.app/#finister-global-trust", "name": "Finister Global Trust", "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ] },
+    { "@type": "WebApplication", "name": "Dev Utility Engines Set 30 — Mail Call", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (browser)",
+      "isAccessibleForFree": true, "author": { "@id": "https://finister.app/#marque-finister" }, "publisher": { "@id": "https://finister.app/#finister-global-trust" } }
+  ]
+}
+</script>
+<style>
+:root{--bg:#0b1220;--panel:#111a2e;--panel2:#16213a;--line:#24314f;--ink:#e6ebf5;--muted:#93a0bb;--gold:#d8b45a;--ok:#5bc49a;--warn:#f0a04b;--bad:#ef6b6b;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:22px 18px 10px;max-width:1100px;margin:0 auto}
+header .eyebrow{color:var(--gold);letter-spacing:.14em;font-size:12px;text-transform:uppercase;font-weight:600}
+header h1{margin:4px 0 6px;font-size:24px}
+header p{margin:0;color:var(--muted);max-width:760px}
+nav{position:sticky;top:0;z-index:5;background:rgba(11,18,32,.96);border-bottom:1px solid var(--line)}
+nav .tabs{max-width:1100px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;padding:8px 18px}
+nav button{flex:0 0 auto;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}
+nav button[aria-selected=true]{color:#111;background:var(--gold);border-color:var(--gold);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:16px 18px 40px}
+section.engine{display:none}
+section.engine.active{display:block}
+.intro{color:var(--muted);margin:0 0 14px}
+.grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+form label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+form input,form select{width:100%;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+form input[type=checkbox]{width:auto;margin-right:6px}
+form .check{display:flex;align-items:center;color:var(--ink);font-size:14px;margin-top:12px}
+form .hint{font-size:12px;color:var(--muted);margin-top:3px}
+.run{margin-top:14px;width:100%;background:var(--gold);color:#111;border:0;border-radius:8px;padding:10px;font-weight:700;font-size:15px;cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.tile{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;word-break:break-all}
+.tile .v small{font-size:12px;color:var(--muted);font-weight:500}
+.explain{background:var(--panel2);border-left:3px solid var(--gold);padding:10px 12px;border-radius:6px;margin:0 0 12px}
+.warn{background:rgba(240,160,75,.1);border:1px solid rgba(240,160,75,.45);color:#ffd9ad;border-radius:8px;padding:8px 12px;margin:0 0 8px;font-size:14px}
+.error{background:rgba(239,107,107,.12);border:1px solid rgba(239,107,107,.5);color:#ffc4c4;border-radius:8px;padding:10px 12px}
+.note{background:rgba(91,196,154,.08);border:1px solid rgba(91,196,154,.35);border-radius:8px;padding:8px 12px;margin:0 0 8px;font-size:14px}
+.code{margin:0 0 12px}
+.code .bar{display:flex;justify-content:space-between;align-items:center;background:#0d1526;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding:6px 10px;font-size:12px;color:var(--muted)}
+.code .bar button{background:transparent;color:var(--gold);border:1px solid var(--gold);border-radius:6px;padding:3px 10px;font-size:12px;cursor:pointer}
+.code pre{margin:0;background:#070d18;border:1px solid var(--line);border-radius:0 0 8px 8px;padding:10px 12px;overflow:auto;max-height:440px;font:12.5px/1.5 var(--mono);white-space:pre}
+.code pre.wrap{white-space:pre-wrap;word-break:break-all}
+details.fixes{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+details.fixes summary{cursor:pointer;color:var(--gold);font-weight:600}
+details.fixes li{margin:6px 0;color:var(--ink)}
+footer{max-width:1100px;margin:0 auto;padding:22px 18px 40px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer blockquote{margin:0 0 12px;color:var(--ink);font-style:italic;border-left:3px solid var(--gold);padding-left:12px}
+footer .members{color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Finister Global Trust · Dev Utility Engines · Set 30</div>
+  <h1>Mail Call</h1>
+  <p>Five engines that run in your browser: no server, nothing sent anywhere. Each one checks your input against the spec it cites and gives you config you can paste. Open "What changed from the original spec" under each tool to see every correction.</p>
+</header>
+<nav><div class="tabs" role="tablist" id="tabs"></div></nav>
+<main id="main"></main>
+<footer>
+  <blockquote>“And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work.” — 2 Corinthians 9:8</blockquote>
+  <div>Built by <span class="members">Marque Treyvaughn Finister</span>, founder of Finister Global Trust.</div>
+  <div>Trust members: <span class="members">Billy Earl Bell Junior · Gretta Janeen Marshall · Vandre Lequan Pendergrass · Mar'Kayla Jataun Wheat-Finister · Alonzo James Coleman Junior</span></div>
+  <div style="margin-top:8px">Sizing outputs are starting points from closed-form math and stated assumptions. Test on staging before production.</div>
+</footer>
+
+<script>
+/* ======================= ENGINES ======================= */
+(function (root) {
+  'use strict';
+  const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const cleanName = (s) => String(s || '').trim().toLowerCase().replace(/^\.+/, '').replace(/\.+$/, '');
+  const align4K = (n) => Math.ceil(n / 4096) * 4096;
+  const fmtMiB = (b, d = 2) => (b / 1048576).toFixed(d);
+  const num = (v, name, { min = -Infinity, max = Infinity, int = false } = {}) => {
+    const n = Number(v);
+    if (v === '' || v == null || !Number.isFinite(n)) throw new Error(`${name} must be a number.`);
+    if (int && !Number.isInteger(n)) throw new Error(`${name} must be a whole number.`);
+    if (n < min || n > max) throw new Error(`${name} must be between ${min} and ${max}.`);
+    return n;
+  };
+
+  /* ---------- 1. RFC 8945 TSIG ---------- */
+  const TSIG_ALGS = {
+    'hmac-sha256': { webCrypto: 'SHA-256', bytes: 32 },
+    'hmac-sha384': { webCrypto: 'SHA-384', bytes: 48 },
+    'hmac-sha512': { webCrypto: 'SHA-512', bytes: 64 }
+  };
+  function wireName(name, what) {
+    const clean = cleanName(name);
+    if (!clean) return new Uint8Array([0]);
+    const out = [];
+    for (const label of clean.split('.')) {
+      if (label.length < 1 || label.length > 63) throw new Error(`${what}: label "${label}" must be 1–63 characters.`);
+      if (!/^[a-z0-9_-]+$/.test(label)) throw new Error(`${what}: label "${label}" may only use letters, digits, "-" and "_".`);
+      out.push(label.length);
+      for (const ch of label) out.push(ch.charCodeAt(0));
+    }
+    out.push(0);
+    if (out.length > 255) throw new Error(`${what} is longer than 255 wire bytes.`);
+    return new Uint8Array(out);
+  }
+  function isIp(s) {
+    const v4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+    return v4.test(s) || (/^[0-9a-fA-F:]+$/.test(s) && s.includes(':') && s.split('::').length <= 2);
+  }
+  const u16 = (n) => [(n >>> 8) & 0xff, n & 0xff];
+  const u48 = (t) => [40n, 32n, 24n, 16n, 8n, 0n].map((s) => Number((t >> s) & 0xffn));
+  const concat = (...parts) => {
+    const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0));
+    let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+  };
+
+  async function synthesizeTsig(input) {
+    if (!(root.crypto && crypto.subtle)) throw new Error('This browser has no WebCrypto (crypto.subtle). Open the page over HTTPS in a current browser.');
+    const alg = TSIG_ALGS[input.algorithm];
+    if (!alg) throw new Error('Algorithm must be hmac-sha256, hmac-sha384 or hmac-sha512.');
+    const keyName = cleanName(input.keyName), zone = cleanName(input.zoneDomain);
+    if (!keyName) throw new Error('Key name is required.');
+    if (!zone) throw new Error('Zone is required.');
+    const keyWire = wireName(keyName, 'Key name'), zoneWire = wireName(zone, 'Zone'), algWire = wireName(input.algorithm, 'Algorithm');
+    for (const [label, ip] of [['Primary IP', input.primaryIp], ['Secondary IP', input.secondaryIp]]) {
+      if (!isIp(String(ip || '').trim())) throw new Error(`${label} "${ip}" is not a valid IPv4/IPv6 address.`);
+    }
+    const primaryIp = input.primaryIp.trim(), secondaryIp = input.secondaryIp.trim();
+    if (primaryIp === secondaryIp) throw new Error('Primary and secondary IPs must differ.');
+    const fudge = num(input.fudgeSec === '' ? 300 : input.fudgeSec, 'Fudge', { min: 1, max: 65535, int: true });
+    const warnings = [];
+
+    let secret;
+    const supplied = String(input.existingSecretBase64 || '').replace(/\s+/g, '');
+    if (supplied) {
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(supplied) || supplied.length % 4 !== 0) throw new Error('Supplied secret is not valid Base64 (A–Z, a–z, 0–9, +, /, padded to a multiple of 4).');
+      secret = Uint8Array.from(atob(supplied), (c) => c.charCodeAt(0));
+      if (secret.length < alg.bytes) warnings.push(`Supplied secret is ${secret.length} bytes; RFC 8945 §6 / RFC 2104 want at least the ${alg.bytes}-byte ${input.algorithm} output length. Generate a new one.`);
+    } else {
+      secret = new Uint8Array(alg.bytes);
+      crypto.getRandomValues(secret);
+    }
+    if (fudge > 300) warnings.push(`Fudge ${fudge}s is above the RFC 8945 recommended 300s. A wider window lets a captured signed message be replayed for longer — fix the clocks (chrony/NTP) instead of widening fudge.`);
+    const secretB64 = btoa(String.fromCharCode(...secret));
+
+    const tsRaw = input.signTimestampSec === '' || input.signTimestampSec == null ? Math.floor(Date.now() / 1000) : num(input.signTimestampSec, 'Timestamp', { min: 0, max: 2 ** 48 - 1, int: true });
+    const timeSigned = BigInt(tsRaw);
+    const msgId = num(input.messageId === '' || input.messageId == null ? 0x2f1a : input.messageId, 'Message ID', { min: 0, max: 65535, int: true });
+
+    const header = (arcount) => new Uint8Array([...u16(msgId), 0x00, 0x00, ...u16(1), 0, 0, 0, 0, ...u16(arcount)]);
+    const question = concat(zoneWire, new Uint8Array([...u16(6), ...u16(1)])); // QTYPE SOA, QCLASS IN
+    const unsignedMsg = concat(header(0), question);
+    const tsigVars = concat(keyWire, new Uint8Array([...u16(255), 0, 0, 0, 0]), algWire,
+      new Uint8Array([...u48(timeSigned), ...u16(fudge), ...u16(0), ...u16(0)]));
+    const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: alg.webCrypto }, false, ['sign']);
+    const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, concat(unsignedMsg, tsigVars)));
+    const rdata = concat(algWire, new Uint8Array([...u48(timeSigned), ...u16(fudge), ...u16(mac.length)]), mac,
+      new Uint8Array([...u16(msgId), ...u16(0), ...u16(0)]));
+    const tsigRr = concat(keyWire, new Uint8Array([...u16(250), ...u16(255), 0, 0, 0, 0, ...u16(rdata.length)]), rdata);
+    const signedPacket = concat(header(1), question, tsigRr);
+
+    const keyFile = `/etc/bind/keys/${keyName}.key`;
+    const bindConf = `// ===== ${keyFile}  (identical on both servers; chown root:bind, chmod 0640) =====
+key "${keyName}" {
+    algorithm ${input.algorithm};
+    secret "${secretB64}";
+};
+
+// ===== Primary ${primaryIp} — named.conf =====
+include "${keyFile}";
+server ${secondaryIp} { keys { "${keyName}"; }; };   // sign NOTIFY sent to the secondary
+zone "${zone}" {
+    type primary;
+    file "/var/lib/bind/db.${zone}";               // writable: dynamic updates rewrite it + .jnl
+    allow-transfer { key "${keyName}"; };
+    also-notify { ${secondaryIp} key "${keyName}"; };
+    update-policy { grant "${keyName}" zonesub ANY; };   // needed for nsupdate; narrow it if you can
+};
+
+// ===== Secondary ${secondaryIp} — named.conf =====
+include "${keyFile}";
+server ${primaryIp} { keys { "${keyName}"; }; };     // sign SOA/AXFR/IXFR sent to the primary
+zone "${zone}" {
+    type secondary;
+    file "/var/cache/bind/db.${zone}";
+    primaries { ${primaryIp} key "${keyName}"; };
+    allow-notify { key "${keyName}"; };
+};`;
+    const cmds = `# 0. (optional) let BIND mint the key instead of this page:
+tsig-keygen -a ${input.algorithm} ${keyName} > ${keyFile}
+
+# 1. Check config, then reload:
+named-checkconf && rndc reconfig
+
+# 2. Signed AXFR — expect the records plus a trailing TSIG line, not "; Transfer failed":
+dig @${primaryIp} ${zone} AXFR -k ${keyFile} | tail -n 5
+
+# 3. Signed dynamic update (RFC 2136) — expect no output and exit code 0:
+printf 'server ${primaryIp}\\nzone ${zone}\\nupdate add _probe.${zone}. 60 TXT "ok"\\nsend\\n' | nsupdate -k ${keyFile}
+dig @${primaryIp} _probe.${zone} TXT +short
+
+# 4. Getting BADTIME? Compare the clocks on both hosts:
+chronyc tracking | grep -E 'System time|Last offset'`;
+
+    return {
+      tiles: [
+        ['Key strength', `${secret.length * 8}<small> bits</small>`],
+        ['TSIG record size', `${tsigRr.length}<small> bytes / message</small>`],
+        ['Clock window', `±${fudge}<small> s</small>`],
+        ['Secret', supplied ? 'yours' : 'new (CSPRNG)']
+      ],
+      warnings,
+      explanation: `${supplied ? 'Using your' : 'Generated a fresh'} ${secret.length * 8}-bit ${input.algorithm} secret for "${keyName}". Every signed message carries a ${tsigRr.length}-byte TSIG record (${keyWire.length} key name + 10 header + ${algWire.length} algorithm name + 16 fixed fields + ${mac.length} MAC), and a receiver rejects it with BADTIME if the clocks differ by more than ${fudge}s. The test vector is a complete signed SOA query for ${zone}, built per RFC 8945 §4.3: the MAC covers the whole DNS message plus the TSIG variables.`,
+      blocks: [
+        ['Secret (Base64) — keep private', secretB64, true],
+        ['BIND 9 key file + primary/secondary config', bindConf],
+        ['Test and troubleshoot', cmds],
+        [`Test vector: signed SOA query (ID ${msgId}, time ${tsRaw}) — MAC`, hex(mac), true],
+        ['Test vector: full packet hex (send with: xxd -r -p | nc -u -w2 <primary> 53 | xxd)', hex(signedPacket), true]
+      ]
+    };
+  }
+
+  /* ---------- 2. TCP window / BDP ---------- */
+  const MAX_WINDOW = 65535 * 2 ** 14, INT_MAX_ALIGNED = 2147479552;
+  const kernelWscale = (space) => Math.max(0, Math.min(14, Math.floor(Math.log2(space)) - 15));
+  function calculateTcpWindow(input) {
+    const gbps = num(input.targetSingleFlowGbps, 'Target throughput', { min: 0.001, max: 800 });
+    const rttMs = num(input.wanRttMs, 'RTT', { min: 0.05, max: 5000 });
+    const rtt = rttMs / 1000, pre66 = input.kernelSeries !== 'linux_6_6_plus', warnings = [];
+    const rawBdp = Math.ceil(gbps * 1e9 / 8 * rtt), bdp = Math.min(MAX_WINDOW, rawBdp);
+    if (rawBdp > MAX_WINDOW) warnings.push(`BDP is ${fmtMiB(rawBdp, 1)} MiB, above the RFC 7323 maximum window (~1 GiB at wscale 14). One TCP flow cannot carry this; split across ${Math.ceil(rawBdp / MAX_WINDOW)}+ parallel streams.`);
+    if (input.appCallsSetsockoptBuf) warnings.push('Your app calls setsockopt(SO_RCVBUF/SO_SNDBUF). That locks the buffer (SOCK_RCVBUF_LOCK / SOCK_SNDBUF_LOCK) and turns off auto-tuning for that socket; the kernel doubles the value and caps it at net.core.rmem_max / wmem_max. The tcp_rmem/tcp_wmem lines below will not apply to it. Remove the call, or set it to at least 2× BDP and raise rmem_max/wmem_max.');
+    const unscaledMbps = 65535 * 8 / rtt / 1e6;
+    const needed = bdp <= 65535 ? 0 : Math.min(14, Math.ceil(Math.log2(bdp / 65535)));
+    const rmemMax = Math.min(INT_MAX_ALIGNED, Math.max(6291456, align4K(bdp * 2)));
+    const wmemMax = Math.min(INT_MAX_ALIGNED, Math.max(4194304, align4K(bdp * 2)));
+    const ws = kernelWscale(rmemMax);
+    const ceilGbps = Math.min(MAX_WINDOW, rmemMax / 2) * 8 / rtt / 1e9;
+    if (rmemMax === 6291456 && bdp * 2 <= 6291456) warnings.push(`2× BDP (${fmtMiB(bdp * 2)} MiB) already fits in the stock 6 MiB tcp_rmem max, so this flow needs no sysctl change. If it is still slow, look at packet loss, congestion control or the sender.`);
+    const sysctl = `# /etc/sysctl.d/99-tcp-wan-bdp.conf   then: sudo sysctl --system
+# Both already default to 1; listed so nobody turns them off.
+net.ipv4.tcp_window_scaling = 1
+net.ipv4.tcp_moderate_rcvbuf = 1
+
+# [min default max] bytes. min/default are the stock values; only max is raised.
+net.ipv4.tcp_rmem = 4096 131072 ${rmemMax}
+net.ipv4.tcp_wmem = 4096 16384 ${wmemMax}
+
+# Ceiling for apps that call setsockopt(SO_RCVBUF/SO_SNDBUF); also feeds the wscale choice.
+net.core.rmem_max = ${rmemMax}
+net.core.wmem_max = ${wmemMax}`;
+    const diag = `# New connections only (wscale is fixed at the handshake):
+ss -tinm state established | grep -E 'wscale|skmem|rtt:'
+
+# Measure one flow end to end (on the server: iperf3 -s):
+iperf3 -c <server> -t 30 -P 1`;
+    return {
+      tiles: [
+        ['BDP (bytes in flight)', `${fmtMiB(bdp)}<small> MiB</small>`],
+        ['Unscaled 64 KiB cap', `${unscaledMbps.toFixed(2)}<small> Mbps</small>`],
+        ['wscale needed / offered', `${needed} / ${ws}`],
+        ['tcp_rmem max', `${fmtMiB(rmemMax, 1)}<small> MiB</small>`]
+      ],
+      warnings,
+      explanation: `At ${rttMs} ms RTT, a 65,535-byte unscaled window caps one flow at ${unscaledMbps.toFixed(2)} Mbps. ${gbps} Gbps needs ${fmtMiB(bdp)} MiB in flight, so window scale must be at least ${needed}. With tcp_rmem max = ${rmemMax.toLocaleString()} bytes the kernel offers wscale ${ws}: it picks the shift from the buffer ceiling, not from your BDP. ${pre66 ? `On kernels before 6.6 (tcp_adv_win_scale = 1) only half the buffer is advertised, so the receive-side ceiling is about ${ceilGbps.toFixed(2)} Gbps.` : 'On 6.6+ the kernel measures the advertised share per flow; a 2× buffer keeps the window at or above BDP even in the worst case.'}`,
+      blocks: [['sysctl drop-in', sysctl], ['Verify', diag]]
+    };
+  }
+
+  /* ---------- 3. Postgres work_mem ---------- */
+  function calculatePgWorkMem(input) {
+    const major = num(input.pgMajor, 'PostgreSQL major version', { min: 13, max: 18, int: true });
+    const ramGiB = num(input.hostRamGib, 'Host RAM', { min: 1, max: 65536 });
+    const sbGiB = num(input.sharedBuffersGib, 'shared_buffers', { min: 0.125, max: ramGiB * 0.9 });
+    const active = num(input.concurrentActiveQueries, 'Concurrent active queries', { min: 1, max: 100000, int: true });
+    const sorts = num(input.avgSortNodesPerQuery, 'Sort/bitmap nodes', { min: 0, max: 100 });
+    const hashes = num(input.avgHashNodesPerQuery, 'Hash nodes', { min: 0, max: 100 });
+    const workers = num(input.parallelWorkersPerGather, 'Parallel workers per Gather', { min: 0, max: 64, int: true });
+    const defaultMult = major >= 15 ? 2.0 : 1.0;
+    const multGiven = input.hashMemMultiplier !== '' && input.hashMemMultiplier != null;
+    const mult = multGiven ? num(input.hashMemMultiplier, 'hash_mem_multiplier', { min: 1, max: 1000 }) : defaultMult;
+    const avWorkers = num(input.autovacuumWorkers, 'autovacuum_max_workers', { min: 1, max: 64, int: true });
+    const warnings = [];
+    const totalMiB = ramGiB * 1024, sharedMiB = sbGiB * 1024, reserveMiB = Math.ceil(totalMiB * 0.30);
+    const maintMb = Math.min(2048, Math.max(64, Math.floor(totalMiB * 0.05 / 64) * 64));
+    const avEach = major < 17 ? Math.min(maintMb, 1024) : maintMb; // pre-17 vacuum cannot use > 1 GB for dead tuples
+    const avMiB = avEach * avWorkers;
+    const poolMiB = totalMiB - sharedMiB - reserveMiB - avMiB;
+    if (poolMiB <= 0) throw new Error(`Nothing left for queries: ${totalMiB} MiB RAM − ${sharedMiB} shared_buffers − ${reserveMiB} OS reserve − ${avMiB} autovacuum = ${poolMiB} MiB. Lower shared_buffers or add RAM.`);
+    const procs = 1 + workers, weight = Math.max(1, procs * (sorts + hashes * mult));
+    const raw = Math.floor(poolMiB / (active * weight));
+    const workMem = Math.min(512, Math.max(4, raw));
+    if (raw < 4) warnings.push(`The pool supports only ${raw} MB per slot. At the 4 MB floor, the full worst case (${Math.ceil(4 * weight * active).toLocaleString()} MiB) is more than the ${poolMiB.toLocaleString()} MiB pool. Cut concurrency with a pooler or lower max_parallel_workers_per_gather.`);
+    if (raw > 512) warnings.push(`The math allows ${raw} MB, but this page stops at 512 MB globally. Give more only to the queries that need it with SET LOCAL.`);
+    if (!multGiven && major < 15) warnings.push(`PostgreSQL ${major} defaults hash_mem_multiplier to 1.0 (it became 2.0 in PostgreSQL 15), so 1.0 is used here.`);
+    const hashCap = Math.floor(workMem * mult), perQuery = Math.ceil(workMem * weight), allQ = perQuery * active;
+    const reportMb = Math.min(2048, Math.max(workMem * 4, 64));
+    const conf = `# postgresql.conf — reload with: SELECT pg_reload_conf();
+work_mem = '${workMem}MB'
+hash_mem_multiplier = ${mult.toFixed(1)}
+maintenance_work_mem = '${maintMb}MB'
+# autovacuum_work_mem = -1   (default: each of the ${avWorkers} autovacuum workers may use maintenance_work_mem${major < 17 ? ', capped at 1 GB before PG 17' : ''})
+log_temp_files = '10MB'        # log every sort/hash that spills more than 10 MB to base/pgsql_tmp
+
+-- More memory for one heavy report only (reverts at COMMIT/ROLLBACK):
+BEGIN;
+SET LOCAL work_mem = '${reportMb}MB';
+-- run the report query here
+COMMIT;
+
+-- Or for a reporting login:
+ALTER ROLE reporting SET work_mem = '${reportMb}MB';`;
+    const audit = `-- Temp-file spills per database since the last stats reset:
+SELECT datname,
+       temp_files,
+       pg_size_pretty(temp_bytes) AS spilled,
+       round(temp_bytes::numeric / nullif(temp_files, 0) / 1048576, 2) AS avg_spill_mb,
+       stats_reset
+FROM pg_stat_database
+WHERE temp_files > 0
+ORDER BY temp_bytes DESC;
+
+-- Which statements spill (needs the pg_stat_statements extension):
+SELECT left(query, 80) AS query, calls,
+       pg_size_pretty(temp_blks_written * current_setting('block_size')::bigint) AS temp_written
+FROM pg_stat_statements
+WHERE temp_blks_written > 0
+ORDER BY temp_blks_written DESC
+LIMIT 10;
+
+-- For one query, look for "Sort Method: external merge" or "Batches: N" with N > 1:
+EXPLAIN (ANALYZE, BUFFERS) <your query>;`;
+    return {
+      tiles: [
+        ['work_mem', `${workMem}<small> MB</small>`],
+        ['Per hash node', `${hashCap}<small> MB</small>`],
+        ['Worst case / query', `${perQuery.toLocaleString()}<small> MiB</small>`],
+        ['Query memory pool', `${poolMiB.toLocaleString()}<small> MiB</small>`]
+      ],
+      warnings,
+      explanation: `${totalMiB.toLocaleString()} MiB RAM − ${sharedMiB.toLocaleString()} shared_buffers − ${reserveMiB.toLocaleString()} OS/backend reserve (30%) − ${avMiB.toLocaleString()} autovacuum leaves ${poolMiB.toLocaleString()} MiB for ${active} concurrent queries. Each query can run ${procs} process(es) × (${sorts} sort + ${hashes} hash × ${mult.toFixed(1)}) = ${+weight.toFixed(2)} work_mem slots, giving work_mem = ${workMem} MB (hash nodes up to ${hashCap} MB). Worst case is ${perQuery.toLocaleString()} MiB per query, or ${allQ.toLocaleString()} MiB if all ${active} peak together. That is a ceiling, not normal use: most nodes use far less than work_mem.`,
+      blocks: [['postgresql.conf + scoped overrides', conf], ['Spill audit', audit]]
+    };
+  }
+
+  /* ---------- 4. Git cruft packs ---------- */
+  function calculateGitCruft(input) {
+    const N = num(input.unreachableObjectCount, 'Unreachable objects', { min: 1, max: 1e9, int: true });
+    const avgPacked = num(input.avgCompressedObjectBytes, 'Average packed object size', { min: 16, max: 1e9 });
+    const ratio = num(input.looseToPackedRatio, 'Loose ÷ packed size ratio', { min: 1, max: 50 });
+    const block = num(input.fsBlockSizeBytes, 'Filesystem block size', { min: 512, max: 65536, int: true });
+    const H = input.hashFormat === 'sha256' ? 32 : 20;
+    const expire = String(input.cruftExpirationSpec || '2.weeks.ago').trim();
+    if (!/^[\w.:-]+$/.test(expire)) throw new Error('Expiration may only use letters, digits, ".", ":" and "-" (e.g. 2.weeks.ago).');
+    if (expire === 'now') throw new Error('"now" deletes unreachable objects a concurrent push may be about to use. Keep a window (e.g. 2.weeks.ago, at least 1.hour.ago).');
+    const maxMiB = input.maxCruftPackSizeMib === '' || input.maxCruftPackSizeMib == null ? 0 : num(input.maxCruftPackSizeMib, 'Max cruft pack size', { min: 1, max: 1e6, int: true });
+    const mtimes = 12 + 4 * N + 2 * H;
+    const packBytes = 12 + N * avgPacked + H;
+    const largeOff = packBytes > 2 ** 31 ? N * 8 : 0;
+    const idxBytes = 8 + 1024 + N * (H + 8) + largeOff + 2 * H;
+    const cruft = packBytes + idxBytes + mtimes;
+    const looseFile = Math.ceil(avgPacked * ratio), looseAlloc = Math.ceil(looseFile / block) * block, looseTotal = N * looseAlloc;
+    const saved = Math.max(0, looseTotal - cruft);
+    const notes = ['Cruft packs arrived in Git 2.37; git gc writes them by default since Git 2.40 (gc.cruftPacks = true).'];
+    if (maxMiB) notes.push(input.gitVersion === '2.43-2.49'
+      ? 'Git 2.43–2.49: --max-cruft-size both splits new cruft packs and decides which old ones to combine, and can rewrite the same pack over and over. Upgrade to 2.50+ if you depend on it.'
+      : 'Git 2.50+: --max-cruft-size only caps each new cruft pack, like --max-pack-size. To merge small existing cruft packs, use --combine-cruft-below-size (it only applies when not pruning).');
+    notes.push('Cruft packs end the loose-object explosion, not every gc race: an object can still be pruned while a concurrent push is starting to reference it. Keep an expiry window and run maintenance off-peak.');
+    if (largeOff) notes.push('The pack is over 2 GiB, so the .idx also has a 64-bit offset table. Its size here is an upper bound.');
+    const cmds = `# Run inside the repository (bare or not). Needs Git 2.37+ (2.40+ for gc to do this by default).
+git config gc.cruftPacks true
+git config gc.pruneExpire ${expire}${maxMiB ? `\ngit config gc.maxCruftSize ${maxMiB}m` : ''}
+
+# Repack reachable objects, move unreachable ones into a cruft pack, and drop
+# unreachable objects whose mtime is older than ${expire}:
+git repack -d --cruft --cruft-expiration=${expire}${maxMiB ? ` --max-cruft-size=${maxMiB}m` : ''}
+
+# Or through gc, which reads the config above:
+git gc --prune=${expire}`;
+    const inspect = `# The cruft pack's .mtimes sidecar (works in bare repos too):
+ls -l "$(git rev-parse --git-path objects/pack)"/pack-*.mtimes
+
+# Loose vs packed counts and sizes:
+git count-objects -vH
+
+# Connectivity check (slow on big repos):
+git fsck --connectivity-only`;
+    return {
+      tiles: [
+        ['.mtimes size (exact)', `${mtimes.toLocaleString()}<small> bytes</small>`],
+        ['Loose explosion', `${fmtMiB(looseTotal, 1)}<small> MiB</small>`],
+        ['Cruft pack total', `${fmtMiB(cruft, 1)}<small> MiB</small>`],
+        ['Inodes saved', `${Math.max(0, N - 3).toLocaleString()}`]
+      ],
+      notes,
+      warnings: [],
+      explanation: `${N.toLocaleString()} unreachable objects stored loose come to about ${looseFile} B each, rounded up to ${looseAlloc} B on ${block}-byte blocks: ${fmtMiB(looseTotal, 1)} MiB and ${N.toLocaleString()} inodes, plus up to ${Math.min(256, N)} fan-out directories. One cruft pack holds them in 3 files: ${fmtMiB(packBytes, 1)} MiB .pack + ${fmtMiB(idxBytes, 2)} MiB .idx + ${fmtMiB(mtimes, 2)} MiB .mtimes, saving about ${fmtMiB(saved, 1)} MiB. The .mtimes and .idx sizes are exact per gitformat-pack(5); the object sizes come from your estimates.`,
+      blocks: [['Config + repack', cmds], ['Inspect', inspect]]
+    };
+  }
+
+  /* ---------- 5. Node.js Happy Eyeballs ---------- */
+  function calculateHappyEyeballs(input) {
+    const env = input.environmentProfile;
+    if (!['healthy_dual_stack', 'ipv6_syn_blackhole', 'high_rtt_wan'].includes(env)) throw new Error('Unknown environment profile.');
+    const rtt = num(input.p99SynAckRttMs, 'p99 handshake RTT', { min: 1, max: 10000 });
+    const n = num(input.dnsCandidateAddressCount, 'Candidate addresses', { min: 1, max: 32, int: true });
+    const budget = num(input.totalConnectTimeoutMs, 'Connect deadline', { min: 100, max: 600000, int: true });
+    const warnings = [];
+    const defaultRisk = rtt * 1.4 >= 250;
+    const raw = env === 'ipv6_syn_blackhole' ? Math.ceil(rtt * 1.5) : Math.ceil(rtt * 2.25);
+    let T = Math.max(100, Math.min(2000, raw));
+    const fit = n > 1 ? Math.floor(budget * 0.85 / (n - 1) - rtt) : Infinity;
+    if (T > fit) {
+      if (fit >= Math.ceil(rtt * 1.2) && fit >= 100) T = fit;
+      else warnings.push(`A ${budget} ms deadline cannot fit ${n} back-to-back attempts at ${T} ms each. Raise the deadline, or accept that the last addresses may never be tried.`);
+    }
+    if (T < rtt * 1.2) warnings.push(`The ${T} ms attempt timer is close to your p99 handshake (${rtt} ms), so slow but healthy connections will be abandoned.`);
+    if (n === 1) warnings.push('With one address there is nothing to fall back to. autoSelectFamily only matters when DNS returns several addresses.');
+    const first = T + rtt, worst = (n - 1) * T + rtt;
+    if (worst > budget) warnings.push(`Worst case, when only the last of ${n} addresses works, takes about ${worst} ms, past your ${budget} ms deadline.`);
+    const moduleTs = `// happy-eyeballs.ts — import this FIRST in your entry file, before any fetch/http call.
+// Node 20+: autoSelectFamily is already on by default; this pins the attempt timer.
+import net from 'node:net';
+import https from 'node:https';
+
+export const ATTEMPT_TIMEOUT_MS = ${T};
+export const CONNECT_DEADLINE_MS = ${budget};
+
+// Process-wide defaults for net.connect, http/https and the built-in fetch (undici).
+// Set them before the first request: fetch's internal agent picks them up when it is created.
+net.setDefaultAutoSelectFamily(true);
+net.setDefaultAutoSelectFamilyAttemptTimeout(ATTEMPT_TIMEOUT_MS);
+
+// Keep-alive agent for node:https. (Agent "timeout" is a socket *inactivity* timeout,
+// so it is deliberately not used as a connect deadline here.)
+export const dualStackAgent = new https.Agent({
+  keepAlive: true,
+  scheduling: 'lifo',
+  autoSelectFamily: true,
+  autoSelectFamilyAttemptTimeout: ATTEMPT_TIMEOUT_MS,
+});
+
+// fetch with an overall deadline (DNS + connect + TLS + response):
+export function fetchWithDeadline(url: string | URL, init: RequestInit = {}) {
+  return fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(CONNECT_DEADLINE_MS) });
+}
+
+/** Which family won?  node --experimental-strip-types happy-eyeballs.ts example.com */
+export function probeDualStackWinner(host: string, port = 443) {
+  const start = performance.now();
+  return new Promise<{ remoteAddress: string; remoteFamily: string; elapsedMs: number; attempted: string[] }>((resolve, reject) => {
+    const sock = net.connect({ host, port, autoSelectFamily: true, autoSelectFamilyAttemptTimeout: ATTEMPT_TIMEOUT_MS });
+    const timer = setTimeout(() => sock.destroy(new Error(\`No connection within \${CONNECT_DEADLINE_MS} ms\`)), CONNECT_DEADLINE_MS);
+    sock.once('connect', () => {
+      clearTimeout(timer);
+      resolve({
+        remoteAddress: sock.remoteAddress ?? '',
+        remoteFamily: sock.remoteFamily ?? '',
+        elapsedMs: Math.round(performance.now() - start),
+        attempted: (sock as any).autoSelectFamilyAttemptedAddresses ?? [],
+      });
+      sock.destroy();
+    });
+    sock.once('error', (err) => { clearTimeout(timer); reject(err); }); // AggregateError lists every failed address
+  });
+}
+
+if (process.argv[1]?.endsWith('happy-eyeballs.ts') && process.argv[2]) {
+  probeDualStackWinner(process.argv[2]).then(console.log, (e) => { console.error(e); process.exitCode = 1; });
+}`;
+    const cli = `# No code change: set the timer for one process (Node 20+)
+node --network-family-autoselection-attempt-timeout=${T} server.js
+
+# Watch every attempt Node makes:
+NODE_DEBUG=net node -e "require('node:net').connect(443,'example.com').on('connect',function(){console.log(this.remoteFamily);this.end()})"`;
+    return {
+      tiles: [
+        ['autoSelectFamilyAttemptTimeout', `${T}<small> ms</small>`],
+        ['250 ms default at risk?', defaultRisk ? '<span style="color:var(--bad)">yes</span>' : '<span style="color:var(--ok)">no</span>'],
+        ['First fallback connects', `~${first}<small> ms</small>`],
+        ['Worst case (last address)', `~${worst}<small> ms</small>`]
+      ],
+      warnings,
+      explanation: `${defaultRisk ? `At ${rtt} ms p99, Node's default 250 ms attempt timer is too tight. When the timer fires, Node abandons that attempt instead of letting it keep racing, so slow but healthy handshakes fail, and once every address has been abandoned you get AggregateError [ETIMEDOUT]. ` : ''}Recommended autoSelectFamilyAttemptTimeout = ${T} ms. If the first address is a black hole, the next one connects after about ${first} ms; if only the last of ${n} addresses works, about ${worst} ms (deadline ${budget} ms). Node tries addresses in DNS order, alternating families and starting with whichever family the resolver returned first.`,
+      blocks: [['happy-eyeballs.ts (zero dependencies)', moduleTs], ['CLI and debugging', cli]]
+    };
+  }
+
+  root.FGTSet30 = { synthesizeTsig, calculateTcpWindow, calculatePgWorkMem, calculateGitCruft, calculateHappyEyeballs };
+})(window);
+
+/* ======================= UI ======================= */
+const ENGINES = [
+  { id: 'tsig', tab: 'DNS TSIG', title: 'RFC 8945 TSIG Key & Signed Test Vector',
+    intro: 'Generates an HMAC-SHA-2 TSIG key, matching BIND 9 primary/secondary config for signed AXFR, NOTIFY and RFC 2136 updates, and a complete signed DNS query you can use to check another implementation.',
+    run: (v) => FGTSet30.synthesizeTsig(v),
+    fields: [
+      ['keyName', 'Key name', 'text', 'xfr-prod.example.com'],
+      ['algorithm', 'Algorithm', 'select', 'hmac-sha256', ['hmac-sha256', 'hmac-sha384', 'hmac-sha512']],
+      ['existingSecretBase64', 'Existing secret (Base64)', 'text', '', null, 'Leave blank to generate a new key in your browser.'],
+      ['fudgeSec', 'Fudge (seconds)', 'number', '300', null, 'RFC 8945 recommends 300.'],
+      ['zoneDomain', 'Zone', 'text', 'example.com'],
+      ['primaryIp', 'Primary IP', 'text', '198.51.100.10'],
+      ['secondaryIp', 'Secondary IP', 'text', '203.0.113.20'],
+      ['signTimestampSec', 'Test-vector time (Unix seconds)', 'number', '', null, 'Blank = now. Set it to reproduce a vector.'],
+      ['messageId', 'Test-vector message ID', 'number', '12058']
+    ],
+    fixes: [
+      'The original "sample MAC" was computed over the TSIG variables alone. RFC 8945 §4.3 signs the whole DNS message plus those variables, so that value matched nothing a server produces. This version builds and signs a complete SOA query and gives you the full packet. I checked it with an independent Python verifier.',
+      'The config had no update-policy or allow-update, so the nsupdate test would always get REFUSED. A scoped update-policy is now included, and the zone file sits in a writable path.',
+      'The key file was described but never included. Both servers now have an include statement.',
+      'The test commands put the secret on the command line (-y), where ps and shell history can see it. They now use -k with the key file, plus named-checkconf and a clock check for BADTIME.',
+      'The fudge warning started at 900 s, an arbitrary number. It now fires above the RFC-recommended 300 s.',
+      'The explanation said "Minted" even when you supplied your own key. Fixed, and invalid Base64, bad labels and bad IPs now produce clear errors.'
+    ] },
+  { id: 'tcp', tab: 'TCP Window', title: 'Linux TCP Window Scaling & BDP Sizer',
+    intro: 'Sizes tcp_rmem/tcp_wmem from bandwidth × RTT and shows the window scale the kernel will actually offer.',
+    run: (v) => FGTSet30.calculateTcpWindow(v),
+    fields: [
+      ['targetSingleFlowGbps', 'Target single-flow throughput (Gbps)', 'number', '2.5'],
+      ['wanRttMs', 'RTT (ms)', 'number', '80'],
+      ['kernelSeries', 'Kernel', 'select', 'linux_pre_6_6_lts', [['linux_pre_6_6_lts', 'Before 6.6 (tcp_adv_win_scale)'], ['linux_6_6_plus', '6.6 or newer']]],
+      ['appCallsSetsockoptBuf', 'App calls setsockopt(SO_RCVBUF/SO_SNDBUF)', 'checkbox', false]
+    ],
+    fixes: [
+      'The original computed wscale from the BDP, but Linux picks the shift from the buffer ceiling, max(tcp_rmem[2], rmem_max), in tcp_select_initial_window(). Both values are shown now; they usually differ.',
+      'The 4 MiB floor could lower the stock 6 MiB tcp_rmem max. The floors are now the kernel defaults (6 MiB rmem, 4 MiB wmem), and the page tells you when no change is needed.',
+      'The 1.75× multiplier for 6.6+ had no basis, since 6.6 measures the ratio per flow. Both kernels use 2×, with the reason stated.',
+      'The default tcp_wmem value was changed to 65536; it is back at the stock 16384.',
+      'The SO_RCVBUF warning ended with a confusing line about idle sockets. It now explains the lock, the doubling and the rmem_max cap.'
+    ] },
+  { id: 'pg', tab: 'Postgres work_mem', title: 'PostgreSQL work_mem & hash_mem_multiplier Budget',
+    intro: 'Splits leftover RAM across concurrent queries, counting sort, hash and parallel-worker multiplication, so work_mem stays clear of the OOM killer.',
+    run: (v) => FGTSet30.calculatePgWorkMem(v),
+    fields: [
+      ['pgMajor', 'PostgreSQL major version', 'select', '17', ['13', '14', '15', '16', '17', '18']],
+      ['hostRamGib', 'Host RAM (GiB)', 'number', '64'],
+      ['sharedBuffersGib', 'shared_buffers (GiB)', 'number', '16'],
+      ['concurrentActiveQueries', 'Concurrent ACTIVE queries', 'number', '40', null, 'Active at once (pooler limit), not max_connections.'],
+      ['avgSortNodesPerQuery', 'Sort / bitmap nodes per query', 'number', '1'],
+      ['avgHashNodesPerQuery', 'Hash nodes per query', 'number', '2'],
+      ['parallelWorkersPerGather', 'max_parallel_workers_per_gather', 'number', '2'],
+      ['hashMemMultiplier', 'hash_mem_multiplier', 'number', '', null, 'Blank = version default (1.0 for 13–14, 2.0 for 15+).'],
+      ['autovacuumWorkers', 'autovacuum_max_workers', 'number', '3']
+    ],
+    fixes: [
+      'The original said hash_mem_multiplier defaults to 2.0 in PostgreSQL 13 through 18. It was 1.0 in 13 and 14 and became 2.0 in 15. The version picker now applies the right default.',
+      'Autovacuum memory (maintenance_work_mem × workers, capped at 1 GB each before PG 17) was not counted. It now comes out of the pool.',
+      'Hosts under 2 GiB were silently treated as 2 GiB, which overstated memory. Inputs are now validated, and the page refuses when nothing is left for queries.',
+      'When the 4 MB floor kicks in, the worst case can exceed RAM. The page now warns you, where before it said the result was "safe".',
+      'The spill audit now includes per-statement spills (pg_stat_statements) and stats_reset, so you know the time window.'
+    ] },
+  { id: 'git', tab: 'Git Cruft Packs', title: 'Git Cruft Pack & .mtimes Sizer',
+    intro: 'Compares unreachable objects stored as a cruft pack against an explosion of loose files, using the exact .idx/.mtimes layout from gitformat-pack(5).',
+    run: (v) => FGTSet30.calculateGitCruft(v),
+    fields: [
+      ['unreachableObjectCount', 'Unreachable objects', 'number', '250000'],
+      ['avgCompressedObjectBytes', 'Avg packed object size (bytes)', 'number', '950'],
+      ['looseToPackedRatio', 'Loose ÷ packed size ratio', 'number', '2.4', null, 'An assumption: loose objects get no delta compression. Measure your own if you can.'],
+      ['fsBlockSizeBytes', 'Filesystem block size (bytes)', 'number', '4096'],
+      ['hashFormat', 'Object format', 'select', 'sha1', ['sha1', 'sha256']],
+      ['cruftExpirationSpec', 'Cruft expiration', 'text', '2.weeks.ago'],
+      ['maxCruftPackSizeMib', 'Max cruft pack size (MiB, optional)', 'number', ''],
+      ['gitVersion', 'Git version', 'select', '2.50+', [['2.50+', '2.50 or newer'], ['2.43-2.49', '2.43 – 2.49'], ['2.37-2.42', '2.37 – 2.42 (no --max-cruft-size)']]]
+    ],
+    fixes: [
+      'The .idx size used 28 bytes per object, which is only right for SHA-1. It is now H + 8 (40 for SHA-256), plus the 1,032-byte header/fanout, the trailer and 64-bit offsets above 2 GiB.',
+      'Cruft packs arrived in Git 2.37, and gc has used them by default since 2.40. The original said "2.38+".',
+      '--max-cruft-size changed meaning in Git 2.50 (it now only caps new packs; combining moved to --combine-cruft-below-size). The page asks for your Git version and explains which behavior you get.',
+      'The "two-step race-free" claim was not accurate: there was one command, and cruft packs do not remove every gc race. The commands are now labeled honestly and "now" is refused as an expiry.',
+      '"git count-objects" was labeled an integrity check. It is not; git fsck has been added. Paths now work in bare repos via git rev-parse --git-path.',
+      'The 2.4× loose-size factor was hidden in code. It is now an input labeled as an assumption.'
+    ] },
+  { id: 'he', tab: 'Node Happy Eyeballs', title: 'Node.js Happy Eyeballs (RFC 8305) Tuner',
+    intro: 'Sizes autoSelectFamilyAttemptTimeout so dual-stack hosts neither cut off slow handshakes nor stall on a dead IPv6 path.',
+    run: (v) => FGTSet30.calculateHappyEyeballs(v),
+    fields: [
+      ['environmentProfile', 'Network', 'select', 'high_rtt_wan', [['healthy_dual_stack', 'Healthy dual stack'], ['ipv6_syn_blackhole', 'IPv6 black hole (SYN dropped)'], ['high_rtt_wan', 'High-RTT WAN']]],
+      ['p99SynAckRttMs', 'p99 SYN → SYN-ACK RTT (ms)', 'number', '160'],
+      ['dnsCandidateAddressCount', 'Addresses DNS returns (AAAA + A)', 'number', '4'],
+      ['totalConnectTimeoutMs', 'Connect deadline (ms)', 'number', '5000']
+    ],
+    fixes: [
+      'The original said fetch (undici) skips Happy Eyeballs unless you configure it. On Node 20+, fetch connects through net with autoSelectFamily on by default and picks up the net defaults, as long as you set them before the first request. The module now says so and needs no undici dependency.',
+      'The https.Agent "timeout" was labeled a connect timeout. It is a socket inactivity timeout and would also kill idle keep-alive sockets. It was removed; the deadline now uses AbortSignal.timeout for fetch and a timer in the probe.',
+      'The worst case was attempts × timer, but Node gives the last address no attempt timer. It is now (n − 1) × timer + RTT.',
+      'The per-slot budget could push the timer below the handshake time, guaranteeing failures. Now the timer only shrinks while it stays above 1.2× RTT; otherwise you get a warning.',
+      'The fallback assumed IPv6 always goes first. Node follows DNS order and alternates families; the explanation now says this.',
+      'Added the --network-family-autoselection-attempt-timeout CLI flag (no code change) and NODE_DEBUG=net for seeing each attempt.'
+    ] }
+];
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const tabs = document.getElementById('tabs'), main = document.getElementById('main');
+
+ENGINES.forEach((e, i) => {
+  const b = document.createElement('button');
+  b.role = 'tab'; b.textContent = e.tab; b.dataset.id = e.id;
+  b.onclick = () => { location.hash = e.id; show(e.id); };
+  tabs.appendChild(b);
+
+  const sec = document.createElement('section');
+  sec.className = 'engine'; sec.id = 'sec-' + e.id;
+  const fieldsHtml = e.fields.map(([name, label, type, def, opts, hint]) => {
+    if (type === 'checkbox') return `<label class="check"><input type="checkbox" name="${name}" ${def ? 'checked' : ''}>${esc(label)}</label>`;
+    const input = type === 'select'
+      ? `<select name="${name}">${opts.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${v === def ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`
+      : `<input name="${name}" type="${type === 'number' ? 'text' : 'text'}" ${type === 'number' ? 'inputmode="decimal"' : ''} value="${esc(def)}" autocomplete="off" spellcheck="false">`;
+    return `<label>${esc(label)}</label>${input}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}`;
+  }).join('');
+  sec.innerHTML = `<h2 style="margin:0 0 4px;font-size:20px">${esc(e.title)}</h2><p class="intro">${esc(e.intro)}</p>
+    <div class="grid"><form class="card" novalidate>${fieldsHtml}<button class="run" type="submit">Run</button></form>
+    <div class="out" aria-live="polite"></div></div>
+    <details class="fixes"><summary>What changed from the original spec (${e.fixes.length})</summary><ul>${e.fixes.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></details>`;
+  main.appendChild(sec);
+
+  const form = sec.querySelector('form'), out = sec.querySelector('.out');
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const v = {};
+    e.fields.forEach(([name, , type]) => { const el = form.elements[name]; v[name] = type === 'checkbox' ? el.checked : el.value.trim(); });
+    try { render(out, await e.run(v)); }
+    catch (err) { out.innerHTML = `<div class="error"><strong>Can't calculate:</strong> ${esc(err.message)}</div>`; }
+  });
+  form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit'));
+});
+
+function render(out, r) {
+  const tiles = `<div class="tiles">${r.tiles.map(([k, v]) => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`).join('')}</div>`;
+  const warns = (r.warnings || []).map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('');
+  const notes = (r.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join('');
+  const blocks = r.blocks.map(([t, body, wrap], i) => `<div class="code"><div class="bar"><span>${esc(t)}</span><button type="button" data-i="${i}">Copy</button></div><pre class="${wrap ? 'wrap' : ''}">${esc(body)}</pre></div>`).join('');
+  out.innerHTML = tiles + warns + `<p class="explain">${esc(r.explanation)}</p>` + notes + blocks;
+  out.querySelectorAll('.code .bar button').forEach((btn) => {
+    btn.onclick = async () => {
+      const text = r.blocks[+btn.dataset.i][1];
+      try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+      catch { const pre = btn.closest('.code').querySelector('pre'); const sel = getSelection(); const rg = document.createRange(); rg.selectNodeContents(pre); sel.removeAllRanges(); sel.addRange(rg); btn.textContent = 'Selected — copy it'; }
+      setTimeout(() => (btn.textContent = 'Copy'), 1800);
+    };
+  });
+}
+
+function show(id) {
+  if (!ENGINES.some((e) => e.id === id)) id = ENGINES[0].id;
+  document.querySelectorAll('section.engine').forEach((s) => s.classList.toggle('active', s.id === 'sec-' + id));
+  tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', b.dataset.id === id));
+}
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+show(location.hash.slice(1));
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 30,
+ "setName": "Mail Call",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-30-mail-call-x5wuif/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set30-mail-call.dns-tsig-key",
+   "name": "RFC 8945 TSIG Key and Signed Test Vector",
+   "version": "1.0.0",
+   "set": 30,
+   "setName": "Mail Call",
+   "description": "Makes (or takes) an HMAC-SHA-2 TSIG key, gives matching BIND 9 primary and secondary config for signed AXFR, NOTIFY and RFC 2136 updates with test commands, and signs a complete SOA query so another implementation can be checked against the MAC and the full packet. Leave existingSecretBase64 empty to get a new random key each call; leave signTimestampSec empty to sign at the current time. The example uses a public test key; never deploy it.",
+   "specs": [
+    "RFC 8945 TSIG",
+    "RFC 2104 HMAC",
+    "RFC 2136 DNS UPDATE",
+    "RFC 1035 DNS message format",
+    "BIND 9 key, server and update-policy statements"
+   ],
+   "async": true,
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "keyName": {
+      "type": "string",
+      "description": "Key name, e.g. xfr-prod.example.com."
+     },
+     "algorithm": {
+      "enum": [
+       "hmac-sha256",
+       "hmac-sha384",
+       "hmac-sha512"
+      ],
+      "default": "hmac-sha256"
+     },
+     "existingSecretBase64": {
+      "type": "string",
+      "default": "",
+      "description": "Your existing key in Base64. Empty makes a new random key."
+     },
+     "fudgeSec": {
+      "type": "number",
+      "description": "1 to 65535 whole seconds; empty counts as 300."
+     },
+     "zoneDomain": {
+      "type": "string",
+      "description": "The zone, e.g. example.com."
+     },
+     "primaryIp": {
+      "type": "string",
+      "description": "IPv4 or IPv6 address of the primary."
+     },
+     "secondaryIp": {
+      "type": "string",
+      "description": "IPv4 or IPv6 address of the secondary; must differ."
+     },
+     "signTimestampSec": {
+      "type": "number",
+      "description": "Unix seconds for the test vector; empty means now."
+     },
+     "messageId": {
+      "type": "number",
+      "description": "0 to 65535; empty counts as 12058."
+     }
+    },
+    "required": [
+     "keyName",
+     "zoneDomain",
+     "primaryIp",
+     "secondaryIp"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "algorithm": {
+      "type": "string"
+     },
+     "keyBits": {
+      "type": "integer"
+     },
+     "secretSource": {
+      "enum": [
+       "supplied",
+       "generated"
+      ]
+     },
+     "secretBase64": {
+      "type": "string",
+      "description": "Keep private."
+     },
+     "tsigRecordBytes": {
+      "type": "integer"
+     },
+     "fudgeSec": {
+      "type": "integer"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "critical",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning) and notes (level info) in the page's order."
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation."
+     },
+     "bindConfig": {
+      "type": "string"
+     },
+     "commands": {
+      "type": "string"
+     },
+     "vectorMessageId": {
+      "type": "integer"
+     },
+     "vectorTimeSigned": {
+      "type": "integer"
+     },
+     "vectorMacHex": {
+      "type": "string",
+      "description": "Upper-case hex HMAC over the SOA query plus the TSIG variables."
+     },
+     "vectorPacketHex": {
+      "type": "string",
+      "description": "The whole signed query, upper-case hex."
+     }
+    },
+    "required": [
+     "ok",
+     "algorithm",
+     "keyBits",
+     "secretSource",
+     "secretBase64",
+     "tsigRecordBytes",
+     "fudgeSec",
+     "findings",
+     "summary",
+     "bindConfig",
+     "commands",
+     "vectorMessageId",
+     "vectorTimeSigned",
+     "vectorMacHex",
+     "vectorPacketHex"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "keyName": "xfr-prod.example.com",
+     "algorithm": "hmac-sha256",
+     "existingSecretBase64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+     "fudgeSec": 300,
+     "zoneDomain": "example.com",
+     "primaryIp": "198.51.100.10",
+     "secondaryIp": "203.0.113.20",
+     "signTimestampSec": 1767225600,
+     "messageId": 12058
+    },
+    "output": {
+     "ok": true,
+     "algorithm": "hmac-sha256",
+     "keyBits": 256,
+     "secretSource": "supplied",
+     "secretBase64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+     "tsigRecordBytes": 93,
+     "fudgeSec": 300,
+     "findings": [],
+     "summary": "Using your 256-bit hmac-sha256 secret for \"xfr-prod.example.com\". Every signed message carries a 93-byte TSIG record (22 key name + 10 header + 13 algorithm name + 16 fixed fields + 32 MAC), and a receiver rejects it with BADTIME if the clocks differ by more than 300s. The test vector is a complete signed SOA query for example.com, built per RFC 8945 §4.3: the MAC covers the whole DNS message plus the TSIG variables.",
+     "bindConfig": "// ===== /etc/bind/keys/xfr-prod.example.com.key  (identical on both servers; chown root:bind, chmod 0640) =====\nkey \"xfr-prod.example.com\" {\n    algorithm hmac-sha256;\n    secret \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\";\n};\n\n// ===== Primary 198.51.100.10 — named.conf =====\ninclude \"/etc/bind/keys/xfr-prod.example.com.key\";\nserver 203.0.113.20 { keys { \"xfr-prod.example.com\"; }; };   // sign NOTIFY sent to the secondary\nzone \"example.com\" {\n    type primary;\n    file \"/var/lib/bind/db.example.com\";               // writable: dynamic updates rewrite it + .jnl\n    allow-transfer { key \"xfr-prod.example.com\"; };\n    also-notify { 203.0.113.20 key \"xfr-prod.example.com\"; };\n    update-policy { grant \"xfr-prod.example.com\" zonesub ANY; };   // needed for nsupdate; narrow it if you can\n};\n\n// ===== Secondary 203.0.113.20 — named.conf =====\ninclude \"/etc/bind/keys/xfr-prod.example.com.key\";\nserver 198.51.100.10 { keys { \"xfr-prod.example.com\"; }; };     // sign SOA/AXFR/IXFR sent to the primary\nzone \"example.com\" {\n    type secondary;\n    file \"/var/cache/bind/db.example.com\";\n    primaries { 198.51.100.10 key \"xfr-prod.example.com\"; };\n    allow-notify { key \"xfr-prod.example.com\"; };\n};",
+     "commands": "# 0. (optional) let BIND mint the key instead of this page:\ntsig-keygen -a hmac-sha256 xfr-prod.example.com > /etc/bind/keys/xfr-prod.example.com.key\n\n# 1. Check config, then reload:\nnamed-checkconf && rndc reconfig\n\n# 2. Signed AXFR — expect the records plus a trailing TSIG line, not \"; Transfer failed\":\ndig @198.51.100.10 example.com AXFR -k /etc/bind/keys/xfr-prod.example.com.key | tail -n 5\n\n# 3. Signed dynamic update (RFC 2136) — expect no output and exit code 0:\nprintf 'server 198.51.100.10\\nzone example.com\\nupdate add _probe.example.com. 60 TXT \"ok\"\\nsend\\n' | nsupdate -k /etc/bind/keys/xfr-prod.example.com.key\ndig @198.51.100.10 _probe.example.com TXT +short\n\n# 4. Getting BADTIME? Compare the clocks on both hosts:\nchronyc tracking | grep -E 'System time|Last offset'",
+     "vectorMessageId": 12058,
+     "vectorTimeSigned": 1767225600,
+     "vectorMacHex": "5979FA32FD1E21FE6B67F4E960B2B843D924753D16D39D3C80093A2E6F04B7D1",
+     "vectorPacketHex": "2F1A00000001000000000001076578616D706C6503636F6D0000060001087866722D70726F64076578616D706C6503636F6D0000FA00FF00000000003D0B686D61632D7368613235360000006955B900012C00205979FA32FD1E21FE6B67F4E960B2B843D924753D16D39D3C80093A2E6F04B7D12F1A00000000"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set30-mail-call.tcp-window-bdp",
+   "name": "Linux TCP Window Scaling and BDP Sizer",
+   "version": "1.0.0",
+   "set": 30,
+   "setName": "Mail Call",
+   "description": "From target single-flow throughput and RTT, works out the bandwidth-delay product, the 64 KiB unscaled cap, the window scale needed and the one Linux will offer from the buffer ceiling, and a sysctl drop-in that raises only the tcp_rmem/tcp_wmem and rmem_max/wmem_max maxima (never below the stock 6 MiB and 4 MiB), with ss and iperf3 checks.",
+   "specs": [
+    "RFC 7323 TCP window scale",
+    "Linux tcp(7) tcp_rmem, tcp_wmem, tcp_moderate_rcvbuf",
+    "Linux net.core.rmem_max and wmem_max",
+    "Linux tcp_select_initial_window()"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "targetSingleFlowGbps": {
+      "type": "number",
+      "description": "0.001 to 800."
+     },
+     "wanRttMs": {
+      "type": "number",
+      "description": "0.05 to 5000."
+     },
+     "kernelSeries": {
+      "enum": [
+       "linux_pre_6_6_lts",
+       "linux_6_6_plus"
+      ],
+      "default": "linux_pre_6_6_lts"
+     },
+     "appCallsSetsockoptBuf": {
+      "type": "boolean",
+      "default": false,
+      "description": "True if the app sets SO_RCVBUF or SO_SNDBUF itself."
+     }
+    },
+    "required": [
+     "targetSingleFlowGbps",
+     "wanRttMs"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "bdpMib": {
+      "type": "number"
+     },
+     "unscaledWindowCapMbps": {
+      "type": "number"
+     },
+     "wscaleNeeded": {
+      "type": "integer"
+     },
+     "wscaleOffered": {
+      "type": "integer"
+     },
+     "tcpRmemMaxBytes": {
+      "type": "integer"
+     },
+     "tcpWmemMaxBytes": {
+      "type": "integer"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "critical",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning) and notes (level info) in the page's order."
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation."
+     },
+     "sysctlConf": {
+      "type": "string"
+     },
+     "verifyCommands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "bdpMib",
+     "unscaledWindowCapMbps",
+     "wscaleNeeded",
+     "wscaleOffered",
+     "tcpRmemMaxBytes",
+     "tcpWmemMaxBytes",
+     "findings",
+     "summary",
+     "sysctlConf",
+     "verifyCommands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "targetSingleFlowGbps": 2.5,
+     "wanRttMs": 80,
+     "kernelSeries": "linux_pre_6_6_lts",
+     "appCallsSetsockoptBuf": false
+    },
+    "output": {
+     "ok": true,
+     "bdpMib": 23.84,
+     "unscaledWindowCapMbps": 6.55,
+     "wscaleNeeded": 9,
+     "wscaleOffered": 10,
+     "tcpRmemMaxBytes": 50003968,
+     "tcpWmemMaxBytes": 50003968,
+     "findings": [],
+     "summary": "At 80 ms RTT, a 65,535-byte unscaled window caps one flow at 6.55 Mbps. 2.5 Gbps needs 23.84 MiB in flight, so window scale must be at least 9. With tcp_rmem max = 50,003,968 bytes the kernel offers wscale 10: it picks the shift from the buffer ceiling, not from your BDP. On kernels before 6.6 (tcp_adv_win_scale = 1) only half the buffer is advertised, so the receive-side ceiling is about 2.50 Gbps.",
+     "sysctlConf": "# /etc/sysctl.d/99-tcp-wan-bdp.conf   then: sudo sysctl --system\n# Both already default to 1; listed so nobody turns them off.\nnet.ipv4.tcp_window_scaling = 1\nnet.ipv4.tcp_moderate_rcvbuf = 1\n\n# [min default max] bytes. min/default are the stock values; only max is raised.\nnet.ipv4.tcp_rmem = 4096 131072 50003968\nnet.ipv4.tcp_wmem = 4096 16384 50003968\n\n# Ceiling for apps that call setsockopt(SO_RCVBUF/SO_SNDBUF); also feeds the wscale choice.\nnet.core.rmem_max = 50003968\nnet.core.wmem_max = 50003968",
+     "verifyCommands": "# New connections only (wscale is fixed at the handshake):\nss -tinm state established | grep -E 'wscale|skmem|rtt:'\n\n# Measure one flow end to end (on the server: iperf3 -s):\niperf3 -c <server> -t 30 -P 1"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set30-mail-call.postgres-work-mem",
+   "name": "PostgreSQL work_mem and hash_mem_multiplier Budget",
+   "version": "1.0.0",
+   "set": 30,
+   "setName": "Mail Call",
+   "description": "Splits the RAM left after shared_buffers, a 30% OS reserve and autovacuum memory across concurrent active queries, counting sort, hash and parallel-worker multiplication, so work_mem stays clear of the OOM killer. Uses the right hash_mem_multiplier default for the PostgreSQL version and gives postgresql.conf, a scoped SET LOCAL override and spill-audit SQL.",
+   "specs": [
+    "PostgreSQL work_mem, hash_mem_multiplier, maintenance_work_mem, autovacuum_work_mem",
+    "PostgreSQL 15 hash_mem_multiplier default 2.0",
+    "pg_stat_database temp_files",
+    "pg_stat_statements temp_blks_written"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pgMajor": {
+      "enum": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18
+      ],
+      "default": 17
+     },
+     "hostRamGib": {
+      "type": "number",
+      "description": "1 to 65536."
+     },
+     "sharedBuffersGib": {
+      "type": "number",
+      "description": "0.125 up to 90% of RAM."
+     },
+     "concurrentActiveQueries": {
+      "type": "number",
+      "description": "Whole number, active at once (pooler limit), not max_connections."
+     },
+     "avgSortNodesPerQuery": {
+      "type": "number",
+      "description": "0 to 100."
+     },
+     "avgHashNodesPerQuery": {
+      "type": "number",
+      "description": "0 to 100."
+     },
+     "parallelWorkersPerGather": {
+      "type": "number",
+      "description": "Whole number 0 to 64."
+     },
+     "hashMemMultiplier": {
+      "type": "number",
+      "description": "1 to 1000; empty uses the version default (1.0 for 13 and 14, 2.0 for 15 and later)."
+     },
+     "autovacuumWorkers": {
+      "type": "number",
+      "description": "Whole number 1 to 64."
+     }
+    },
+    "required": [
+     "hostRamGib",
+     "sharedBuffersGib",
+     "concurrentActiveQueries",
+     "avgSortNodesPerQuery",
+     "avgHashNodesPerQuery",
+     "parallelWorkersPerGather",
+     "autovacuumWorkers"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "workMemMb": {
+      "type": "integer"
+     },
+     "hashMemMultiplier": {
+      "type": "number",
+      "description": "As written in the config, one decimal."
+     },
+     "hashNodeMb": {
+      "type": "integer"
+     },
+     "maintenanceWorkMemMb": {
+      "type": "integer"
+     },
+     "reportWorkMemMb": {
+      "type": "integer"
+     },
+     "worstCasePerQueryMib": {
+      "type": "integer"
+     },
+     "queryPoolMib": {
+      "type": "number"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "critical",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning) and notes (level info) in the page's order."
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation."
+     },
+     "postgresqlConf": {
+      "type": "string"
+     },
+     "spillAuditSql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "workMemMb",
+     "hashMemMultiplier",
+     "hashNodeMb",
+     "maintenanceWorkMemMb",
+     "reportWorkMemMb",
+     "worstCasePerQueryMib",
+     "queryPoolMib",
+     "findings",
+     "summary",
+     "postgresqlConf",
+     "spillAuditSql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "pgMajor": 17,
+     "hostRamGib": 64,
+     "sharedBuffersGib": 16,
+     "concurrentActiveQueries": 40,
+     "avgSortNodesPerQuery": 1,
+     "avgHashNodesPerQuery": 2,
+     "parallelWorkersPerGather": 2,
+     "autovacuumWorkers": 3
+    },
+    "output": {
+     "ok": true,
+     "workMemMb": 38,
+     "hashMemMultiplier": 2,
+     "hashNodeMb": 76,
+     "maintenanceWorkMemMb": 2048,
+     "reportWorkMemMb": 152,
+     "worstCasePerQueryMib": 570,
+     "queryPoolMib": 23347,
+     "findings": [],
+     "summary": "65,536 MiB RAM − 16,384 shared_buffers − 19,661 OS/backend reserve (30%) − 6,144 autovacuum leaves 23,347 MiB for 40 concurrent queries. Each query can run 3 process(es) × (1 sort + 2 hash × 2.0) = 15 work_mem slots, giving work_mem = 38 MB (hash nodes up to 76 MB). Worst case is 570 MiB per query, or 22,800 MiB if all 40 peak together. That is a ceiling, not normal use: most nodes use far less than work_mem.",
+     "postgresqlConf": "# postgresql.conf — reload with: SELECT pg_reload_conf();\nwork_mem = '38MB'\nhash_mem_multiplier = 2.0\nmaintenance_work_mem = '2048MB'\n# autovacuum_work_mem = -1   (default: each of the 3 autovacuum workers may use maintenance_work_mem)\nlog_temp_files = '10MB'        # log every sort/hash that spills more than 10 MB to base/pgsql_tmp\n\n-- More memory for one heavy report only (reverts at COMMIT/ROLLBACK):\nBEGIN;\nSET LOCAL work_mem = '152MB';\n-- run the report query here\nCOMMIT;\n\n-- Or for a reporting login:\nALTER ROLE reporting SET work_mem = '152MB';",
+     "spillAuditSql": "-- Temp-file spills per database since the last stats reset:\nSELECT datname,\n       temp_files,\n       pg_size_pretty(temp_bytes) AS spilled,\n       round(temp_bytes::numeric / nullif(temp_files, 0) / 1048576, 2) AS avg_spill_mb,\n       stats_reset\nFROM pg_stat_database\nWHERE temp_files > 0\nORDER BY temp_bytes DESC;\n\n-- Which statements spill (needs the pg_stat_statements extension):\nSELECT left(query, 80) AS query, calls,\n       pg_size_pretty(temp_blks_written * current_setting('block_size')::bigint) AS temp_written\nFROM pg_stat_statements\nWHERE temp_blks_written > 0\nORDER BY temp_blks_written DESC\nLIMIT 10;\n\n-- For one query, look for \"Sort Method: external merge\" or \"Batches: N\" with N > 1:\nEXPLAIN (ANALYZE, BUFFERS) <your query>;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set30-mail-call.git-cruft-packs",
+   "name": "Git Cruft Pack and .mtimes Sizer",
+   "version": "1.0.0",
+   "set": 30,
+   "setName": "Mail Call",
+   "description": "Compares unreachable objects kept in a cruft pack (exact .pack, .idx and .mtimes layout from gitformat-pack(5), SHA-1 or SHA-256) with the same objects exploded as loose files rounded up to filesystem blocks, and gives version-aware git config, repack and gc commands plus inspection commands. Refuses \"now\" as an expiry.",
+   "specs": [
+    "gitformat-pack(5) cruft packs and .mtimes",
+    "git repack --cruft --cruft-expiration --max-cruft-size",
+    "git gc gc.cruftPacks, gc.pruneExpire"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "unreachableObjectCount": {
+      "type": "number",
+      "description": "Whole number 1 to 1e9."
+     },
+     "avgCompressedObjectBytes": {
+      "type": "number",
+      "description": "16 to 1e9."
+     },
+     "looseToPackedRatio": {
+      "type": "number",
+      "description": "1 to 50; an assumption, loose objects get no delta compression."
+     },
+     "fsBlockSizeBytes": {
+      "type": "number",
+      "description": "Whole number 512 to 65536."
+     },
+     "hashFormat": {
+      "enum": [
+       "sha1",
+       "sha256"
+      ],
+      "default": "sha1"
+     },
+     "cruftExpirationSpec": {
+      "type": "string",
+      "default": "",
+      "description": "Git approxidate such as 2.weeks.ago; empty counts as 2.weeks.ago."
+     },
+     "maxCruftPackSizeMib": {
+      "type": "number",
+      "description": "Optional whole number 1 to 1e6."
+     },
+     "gitVersion": {
+      "enum": [
+       "2.50+",
+       "2.43-2.49",
+       "2.37-2.42"
+      ],
+      "default": "2.50+"
+     }
+    },
+    "required": [
+     "unreachableObjectCount",
+     "avgCompressedObjectBytes",
+     "looseToPackedRatio",
+     "fsBlockSizeBytes"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "mtimesBytes": {
+      "type": "integer"
+     },
+     "looseExplosionMib": {
+      "type": "number"
+     },
+     "cruftPackMib": {
+      "type": "number"
+     },
+     "inodesSaved": {
+      "type": "integer"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "critical",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning) and notes (level info) in the page's order."
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation."
+     },
+     "commands": {
+      "type": "string"
+     },
+     "inspectCommands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "mtimesBytes",
+     "looseExplosionMib",
+     "cruftPackMib",
+     "inodesSaved",
+     "findings",
+     "summary",
+     "commands",
+     "inspectCommands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "unreachableObjectCount": 250000,
+     "avgCompressedObjectBytes": 950,
+     "looseToPackedRatio": 2.4,
+     "fsBlockSizeBytes": 4096,
+     "hashFormat": "sha1",
+     "cruftExpirationSpec": "2.weeks.ago",
+     "gitVersion": "2.50+"
+    },
+    "output": {
+     "ok": true,
+     "mtimesBytes": 1000052,
+     "looseExplosionMib": 976.6,
+     "cruftPackMib": 234.1,
+     "inodesSaved": 249997,
+     "findings": [
+      {
+       "level": "info",
+       "message": "Cruft packs arrived in Git 2.37; git gc writes them by default since Git 2.40 (gc.cruftPacks = true)."
+      },
+      {
+       "level": "info",
+       "message": "Cruft packs end the loose-object explosion, not every gc race: an object can still be pruned while a concurrent push is starting to reference it. Keep an expiry window and run maintenance off-peak."
+      }
+     ],
+     "summary": "250,000 unreachable objects stored loose come to about 2280 B each, rounded up to 4096 B on 4096-byte blocks: 976.6 MiB and 250,000 inodes, plus up to 256 fan-out directories. One cruft pack holds them in 3 files: 226.5 MiB .pack + 6.68 MiB .idx + 0.95 MiB .mtimes, saving about 742.4 MiB. The .mtimes and .idx sizes are exact per gitformat-pack(5); the object sizes come from your estimates.",
+     "commands": "# Run inside the repository (bare or not). Needs Git 2.37+ (2.40+ for gc to do this by default).\ngit config gc.cruftPacks true\ngit config gc.pruneExpire 2.weeks.ago\n\n# Repack reachable objects, move unreachable ones into a cruft pack, and drop\n# unreachable objects whose mtime is older than 2.weeks.ago:\ngit repack -d --cruft --cruft-expiration=2.weeks.ago\n\n# Or through gc, which reads the config above:\ngit gc --prune=2.weeks.ago",
+     "inspectCommands": "# The cruft pack's .mtimes sidecar (works in bare repos too):\nls -l \"$(git rev-parse --git-path objects/pack)\"/pack-*.mtimes\n\n# Loose vs packed counts and sizes:\ngit count-objects -vH\n\n# Connectivity check (slow on big repos):\ngit fsck --connectivity-only"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set30-mail-call.node-happy-eyeballs",
+   "name": "Node.js Happy Eyeballs (RFC 8305) Tuner",
+   "version": "1.0.0",
+   "set": 30,
+   "setName": "Mail Call",
+   "description": "Sizes Node's autoSelectFamilyAttemptTimeout from the p99 handshake RTT, the network profile, how many addresses DNS returns and the overall connect deadline, so dual-stack hosts neither cut off slow handshakes nor stall on a dead IPv6 path. Gives the first-fallback and worst-case connect times, a zero-dependency TypeScript module and the CLI flag.",
+   "specs": [
+    "RFC 8305 Happy Eyeballs v2",
+    "Node.js net.setDefaultAutoSelectFamilyAttemptTimeout",
+    "Node.js --network-family-autoselection-attempt-timeout"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "environmentProfile": {
+      "enum": [
+       "healthy_dual_stack",
+       "ipv6_syn_blackhole",
+       "high_rtt_wan"
+      ],
+      "default": "high_rtt_wan"
+     },
+     "p99SynAckRttMs": {
+      "type": "number",
+      "description": "1 to 10000."
+     },
+     "dnsCandidateAddressCount": {
+      "type": "number",
+      "description": "Whole number 1 to 32 (AAAA plus A)."
+     },
+     "totalConnectTimeoutMs": {
+      "type": "number",
+      "description": "Whole number 100 to 600000."
+     }
+    },
+    "required": [
+     "p99SynAckRttMs",
+     "dnsCandidateAddressCount",
+     "totalConnectTimeoutMs"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "attemptTimeoutMs": {
+      "type": "number"
+     },
+     "defaultTimerAtRisk": {
+      "type": "boolean"
+     },
+     "firstFallbackMs": {
+      "type": "number"
+     },
+     "worstCaseMs": {
+      "type": "number"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "critical",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning) and notes (level info) in the page's order."
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation."
+     },
+     "moduleTs": {
+      "type": "string"
+     },
+     "cliCommands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "attemptTimeoutMs",
+     "defaultTimerAtRisk",
+     "firstFallbackMs",
+     "worstCaseMs",
+     "findings",
+     "summary",
+     "moduleTs",
+     "cliCommands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "environmentProfile": "high_rtt_wan",
+     "p99SynAckRttMs": 160,
+     "dnsCandidateAddressCount": 4,
+     "totalConnectTimeoutMs": 5000
+    },
+    "output": {
+     "ok": true,
+     "attemptTimeoutMs": 360,
+     "defaultTimerAtRisk": false,
+     "firstFallbackMs": 520,
+     "worstCaseMs": 1240,
+     "findings": [],
+     "summary": "Recommended autoSelectFamilyAttemptTimeout = 360 ms. If the first address is a black hole, the next one connects after about 520 ms; if only the last of 4 addresses works, about 1240 ms (deadline 5000 ms). Node tries addresses in DNS order, alternating families and starting with whichever family the resolver returned first.",
+     "moduleTs": "// happy-eyeballs.ts — import this FIRST in your entry file, before any fetch/http call.\n// Node 20+: autoSelectFamily is already on by default; this pins the attempt timer.\nimport net from 'node:net';\nimport https from 'node:https';\n\nexport const ATTEMPT_TIMEOUT_MS = 360;\nexport const CONNECT_DEADLINE_MS = 5000;\n\n// Process-wide defaults for net.connect, http/https and the built-in fetch (undici).\n// Set them before the first request: fetch's internal agent picks them up when it is created.\nnet.setDefaultAutoSelectFamily(true);\nnet.setDefaultAutoSelectFamilyAttemptTimeout(ATTEMPT_TIMEOUT_MS);\n\n// Keep-alive agent for node:https. (Agent \"timeout\" is a socket *inactivity* timeout,\n// so it is deliberately not used as a connect deadline here.)\nexport const dualStackAgent = new https.Agent({\n  keepAlive: true,\n  scheduling: 'lifo',\n  autoSelectFamily: true,\n  autoSelectFamilyAttemptTimeout: ATTEMPT_TIMEOUT_MS,\n});\n\n// fetch with an overall deadline (DNS + connect + TLS + response):\nexport function fetchWithDeadline(url: string | URL, init: RequestInit = {}) {\n  return fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(CONNECT_DEADLINE_MS) });\n}\n\n/** Which family won?  node --experimental-strip-types happy-eyeballs.ts example.com */\nexport function probeDualStackWinner(host: string, port = 443) {\n  const start = performance.now();\n  return new Promise<{ remoteAddress: string; remoteFamily: string; elapsedMs: number; attempted: string[] }>((resolve, reject) => {\n    const sock = net.connect({ host, port, autoSelectFamily: true, autoSelectFamilyAttemptTimeout: ATTEMPT_TIMEOUT_MS });\n    const timer = setTimeout(() => sock.destroy(new Error(`No connection within ${CONNECT_DEADLINE_MS} ms`)), CONNECT_DEADLINE_MS);\n    sock.once('connect', () => {\n      clearTimeout(timer);\n      resolve({\n        remoteAddress: sock.remoteAddress ?? '',\n        remoteFamily: sock.remoteFamily ?? '',\n        elapsedMs: Math.round(performance.now() - start),\n        attempted: (sock as any).autoSelectFamilyAttemptedAddresses ?? [],\n      });\n      sock.destroy();\n    });\n    sock.once('error', (err) => { clearTimeout(timer); reject(err); }); // AggregateError lists every failed address\n  });\n}\n\nif (process.argv[1]?.endsWith('happy-eyeballs.ts') && process.argv[2]) {\n  probeDualStackWinner(process.argv[2]).then(console.log, (e) => { console.error(e); process.exitCode = 1; });\n}",
+     "cliCommands": "# No code change: set the timer for one process (Node 20+)\nnode --network-family-autoselection-attempt-timeout=360 server.js\n\n# Watch every attempt Node makes:\nNODE_DEBUG=net node -e \"require('node:net').connect(443,'example.com').on('connect',function(){console.log(this.remoteFamily);this.end()})\""
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Mail Call (Set 30): the engines are the page's own window.FGTSet30 (synthesizeTsig, calculateTcpWindow, calculatePgWorkMem,
+  // calculateGitCruft, calculateHappyEyeballs). Each tool hands the engine what the page's form hands it: text is trimmed, an omitted
+  // optional box is sent as '' (an empty box), a select defaults to the option the page preselects, and a checkbox defaults to unticked.
+  var G = root.FGTSet30;
+  if (!G || typeof G.synthesizeTsig !== 'function' || typeof G.calculateHappyEyeballs !== 'function') throw new Error('Mail Call engines did not load.');
+  var P = 'fgt.set30-mail-call.';
+  function eng(e) { throw (e && e.code) ? e : E('E_ENGINE', String((e && e.message) || e)); }
+  function call(fn, arg) { try { var r = fn(arg); return (r && typeof r.then === 'function') ? r.then(null, eng) : r; } catch (e) { eng(e); } }
+  function blank(i, k) { var v = opt(i, k, 'number', undefined); return v === undefined ? '' : v; }
+  function text(i, k, d) { return opt(i, k, 'string', d).trim(); }
+  function need(i, k) { return req(i, k, 'string').trim(); }
+  function msgs(list, level) { return (list || []).map(function (t) { return { level: level, message: String(t) }; }); }
+  function tile(r, n) { return String(r.tiles[n][1]).replace(/<[^>]*>/g, '').trim(); }
+  function lead(s) { var m = /-?\d+(\.\d+)?/.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page value "' + s + '".'); return Number(m[0]); }
+  function grab(re, s) { var m = re.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page output.'); return m; }
+  // Some tiles use toLocaleString(), so read them with the separators and digits of the browser's own locale.
+  var LOC = null;
+  function locNum(s) {
+    if (!LOC) { var nf = new Intl.NumberFormat(), dig = {}, k; for (k = 0; k < 10; k++) dig[nf.format(k)] = String(k);
+      LOC = { dig: dig, dec: '.', grp: ',' };
+      nf.formatToParts(12345.5).forEach(function (p) { if (p.type === 'decimal') LOC.dec = p.value; if (p.type === 'group') LOC.grp = p.value; }); }
+    var out = '', chars = Array.from(String(s).trim());
+    for (var c = 0; c < chars.length; c++) { var ch = chars[c];
+      if (/[0-9]/.test(ch)) out += ch; else if (LOC.dig[ch] !== undefined) out += LOC.dig[ch];
+      else if (ch === LOC.dec) out += '.'; else if (ch === '-' || ch === '−') out += '-';
+      else if (ch === LOC.grp || /[\s  ‎‏؜']/.test(ch)) continue;
+      else throw E('E_ENGINE', 'Unexpected page number "' + s + '".'); }
+    return Number(out); }
+
+  // ---- 1 RFC 8945 TSIG ----
+  reg(P + 'dns-tsig-key', function (i) {
+    var a = { keyName: need(i, 'keyName'), algorithm: oneOf(i, 'algorithm', ['hmac-sha256', 'hmac-sha384', 'hmac-sha512'], 'hmac-sha256'),
+      existingSecretBase64: text(i, 'existingSecretBase64', ''), fudgeSec: blank(i, 'fudgeSec'), zoneDomain: need(i, 'zoneDomain'),
+      primaryIp: need(i, 'primaryIp'), secondaryIp: need(i, 'secondaryIp'), signTimestampSec: blank(i, 'signTimestampSec'), messageId: blank(i, 'messageId') };
+    return call(G.synthesizeTsig, a).then(function (r) {
+      var v = grab(/\(ID (\d+), time (\d+)\)/, r.blocks[3][0]);
+      return { algorithm: a.algorithm, keyBits: lead(tile(r, 0)), secretSource: tile(r, 3) === 'yours' ? 'supplied' : 'generated', secretBase64: r.blocks[0][1],
+        tsigRecordBytes: lead(tile(r, 1)), fudgeSec: lead(tile(r, 2).replace(/^±/, '')), findings: msgs(r.warnings, 'warning'), summary: r.explanation,
+        bindConfig: r.blocks[1][1], commands: r.blocks[2][1], vectorMessageId: Number(v[1]), vectorTimeSigned: Number(v[2]), vectorMacHex: r.blocks[3][1], vectorPacketHex: r.blocks[4][1] };
+    });
+  });
+
+  // ---- 2 TCP window scaling and BDP ----
+  reg(P + 'tcp-window-bdp', function (i) {
+    var r = call(G.calculateTcpWindow, { targetSingleFlowGbps: req(i, 'targetSingleFlowGbps', 'number'), wanRttMs: req(i, 'wanRttMs', 'number'),
+      kernelSeries: oneOf(i, 'kernelSeries', ['linux_pre_6_6_lts', 'linux_6_6_plus'], 'linux_pre_6_6_lts'), appCallsSetsockoptBuf: opt(i, 'appCallsSetsockoptBuf', 'boolean', false) });
+    var ws = grab(/^(\d+) \/ (\d+)$/, tile(r, 2)), sys = r.blocks[0][1];
+    return { bdpMib: lead(tile(r, 0)), unscaledWindowCapMbps: lead(tile(r, 1)), wscaleNeeded: Number(ws[1]), wscaleOffered: Number(ws[2]),
+      tcpRmemMaxBytes: Number(grab(/net\.core\.rmem_max = (\d+)/, sys)[1]), tcpWmemMaxBytes: Number(grab(/net\.core\.wmem_max = (\d+)/, sys)[1]),
+      findings: msgs(r.warnings, 'warning'), summary: r.explanation, sysctlConf: sys, verifyCommands: r.blocks[1][1] };
+  });
+
+  // ---- 3 PostgreSQL work_mem ----
+  reg(P + 'postgres-work-mem', function (i) {
+    var r = call(G.calculatePgWorkMem, { pgMajor: oneOf(i, 'pgMajor', [13, 14, 15, 16, 17, 18], 17), hostRamGib: req(i, 'hostRamGib', 'number'), sharedBuffersGib: req(i, 'sharedBuffersGib', 'number'),
+      concurrentActiveQueries: req(i, 'concurrentActiveQueries', 'number'), avgSortNodesPerQuery: req(i, 'avgSortNodesPerQuery', 'number'), avgHashNodesPerQuery: req(i, 'avgHashNodesPerQuery', 'number'),
+      parallelWorkersPerGather: req(i, 'parallelWorkersPerGather', 'number'), hashMemMultiplier: blank(i, 'hashMemMultiplier'), autovacuumWorkers: req(i, 'autovacuumWorkers', 'number') });
+    var conf = r.blocks[0][1];
+    return { workMemMb: lead(tile(r, 0)), hashMemMultiplier: Number(grab(/^hash_mem_multiplier = ([\d.]+)$/m, conf)[1]), hashNodeMb: lead(tile(r, 1)),
+      maintenanceWorkMemMb: Number(grab(/^maintenance_work_mem = '(\d+)MB'$/m, conf)[1]), reportWorkMemMb: Number(grab(/SET LOCAL work_mem = '(\d+)MB'/, conf)[1]),
+      worstCasePerQueryMib: locNum(tile(r, 2).replace(/\s*MiB$/, '')), queryPoolMib: locNum(tile(r, 3).replace(/\s*MiB$/, '')),
+      findings: msgs(r.warnings, 'warning'), summary: r.explanation, postgresqlConf: conf, spillAuditSql: r.blocks[1][1] };
+  });
+
+  // ---- 4 Git cruft packs ----
+  reg(P + 'git-cruft-packs', function (i) {
+    var r = call(G.calculateGitCruft, { unreachableObjectCount: req(i, 'unreachableObjectCount', 'number'), avgCompressedObjectBytes: req(i, 'avgCompressedObjectBytes', 'number'),
+      looseToPackedRatio: req(i, 'looseToPackedRatio', 'number'), fsBlockSizeBytes: req(i, 'fsBlockSizeBytes', 'number'), hashFormat: oneOf(i, 'hashFormat', ['sha1', 'sha256'], 'sha1'),
+      cruftExpirationSpec: text(i, 'cruftExpirationSpec', ''), maxCruftPackSizeMib: blank(i, 'maxCruftPackSizeMib'), gitVersion: oneOf(i, 'gitVersion', ['2.50+', '2.43-2.49', '2.37-2.42'], '2.50+') });
+    return { mtimesBytes: locNum(tile(r, 0).replace(/\s*bytes$/, '')), looseExplosionMib: lead(tile(r, 1)), cruftPackMib: lead(tile(r, 2)), inodesSaved: locNum(tile(r, 3)),
+      findings: msgs(r.warnings, 'warning').concat(msgs(r.notes, 'info')), summary: r.explanation, commands: r.blocks[0][1], inspectCommands: r.blocks[1][1] };
+  });
+
+  // ---- 5 Node.js Happy Eyeballs ----
+  reg(P + 'node-happy-eyeballs', function (i) {
+    var r = call(G.calculateHappyEyeballs, { environmentProfile: oneOf(i, 'environmentProfile', ['healthy_dual_stack', 'ipv6_syn_blackhole', 'high_rtt_wan'], 'high_rtt_wan'),
+      p99SynAckRttMs: req(i, 'p99SynAckRttMs', 'number'), dnsCandidateAddressCount: req(i, 'dnsCandidateAddressCount', 'number'), totalConnectTimeoutMs: req(i, 'totalConnectTimeoutMs', 'number') });
+    return { attemptTimeoutMs: lead(tile(r, 0)), defaultTimerAtRisk: tile(r, 1) === 'yes', firstFallbackMs: lead(tile(r, 2)), worstCaseMs: lead(tile(r, 3)),
+      findings: msgs(r.warnings, 'warning'), summary: r.explanation, moduleTs: r.blocks[0][1], cliCommands: r.blocks[1][1] };
+  });
+
+})();
+</script>
+</body>
+</html>

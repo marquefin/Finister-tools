@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Suite182 Engines — Infra Sizing Compiler</title>
+<style>
+  :root{
+    --bg:#0c1210;
+    --bg-panel:#121b18;
+    --line:#25352f;
+    --line-bright:#3a5148;
+    --text:#dfe8e3;
+    --text-dim:#8ba79c;
+    --text-faint:#5b756c;
+    --accent:#5ee6a8;
+    --accent-dim:#2e5e49;
+    --warn:#e6b95e;
+    --mono: "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+    --sans: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-sizing: border-box;
+  }
+  *{box-sizing:inherit;}
+  html{scroll-padding-top: env(safe-area-inset-top, 0px);}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      linear-gradient(180deg, rgba(94,230,168,0.04), transparent 300px),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg:#f3f6f4;
+      --bg-panel:#ffffff;
+      --line:#d7e0db;
+      --line-bright:#b7c9c0;
+      --text:#0f1a16;
+      --text-dim:#4b625a;
+      --text-faint:#8ea299;
+      --accent:#177a4e;
+      --accent-dim:#d3ece0;
+      --warn:#8a6a12;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0c1210; --bg-panel:#121b18; --line:#25352f; --line-bright:#3a5148;
+    --text:#dfe8e3; --text-dim:#8ba79c; --text-faint:#5b756c;
+    --accent:#5ee6a8; --accent-dim:#2e5e49; --warn:#e6b95e;
+  }
+
+  .rail{
+    max-width:1080px;
+    margin:0 auto;
+    padding:56px 24px 120px;
+  }
+
+  header.top{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:24px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:28px;
+    margin-bottom:8px;
+    flex-wrap:wrap;
+  }
+  .brand{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:0.14em;
+    color:var(--text-faint);
+  }
+  h1{
+    font-family:var(--mono);
+    font-weight:600;
+    font-size:clamp(28px,4.4vw,44px);
+    line-height:1.1;
+    margin:8px 0 0;
+    letter-spacing:-0.01em;
+  }
+  h1 .num{ color:var(--accent); }
+  .sub{
+    max-width:56ch;
+    color:var(--text-dim);
+    font-size:15px;
+    line-height:1.55;
+    margin-top:14px;
+  }
+  .meta-col{
+    text-align:right;
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--text-faint);
+    line-height:1.8;
+  }
+  .meta-col b{ color:var(--text-dim); font-weight:500; }
+
+  nav.toc{
+    display:flex;
+    flex-wrap:wrap;
+    gap:0;
+    margin:34px 0 46px;
+    border:1px solid var(--line);
+    background:var(--bg-panel);
+  }
+  nav.toc a{
+    flex:1 1 180px;
+    padding:14px 16px;
+    color:var(--text-dim);
+    text-decoration:none;
+    font-family:var(--mono);
+    font-size:12.5px;
+    border-right:1px solid var(--line);
+    display:flex;
+    align-items:center;
+    gap:10px;
+    transition:color .15s, background .15s;
+  }
+  nav.toc a:last-child{ border-right:none; }
+  nav.toc a:hover{ color:var(--accent); background:rgba(94,230,168,0.05); }
+  nav.toc a .idx{ color:var(--text-faint); }
+
+  section.engine{
+    border:1px solid var(--line);
+    background:var(--bg-panel);
+    margin-bottom:28px;
+    scroll-margin-top:24px;
+  }
+  .engine-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:20px;
+    padding:22px 24px;
+    border-bottom:1px solid var(--line);
+    flex-wrap:wrap;
+  }
+  .engine-head .tag{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--accent);
+    letter-spacing:0.08em;
+    display:block;
+    margin-bottom:6px;
+  }
+  .engine-head h2{
+    font-family:var(--mono);
+    font-size:18px;
+    font-weight:600;
+    margin:0;
+    color:var(--text);
+  }
+  .engine-head .rail-num{
+    font-family:var(--mono);
+    font-size:28px;
+    color:var(--line-bright);
+    font-weight:600;
+    line-height:1;
+  }
+  .problem{
+    padding:18px 24px;
+    border-bottom:1px solid var(--line);
+    font-size:13.5px;
+    line-height:1.65;
+    color:var(--text-dim);
+  }
+  .problem b{ color:var(--text); font-weight:600; }
+
+  .engine-body{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap:0;
+  }
+  @media (max-width: 760px){
+    .engine-body{ grid-template-columns: 1fr; }
+  }
+  .inputs, .outputs{
+    padding:22px 24px;
+  }
+  .inputs{ border-right:1px solid var(--line); }
+  @media (max-width: 760px){
+    .inputs{ border-right:none; border-bottom:1px solid var(--line); }
+  }
+  .field{ margin-bottom:16px; }
+  .field:last-child{ margin-bottom:0; }
+  .field label{
+    display:flex;
+    justify-content:space-between;
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--text-faint);
+    margin-bottom:6px;
+  }
+  .field label span.val{ color:var(--accent); }
+  .field input[type=number], .field input[type=range]{
+    width:100%;
+  }
+  .field input[type=number]{
+    background:var(--bg);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:14px;
+    padding:9px 10px;
+  }
+  .field input[type=number]:focus{
+    outline:2px solid var(--accent);
+    outline-offset:-1px;
+    border-color:var(--accent);
+  }
+  .field.toggle{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .field.toggle label{ margin-bottom:0; }
+  .switch{
+    position:relative;
+    width:40px; height:22px;
+    background:var(--line);
+    border:1px solid var(--line-bright);
+    cursor:pointer;
+    flex-shrink:0;
+  }
+  .switch::after{
+    content:'';
+    position:absolute;
+    top:2px; left:2px;
+    width:16px; height:16px;
+    background:var(--text-faint);
+    transition:transform .15s, background .15s;
+  }
+  .switch.on{ border-color:var(--accent); background:var(--accent-dim); }
+  .switch.on::after{ transform:translateX(18px); background:var(--accent); }
+  select{
+    width:100%;
+    background:var(--bg);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:14px;
+    padding:9px 10px;
+  }
+
+  .stat-row{
+    display:flex;
+    gap:14px;
+    margin-bottom:16px;
+    flex-wrap:wrap;
+  }
+  .stat{
+    flex:1 1 120px;
+    border:1px solid var(--line);
+    padding:10px 12px;
+    background:var(--bg);
+  }
+  .stat .k{
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--text-faint);
+    letter-spacing:0.04em;
+  }
+  .stat .v{
+    font-family:var(--mono);
+    font-size:17px;
+    color:var(--accent);
+    margin-top:3px;
+    word-break:break-word;
+  }
+  .stat.warn .v{ color:var(--warn); }
+
+  pre.code{
+    background:var(--bg);
+    border:1px solid var(--line);
+    padding:14px;
+    font-family:var(--mono);
+    font-size:11.5px;
+    line-height:1.6;
+    color:var(--text-dim);
+    overflow-x:auto;
+    max-height:260px;
+    overflow-y:auto;
+    white-space:pre;
+    margin:0;
+  }
+  pre.code .kw{ color:var(--accent); }
+  .code-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:8px;
+  }
+  .code-head span{
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--text-faint);
+    letter-spacing:0.06em;
+  }
+  button.copy{
+    background:none;
+    border:1px solid var(--line);
+    color:var(--text-dim);
+    font-family:var(--mono);
+    font-size:10.5px;
+    padding:4px 10px;
+    cursor:pointer;
+    transition: all .15s;
+  }
+  button.copy:hover{ border-color:var(--accent); color:var(--accent); }
+  button.copy:focus-visible, .switch:focus-visible, a:focus-visible{
+    outline:2px solid var(--accent);
+    outline-offset:2px;
+  }
+  .rail-line{ color: var(--line-bright); }
+
+  .monetize{
+    padding:14px 24px;
+    border-top:1px solid var(--line);
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--text-faint);
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  .monetize b{ color:var(--text-dim); font-weight:500; }
+
+  footer{
+    margin-top:60px;
+    padding-top:24px;
+    border-top:1px solid var(--line);
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--text-faint);
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+
+  ::-webkit-scrollbar{ width:10px; height:10px; }
+  ::-webkit-scrollbar-track{ background:var(--bg); }
+  ::-webkit-scrollbar-thumb{ background:var(--line-bright); }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="rail">
+
+  <header class="top">
+    <div>
+      <div class="brand">FINISTER GLOBAL TRUST // INFRA SIZING COMPILERS</div>
+      <h1><span class="num">182</span> Engines</h1>
+      <p class="sub">Five deterministic sizing compilers for 5G edge, columnar storage, zero-copy networking, streaming ingest, and async fairness scheduling. Enter your topology; each engine emits the exact config or kernel code to ship.</p>
+    </div>
+    <div class="meta-col">
+      <div>rack: <b>suite182</b></div>
+      <div>engines: <b>05</b></div>
+      <div>status: <b>live</b></div>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Jump to engine">
+    <a href="#e1"><span class="idx">01</span> GTP-U PDU Decap</a>
+    <a href="#e2"><span class="idx">02</span> Parquet Dict Sizer</a>
+    <a href="#e3"><span class="idx">03</span> io_uring NUMA Rings</a>
+    <a href="#e4"><span class="idx">04</span> Kafka Watermark</a>
+    <a href="#e5"><span class="idx">05</span> Tokio DRR Fairness</a>
+  </nav>
+
+  <!-- ============ ENGINE 1 ============ -->
+  <section class="engine" id="e1">
+    <div class="engine-head">
+      <div>
+        <span class="tag">LibbpfXdpGtpPv2PduSessionContainerStripper</span>
+        <h2>5G UPF PDU Session Container Decap Sizer</h2>
+      </div>
+      <div class="rail-num">01</div>
+    </div>
+    <div class="problem">
+      In 5G SA UPFs, GTP-U datagrams over <b>port 2152</b> may carry an optional PDU Session Container extension header (Type <b>0x85</b>) with QFI/RQI. Popping encapsulation via <b>bpf_xdp_adjust_head</b> without accounting for that extra 4 bytes drops or corrupts the inner IP header, or trips the BPF verifier's bounds check.
+    </div>
+    <div class="engine-body">
+      <div class="inputs">
+        <div class="field toggle">
+          <label for="e1-ext">PDU Session Container present (0x85 ext header)</label>
+          <div class="switch on" id="e1-ext" role="switch" aria-checked="true" tabindex="0"></div>
+        </div>
+        <div class="field">
+          <label>Parent interface MTU <span class="val" id="e1-mtu-val">1500</span></label>
+          <input type="range" id="e1-mtu" min="1200" max="9000" step="4" value="1500">
+        </div>
+      </div>
+      <div class="outputs">
+        <div class="stat-row">
+          <div class="stat"><div class="k">TOTAL DECAP BYTES</div><div class="v" id="e1-decap">54</div></div>
+          <div class="stat"><div class="k">SAFE INNER MTU</div><div class="v" id="e1-safemtu">1446</div></div>
+        </div>
+        <div class="code-head"><span>xdp_gtpu_decap.c</span><button class="copy" data-target="e1-code">copy</button></div>
+        <pre class="code" id="e1-code"></pre>
+      </div>
+    </div>
+    <div class="monetize"><span><b>Rail:</b> 5G SA UPF edge acceleration, private cellular slicing, programmable telco gateways</span><span>$29/mo</span></div>
+  </section>
+
+  <!-- ============ ENGINE 2 ============ -->
+  <section class="engine" id="e2">
+    <div class="engine-head">
+      <div>
+        <span class="tag">DuckDbStreamingParquetDictionaryFixedLenByteCompactor</span>
+        <h2>16-Byte UUID/MD5 Dictionary Threshold Sizer</h2>
+      </div>
+      <div class="rail-num">02</div>
+    </div>
+    <div class="problem">
+      Streaming 16-byte UUIDs/hashes into DuckDB's Parquet writer triggers default dictionary encoding. High-entropy keys (&gt;80% unique per row group) overflow the dictionary threshold mid-write, forcing an expensive uncompressed re-write and spiking CPU to 100%.
+    </div>
+    <div class="engine-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Row group rows <span class="val" id="e2-rows-val">122,880</span></label>
+          <input type="range" id="e2-rows" min="10000" max="1000000" step="1000" value="122880">
+        </div>
+        <div class="field">
+          <label>Distinct cardinality <span class="val" id="e2-card-val">98,304</span></label>
+          <input type="range" id="e2-card" min="1000" max="1000000" step="1000" value="98304">
+        </div>
+        <div class="field">
+          <label>L3 cache (MB) <span class="val" id="e2-l3-val">32</span></label>
+          <input type="range" id="e2-l3" min="4" max="256" step="1" value="32">
+        </div>
+      </div>
+      <div class="outputs">
+        <div class="stat-row">
+          <div class="stat"><div class="k">CARDINALITY RATIO</div><div class="v" id="e2-ratio">80.0%</div></div>
+          <div class="stat" id="e2-strategy-box"><div class="k">STRATEGY</div><div class="v" id="e2-strategy">BYPASS</div></div>
+        </div>
+        <div class="code-head"><span>export_uuid_parquet.py</span><button class="copy" data-target="e2-code">copy</button></div>
+        <pre class="code" id="e2-code"></pre>
+      </div>
+    </div>
+    <div class="monetize"><span><b>Rail:</b> Security telemetry storage, distributed tracing lakehouses, serverless DuckDB pipelines</span><span>usage-based</span></div>
+  </section>
+
+  <!-- ============ ENGINE 3 ============ -->
+  <section class="engine" id="e3">
+    <div class="engine-head">
+      <div>
+        <span class="tag">LinuxKernelIoUringZcTxMultiRingAffinitySizer</span>
+        <h2>io_uring Zero-Copy TX Multi-Ring NUMA Sizer</h2>
+      </div>
+      <div class="rail-num">03</div>
+    </div>
+    <div class="problem">
+      A single global <b>io_uring</b> ring shared across worker threads on multi-socket NUMA hosts forces cross-socket traffic during 100 Gbps zero-copy TX, saturating the QPI/UPI bus and inflating tail latency from ~12µs to 1.8ms+.
+    </div>
+    <div class="engine-body">
+      <div class="inputs">
+        <div class="field">
+          <label>NUMA nodes <span class="val" id="e3-nodes-val">2</span></label>
+          <input type="range" id="e3-nodes" min="1" max="8" step="1" value="2">
+        </div>
+        <div class="field">
+          <label>Cores per node <span class="val" id="e3-cores-val">16</span></label>
+          <input type="range" id="e3-cores" min="1" max="64" step="1" value="16">
+        </div>
+        <div class="field">
+          <label>SQ depth per ring <span class="val" id="e3-sq-val">256</span></label>
+          <input type="range" id="e3-sq" min="16" max="4096" step="16" value="256">
+        </div>
+      </div>
+      <div class="outputs">
+        <div class="stat-row">
+          <div class="stat"><div class="k">TOTAL RINGS</div><div class="v" id="e3-rings">2</div></div>
+          <div class="stat"><div class="k">CORE PIN STRIDE</div><div class="v" id="e3-stride">16</div></div>
+        </div>
+        <div class="code-head"><span>numa_pinned_rings.c</span><button class="copy" data-target="e3-code">copy</button></div>
+        <pre class="code" id="e3-code"></pre>
+      </div>
+    </div>
+    <div class="monetize"><span><b>Rail:</b> HFT order routers, bare-metal NVMe-oF targets, low-latency Linux daemons</span><span>$29/mo</span></div>
+  </section>
+
+  <!-- ============ ENGINE 4 ============ -->
+  <section class="engine" id="e4">
+    <div class="engine-head">
+      <div>
+        <span class="tag">ClickHouseDistributedStreamingKafkaBatchWatermarkCompactor</span>
+        <h2>Kafka Micro-Batch Memory Governor</h2>
+      </div>
+      <div class="rail-num">04</div>
+    </div>
+    <div class="problem">
+      ClickHouse's Kafka engine buffers blocks by row count and flush interval — not byte size. A payload surge (e.g. 500B → 20KB) balloons in-memory blocks past container RAM before a flush fires, triggering <b>MEMORY_LIMIT_EXCEEDED</b> or an OOM kill.
+    </div>
+    <div class="engine-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Container RAM (GB) <span class="val" id="e4-ram-val">16</span></label>
+          <input type="range" id="e4-ram" min="1" max="256" step="1" value="16">
+        </div>
+        <div class="field">
+          <label>Topic partitions <span class="val" id="e4-parts-val">12</span></label>
+          <input type="range" id="e4-parts" min="1" max="128" step="1" value="12">
+        </div>
+        <div class="field">
+          <label>Peak row bytes <span class="val" id="e4-rowbytes-val">2,048</span></label>
+          <input type="range" id="e4-rowbytes" min="100" max="65536" step="50" value="2048">
+        </div>
+      </div>
+      <div class="outputs">
+        <div class="stat-row">
+          <div class="stat"><div class="k">ALLOWED RAM (15%)</div><div class="v" id="e4-allowed">2.40 GB</div></div>
+          <div class="stat"><div class="k">MAX BLOCK ROWS</div><div class="v" id="e4-maxrows">100,000</div></div>
+        </div>
+        <div class="code-head"><span>kafka_bounded_source.sql</span><button class="copy" data-target="e4-code">copy</button></div>
+        <pre class="code" id="e4-code"></pre>
+      </div>
+    </div>
+    <div class="monetize"><span><b>Rail:</b> Petabyte ClickHouse streaming architectures, lakehouse DBA audits, telemetry FinOps</span><span>$29/mo</span></div>
+  </section>
+
+  <!-- ============ ENGINE 5 ============ -->
+  <section class="engine" id="e5">
+    <div class="engine-head">
+      <div>
+        <span class="tag">TokioAsyncMpscPriorityFairStealingFairnessSizer</span>
+        <h2>Rust Tokio Multi-Priority Channel Deficit Arbiter</h2>
+      </div>
+      <div class="rail-num">05</div>
+    </div>
+    <div class="problem">
+      Static-priority <b>tokio::select!</b> branches starve low-priority channels under sustained bursts; unweighted round-robin instead injects unacceptable jitter into P0 consensus traffic. Needs a Deficit Round-Robin quota split with cooperative yields.
+    </div>
+    <div class="engine-body">
+      <div class="inputs">
+        <div class="field">
+          <label>P0 weight — consensus <span class="val" id="e5-p0-val">6</span></label>
+          <input type="range" id="e5-p0" min="1" max="32" step="1" value="6">
+        </div>
+        <div class="field">
+          <label>P1 weight — orders <span class="val" id="e5-p1-val">3</span></label>
+          <input type="range" id="e5-p1" min="1" max="32" step="1" value="3">
+        </div>
+        <div class="field">
+          <label>P2 weight — telemetry <span class="val" id="e5-p2-val">1</span></label>
+          <input type="range" id="e5-p2" min="1" max="32" step="1" value="1">
+        </div>
+      </div>
+      <div class="outputs">
+        <div class="stat-row">
+          <div class="stat"><div class="k">QUANTUM RATIO</div><div class="v" id="e5-ratio">6:3:1</div></div>
+          <div class="stat"><div class="k">CYCLE SIZE</div><div class="v" id="e5-cycle">10 msgs</div></div>
+        </div>
+        <div class="code-head"><span>drr_fairness_scheduler.rs</span><button class="copy" data-target="e5-code">copy</button></div>
+        <pre class="code" id="e5-code"></pre>
+      </div>
+    </div>
+    <div class="monetize"><span><b>Rail:</b> Mission-critical Rust microservices, HFT order gateways, enterprise cloud infra</span><span>enterprise</span></div>
+  </section>
+
+  <footer>
+    <span>suite182-engines // deterministic sizing, no telemetry leaves this page</span>
+    <span>Finister Global Trust</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  function esc(s){
+    return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  }
+  function fmt(n){ return Number(n).toLocaleString('en-US'); }
+
+  // ---------- Engine 1: GTP-U PDU Decap ----------
+  let e1ext = document.getElementById('e1-ext');
+  let e1mtu = document.getElementById('e1-mtu');
+  let e1mtuVal = document.getElementById('e1-mtu-val');
+  let e1decap = document.getElementById('e1-decap');
+  let e1safemtu = document.getElementById('e1-safemtu');
+  let e1code = document.getElementById('e1-code');
+
+  function e1state(){ return e1ext.classList.contains('on'); }
+  function calcE1(){
+    const hasExt = e1state();
+    const mtu = parseInt(e1mtu.value, 10);
+    const extBytes = hasExt ? 4 : 0;
+    const totalDecapBytes = 50 + extBytes;
+    const safeInnerMtu = mtu - totalDecapBytes;
+
+    e1decap.textContent = totalDecapBytes;
+    e1safemtu.textContent = fmt(safeInnerMtu);
+
+    const code =
+`// Linux eBPF Native XDP 5G UPF PDU Session Container Decapsulation
+// Outer Decap Offset: ${totalDecapBytes} Bytes | Extension Present: ${hasExt} | Safe Inner MTU: ${safeInnerMtu}
+#include <vmlinux.h>
+#include <bpf/bpf_helpers.h>
+#include <bpf/bpf_endian.h>
+
+#define GTPU_PORT 2152
+
+struct gtpu_ext_hdr {
+    __u8 length;
+    __u8 pdu_type_qfi; // Bits 0-5: QFI (QoS Flow Identifier)
+    __u8 next_type;
+} __attribute__((packed));
+
+SEC("xdp")
+int xdp_gtpu_pdu_decap(struct xdp_md *ctx) {
+    void *data = (void *)(long)ctx->data;
+    void *data_end = (void *)(long)ctx->data_end;
+
+    struct ethhdr *eth = data;
+    if ((void *)(eth + 1) > data_end || eth->h_proto != bpf_htons(ETH_P_IP))
+        return XDP_PASS;
+
+    struct iphdr *ip = (void *)(eth + 1);
+    if ((void *)(ip + 1) > data_end || ip->protocol != IPPROTO_UDP)
+        return XDP_PASS;
+
+    struct udphdr *udp = (void *)(ip + 1);
+    if ((void *)(udp + 1) > data_end || udp->dest != bpf_htons(GTPU_PORT))
+        return XDP_PASS;
+
+    // Strip outer Ethernet + IP + UDP + GTP-U (including PDU container extension):
+    if (bpf_xdp_adjust_head(ctx, ${totalDecapBytes}))
+        return XDP_DROP;
+
+    data = (void *)(long)ctx->data;
+    data_end = (void *)(long)ctx->data_end;
+    eth = data;
+    if ((void *)(eth + 1) > data_end)
+        return XDP_DROP;
+
+    eth->h_proto = bpf_htons(ETH_P_IP); // Map to inner IPv4
+    return XDP_PASS;
+}
+char _license[] SEC("license") = "GPL";`;
+    e1code.textContent = code;
+  }
+  e1ext.addEventListener('click', () => {
+    e1ext.classList.toggle('on');
+    e1ext.setAttribute('aria-checked', e1state() ? 'true' : 'false');
+    calcE1();
+  });
+  e1ext.addEventListener('keydown', (ev) => {
+    if (ev.key === ' ' || ev.key === 'Enter'){ ev.preventDefault(); e1ext.click(); }
+  });
+  e1mtu.addEventListener('input', () => { e1mtuVal.textContent = fmt(e1mtu.value); calcE1(); });
+  calcE1();
+
+  // ---------- Engine 2: DuckDB Fixed-Len Dictionary ----------
+  let e2rows = document.getElementById('e2-rows');
+  let e2card = document.getElementById('e2-card');
+  let e2l3 = document.getElementById('e2-l3');
+  let e2rowsVal = document.getElementById('e2-rows-val');
+  let e2cardVal = document.getElementById('e2-card-val');
+  let e2l3Val = document.getElementById('e2-l3-val');
+  let e2ratio = document.getElementById('e2-ratio');
+  let e2strategy = document.getElementById('e2-strategy');
+  let e2strategyBox = document.getElementById('e2-strategy-box');
+  let e2code = document.getElementById('e2-code');
+
+  function calcE2(){
+    const rows = parseInt(e2rows.value, 10);
+    const card = Math.min(parseInt(e2card.value, 10), rows);
+    const l3Mb = parseInt(e2l3.value, 10);
+    const l3Bytes = l3Mb * 1024 * 1024;
+    const estimatedDictBytes = card * (16 + 8);
+    const cardinalityRatio = card / rows;
+    const bypassDictionary = estimatedDictBytes > (l3Bytes * 0.5) || cardinalityRatio > 0.60;
+
+    e2ratio.textContent = (cardinalityRatio * 100).toFixed(1) + '%';
+    e2strategy.textContent = bypassDictionary ? 'BYPASS' : 'DICTIONARY';
+    e2strategyBox.classList.toggle('warn', bypassDictionary);
+
+    const code =
+`# --- DuckDB 16-Byte Fixed-Length Parquet Encoding Controller ---
+# Cardinality: ${fmt(card)} | Cardinality Ratio: ${(cardinalityRatio * 100).toFixed(1)}%
+# Strategy: ${bypassDictionary ? "BYPASS_DICTIONARY (Raw FIXED_LEN_BYTE_ARRAY)" : "ENABLE_DICTIONARY"}
+import duckdb
+import pyarrow.parquet as pq
+
+con = duckdb.connect()
+
+def export_uuid_parquet(table_name: str, output_path: str):
+    arrow_table = con.execute(f"SELECT * FROM {table_name}").arrow()
+    pq.write_table(
+        arrow_table,
+        output_path,
+        row_group_size=${rows},
+        use_dictionary=${!bypassDictionary},
+        compression="ZSTD",
+        compression_level=3
+    )
+`;
+    e2code.textContent = code;
+  }
+  [e2rows, e2card, e2l3].forEach(el => el.addEventListener('input', () => {
+    e2rowsVal.textContent = fmt(e2rows.value);
+    e2cardVal.textContent = fmt(e2card.value);
+    e2l3Val.textContent = fmt(e2l3.value);
+    calcE2();
+  }));
+  calcE2();
+
+  // ---------- Engine 3: io_uring NUMA rings ----------
+  let e3nodes = document.getElementById('e3-nodes');
+  let e3cores = document.getElementById('e3-cores');
+  let e3sq = document.getElementById('e3-sq');
+  let e3nodesVal = document.getElementById('e3-nodes-val');
+  let e3coresVal = document.getElementById('e3-cores-val');
+  let e3sqVal = document.getElementById('e3-sq-val');
+  let e3rings = document.getElementById('e3-rings');
+  let e3stride = document.getElementById('e3-stride');
+  let e3code = document.getElementById('e3-code');
+
+  function calcE3(){
+    const nodes = parseInt(e3nodes.value, 10);
+    const cores = parseInt(e3cores.value, 10);
+    const sq = parseInt(e3sq.value, 10);
+    const totalRings = nodes;
+
+    e3rings.textContent = totalRings;
+    e3stride.textContent = cores;
+
+    const code =
+`// Linux io_uring Zero-Copy Multi-Ring NUMA Topology Architecture
+// NUMA Nodes: ${nodes} | Rings: ${totalRings} | SQ Depth per Ring: ${sq}
+#define _GNU_SOURCE
+#include <liburing.h>
+#include <numa.h>
+#include <pthread.h>
+
+struct io_uring numa_rings[${totalRings}];
+
+int init_numa_pinned_rings(void) {
+    for (int i = 0; i < ${totalRings}; i++) {
+        struct io_uring_params params = {0};
+        params.flags = IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF;
+        params.sq_thread_cpu = i * ${cores}; // Pin kernel thread to node core
+        params.sq_thread_idle = 2000;
+
+        // Allocate memory and initialize ring directly on target NUMA node
+        numa_run_on_node(i);
+        int ret = io_uring_queue_init_params(${sq}, &numa_rings[i], &params);
+        if (ret < 0) return ret;
+    }
+    return 0;
+}`;
+    e3code.textContent = code;
+  }
+  [e3nodes, e3cores, e3sq].forEach(el => el.addEventListener('input', () => {
+    e3nodesVal.textContent = fmt(e3nodes.value);
+    e3coresVal.textContent = fmt(e3cores.value);
+    e3sqVal.textContent = fmt(e3sq.value);
+    calcE3();
+  }));
+  calcE3();
+
+  // ---------- Engine 4: ClickHouse Kafka watermark ----------
+  let e4ram = document.getElementById('e4-ram');
+  let e4parts = document.getElementById('e4-parts');
+  let e4rowbytes = document.getElementById('e4-rowbytes');
+  let e4ramVal = document.getElementById('e4-ram-val');
+  let e4partsVal = document.getElementById('e4-parts-val');
+  let e4rowbytesVal = document.getElementById('e4-rowbytes-val');
+  let e4allowed = document.getElementById('e4-allowed');
+  let e4maxrows = document.getElementById('e4-maxrows');
+  let e4code = document.getElementById('e4-code');
+
+  function calcE4(){
+    const ramGb = parseInt(e4ram.value, 10);
+    const parts = parseInt(e4parts.value, 10);
+    const rowBytes = parseInt(e4rowbytes.value, 10);
+
+    const totalAllowedRamBytes = ramGb * 1024 * 1024 * 1024 * 0.15;
+    const ramPerPartition = Math.floor(totalAllowedRamBytes / parts);
+    const maxBlockRows = Math.max(1000, Math.min(100000, Math.floor(ramPerPartition / rowBytes)));
+
+    e4allowed.textContent = (totalAllowedRamBytes / (1024 ** 3)).toFixed(2) + ' GB';
+    e4maxrows.textContent = fmt(maxBlockRows);
+
+    const code =
+`-- ClickHouse Streaming Kafka Micro-Batch Memory Governor
+-- Container RAM: ${ramGb}GB | Partitions: ${parts} | Max Rows/Block: ${fmt(maxBlockRows)}
+CREATE TABLE kafka_bounded_source (
+    event_uuid UUID,
+    event_timestamp DateTime64(3),
+    payload String
+) ENGINE = Kafka
+SETTINGS
+    kafka_broker_list = 'kafka:9092',
+    kafka_topic_list = 'telemetry_stream',
+    kafka_group_name = 'clickhouse_memory_safe_group',
+    kafka_format = 'JSONEachRow',
+    kafka_num_consumers = ${parts},
+    kafka_max_block_size = ${maxBlockRows},
+    kafka_poll_max_batch_size = ${Math.floor(maxBlockRows / 2)},
+    kafka_flush_interval_ms = 1000;`;
+    e4code.textContent = code;
+  }
+  [e4ram, e4parts, e4rowbytes].forEach(el => el.addEventListener('input', () => {
+    e4ramVal.textContent = fmt(e4ram.value);
+    e4partsVal.textContent = fmt(e4parts.value);
+    e4rowbytesVal.textContent = fmt(e4rowbytes.value);
+    calcE4();
+  }));
+  calcE4();
+
+  // ---------- Engine 5: Tokio DRR fairness ----------
+  let e5p0 = document.getElementById('e5-p0');
+  let e5p1 = document.getElementById('e5-p1');
+  let e5p2 = document.getElementById('e5-p2');
+  let e5p0Val = document.getElementById('e5-p0-val');
+  let e5p1Val = document.getElementById('e5-p1-val');
+  let e5p2Val = document.getElementById('e5-p2-val');
+  let e5ratio = document.getElementById('e5-ratio');
+  let e5cycle = document.getElementById('e5-cycle');
+  let e5code = document.getElementById('e5-code');
+
+  function calcE5(){
+    const p0 = parseInt(e5p0.value, 10);
+    const p1 = parseInt(e5p1.value, 10);
+    const p2 = parseInt(e5p2.value, 10);
+
+    e5ratio.textContent = `${p0}:${p1}:${p2}`;
+    e5cycle.textContent = `${p0 + p1 + p2} msgs`;
+
+    const code =
+`// Rust Tokio Multi-Priority Deficit Round-Robin Channel Arbiter
+// Quantum Weights: P0 (Consensus) = ${p0} | P1 (Orders) = ${p1} | P2 (Telemetry) = ${p2}
+use tokio::sync::mpsc;
+
+pub async fn run_drr_fairness_scheduler<C, O, T>(
+    mut p0_rx: mpsc::Receiver<C>,
+    mut p1_rx: mpsc::Receiver<O>,
+    mut p2_rx: mpsc::Receiver<T>,
+    mut handle_p0: impl FnMut(C),
+    mut handle_p1: impl FnMut(O),
+    mut handle_p2: impl FnMut(T),
+) {
+    loop {
+        // 1. Service P0 quota
+        for _ in 0..${p0} {
+            match p0_rx.try_recv() {
+                Ok(msg) => handle_p0(msg),
+                Err(_) => break,
+            }
+        }
+
+        // 2. Service P1 quota
+        for _ in 0..${p1} {
+            match p1_rx.try_recv() {
+                Ok(msg) => handle_p1(msg),
+                Err(_) => break,
+            }
+        }
+
+        // 3. Service P2 quota to prevent telemetry starvation
+        for _ in 0..${p2} {
+            match p2_rx.try_recv() {
+                Ok(msg) => handle_p2(msg),
+                Err(_) => break,
+            }
+        }
+
+        // Cooperative yield prevents executor thread monopolization:
+        tokio::task::consume_budget().await;
+    }
+}`;
+    e5code.textContent = code;
+  }
+  [e5p0, e5p1, e5p2].forEach(el => el.addEventListener('input', () => {
+    e5p0Val.textContent = fmt(e5p0.value);
+    e5p1Val.textContent = fmt(e5p1.value);
+    e5p2Val.textContent = fmt(e5p2.value);
+    calcE5();
+  }));
+  calcE5();
+
+  /* ---- engines for the link-ready tools ---- */
+  const __ID = {e1ext: 'e1-ext', e1mtu: 'e1-mtu', e1mtuVal: 'e1-mtu-val', e1decap: 'e1-decap', e1safemtu: 'e1-safemtu', e1code: 'e1-code', e2rows: 'e2-rows', e2card: 'e2-card', e2l3: 'e2-l3', e2rowsVal: 'e2-rows-val', e2cardVal: 'e2-card-val', e2l3Val: 'e2-l3-val', e2ratio: 'e2-ratio', e2strategy: 'e2-strategy', e2strategyBox: 'e2-strategy-box', e2code: 'e2-code', e3nodes: 'e3-nodes', e3cores: 'e3-cores', e3sq: 'e3-sq', e3nodesVal: 'e3-nodes-val', e3coresVal: 'e3-cores-val', e3sqVal: 'e3-sq-val', e3rings: 'e3-rings', e3stride: 'e3-stride', e3code: 'e3-code', e4ram: 'e4-ram', e4parts: 'e4-parts', e4rowbytes: 'e4-rowbytes', e4ramVal: 'e4-ram-val', e4partsVal: 'e4-parts-val', e4rowbytesVal: 'e4-rowbytes-val', e4allowed: 'e4-allowed', e4maxrows: 'e4-maxrows', e4code: 'e4-code', e5p0: 'e5-p0', e5p1: 'e5-p1', e5p2: 'e5-p2', e5p0Val: 'e5-p0-val', e5p1Val: 'e5-p1-val', e5p2Val: 'e5-p2-val', e5ratio: 'e5-ratio', e5cycle: 'e5-cycle', e5code: 'e5-code'};
+  const __get = () => ({ e1ext, e1mtu, e1mtuVal, e1decap, e1safemtu, e1code, e2rows, e2card, e2l3, e2rowsVal, e2cardVal, e2l3Val, e2ratio, e2strategy, e2strategyBox, e2code, e3nodes, e3cores, e3sq, e3nodesVal, e3coresVal, e3sqVal, e3rings, e3stride, e3code, e4ram, e4parts, e4rowbytes, e4ramVal, e4partsVal, e4rowbytesVal, e4allowed, e4maxrows, e4code, e5p0, e5p1, e5p2, e5p0Val, e5p1Val, e5p2Val, e5ratio, e5cycle, e5code });
+  const __set = (o) => { ({ e1ext, e1mtu, e1mtuVal, e1decap, e1safemtu, e1code, e2rows, e2card, e2l3, e2rowsVal, e2cardVal, e2l3Val, e2ratio, e2strategy, e2strategyBox, e2code, e3nodes, e3cores, e3sq, e3nodesVal, e3coresVal, e3sqVal, e3rings, e3stride, e3code, e4ram, e4parts, e4rowbytes, e4ramVal, e4partsVal, e4rowbytesVal, e4allowed, e4maxrows, e4code, e5p0, e5p1, e5p2, e5p0Val, e5p1Val, e5p2Val, e5ratio, e5cycle, e5code } = o); };
+  window.FinisterEngine182 = Object.freeze({ run(name, values) {
+    const fn = {e1: calcE1, e2: calcE2, e3: calcE3, e4: calcE4, e5: calcE5}[name];
+    if (!fn) throw new Error('unknown engine ' + name);
+    const out = {}, saved = __get(), fake = {};
+    for (const n of Object.keys(__ID)) { const id = __ID[n];
+      if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id];
+        fake[n] = { get value() { return v; }, classList: { contains(c) { return c === 'on' && v === true; } } }; continue; }
+      const rec = {}; let used = false; const touch = () => { if (!used) { used = true; out[id] = rec; } };
+      fake[n] = { set textContent(v) { touch(); rec.textContent = String(v); }, set innerHTML(v) { touch(); rec.innerHTML = String(v); },
+        classList: { toggle(c, f) { touch(); rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, add(...c) { touch(); rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { touch(); rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, contains() { return false; } },
+        setAttribute(k, v) { touch(); (rec.attrs = rec.attrs || {})[k] = String(v); }, style: {} }; }
+    __set(fake);
+    try { fn(); } finally { __set(saved); }
+    return out;
+  } });
+
+  // ---------- Copy buttons ----------
+  document.querySelectorAll('button.copy').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const target = document.getElementById(btn.dataset.target);
+      const text = target ? target.textContent : '';
+      try {
+        await navigator.clipboard.writeText(text);
+        const prev = btn.textContent;
+        btn.textContent = 'copied';
+        setTimeout(() => { btn.textContent = prev; }, 1200);
+      } catch (e) {
+        btn.textContent = 'failed';
+        setTimeout(() => { btn.textContent = 'copy'; }, 1200);
+      }
+    });
+  });
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 182,
+ "setName": "Suite182 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-182-suite182-engines-pttdzw/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite182.gtpu-pdu-decap",
+   "name": "GTP-U PDU Session Container Decap Sizer",
+   "version": "1.0.0",
+   "set": 182,
+   "setName": "Suite182 Engines",
+   "description": "Sizes a native XDP decapsulation of GTP-U traffic on UDP 2152 at a fixed offset: 50 bytes (Ethernet 14, IPv4 20, UDP 8, GTP-U 8), plus 4 when the PDU session container extension switch is on. The safe inner MTU is the parent MTU minus that offset. Writes the eBPF C program that strips the offset with bpf_xdp_adjust_head and sets the Ethernet type of what follows to IPv4.",
+   "specs": [
+    "3GPP TS 29.281 GTP-U",
+    "3GPP TS 38.415 PDU Session Container",
+    "Linux XDP bpf_xdp_adjust_head"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "extensionPresent": {
+      "type": "boolean",
+      "default": true,
+      "description": "The page's extension switch (on at the start)."
+     },
+     "mtu": {
+      "type": "number",
+      "default": 1500,
+      "description": "Parent interface MTU in bytes. The page's slider runs from 1200 to 9000 in steps of 4: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "extensionPresent": {
+      "type": "boolean"
+     },
+     "mtu": {
+      "type": "integer"
+     },
+     "totalDecapBytes": {
+      "enum": [
+       50,
+       54
+      ]
+     },
+     "safeInnerMtu": {
+      "type": "integer"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "extensionPresent",
+     "mtu",
+     "totalDecapBytes",
+     "safeInnerMtu",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "extensionPresent": true,
+     "mtu": 1500
+    },
+    "output": {
+     "ok": true,
+     "extensionPresent": true,
+     "mtu": 1500,
+     "totalDecapBytes": 54,
+     "safeInnerMtu": 1446,
+     "code": "// Linux eBPF Native XDP 5G UPF PDU Session Container Decapsulation\n// Outer Decap Offset: 54 Bytes | Extension Present: true | Safe Inner MTU: 1446\n#include <vmlinux.h>\n#include <bpf/bpf_helpers.h>\n#include <bpf/bpf_endian.h>\n\n#define GTPU_PORT 2152\n\nstruct gtpu_ext_hdr {\n    __u8 length;\n    __u8 pdu_type_qfi; // Bits 0-5: QFI (QoS Flow Identifier)\n    __u8 next_type;\n} __attribute__((packed));\n\nSEC(\"xdp\")\nint xdp_gtpu_pdu_decap(struct xdp_md *ctx) {\n    void *data = (void *)(long)ctx->data;\n    void *data_end = (void *)(long)ctx->data_end;\n\n    struct ethhdr *eth = data;\n    if ((void *)(eth + 1) > data_end || eth->h_proto != bpf_htons(ETH_P_IP))\n        return XDP_PASS;\n\n    struct iphdr *ip = (void *)(eth + 1);\n    if ((void *)(ip + 1) > data_end || ip->protocol != IPPROTO_UDP)\n        return XDP_PASS;\n\n    struct udphdr *udp = (void *)(ip + 1);\n    if ((void *)(udp + 1) > data_end || udp->dest != bpf_htons(GTPU_PORT))\n        return XDP_PASS;\n\n    // Strip outer Ethernet + IP + UDP + GTP-U (including PDU container extension):\n    if (bpf_xdp_adjust_head(ctx, 54))\n        return XDP_DROP;\n\n    data = (void *)(long)ctx->data;\n    data_end = (void *)(long)ctx->data_end;\n    eth = data;\n    if ((void *)(eth + 1) > data_end)\n        return XDP_DROP;\n\n    eth->h_proto = bpf_htons(ETH_P_IP); // Map to inner IPv4\n    return XDP_PASS;\n}\nchar _license[] SEC(\"license\") = \"GPL\";"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite182.uuid-dictionary-switch",
+   "name": "UUID Fixed-Length Dictionary Switch",
+   "version": "1.0.0",
+   "set": 182,
+   "setName": "Suite182 Engines",
+   "description": "Decides whether a 16-byte UUID column should keep Parquet dictionary encoding: the cardinality (capped at the row count) costs an estimated 24 bytes per entry, and the dictionary is bypassed when that estimate exceeds half the L3 cache or the cardinality ratio exceeds 60%. Writes a DuckDB plus pyarrow export with the row group size, the use_dictionary flag and ZSTD level 3.",
+   "specs": [
+    "Apache Parquet dictionary encoding",
+    "pyarrow.parquet.write_table use_dictionary",
+    "DuckDB Python API"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "rows": {
+      "type": "number",
+      "default": 122880,
+      "description": "Row group size in rows. The page's slider runs from 10000 to 1000000 in steps of 1000: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value, which a browser shows as 123,000."
+     },
+     "cardinality": {
+      "type": "number",
+      "default": 98304,
+      "description": "Distinct UUIDs. The page's slider runs from 1000 to 1000000 in steps of 1000: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value, which a browser shows as 98,000."
+     },
+     "l3CacheMB": {
+      "type": "number",
+      "default": 32,
+      "description": "L3 cache in MiB. The page's slider runs from 4 to 256 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "rows": {
+      "type": "integer"
+     },
+     "cardinality": {
+      "type": "integer"
+     },
+     "l3CacheMB": {
+      "type": "integer"
+     },
+     "cardinalityRatioPercent": {
+      "type": "number",
+      "description": "As the page shows it, to one decimal."
+     },
+     "strategy": {
+      "enum": [
+       "BYPASS",
+       "DICTIONARY"
+      ]
+     },
+     "useDictionary": {
+      "type": "boolean"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "rows",
+     "cardinality",
+     "l3CacheMB",
+     "cardinalityRatioPercent",
+     "strategy",
+     "useDictionary",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "rows": 122880,
+     "cardinality": 98304,
+     "l3CacheMB": 32
+    },
+    "output": {
+     "ok": true,
+     "rows": 123000,
+     "cardinality": 98000,
+     "l3CacheMB": 32,
+     "cardinalityRatioPercent": 79.7,
+     "strategy": "BYPASS",
+     "useDictionary": false,
+     "code": "# --- DuckDB 16-Byte Fixed-Length Parquet Encoding Controller ---\n# Cardinality: 98,000 | Cardinality Ratio: 79.7%\n# Strategy: BYPASS_DICTIONARY (Raw FIXED_LEN_BYTE_ARRAY)\nimport duckdb\nimport pyarrow.parquet as pq\n\ncon = duckdb.connect()\n\ndef export_uuid_parquet(table_name: str, output_path: str):\n    arrow_table = con.execute(f\"SELECT * FROM {table_name}\").arrow()\n    pq.write_table(\n        arrow_table,\n        output_path,\n        row_group_size=123000,\n        use_dictionary=false,\n        compression=\"ZSTD\",\n        compression_level=3\n    )\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite182.numa-ring-topology",
+   "name": "io_uring NUMA Multi-Ring Topology",
+   "version": "1.0.0",
+   "set": 182,
+   "setName": "Suite182 Engines",
+   "description": "Lays out one io_uring ring per NUMA node, each with an SQPOLL kernel thread pinned (IORING_SETUP_SQ_AFF) to CPU node times cores per node, an idle time of 2,000 ms and the chosen submission queue depth. Writes the liburing and libnuma C that runs on each node in turn and sets up its ring.",
+   "specs": [
+    "liburing io_uring_queue_init_params",
+    "Linux io_uring IORING_SETUP_SQPOLL and IORING_SETUP_SQ_AFF",
+    "libnuma numa_run_on_node"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "numaNodes": {
+      "type": "number",
+      "default": 2,
+      "description": "NUMA nodes. The page's slider runs from 1 to 8 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "coresPerNode": {
+      "type": "number",
+      "default": 16,
+      "description": "Cores per node. The page's slider runs from 1 to 64 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "sqDepth": {
+      "type": "number",
+      "default": 256,
+      "description": "Submission queue depth per ring. The page's slider runs from 16 to 4096 in steps of 16: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "numaNodes": {
+      "type": "integer"
+     },
+     "rings": {
+      "type": "integer"
+     },
+     "cpuStride": {
+      "type": "integer"
+     },
+     "sqDepth": {
+      "type": "integer"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "numaNodes",
+     "rings",
+     "cpuStride",
+     "sqDepth",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "numaNodes": 2,
+     "coresPerNode": 16,
+     "sqDepth": 256
+    },
+    "output": {
+     "ok": true,
+     "numaNodes": 2,
+     "rings": 2,
+     "cpuStride": 16,
+     "sqDepth": 256,
+     "code": "// Linux io_uring Zero-Copy Multi-Ring NUMA Topology Architecture\n// NUMA Nodes: 2 | Rings: 2 | SQ Depth per Ring: 256\n#define _GNU_SOURCE\n#include <liburing.h>\n#include <numa.h>\n#include <pthread.h>\n\nstruct io_uring numa_rings[2];\n\nint init_numa_pinned_rings(void) {\n    for (int i = 0; i < 2; i++) {\n        struct io_uring_params params = {0};\n        params.flags = IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF;\n        params.sq_thread_cpu = i * 16; // Pin kernel thread to node core\n        params.sq_thread_idle = 2000;\n\n        // Allocate memory and initialize ring directly on target NUMA node\n        numa_run_on_node(i);\n        int ret = io_uring_queue_init_params(256, &numa_rings[i], &params);\n        if (ret < 0) return ret;\n    }\n    return 0;\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite182.kafka-memory-governor",
+   "name": "ClickHouse Kafka Micro-Batch Memory Governor",
+   "version": "1.0.0",
+   "set": 182,
+   "setName": "Suite182 Engines",
+   "description": "Allows the ClickHouse Kafka engine 15% of the container RAM, splits it evenly across partitions and sets kafka_max_block_size to the bytes per partition divided by the row size, kept between 1,000 and 100,000 rows, with the poll batch at half and kafka_num_consumers at the partition count. Writes the CREATE TABLE statement with JSONEachRow, a 1,000 ms flush interval and placeholder broker, topic and group names.",
+   "specs": [
+    "ClickHouse Kafka table engine settings"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "containerRamGB": {
+      "type": "number",
+      "default": 16,
+      "description": "Container RAM in GiB. The page's slider runs from 1 to 256 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "partitions": {
+      "type": "number",
+      "default": 12,
+      "description": "Kafka partitions. The page's slider runs from 1 to 128 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "rowBytes": {
+      "type": "number",
+      "default": 2048,
+      "description": "Average row size in bytes. The page's slider runs from 100 to 65536 in steps of 50: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value, which a browser shows as 2,050."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "containerRamGB": {
+      "type": "integer"
+     },
+     "partitions": {
+      "type": "integer"
+     },
+     "rowBytes": {
+      "type": "integer"
+     },
+     "allowedRamGB": {
+      "type": "number",
+      "description": "15% of the RAM in GiB, as the page shows it, to two decimals."
+     },
+     "maxBlockRows": {
+      "type": "integer"
+     },
+     "pollBatchSize": {
+      "type": "integer"
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "containerRamGB",
+     "partitions",
+     "rowBytes",
+     "allowedRamGB",
+     "maxBlockRows",
+     "pollBatchSize",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "containerRamGB": 16,
+     "partitions": 12,
+     "rowBytes": 2048
+    },
+    "output": {
+     "ok": true,
+     "containerRamGB": 16,
+     "partitions": 12,
+     "rowBytes": 2050,
+     "allowedRamGB": 2.4,
+     "maxBlockRows": 100000,
+     "pollBatchSize": 50000,
+     "sql": "-- ClickHouse Streaming Kafka Micro-Batch Memory Governor\n-- Container RAM: 16GB | Partitions: 12 | Max Rows/Block: 100,000\nCREATE TABLE kafka_bounded_source (\n    event_uuid UUID,\n    event_timestamp DateTime64(3),\n    payload String\n) ENGINE = Kafka\nSETTINGS\n    kafka_broker_list = 'kafka:9092',\n    kafka_topic_list = 'telemetry_stream',\n    kafka_group_name = 'clickhouse_memory_safe_group',\n    kafka_format = 'JSONEachRow',\n    kafka_num_consumers = 12,\n    kafka_max_block_size = 100000,\n    kafka_poll_max_batch_size = 50000,\n    kafka_flush_interval_ms = 1000;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite182.drr-channel-arbiter",
+   "name": "Tokio Deficit Round-Robin Channel Arbiter",
+   "version": "1.0.0",
+   "set": 182,
+   "setName": "Suite182 Engines",
+   "description": "Turns three quantum weights (P0 consensus, P1 orders, P2 telemetry; 1 to 32 each) into a Tokio arbiter that drains each mpsc channel up to its weight with try_recv, in priority order, then calls tokio::task::consume_budget, and reports the messages per cycle.",
+   "specs": [
+    "Tokio mpsc Receiver::try_recv",
+    "tokio::task::consume_budget",
+    "Deficit round-robin scheduling"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "p0": {
+      "type": "number",
+      "default": 6,
+      "description": "P0 weight. The page's slider runs from 1 to 32 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "p1": {
+      "type": "number",
+      "default": 3,
+      "description": "P1 weight. The page's slider runs from 1 to 32 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "p2": {
+      "type": "number",
+      "default": 1,
+      "description": "P2 weight. The page's slider runs from 1 to 32 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "weights": {
+      "type": "object",
+      "properties": {
+       "p0": {
+        "type": "integer"
+       },
+       "p1": {
+        "type": "integer"
+       },
+       "p2": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "p0",
+       "p1",
+       "p2"
+      ],
+      "additionalProperties": false
+     },
+     "messagesPerCycle": {
+      "type": "integer"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "weights",
+     "messagesPerCycle",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "p0": 6,
+     "p1": 3,
+     "p2": 1
+    },
+    "output": {
+     "ok": true,
+     "weights": {
+      "p0": 6,
+      "p1": 3,
+      "p2": 1
+     },
+     "messagesPerCycle": 10,
+     "code": "// Rust Tokio Multi-Priority Deficit Round-Robin Channel Arbiter\n// Quantum Weights: P0 (Consensus) = 6 | P1 (Orders) = 3 | P2 (Telemetry) = 1\nuse tokio::sync::mpsc;\n\npub async fn run_drr_fairness_scheduler<C, O, T>(\n    mut p0_rx: mpsc::Receiver<C>,\n    mut p1_rx: mpsc::Receiver<O>,\n    mut p2_rx: mpsc::Receiver<T>,\n    mut handle_p0: impl FnMut(C),\n    mut handle_p1: impl FnMut(O),\n    mut handle_p2: impl FnMut(T),\n) {\n    loop {\n        // 1. Service P0 quota\n        for _ in 0..6 {\n            match p0_rx.try_recv() {\n                Ok(msg) => handle_p0(msg),\n                Err(_) => break,\n            }\n        }\n\n        // 2. Service P1 quota\n        for _ in 0..3 {\n            match p1_rx.try_recv() {\n                Ok(msg) => handle_p1(msg),\n                Err(_) => break,\n            }\n        }\n\n        // 3. Service P2 quota to prevent telemetry starvation\n        for _ in 0..1 {\n            match p2_rx.try_recv() {\n                Ok(msg) => handle_p2(msg),\n                Err(_) => break,\n            }\n        }\n\n        // Cooperative yield prevents executor thread monopolization:\n        tokio::task::consume_budget().await;\n    }\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite182: the page's five engines (calcE1 to calcE5) read range sliders and the extension switch and write stat boxes
+  // and a code block. window.FinisterEngine182.run(name, values) runs the same engine code against a plain record: each
+  // tool sets each slider as a browser would (the number clamped to the slider's range and rounded to its step, ties
+  // upward), runs the engine and returns the values used, the numbers the page shows and the code.
+  var EN = root.FinisterEngine182;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite182 engines did not load.');
+  function slider(i, k, min, max, step, d) {   // omitted or null: the slider's starting value, as a browser shows it
+    var v = i[k] === undefined || i[k] === null ? d : typed(i, k, 'number');
+    if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    var top = min + Math.floor((max - min) / step) * step;
+    v = Math.min(Math.max(v, min), max);
+    var r = min + Math.round((v - min) / step) * step;
+    if (r > top) r = top;
+    return r;
+  }
+  function tick(i, k, d) { return opt(i, k, 'boolean', d); }
+  function match(re, s) { var m = re.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page output.'); return m; }
+  function fin(x, what) { var v = Number(x); if (x === '' || !isFinite(v)) throw E('E_RANGE', 'The page would show ' + what + ' as ' + x + ', which is not a finite number.'); return v; }
+  function txt(R, id) { if (!R[id] || typeof R[id].textContent !== 'string') throw E('E_ENGINE', 'Missing page output ' + id + '.'); return R[id].textContent; }
+  function runEngine(name, values) {
+    try { return EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+  }
+  var num = function (s, what) { return fin(String(s).replace(/,/g, ''), what); };
+
+  reg('fgt.suite182.gtpu-pdu-decap', function (i) {
+    var ext = tick(i, 'extensionPresent', true), mtu = slider(i, 'mtu', 1200, 9000, 4, 1500);
+    var R = runEngine('e1', { 'e1-ext': ext, 'e1-mtu': String(mtu) });
+    var code = txt(R, 'e1-code');
+    var m = match(/\/\/ Outer Decap Offset: (\S+) Bytes \| Extension Present: (true|false) \| Safe Inner MTU: (\S+)\n/, code);
+    return { extensionPresent: m[2] === 'true', mtu: mtu, totalDecapBytes: num(txt(R, 'e1-decap'), 'the decap'), safeInnerMtu: num(txt(R, 'e1-safemtu'), 'the safe inner MTU'), code: code };
+  });
+
+  reg('fgt.suite182.uuid-dictionary-switch', function (i) {
+    var rows = slider(i, 'rows', 10000, 1000000, 1000, 122880), card = slider(i, 'cardinality', 1000, 1000000, 1000, 98304), l3 = slider(i, 'l3CacheMB', 4, 256, 1, 32);
+    var R = runEngine('e2', { 'e2-rows': String(rows), 'e2-card': String(card), 'e2-l3': String(l3) });
+    var code = txt(R, 'e2-code');
+    var m = match(/# Cardinality: (\S+) \| Cardinality Ratio: (\S+)%\n/, code);
+    var strategy = txt(R, 'e2-strategy');
+    if (strategy !== 'BYPASS' && strategy !== 'DICTIONARY') throw E('E_ENGINE', 'Unexpected page output.');
+    return { rows: rows, cardinality: num(m[1], 'the cardinality'), l3CacheMB: l3, cardinalityRatioPercent: num(match(/^(\S+)%$/, txt(R, 'e2-ratio'))[1], 'the ratio'),
+      strategy: strategy, useDictionary: match(/use_dictionary=(true|false),\n/, code)[1] === 'true', code: code };
+  });
+
+  reg('fgt.suite182.numa-ring-topology', function (i) {
+    var nodes = slider(i, 'numaNodes', 1, 8, 1, 2), cores = slider(i, 'coresPerNode', 1, 64, 1, 16), sq = slider(i, 'sqDepth', 16, 4096, 16, 256);
+    var R = runEngine('e3', { 'e3-nodes': String(nodes), 'e3-cores': String(cores), 'e3-sq': String(sq) });
+    var code = txt(R, 'e3-code');
+    return { numaNodes: nodes, rings: num(txt(R, 'e3-rings'), 'the rings'), cpuStride: num(txt(R, 'e3-stride'), 'the stride'), sqDepth: num(match(/SQ Depth per Ring: (\S+)\n/, code)[1], 'the SQ depth'), code: code };
+  });
+
+  reg('fgt.suite182.kafka-memory-governor', function (i) {
+    var ram = slider(i, 'containerRamGB', 1, 256, 1, 16), parts = slider(i, 'partitions', 1, 128, 1, 12), rb = slider(i, 'rowBytes', 100, 65536, 50, 2048);
+    var R = runEngine('e4', { 'e4-ram': String(ram), 'e4-parts': String(parts), 'e4-rowbytes': String(rb) });
+    var code = txt(R, 'e4-code');
+    return { containerRamGB: ram, partitions: parts, rowBytes: rb, allowedRamGB: num(match(/^(\S+) GB$/, txt(R, 'e4-allowed'))[1], 'the allowed RAM'),
+      maxBlockRows: num(match(/kafka_max_block_size = (\S+),\n/, code)[1], 'the max block rows'), pollBatchSize: num(match(/kafka_poll_max_batch_size = (\S+),\n/, code)[1], 'the poll batch'), sql: code };
+  });
+
+  reg('fgt.suite182.drr-channel-arbiter', function (i) {
+    var p0 = slider(i, 'p0', 1, 32, 1, 6), p1 = slider(i, 'p1', 1, 32, 1, 3), p2 = slider(i, 'p2', 1, 32, 1, 1);
+    var R = runEngine('e5', { 'e5-p0': String(p0), 'e5-p1': String(p1), 'e5-p2': String(p2) });
+    var code = txt(R, 'e5-code');
+    return { weights: { p0: p0, p1: p1, p2: p2 }, messagesPerCycle: num(match(/^(\S+) msgs$/, txt(R, 'e5-cycle'))[1], 'the cycle'), code: code };
+  });
+
+})();
+</script>
+</body>
+</html>

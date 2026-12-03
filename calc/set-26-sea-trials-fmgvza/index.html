@@ -1,0 +1,1580 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sea Trials: Dev Utility Engines, Set 26</title>
+<meta name="description" content="Five client-side developer utility engines: DoH wire query encoder, Linux tcp_mem and orphan sizer, Postgres bgwriter pacing, git commit-graph Bloom sizer, and a zero-dependency EdDSA JWS module. A Finister Global Trust build.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Saira+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  --hull:#E3E6E7; --deck:#F3F5F5; --plate:#D3D8DA; --rule:#B4BCC0;
+  --ink:#17262F; --ink-2:#4A5A63;
+  --lead:#9A3A2B; --lead-ink:#FFFFFF; --brass:#7A5C14; --ok:#22603F;
+  --code-bg:#17262F; --code-ink:#E4EAEC;
+  --display:"Saira Condensed","Arial Narrow","Roboto Condensed",sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --hull:#111D25; --deck:#182832; --plate:#22343F; --rule:#3A4E5A;
+    --ink:#E1E7EA; --ink-2:#9FB0B9;
+    --lead:#E58A78; --lead-ink:#1A0D0A; --brass:#D6AE55; --ok:#7CC79B;
+    --code-bg:#0B141A; --code-ink:#DCE4E7;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --hull:#111D25; --deck:#182832; --plate:#22343F; --rule:#3A4E5A;
+  --ink:#E1E7EA; --ink-2:#9FB0B9;
+  --lead:#E58A78; --lead-ink:#1A0D0A; --brass:#D6AE55; --ok:#7CC79B;
+  --code-bg:#0B141A; --code-ink:#DCE4E7;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 4rem)}
+body{margin:0;background:var(--hull);color:var(--ink);font:400 1rem/1.55 var(--body);-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--hull);z-index:10}
+.wrap{max-width:54rem;margin:0 auto;padding:0 1.1rem}
+header.mast{padding:2.2rem 0 1.4rem}
+.mast h1{font:700 clamp(3.2rem,15vw,6rem)/.86 var(--display);letter-spacing:-.01em;margin:0;text-transform:uppercase}
+.mast .waterline{height:.55rem;background:var(--lead);margin:.9rem 0 .8rem;width:100%}
+.mast p{margin:0;max-width:38rem;color:var(--ink-2)}
+.mast p strong{color:var(--ink);font-weight:600}
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--hull);border-bottom:2px solid var(--ink);margin:0 -1.1rem;padding:0 1.1rem}
+.tabs ul{display:flex;gap:.25rem;list-style:none;margin:0;padding:.45rem 0 0;overflow-x:auto;scrollbar-width:none}
+.tabs ul::-webkit-scrollbar{display:none}
+.tabs a{display:block;white-space:nowrap;padding:.5rem .8rem;font:500 1.12rem/1 var(--display);letter-spacing:.02em;color:var(--ink-2);text-decoration:none;border:2px solid transparent;border-bottom:0}
+.tabs a[aria-current="true"]{color:var(--ink);background:var(--deck);border-color:var(--ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+section.engine{display:none;padding:1.6rem 0 2.5rem}
+section.engine.on{display:block}
+.engine h2{font:700 2.1rem/1 var(--display);margin:0 0 .5rem}
+.engine .why{color:var(--ink-2);margin:0 0 1.3rem;max-width:40rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(13.5rem,1fr));gap:.9rem 1rem;background:var(--deck);border:1px solid var(--rule);padding:1rem}
+.grid .wide{grid-column:1/-1}
+label{display:block;font-weight:500;font-size:.92rem}
+label small{display:block;font-weight:400;color:var(--ink-2);font-size:.8rem;margin-top:.1rem}
+input[type=text],input[type=number],input[type=url],select,textarea{width:100%;margin-top:.3rem;padding:.55rem .6rem;font:400 .95rem/1.3 var(--mono);color:var(--ink);background:var(--hull);border:1px solid var(--rule);border-radius:0}
+textarea{min-height:5.5rem;resize:vertical}
+.check{display:flex;gap:.55rem;align-items:flex-start}
+.check input{margin:.3rem 0 0;width:1.1rem;height:1.1rem;accent-color:var(--lead)}
+.err{margin:1rem 0 0;padding:.7rem .9rem;border-left:.4rem solid var(--lead);background:var(--deck);font-weight:500}
+.err:empty{display:none}
+.warn{margin:1rem 0 0;padding:0;list-style:none}
+.warn li{padding:.6rem .9rem;border-left:.4rem solid var(--brass);background:var(--deck);margin-bottom:.4rem;font-size:.93rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:0;margin:1.2rem 0 0;border:1px solid var(--rule);background:var(--deck)}
+.stats div{padding:.7rem .9rem;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);margin:0 -1px -1px 0}
+.stats dt{font-size:.8rem;color:var(--ink-2)}
+.stats dd{margin:.1rem 0 0;font:500 1.15rem/1.2 var(--mono);overflow-wrap:anywhere}
+.out{margin-top:1.1rem}
+.out-h{display:flex;justify-content:space-between;align-items:center;gap:1rem;background:var(--plate);padding:.35rem .5rem .35rem .8rem;font-weight:500;font-size:.9rem}
+button.copy{font:500 .85rem/1 var(--body);padding:.5rem .8rem;min-height:2.2rem;background:var(--ink);color:var(--hull);border:0;cursor:pointer}
+button.copy.done{background:var(--ok);color:var(--deck)}
+pre{margin:0;padding:.85rem .9rem;background:var(--code-bg);color:var(--code-ink);font:400 .82rem/1.5 var(--mono);overflow-x:auto;max-width:100%;white-space:pre;tab-size:2}
+pre.wrapit{white-space:pre-wrap;overflow-wrap:anywhere}
+.say{margin:1.1rem 0 0;max-width:42rem}
+details.findings{margin-top:1.6rem;border-top:2px solid var(--ink);padding-top:.8rem}
+.findings summary{font:700 1.3rem/1.1 var(--display);cursor:pointer;padding:.3rem 0}
+.findings ul{padding-left:1.1rem;margin:.6rem 0 0;max-width:42rem}
+.findings li{margin-bottom:.55rem}
+code{font:400 .88em var(--mono);background:var(--plate);padding:.05em .3em}
+footer{border-top:.55rem solid var(--lead);margin-top:1rem;padding:1.6rem 0 2.5rem;color:var(--ink-2);font-size:.93rem}
+footer blockquote{margin:0 0 1.2rem;color:var(--ink);font-size:1.05rem;max-width:40rem}
+footer h3{font:700 1.3rem/1 var(--display);color:var(--ink);margin:0 0 .4rem}
+footer ul{list-style:none;padding:0;margin:.3rem 0 0;columns:16rem}
+@media (prefers-reduced-motion:no-preference){button.copy{transition:background .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <h1>Sea Trials</h1>
+    <div class="waterline" aria-hidden="true"></div>
+    <p><strong>Dev Utility Engines, Set 26.</strong> Five calculators that run entirely in your browser. Each one was checked against its spec before it shipped, and where the spec was wrong, the engine says so.</p>
+  </header>
+
+  <nav class="tabs" aria-label="Engines">
+    <ul>
+      <li><a href="#doh">DoH query</a></li>
+      <li><a href="#tcp-mem">tcp_mem</a></li>
+      <li><a href="#bgwriter">bgwriter</a></li>
+      <li><a href="#commit-graph">commit-graph</a></li>
+      <li><a href="#jws">EdDSA JWS</a></li>
+    </ul>
+  </nav>
+
+  <!-- ============ DoH ============ -->
+  <section class="engine" id="v-doh">
+    <h2>DoH GET query encoder</h2>
+    <p class="why">Builds the RFC 8484 <code>?dns=</code> parameter: an RFC 1035 wire query with the ID pinned to zero, encoded as unpadded base64url, so identical lookups share one cache entry.</p>
+    <div class="grid">
+      <label class="wide">Resolver URL<input type="url" id="doh-url" value="https://cloudflare-dns.com/dns-query" spellcheck="false" autocapitalize="off"></label>
+      <label>Name to look up<input type="text" id="doh-name" value="www.example.com" spellcheck="false" autocapitalize="off"></label>
+      <label>Record type<select id="doh-type"></select></label>
+      <label class="check"><input type="checkbox" id="doh-edns"><span>Ask for DNSSEC records<small>Adds an 11-byte EDNS0 OPT record with DO=1</small></span></label>
+      <label class="check"><input type="checkbox" id="doh-ad"><span>Set the AD bit<small>Off matches the RFC 8484 example byte for byte</small></span></label>
+    </div>
+    <p class="err" id="doh-err" role="alert"></p>
+    <ul class="warn" id="doh-warn"></ul>
+    <dl class="stats">
+      <div><dt>Wire size</dt><dd id="doh-bytes"></dd></div>
+      <div><dt>dns parameter</dt><dd id="doh-plen"></dd></div>
+      <div><dt>Full URL</dt><dd id="doh-ulen"></dd></div>
+    </dl>
+    <div class="out"><div class="out-h"><span>Request URL</span><button class="copy" data-copy="doh-out-url">Copy</button></div><pre class="wrapit" id="doh-out-url"></pre></div>
+    <div class="out"><div class="out-h"><span>Wire bytes</span><button class="copy" data-copy="doh-out-hex">Copy</button></div><pre id="doh-out-hex"></pre></div>
+    <div class="out"><div class="out-h"><span>curl checks</span><button class="copy" data-copy="doh-out-curl">Copy</button></div><pre id="doh-out-curl"></pre></div>
+    <details class="findings"><summary>What changed from the spec</summary><ul>
+      <li>International names were packed with <code>charCodeAt</code>, which silently truncates anything above 255 into garbage bytes. They are now converted to punycode A-labels first, and non-ASCII bytes are refused.</li>
+      <li>Resolver URLs written as RFC 8484 templates (<code>…/dns-query{?dns}</code>) are accepted, and non-HTTPS URLs are refused, since DoH requires HTTPS.</li>
+      <li>The AD bit is now optional and off by default, so the default output reproduces the RFC’s own test vector for <code>www.example.com</code>.</li>
+      <li>The 1232-byte UDP size in the OPT record means nothing over HTTP. It is harmless and kept for parity with what resolvers expect.</li>
+    </ul></details>
+  </section>
+
+  <!-- ============ tcp_mem ============ -->
+  <section class="engine" id="v-tcp-mem">
+    <h2>tcp_mem and orphan sizer</h2>
+    <p class="why">Turns a RAM budget into the three <code>net.ipv4.tcp_mem</code> thresholds, which the kernel counts in pages, and a <code>tcp_max_orphans</code> ceiling priced at 64 KiB per orphan.</p>
+    <div class="grid">
+      <label>Host RAM (GiB)<input type="number" id="tm-ram" value="32" min="0.25" step="0.25" inputmode="decimal"></label>
+      <label>Kernel page size<select id="tm-page"><option value="4096">4 KiB (x86_64, most ARM64)</option><option value="16384">16 KiB (some ARM64)</option><option value="65536">64 KiB (some ARM64, ppc64le)</option></select></label>
+      <label>Share of RAM for TCP<input type="number" id="tm-share" value="0.25" min="0.05" max="0.5" step="0.01" inputmode="decimal"><small>Clamped to 0.05–0.50</small></label>
+      <label>tcp_fin_timeout (s)<input type="number" id="tm-fin" value="15" min="5" max="60" step="1" inputmode="numeric"></label>
+      <label class="wide">Current tcp_max_orphans, if you know it<input type="number" id="tm-cur" placeholder="sysctl -n net.ipv4.tcp_max_orphans" min="0" step="1" inputmode="numeric"><small>Used only to warn if this recommendation would lower it</small></label>
+    </div>
+    <p class="err" id="tm-err" role="alert"></p>
+    <ul class="warn" id="tm-warn"></ul>
+    <dl class="stats">
+      <div><dt>min pages</dt><dd id="tm-min"></dd></div>
+      <div><dt>pressure pages</dt><dd id="tm-pres"></dd></div>
+      <div><dt>max pages</dt><dd id="tm-max"></dd></div>
+      <div><dt>TCP ceiling</dt><dd id="tm-gib"></dd></div>
+      <div><dt>tcp_max_orphans</dt><dd id="tm-orph"></dd></div>
+      <div><dt>Worst-case orphan RAM</dt><dd id="tm-worst"></dd></div>
+    </dl>
+    <div class="out"><div class="out-h"><span>sysctl file</span><button class="copy" data-copy="tm-out-sysctl">Copy</button></div><pre id="tm-out-sysctl"></pre></div>
+    <div class="out"><div class="out-h"><span>Check live usage first</span><button class="copy" data-copy="tm-out-diag">Copy</button></div><pre id="tm-out-diag"></pre></div>
+    <details class="findings"><summary>What changed from the spec</summary><ul>
+      <li>The spec can <em>lower</em> <code>tcp_max_orphans</code> below what the kernel picked at boot. On a 32 GiB host it recommends 16,384, and stock kernels often start well above that. A lower cap means more “too many orphaned sockets” resets, not fewer. Enter your current value and the engine warns you.</li>
+      <li>On small hosts the 4,096 floors broke the spec’s own rule: the floor could allow more orphan memory than the whole TCP budget. The page floor is now the kernel’s own minimum, and the orphan floor raises a warning when it binds.</li>
+      <li><code>tcp_fin_timeout</code> only reaps orphans in FIN_WAIT_2. Orphans in FIN_WAIT_1, CLOSING and LAST_ACK are governed by <code>tcp_orphan_retries</code>, so both appear in the file.</li>
+      <li><code>tcp_mem</code> is host-wide. Inside containers, socket memory is also charged to the cgroup, and that limit can bite first.</li>
+    </ul></details>
+  </section>
+
+  <!-- ============ bgwriter ============ -->
+  <section class="engine" id="v-bgwriter">
+    <h2>Postgres bgwriter pacing</h2>
+    <p class="why">At the defaults the background writer can clean at most 3.91 MiB/s. This sizes <code>bgwriter_delay</code> and <code>bgwriter_lru_maxpages</code> so the ceiling clears your write rate with 25% headroom.</p>
+    <div class="grid">
+      <label>Dirty-buffer rate (MiB/s)<input type="number" id="bg-rate" value="60" min="0.1" step="0.1" inputmode="decimal"><small>Between checkpoints, 8 KiB blocks</small></label>
+      <label>Preferred delay (ms)<input type="number" id="bg-delay" value="50" min="10" max="200" step="10" inputmode="numeric"></label>
+      <label>bgwriter_lru_multiplier<input type="number" id="bg-mult" value="3" min="2" max="10" step="0.5" inputmode="decimal"></label>
+      <label>Pages-per-round cap<input type="number" id="bg-cap" value="1000" min="100" max="100000" step="100" inputmode="numeric"><small>Your policy, not a Postgres limit</small></label>
+    </div>
+    <p class="err" id="bg-err" role="alert"></p>
+    <ul class="warn" id="bg-warn"></ul>
+    <dl class="stats">
+      <div><dt>Default ceiling</dt><dd id="bg-def"></dd></div>
+      <div><dt>Tuned ceiling</dt><dd id="bg-tuned"></dd></div>
+      <div><dt>bgwriter_delay</dt><dd id="bg-d"></dd></div>
+      <div><dt>bgwriter_lru_maxpages</dt><dd id="bg-p"></dd></div>
+    </dl>
+    <div class="out"><div class="out-h"><span>postgresql.conf</span><button class="copy" data-copy="bg-out-conf">Copy</button></div><pre id="bg-out-conf"></pre></div>
+    <div class="out"><div class="out-h"><span>Audit SQL (PostgreSQL 17 and 18)</span><button class="copy" data-copy="bg-out-sql">Copy</button></div><pre id="bg-out-sql"></pre></div>
+    <details class="findings"><summary>What changed from the spec</summary><ul>
+      <li>The spec calls 1,000 pages per round “PostgreSQL’s limit”. That was true through 9.6. From PostgreSQL 10 on, <code>bgwriter_lru_maxpages</code> accepts far larger values, so on 17 and 18 the 1,000 is a policy choice. It is now an input you can raise.</li>
+      <li>When even a 10 ms delay at the cap cannot meet the target, the spec reported a ceiling below demand without saying so. That case now raises a warning.</li>
+      <li>These settings are a ceiling, not a throttle you fill. The bgwriter decides how much to clean from recent buffer <em>allocations</em> times the multiplier, not from the dirty rate. Confirm the need with <code>maxwritten_clean</code> and the client-backend rows in <code>pg_stat_io</code> before and after.</li>
+      <li>The audit query now includes evictions, the number that shows backends doing their own cleaning.</li>
+    </ul></details>
+  </section>
+
+  <!-- ============ commit-graph ============ -->
+  <section class="engine" id="v-commit-graph">
+    <h2>commit-graph Bloom sizer</h2>
+    <p class="why">Estimates the size of a single-file commit-graph with changed-path Bloom filters, the index that lets <code>git log -- path</code> skip commits without diffing trees.</p>
+    <div class="grid">
+      <label>Reachable commits<input type="number" id="cg-n" value="500000" min="1" step="1" inputmode="numeric"></label>
+      <label>Filter entries per commit<input type="number" id="cg-e" value="16" min="0" step="1" inputmode="decimal"><small>Changed paths plus each parent directory, average</small></label>
+      <label>Object hash<select id="cg-h"><option value="sha1">SHA-1 (20 bytes)</option><option value="sha256">SHA-256 (32 bytes)</option></select></label>
+    </div>
+    <p class="err" id="cg-err" role="alert"></p>
+    <ul class="warn" id="cg-warn"></ul>
+    <dl class="stats">
+      <div><dt>Core chunks</dt><dd id="cg-core"></dd></div>
+      <div><dt>Bloom chunks</dt><dd id="cg-bloom"></dd></div>
+      <div><dt>Total file</dt><dd id="cg-total"></dd></div>
+      <div><dt>False-positive rate</dt><dd id="cg-fpr"></dd></div>
+    </dl>
+    <p class="say" id="cg-say"></p>
+    <div class="out"><div class="out-h"><span>Bootstrap script</span><button class="copy" data-copy="cg-out-script">Copy</button></div><pre id="cg-out-script"></pre></div>
+    <div class="out"><div class="out-h"><span>Verify</span><button class="copy" data-copy="cg-out-verify">Copy</button></div><pre id="cg-out-verify"></pre></div>
+    <details class="findings"><summary>What changed from the spec</summary><ul>
+      <li>The spec rounds each filter up to 8 bytes. Git’s Bloom code works in single bytes, so a 16-entry filter is 20 bytes, not 24. The spec’s “exact” size ran about 10% high on the Bloom chunks.</li>
+      <li>A commit touching more than 512 paths gets an empty filter, not a 512-entry one. Clamping to 512 overstated size and hid the fact that those commits always need a tree diff.</li>
+      <li>I could not find the claimed 50,000-filter cap on <code>fetch.writeCommitGraph</code> in git’s documentation. As far as I know <code>--max-new-filters</code> is unlimited unless you set <code>commitGraph.maxNewFilters</code>. The explicit <code>-1</code> stays in the script because it is harmless and overrides any config.</li>
+      <li>The spec’s “incremental” step used <code>--split=merge-all</code>, which collapses every layer into one each time. That is the opposite of incremental. The script now uses plain <code>--split</code>.</li>
+      <li>The header and chunk table are counted exactly (92 bytes for six chunks) and the result is labelled an estimate: octopus merges and generation overflow add small chunks this does not model.</li>
+    </ul></details>
+  </section>
+
+  <!-- ============ JWS ============ -->
+  <section class="engine" id="v-jws">
+    <h2>EdDSA JWS sizer and module</h2>
+    <p class="why">Compares an Ed25519-signed token with RS256 on the wire, checks it against the 4,096-byte cookie budget, and writes a small <code>node:crypto</code> signer and verifier pinned to your issuer and audience.</p>
+    <div class="grid">
+      <label>Claims size (bytes)<input type="number" id="jw-bytes" value="320" min="2" step="1" inputmode="numeric"></label>
+      <label>Clock skew allowed (s)<input type="number" id="jw-skew" value="30" min="0" max="300" step="1" inputmode="numeric"></label>
+      <label class="wide">Or paste claims JSON to measure it<textarea id="jw-json" spellcheck="false" placeholder='{"iss":"https://auth.example.com","aud":"api.example.com","sub":"u_123","iat":1790000000,"exp":1790003600}'></textarea></label>
+      <label>Issuer<input type="text" id="jw-iss" value="https://auth.example.com" spellcheck="false" autocapitalize="off"></label>
+      <label>Audience<input type="text" id="jw-aud" value="api.example.com" spellcheck="false" autocapitalize="off"></label>
+      <label>Cookie name<input type="text" id="jw-cname" value="__Host-sid" spellcheck="false" autocapitalize="off"></label>
+      <label>Cookie attributes<input type="text" id="jw-cattr" value="Path=/; Secure; HttpOnly; SameSite=Lax" spellcheck="false" autocapitalize="off"></label>
+    </div>
+    <p class="err" id="jw-err" role="alert"></p>
+    <ul class="warn" id="jw-warn"></ul>
+    <dl class="stats">
+      <div><dt>EdDSA token</dt><dd id="jw-ed"></dd></div>
+      <div><dt>RS256 token</dt><dd id="jw-rs"></dd></div>
+      <div><dt>Saved per request</dt><dd id="jw-saved"></dd></div>
+      <div><dt>Cookie name + value</dt><dd id="jw-cookie"></dd></div>
+      <div><dt>Left of 4,096</dt><dd id="jw-left"></dd></div>
+      <div><dt>Whole Set-Cookie line</dt><dd id="jw-line"></dd></div>
+    </dl>
+    <div class="out"><div class="out-h"><span>jws-eddsa.ts</span><button class="copy" data-copy="jw-out-mod">Copy</button></div><pre id="jw-out-mod"></pre></div>
+    <details class="findings"><summary>What changed from the spec</summary><ul>
+      <li>The spec’s verifier says it hard-pins the header, then parses it and accepts any header with the right <code>alg</code> and <code>typ</code>, including ones carrying <code>crit</code>, <code>jwk</code> or <code>kid</code>. This one compares the header segment to the exact string it issues, so no untrusted JSON is parsed before the signature check.</li>
+      <li><code>Buffer.from(x, 'base64url')</code> is lenient: it skips stray characters and accepts padding. One signature could therefore verify under many token strings, which breaks deny-lists keyed on the token. Segments are now checked against the base64url alphabet and the signature must re-encode to itself.</li>
+      <li><code>aud</code> may be an array under RFC 7519. The spec rejected those. Malformed payloads and non-numeric <code>nbf</code> now fail with a clear error instead of an uncaught exception, and oversized tokens are refused before any work is done.</li>
+      <li>The spec’s default of 62 attribute bytes does not match its own example string, which is 51. Sizes here are measured from what you type.</li>
+      <li>4,096 bytes is the minimum RFC 6265 asks browsers to support, and browsers apply it to name plus value. The stat shows that number and the whole line separately.</li>
+      <li>Honest caveat: maintained libraries such as <code>jose</code> already block <code>alg: none</code> and key confusion. A hand-rolled verifier is smaller, not safer. Use this where you issue and verify your own tokens with one fixed key type, and keep a library when you accept tokens from anyone else.</li>
+    </ul></details>
+  </section>
+
+  <footer>
+    <blockquote>GOD is able to make all grace abound toward you, that you, always having sufficiency in all things, may have abundance for every good work.</blockquote>
+    <h3>Finister Global Trust</h3>
+    <p style="margin:0">Built by Marque Treyvaughn Finister. Everything on this page is computed on your device and nothing is sent anywhere.</p>
+    <ul>
+      <li>Billy Earl Bell Junior</li>
+      <li>Gretta Janeen Marshall</li>
+      <li>Vandre Lequan Pendergrass</li>
+      <li>Mar’Kayla Jataun Wheat-Finister</li>
+      <li>Alonzo James Coleman Junior</li>
+    </ul>
+  </footer>
+</div>
+
+<script type="text/plain" id="jws-tpl">// Zero-dependency RFC 7515 / RFC 8037 EdDSA (Ed25519) JWS signer and verifier.
+// Uses node:crypto only. For tokens this service both issues and verifies.
+import { KeyObject, sign, verify } from 'node:crypto';
+
+const PROTECTED_HEADER_B64 = Buffer.from('{"alg":"EdDSA","typ":"JWT"}', 'utf8').toString('base64url');
+const EXPECTED_ISS = __ISS__;
+const EXPECTED_AUD = __AUD__;
+const CLOCK_SKEW_SEC = __SKEW__;
+const MAX_TOKEN_CHARS = 4096;
+const B64URL = /^[A-Za-z0-9_-]+$/;
+
+export interface StandardJwtClaims {
+  iss: string;
+  aud: string | string[];
+  sub: string;
+  iat: number;
+  nbf?: number;
+  exp: number;
+  [key: string]: unknown;
+}
+
+export function signEdDsaJws(claims: StandardJwtClaims, privateKey: KeyObject): string {
+  if (privateKey.type !== 'private' || privateKey.asymmetricKeyType !== 'ed25519') {
+    throw new Error('[KeyTypeMismatch] Expected an Ed25519 private KeyObject.');
+  }
+  const payloadB64 = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url');
+  const signingInput = `${PROTECTED_HEADER_B64}.${payloadB64}`;
+  // Ed25519 signs the message directly; the digest argument must be null.
+  const signatureB64 = sign(null, Buffer.from(signingInput, 'ascii'), privateKey).toString('base64url');
+  return `${signingInput}.${signatureB64}`;
+}
+
+export function verifyEdDsaJws(token: string, publicKey: KeyObject): StandardJwtClaims {
+  if (publicKey.type !== 'public' || publicKey.asymmetricKeyType !== 'ed25519') {
+    throw new Error('[KeyTypeMismatch] Expected an Ed25519 public KeyObject.');
+  }
+  if (typeof token !== 'string' || token.length > MAX_TOKEN_CHARS) {
+    throw new Error('[MalformedJws] Token is missing or too long.');
+  }
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new Error('[MalformedJws] Expected 3 dot-separated segments.');
+  const [headerB64, payloadB64, sigB64] = parts;
+
+  // Exact match against the one header this service issues. Nothing is parsed
+  // before the signature check, so alg:none, HS256 confusion and headers that
+  // carry crit, jwk or kid all stop here.
+  if (headerB64 !== PROTECTED_HEADER_B64) {
+    throw new Error('[AlgorithmRejected] Only the pinned EdDSA header is accepted.');
+  }
+  if (!B64URL.test(payloadB64) || !B64URL.test(sigB64)) {
+    throw new Error('[MalformedJws] Segments must be unpadded base64url.');
+  }
+
+  // Buffer decoding is lenient, so require the canonical encoding: one
+  // signature then maps to exactly one token string.
+  const sigBytes = Buffer.from(sigB64, 'base64url');
+  if (sigBytes.byteLength !== 64 || sigBytes.toString('base64url') !== sigB64) {
+    throw new Error('[SignatureInvalid] Signature is not a canonical 64-byte value.');
+  }
+  const signingInput = Buffer.from(`${headerB64}.${payloadB64}`, 'ascii');
+  if (!verify(null, signingInput, publicKey, sigBytes)) {
+    throw new Error('[SignatureInvalid] Ed25519 verification failed.');
+  }
+
+  let claims: StandardJwtClaims;
+  try {
+    claims = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+  } catch {
+    throw new Error('[MalformedJws] Payload is not valid JSON.');
+  }
+  if (claims === null || typeof claims !== 'object' || Array.isArray(claims)) {
+    throw new Error('[MalformedJws] Payload must be a JSON object.');
+  }
+
+  const audOk = Array.isArray(claims.aud)
+    ? claims.aud.includes(EXPECTED_AUD)
+    : claims.aud === EXPECTED_AUD;
+  if (claims.iss !== EXPECTED_ISS || !audOk) {
+    throw new Error('[ClaimMismatch] Invalid issuer or audience claim.');
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || nowSec >= claims.exp + CLOCK_SKEW_SEC) {
+    throw new Error('[TokenExpired] JWT exp claim is missing or has elapsed.');
+  }
+  if (claims.nbf !== undefined && (typeof claims.nbf !== 'number' || nowSec + CLOCK_SKEW_SEC < claims.nbf)) {
+    throw new Error('[TokenNotYetValid] JWT nbf claim is invalid or in the future.');
+  }
+  return claims;
+}
+</script>
+
+<script>
+/*PURE-START*/
+const QTYPES = {A:1,NS:2,CNAME:5,SOA:6,PTR:12,MX:15,TXT:16,AAAA:28,SRV:33,DS:43,DNSKEY:48,SVCB:64,HTTPS:65,CAA:257};
+const MIB = 1024 * 1024;
+
+function b64url(bytes){
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function hex(arr){ return arr.map(b => b.toString(16).padStart(2,'0')).join(' '); }
+function num(v, name){
+  const n = Number(v);
+  if (!Number.isFinite(n)) throw new Error(name + ' must be a number.');
+  return n;
+}
+
+function dohQuery(input){
+  const warnings = [];
+  let host = String(input.qname || '').trim().replace(/\.$/, '');
+  if (/[^\x00-\x7f]/.test(host)) {
+    try { host = new URL('http://' + host).hostname; }
+    catch (e) { throw new Error('That name could not be converted to punycode. Enter the xn-- form.'); }
+    warnings.push('International name converted to its A-label: ' + host);
+  }
+  host = host.toLowerCase();
+  const labels = host ? host.split('.') : [];
+  const qname = [];
+  for (const label of labels) {
+    if (label.length < 1 || label.length > 63) {
+      throw new Error('Label "' + label + '" is ' + label.length + ' bytes. Each label must be 1 to 63 bytes.');
+    }
+    qname.push(label.length);
+    for (let i = 0; i < label.length; i++) {
+      const c = label.charCodeAt(i);
+      if (c <= 0x20 || c > 0x7e) throw new Error('Label "' + label + '" contains a space or a non-ASCII byte.');
+      qname.push(c);
+    }
+  }
+  qname.push(0);
+  if (qname.length > 255) throw new Error('Encoded name is ' + qname.length + ' bytes. The limit is 255.');
+
+  const code = QTYPES[input.qtype];
+  if (!code) throw new Error('Unknown record type.');
+  const edns = !!input.edns;
+  const flags2 = input.ad ? 0x20 : 0x00;
+  const header = [0,0, 0x01,flags2, 0,1, 0,0, 0,0, 0, edns ? 1 : 0];
+  const question = qname.concat([(code >>> 8) & 255, code & 255, 0, 1]);
+  const opt = edns ? [0x00, 0x00,0x29, 0x04,0xd0, 0x00,0x00,0x80,0x00, 0x00,0x00] : [];
+  const packet = Uint8Array.from(header.concat(question, opt));
+
+  let base = String(input.endpointUrl || '').trim().replace(/\{\?dns\}$/, '').replace(/\?.*$/, '');
+  let u;
+  try { u = new URL(base); } catch (e) { throw new Error('Resolver URL is not a valid URL.'); }
+  if (u.protocol !== 'https:') throw new Error('Resolver URL must start with https://. DoH does not run over plain HTTP.');
+
+  const param = b64url(packet);
+  const url = base + '?dns=' + param;
+  const hexDump = 'header    ' + hex(header) + '\nquestion  ' + hex(question) + (edns ? '\nopt       ' + hex(opt) : '');
+  const curl = "# Status line, cache headers and content type:\ncurl -sS -D - -o /dev/null -H 'accept: application/dns-message' \\\n  '" + url + "'\n\n# Raw answer as hex:\ncurl -sS -H 'accept: application/dns-message' \\\n  '" + url + "' | xxd";
+  return { param, url, hexDump, bytes: packet.length, curl, warnings, host: host || '.' };
+}
+
+function tcpMem(input){
+  const warnings = [];
+  const ram = num(input.hostRamGib, 'Host RAM');
+  if (ram <= 0) throw new Error('Host RAM must be greater than zero.');
+  const page = Number(input.pageSize) || 4096;
+  const share = Math.min(0.5, Math.max(0.05, Number.isFinite(Number(input.share)) && input.share !== '' ? Number(input.share) : 0.25));
+  const finRaw = Number(input.finTimeout);
+  const fin = Math.max(5, Math.min(60, Math.floor(Number.isFinite(finRaw) && finRaw > 0 ? finRaw : 15)));
+
+  const maxTcpBytes = Math.floor(ram * 1024 * MIB * share);
+  const maxPages = Math.max(128, Math.floor(maxTcpBytes / page));
+  const pressurePages = Math.floor(maxPages * 0.75);
+  const minPages = Math.floor(maxPages * 0.5);
+
+  const budgetOrphans = Math.floor((maxTcpBytes * 0.125) / 65536);
+  const raw = Math.max(4096, budgetOrphans);
+  const orphans = Math.min(262144, Math.pow(2, Math.floor(Math.log2(raw))));
+  const worstMib = (orphans * 64) / 1024;
+  if (budgetOrphans < 4096) {
+    warnings.push('Small host: the 4,096-orphan floor allows up to ' + worstMib + ' MiB of orphan memory, more than one eighth of the ' + (maxTcpBytes / MIB).toFixed(0) + ' MiB TCP budget.');
+  }
+  const cur = Number(input.currentOrphans);
+  if (input.currentOrphans !== '' && input.currentOrphans != null && Number.isFinite(cur) && cur > orphans) {
+    warnings.push('This lowers tcp_max_orphans from ' + cur.toLocaleString('en-US') + ' to ' + orphans.toLocaleString('en-US') + '. Above the cap the kernel resets orphans, so a lower value means more resets under load. Keep your current value unless orphan memory is the actual problem.');
+  }
+  if (page !== 4096) warnings.push('Confirm the page size with getconf PAGESIZE. The same tcp_mem numbers mean ' + (page / 4096) + '× more memory here than on a 4 KiB kernel.');
+
+  const sysctl = '# /etc/sysctl.d/99-tcp-global-mem-orphans.conf\n'
+    + '# tcp_mem is counted in ' + page + '-byte pages, not bytes.\n'
+    + 'net.ipv4.tcp_mem = ' + minPages + ' ' + pressurePages + ' ' + maxPages + '\n\n'
+    + '# Each orphan can pin up to 64 KiB of unswappable memory.\n'
+    + 'net.ipv4.tcp_max_orphans = ' + orphans + '\n'
+    + '# Retries before an orphan in FIN_WAIT_1, CLOSING or LAST_ACK is dropped.\n'
+    + 'net.ipv4.tcp_orphan_retries = 3\n\n'
+    + '# Seconds an orphan may sit in FIN_WAIT_2 (kernel default 60).\n'
+    + 'net.ipv4.tcp_fin_timeout = ' + fin + '\n\n'
+    + '# Apply with: sudo sysctl --system';
+  const diag = '# Page size, current settings, and live TCP pages ("mem") and orphans:\n'
+    + 'getconf PAGESIZE\n'
+    + 'sysctl net.ipv4.tcp_mem net.ipv4.tcp_max_orphans\n'
+    + 'cat /proc/net/sockstat\n'
+    + 'ss -s\n'
+    + "# Has either limit actually been hit?\n"
+    + "dmesg | grep -Ei 'out of memory -- consider tuning tcp_mem|too many orphaned sockets'";
+  return { minPages, pressurePages, maxPages, maxTcpGib: (maxTcpBytes / (1024 * MIB)).toFixed(2), orphans, worstMib, sysctl, diag, warnings, share, fin };
+}
+
+function bgwriter(input){
+  const warnings = [];
+  const rate = num(input.rate, 'Dirty-buffer rate');
+  if (rate <= 0) throw new Error('Dirty-buffer rate must be greater than zero.');
+  const capRaw = Number(input.cap);
+  const cap = Math.max(100, Math.min(100000, Math.floor(Number.isFinite(capRaw) && capRaw > 0 ? capRaw : 1000)));
+  const prefRaw = Number(input.delay);
+  let delay = Math.min(200, Math.max(10, Math.floor(Number.isFinite(prefRaw) && prefRaw > 0 ? prefRaw : 50)));
+  const multRaw = Number(input.mult);
+  const mult = Math.min(10, Math.max(2, Number.isFinite(multRaw) && multRaw > 0 ? multRaw : 3)).toFixed(1);
+
+  const targetPages = Math.ceil(rate * 128 * 1.25);
+  let sweeps = 1000 / delay;
+  let pages = Math.ceil(targetPages / sweeps);
+  if (pages > cap) {
+    pages = cap;
+    delay = Math.max(10, Math.floor(1000 / (targetPages / cap)));
+    sweeps = 1000 / delay;
+  } else {
+    pages = Math.max(100, pages);
+  }
+  const tuned = (sweeps * pages * 8) / 1024;
+  const targetMib = (targetPages * 8) / 1024;
+  if (sweeps * pages < targetPages) {
+    warnings.push('Even at ' + delay + ' ms and ' + pages.toLocaleString('en-US') + ' pages per round the ceiling is ' + tuned.toFixed(2) + ' MiB/s, below the ' + targetMib.toFixed(2) + ' MiB/s target. Raise the pages-per-round cap, or look at checkpoint and shared_buffers sizing instead.');
+  }
+  if (delay <= 20) warnings.push('A ' + delay + ' ms delay wakes the bgwriter ' + Math.round(sweeps) + ' times a second. Many systems only sleep in 10 ms steps, and the extra wake-ups cost CPU on an idle server.');
+
+  const conf = '# Background writer pacing. Reload with: SELECT pg_reload_conf();\n'
+    + 'bgwriter_delay = ' + delay + 'ms\n'
+    + 'bgwriter_lru_maxpages = ' + pages + '\n'
+    + 'bgwriter_lru_multiplier = ' + mult + '\n'
+    + "bgwriter_flush_after = '512kB'   # the Linux default, shown for completeness";
+  const sql = '-- 1. Who is writing dirty buffers? Client backends should be a small share.\n'
+    + 'SELECT backend_type, context, writes, evictions, fsyncs,\n'
+    + '       round(100.0 * writes / greatest(sum(writes) OVER (), 1), 2) AS write_share_pct\n'
+    + 'FROM pg_stat_io\n'
+    + "WHERE object = 'relation' AND writes > 0\n"
+    + 'ORDER BY writes DESC;\n\n'
+    + '-- 2. Is the bgwriter still stopping at its per-round cap?\n'
+    + 'SELECT buffers_clean, maxwritten_clean, buffers_alloc, stats_reset FROM pg_stat_bgwriter;\n\n'
+    + '-- 3. Checkpoint volume for comparison.\n'
+    + 'SELECT num_timed, num_requested, buffers_written FROM pg_stat_checkpointer;';
+  return { delay, pages, mult, defaultCap: ((5 * 100 * 8) / 1024).toFixed(2), tunedCap: tuned.toFixed(2), targetMib: targetMib.toFixed(2), conf, sql, warnings };
+}
+
+function commitGraph(input){
+  const warnings = [];
+  const N = Math.floor(num(input.totalCommits, 'Reachable commits'));
+  if (N < 1) throw new Error('Enter at least one commit.');
+  const avg = num(input.avgEntries, 'Filter entries per commit');
+  if (avg < 0) throw new Error('Filter entries per commit cannot be negative.');
+  const H = input.hash === 'sha256' ? 32 : 20;
+
+  // Header (8) + chunk table ((6 chunks + 1 terminator) * 12) + OIDF + OIDL + CDAT + GDA2 + trailer
+  const coreBytes = 8 + 7 * 12 + 1024 + N * H + N * (H + 16) + N * 4 + H;
+  let filterBytes = (avg * 10) / 8;
+  if (avg > 512) {
+    filterBytes = 0;
+    warnings.push('An average above 512 entries means the typical commit gets an empty filter and is always tree-diffed. Bloom filters will not help this history much.');
+  }
+  // BDAT header (12) + BIDX (N * 4) + filter data, byte-granular per commit
+  const bloomBytes = 12 + N * 4 + Math.ceil(N * filterBytes);
+  const fpr = Math.pow(1 - Math.exp(-7 / 10), 7);
+
+  const script = '#!/usr/bin/env bash\n'
+    + '# Build a full changed-path Bloom commit-graph, then keep it current.\n'
+    + 'set -euo pipefail\n\n'
+    + '# 1. Read the graph and its Bloom filters (both default to true in current git):\n'
+    + 'git config core.commitGraph true\n'
+    + 'git config commitGraph.readChangedPaths true\n\n'
+    + '# 2. One-time full build. -1 lifts any commitGraph.maxNewFilters limit:\n'
+    + 'git commit-graph write --reachable --changed-paths --max-new-filters=-1\n\n'
+    + '# 3. Keep it current after each fetch. Once filters exist, new layers keep writing them:\n'
+    + 'git config fetch.writeCommitGraph true\n\n'
+    + '# Or update by hand as a new incremental layer:\n'
+    + '# git commit-graph write --reachable --changed-paths --split';
+  const verify = '# Checksum and chunk integrity, then the files on disk:\n'
+    + 'git commit-graph verify\n'
+    + 'ls -lh .git/objects/info/commit-graph .git/objects/info/commit-graphs 2>/dev/null';
+  return {
+    coreMib: (coreBytes / MIB).toFixed(2), bloomMib: (bloomBytes / MIB).toFixed(2),
+    totalMib: ((coreBytes + bloomBytes) / MIB).toFixed(2),
+    coreBytes, bloomBytes, fpr, skipPct: ((1 - fpr) * 100).toFixed(2),
+    perFilterBytes: Math.ceil(filterBytes), script, verify, warnings, N
+  };
+}
+
+function utf8len(s){ return new TextEncoder().encode(s).length; }
+
+function jwsSize(input, tpl){
+  const warnings = [];
+  const b64len = n => Math.ceil((n * 4) / 3);
+  const claims = Math.max(2, Math.floor(num(input.claimsBytes, 'Claims size')));
+  const headerChars = 36; // {"alg":"EdDSA","typ":"JWT"} and the RS256 header are both 27 bytes
+  const payloadChars = b64len(claims);
+  const eddsa = headerChars + 1 + payloadChars + 1 + b64len(64);
+  const rs256 = headerChars + 1 + payloadChars + 1 + b64len(256);
+  const name = String(input.cookieName || '').trim();
+  const attrs = String(input.cookieAttrs || '').trim();
+  const nameValue = utf8len(name) + 1 + eddsa;
+  const line = nameValue + (attrs ? 2 + utf8len(attrs) : 0);
+  const remaining = 4096 - nameValue;
+  if (remaining < 0) warnings.push('Name plus value is ' + nameValue + ' bytes. Browsers drop cookies over 4,096, so this session cookie would silently never be stored. Shrink the claims or keep the token server-side.');
+  else if (remaining < 512) warnings.push('Only ' + remaining + ' bytes of cookie budget are left. One more claim could push it over.');
+  const iss = String(input.issuer || '').trim();
+  const aud = String(input.audience || '').trim();
+  if (!iss || !aud) throw new Error('Issuer and audience are both required. The verifier pins them.');
+  const skewRaw = Number(input.skew);
+  const skew = Math.max(0, Math.min(300, Math.floor(Number.isFinite(skewRaw) ? skewRaw : 30)));
+  const module = tpl.replace('__ISS__', () => JSON.stringify(iss)).replace('__AUD__', () => JSON.stringify(aud)).replace('__SKEW__', () => String(skew));
+  return { eddsa, rs256, saved: rs256 - eddsa, nameValue, line, remaining, exceeds: remaining < 0, module, warnings, claims };
+}
+/*PURE-END*/
+
+(function(){
+  const $ = id => document.getElementById(id);
+  const n = v => Number(v).toLocaleString('en-US');
+  const setWarn = (id, list) => { const ul = $(id); ul.textContent = ''; list.forEach(w => { const li = document.createElement('li'); li.textContent = w; ul.appendChild(li); }); };
+  const guard = (errId, warnId, fn) => { try { $(errId).textContent = ''; fn(); } catch (e) { $(errId).textContent = e.message; setWarn(warnId, []); } };
+
+  const sel = $('doh-type');
+  Object.keys(QTYPES).forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t + ' (' + QTYPES[t] + ')'; sel.appendChild(o); });
+
+  function runDoh(){ guard('doh-err','doh-warn', () => {
+    const r = dohQuery({ endpointUrl: $('doh-url').value, qname: $('doh-name').value, qtype: sel.value, edns: $('doh-edns').checked, ad: $('doh-ad').checked });
+    $('doh-bytes').textContent = r.bytes + ' bytes';
+    $('doh-plen').textContent = r.param.length + ' chars';
+    $('doh-ulen').textContent = r.url.length + ' chars';
+    $('doh-out-url').textContent = r.url;
+    $('doh-out-hex').textContent = r.hexDump;
+    $('doh-out-curl').textContent = r.curl;
+    setWarn('doh-warn', r.warnings);
+  }); }
+
+  function runTm(){ guard('tm-err','tm-warn', () => {
+    const r = tcpMem({ hostRamGib: $('tm-ram').value, pageSize: $('tm-page').value, share: $('tm-share').value, finTimeout: $('tm-fin').value, currentOrphans: $('tm-cur').value });
+    $('tm-min').textContent = n(r.minPages); $('tm-pres').textContent = n(r.pressurePages); $('tm-max').textContent = n(r.maxPages);
+    $('tm-gib').textContent = r.maxTcpGib + ' GiB'; $('tm-orph').textContent = n(r.orphans); $('tm-worst').textContent = n(r.worstMib) + ' MiB';
+    $('tm-out-sysctl').textContent = r.sysctl; $('tm-out-diag').textContent = r.diag;
+    setWarn('tm-warn', r.warnings);
+  }); }
+
+  function runBg(){ guard('bg-err','bg-warn', () => {
+    const r = bgwriter({ rate: $('bg-rate').value, delay: $('bg-delay').value, mult: $('bg-mult').value, cap: $('bg-cap').value });
+    $('bg-def').textContent = r.defaultCap + ' MiB/s'; $('bg-tuned').textContent = r.tunedCap + ' MiB/s';
+    $('bg-d').textContent = r.delay + ' ms'; $('bg-p').textContent = n(r.pages);
+    $('bg-out-conf').textContent = r.conf; $('bg-out-sql').textContent = r.sql;
+    setWarn('bg-warn', r.warnings);
+  }); }
+
+  function runCg(){ guard('cg-err','cg-warn', () => {
+    const r = commitGraph({ totalCommits: $('cg-n').value, avgEntries: $('cg-e').value, hash: $('cg-h').value });
+    $('cg-core').textContent = r.coreMib + ' MiB'; $('cg-bloom').textContent = r.bloomMib + ' MiB'; $('cg-total').textContent = '≈ ' + r.totalMib + ' MiB';
+    $('cg-fpr').textContent = (r.fpr * 100).toFixed(2) + '%';
+    $('cg-say').textContent = 'For ' + n(r.N) + ' commits, about ' + r.perFilterBytes + ' bytes of filter each. On a path-limited log, roughly ' + r.skipPct + '% of the commits that did not touch the path are skipped without a tree diff. Commits that did touch it, and commits with no filter, are still diffed.';
+    $('cg-out-script').textContent = r.script; $('cg-out-verify').textContent = r.verify;
+    setWarn('cg-warn', r.warnings);
+  }); }
+
+  const tpl = $('jws-tpl').textContent;
+  function runJw(){ guard('jw-err','jw-warn', () => {
+    const pasted = $('jw-json').value.trim();
+    const extra = [];
+    const bytesEl = $('jw-bytes');
+    if (pasted) {
+      try { bytesEl.value = utf8len(JSON.stringify(JSON.parse(pasted))); bytesEl.disabled = true; }
+      catch (e) { bytesEl.disabled = false; extra.push('The pasted claims are not valid JSON, so the byte count above is used instead.'); }
+    } else bytesEl.disabled = false;
+    const r = jwsSize({ claimsBytes: bytesEl.value, cookieName: $('jw-cname').value, cookieAttrs: $('jw-cattr').value, issuer: $('jw-iss').value, audience: $('jw-aud').value, skew: $('jw-skew').value }, tpl);
+    $('jw-ed').textContent = n(r.eddsa) + ' bytes'; $('jw-rs').textContent = n(r.rs256) + ' bytes'; $('jw-saved').textContent = r.saved + ' bytes';
+    $('jw-cookie').textContent = n(r.nameValue) + ' bytes'; $('jw-left').textContent = n(r.remaining) + ' bytes'; $('jw-line').textContent = n(r.line) + ' bytes';
+    $('jw-out-mod').textContent = r.module;
+    setWarn('jw-warn', extra.concat(r.warnings));
+  }); }
+
+  const runs = { doh: runDoh, 'tcp-mem': runTm, bgwriter: runBg, 'commit-graph': runCg, jws: runJw };
+  Object.keys(runs).forEach(k => {
+    const sec = $('v-' + k);
+    sec.addEventListener('input', runs[k]);
+    sec.addEventListener('change', runs[k]);
+    runs[k]();
+  });
+
+  function show(){
+    const want = (location.hash || '').slice(1);
+    const view = runs[want] ? want : 'doh';
+    document.querySelectorAll('section.engine').forEach(s => s.classList.toggle('on', s.id === 'v-' + view));
+    document.querySelectorAll('.tabs a').forEach(a => {
+      const on = a.getAttribute('href') === '#' + view;
+      if (on) { a.setAttribute('aria-current', 'true'); if (a.scrollIntoView) a.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+      else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('hashchange', show);
+  show();
+
+  document.addEventListener('click', async ev => {
+    const btn = ev.target.closest('button.copy');
+    if (!btn) return;
+    const text = $(btn.dataset.copy).textContent;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      ta.remove();
+    }
+    btn.textContent = ok ? 'Copied' : 'Select and copy by hand';
+    btn.classList.toggle('done', ok);
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1600);
+  });
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 26,
+ "setName": "Sea Trials",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-26-sea-trials-fmgvza/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set26-sea-trials.doh-get-query",
+   "name": "DoH GET Query Encoder",
+   "version": "1.0.0",
+   "set": 26,
+   "setName": "Sea Trials",
+   "description": "Builds the RFC 8484 GET request for a DNS-over-HTTPS lookup: packs the DNS question (ID 0, RD set, optional AD bit, optional 11-byte EDNS0 OPT record with DO=1) as wire bytes, base64url-encodes it without padding into the dns parameter, and gives the full URL, an annotated hex dump and curl checks. International names are converted to their A-label with the runtime's URL parser, labels are limited to 63 bytes and the name to 255, resolver URL templates ending in {?dns} are accepted, and only https resolvers are allowed. With the defaults it reproduces the RFC 8484 example for www.example.com.",
+   "specs": [
+    "RFC 8484 DNS Queries over HTTPS (GET, dns parameter)",
+    "RFC 1035 message format and name limits",
+    "RFC 6891 EDNS0 OPT record and DO bit",
+    "RFC 4648 base64url"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "endpointUrl": {
+      "type": "string",
+      "default": "https://cloudflare-dns.com/dns-query",
+      "description": "https resolver URL; a {?dns} template and any query string are dropped."
+     },
+     "qname": {
+      "type": "string",
+      "description": "Name to look up. A trailing dot is dropped; empty queries the root."
+     },
+     "qtype": {
+      "enum": [
+       "A",
+       "NS",
+       "CNAME",
+       "SOA",
+       "PTR",
+       "MX",
+       "TXT",
+       "AAAA",
+       "SRV",
+       "DS",
+       "DNSKEY",
+       "SVCB",
+       "HTTPS",
+       "CAA"
+      ],
+      "default": "A"
+     },
+     "dnssecOk": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add an EDNS0 OPT record with DO=1."
+     },
+     "adBit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Set the AD bit in the header."
+     }
+    },
+    "required": [
+     "qname"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "host": {
+      "type": "string",
+      "description": "The name as encoded; \".\" for the root."
+     },
+     "wireBytes": {
+      "type": "integer"
+     },
+     "dnsParam": {
+      "type": "string"
+     },
+     "paramChars": {
+      "type": "integer"
+     },
+     "url": {
+      "type": "string"
+     },
+     "urlChars": {
+      "type": "integer"
+     },
+     "hexDump": {
+      "type": "string"
+     },
+     "curlChecks": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "const": "warning"
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings, in the page's order."
+     }
+    },
+    "required": [
+     "ok",
+     "host",
+     "wireBytes",
+     "dnsParam",
+     "paramChars",
+     "url",
+     "urlChars",
+     "hexDump",
+     "curlChecks",
+     "findings"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "endpointUrl": "https://cloudflare-dns.com/dns-query",
+     "qname": "www.example.com",
+     "qtype": "A",
+     "dnssecOk": false,
+     "adBit": false
+    },
+    "output": {
+     "ok": true,
+     "host": "www.example.com",
+     "wireBytes": 33,
+     "dnsParam": "AAABAAABAAAAAAAAA3d3dwdleGFtcGxlA2NvbQAAAQAB",
+     "paramChars": 44,
+     "url": "https://cloudflare-dns.com/dns-query?dns=AAABAAABAAAAAAAAA3d3dwdleGFtcGxlA2NvbQAAAQAB",
+     "urlChars": 85,
+     "hexDump": "header    00 00 01 00 00 01 00 00 00 00 00 00\nquestion  03 77 77 77 07 65 78 61 6d 70 6c 65 03 63 6f 6d 00 00 01 00 01",
+     "curlChecks": "# Status line, cache headers and content type:\ncurl -sS -D - -o /dev/null -H 'accept: application/dns-message' \\\n  'https://cloudflare-dns.com/dns-query?dns=AAABAAABAAAAAAAAA3d3dwdleGFtcGxlA2NvbQAAAQAB'\n\n# Raw answer as hex:\ncurl -sS -H 'accept: application/dns-message' \\\n  'https://cloudflare-dns.com/dns-query?dns=AAABAAABAAAAAAAAA3d3dwdleGFtcGxlA2NvbQAAAQAB' | xxd",
+     "findings": []
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set26-sea-trials.tcp-mem-orphans",
+   "name": "Linux tcp_mem and Orphan Sizer",
+   "version": "1.0.0",
+   "set": 26,
+   "setName": "Sea Trials",
+   "description": "Sizes net.ipv4.tcp_mem in kernel pages (max is a share of RAM, pressure 75 percent and min 50 percent of it, at least 128 pages) and net.ipv4.tcp_max_orphans as a power of two from one eighth of the TCP budget at 64 KiB per orphan (4,096 to 262,144), reports the worst-case orphan memory, warns before lowering a larger current orphan limit or on a non-4 KiB page size, and gives the sysctl drop-in with tcp_orphan_retries and tcp_fin_timeout plus commands to check live usage.",
+   "specs": [
+    "Linux net.ipv4.tcp_mem (pages)",
+    "Linux net.ipv4.tcp_max_orphans, tcp_orphan_retries, tcp_fin_timeout",
+    "/proc/net/sockstat"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "hostRamGib": {
+      "type": "number",
+      "description": "Host RAM in GiB; must be above 0."
+     },
+     "pageSizeBytes": {
+      "enum": [
+       4096,
+       16384,
+       65536
+      ],
+      "default": 4096
+     },
+     "ramShare": {
+      "type": "number",
+      "description": "Share of RAM for TCP; default 0.25, kept within 0.05 to 0.5.",
+      "default": 0.25
+     },
+     "finTimeoutSec": {
+      "type": "number",
+      "description": "tcp_fin_timeout in seconds; default 15, 0 or less means 15, otherwise kept within 5 to 60, fractions dropped.",
+      "default": 15
+     },
+     "currentMaxOrphans": {
+      "type": "number",
+      "description": "Current tcp_max_orphans, if known; used only to warn when the recommendation would lower it."
+     }
+    },
+    "required": [
+     "hostRamGib"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "minPages": {
+      "type": "integer"
+     },
+     "pressurePages": {
+      "type": "integer"
+     },
+     "maxPages": {
+      "type": "integer"
+     },
+     "maxTcpGib": {
+      "type": "number",
+      "description": "Rounded to 2 decimals."
+     },
+     "tcpMaxOrphans": {
+      "type": "integer"
+     },
+     "worstCaseOrphanMib": {
+      "type": "number"
+     },
+     "ramShareUsed": {
+      "type": "number"
+     },
+     "finTimeoutSecUsed": {
+      "type": "integer"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "const": "warning"
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings, in the page's order."
+     },
+     "sysctlConf": {
+      "type": "string"
+     },
+     "diagnosticCmd": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "minPages",
+     "pressurePages",
+     "maxPages",
+     "maxTcpGib",
+     "tcpMaxOrphans",
+     "worstCaseOrphanMib",
+     "ramShareUsed",
+     "finTimeoutSecUsed",
+     "findings",
+     "sysctlConf",
+     "diagnosticCmd"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "hostRamGib": 32,
+     "pageSizeBytes": 4096,
+     "ramShare": 0.25,
+     "finTimeoutSec": 15
+    },
+    "output": {
+     "ok": true,
+     "minPages": 1048576,
+     "pressurePages": 1572864,
+     "maxPages": 2097152,
+     "maxTcpGib": 8,
+     "tcpMaxOrphans": 16384,
+     "worstCaseOrphanMib": 1024,
+     "ramShareUsed": 0.25,
+     "finTimeoutSecUsed": 15,
+     "findings": [],
+     "sysctlConf": "# /etc/sysctl.d/99-tcp-global-mem-orphans.conf\n# tcp_mem is counted in 4096-byte pages, not bytes.\nnet.ipv4.tcp_mem = 1048576 1572864 2097152\n\n# Each orphan can pin up to 64 KiB of unswappable memory.\nnet.ipv4.tcp_max_orphans = 16384\n# Retries before an orphan in FIN_WAIT_1, CLOSING or LAST_ACK is dropped.\nnet.ipv4.tcp_orphan_retries = 3\n\n# Seconds an orphan may sit in FIN_WAIT_2 (kernel default 60).\nnet.ipv4.tcp_fin_timeout = 15\n\n# Apply with: sudo sysctl --system",
+     "diagnosticCmd": "# Page size, current settings, and live TCP pages (\"mem\") and orphans:\ngetconf PAGESIZE\nsysctl net.ipv4.tcp_mem net.ipv4.tcp_max_orphans\ncat /proc/net/sockstat\nss -s\n# Has either limit actually been hit?\ndmesg | grep -Ei 'out of memory -- consider tuning tcp_mem|too many orphaned sockets'"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set26-sea-trials.postgres-bgwriter",
+   "name": "PostgreSQL bgwriter Pacing Sizer",
+   "version": "1.0.0",
+   "set": 26,
+   "setName": "Sea Trials",
+   "description": "Turns a dirty-buffer rate between checkpoints into bgwriter_delay and bgwriter_lru_maxpages with 25 percent headroom over 8 KiB blocks: pages per round from the preferred delay, and when that passes your per-round cap, a shorter delay (down to 10 ms) instead. Compares the tuned ceiling with the default 3.91 MiB/s, warns when the target still is not met or the delay is 20 ms or less, and gives the postgresql.conf lines and pg_stat_io, pg_stat_bgwriter and pg_stat_checkpointer audit SQL for PostgreSQL 17 and 18.",
+   "specs": [
+    "PostgreSQL bgwriter_delay, bgwriter_lru_maxpages, bgwriter_lru_multiplier, bgwriter_flush_after",
+    "PostgreSQL 17+ pg_stat_io and pg_stat_checkpointer"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "dirtyRateMibSec": {
+      "type": "number",
+      "description": "Dirty-buffer rate in MiB/s; must be above 0."
+     },
+     "preferredDelayMs": {
+      "type": "number",
+      "description": "Preferred bgwriter_delay in ms; default 50, 0 or less means 50, otherwise kept within 10 to 200, fractions dropped.",
+      "default": 50
+     },
+     "lruMultiplier": {
+      "type": "number",
+      "description": "bgwriter_lru_multiplier; default 3, 0 or less means 3, otherwise kept within 2 to 10.",
+      "default": 3
+     },
+     "pagesPerRoundCap": {
+      "type": "number",
+      "description": "Your cap on pages per round; default 1000, 0 or less means 1000, otherwise kept within 100 to 100,000, fractions dropped.",
+      "default": 1000
+     }
+    },
+    "required": [
+     "dirtyRateMibSec"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "bgwriterDelayMs": {
+      "type": "integer"
+     },
+     "bgwriterLruMaxpages": {
+      "type": "integer"
+     },
+     "bgwriterLruMultiplier": {
+      "type": "number",
+      "description": "Rounded to 1 decimal."
+     },
+     "defaultCeilingMibSec": {
+      "type": "number",
+      "description": "Rounded to 2 decimals."
+     },
+     "tunedCeilingMibSec": {
+      "type": "number",
+      "description": "Rounded to 2 decimals."
+     },
+     "targetMibSec": {
+      "type": "number",
+      "description": "Rate with 25 percent headroom, rounded to 2 decimals."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "const": "warning"
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings, in the page's order."
+     },
+     "postgresqlConf": {
+      "type": "string"
+     },
+     "auditSql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "bgwriterDelayMs",
+     "bgwriterLruMaxpages",
+     "bgwriterLruMultiplier",
+     "defaultCeilingMibSec",
+     "tunedCeilingMibSec",
+     "targetMibSec",
+     "findings",
+     "postgresqlConf",
+     "auditSql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "dirtyRateMibSec": 60,
+     "preferredDelayMs": 50,
+     "lruMultiplier": 3,
+     "pagesPerRoundCap": 1000
+    },
+    "output": {
+     "ok": true,
+     "bgwriterDelayMs": 50,
+     "bgwriterLruMaxpages": 480,
+     "bgwriterLruMultiplier": 3,
+     "defaultCeilingMibSec": 3.91,
+     "tunedCeilingMibSec": 75,
+     "targetMibSec": 75,
+     "findings": [],
+     "postgresqlConf": "# Background writer pacing. Reload with: SELECT pg_reload_conf();\nbgwriter_delay = 50ms\nbgwriter_lru_maxpages = 480\nbgwriter_lru_multiplier = 3.0\nbgwriter_flush_after = '512kB'   # the Linux default, shown for completeness",
+     "auditSql": "-- 1. Who is writing dirty buffers? Client backends should be a small share.\nSELECT backend_type, context, writes, evictions, fsyncs,\n       round(100.0 * writes / greatest(sum(writes) OVER (), 1), 2) AS write_share_pct\nFROM pg_stat_io\nWHERE object = 'relation' AND writes > 0\nORDER BY writes DESC;\n\n-- 2. Is the bgwriter still stopping at its per-round cap?\nSELECT buffers_clean, maxwritten_clean, buffers_alloc, stats_reset FROM pg_stat_bgwriter;\n\n-- 3. Checkpoint volume for comparison.\nSELECT num_timed, num_requested, buffers_written FROM pg_stat_checkpointer;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set26-sea-trials.commit-graph-bloom",
+   "name": "Git commit-graph Bloom Filter Sizer",
+   "version": "1.0.0",
+   "set": 26,
+   "setName": "Sea Trials",
+   "description": "Estimates the size of a git commit-graph file (header, chunk table, OID fanout and lookup, commit data and generation data) and its changed-path Bloom chunks (BIDX index and BDAT filters at 10 bits per entry, none above 512 entries), the 7-hash false-positive rate and the share of non-matching commits a path-limited log can skip, and gives a bootstrap script for a full --changed-paths build plus verify commands.",
+   "specs": [
+    "git commit-graph file format (OIDF, OIDL, CDAT, GDA2, BIDX, BDAT)",
+    "git changed-path Bloom filters (10 bits per entry, 7 hashes)",
+    "git commit-graph write --changed-paths"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "reachableCommits": {
+      "type": "number",
+      "description": "Reachable commits; fractions are dropped and at least 1 is needed."
+     },
+     "avgFilterEntriesPerCommit": {
+      "type": "number",
+      "description": "Average changed paths plus parent directories per commit; 0 or more."
+     },
+     "objectHash": {
+      "enum": [
+       "sha1",
+       "sha256"
+      ],
+      "default": "sha1"
+     }
+    },
+    "required": [
+     "reachableCommits",
+     "avgFilterEntriesPerCommit"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "commits": {
+      "type": "integer"
+     },
+     "coreBytes": {
+      "type": "integer"
+     },
+     "bloomBytes": {
+      "type": "integer"
+     },
+     "coreMib": {
+      "type": "number",
+      "description": "Rounded to 2 decimals."
+     },
+     "bloomMib": {
+      "type": "number",
+      "description": "Rounded to 2 decimals."
+     },
+     "totalMib": {
+      "type": "number",
+      "description": "Rounded to 2 decimals."
+     },
+     "falsePositiveRate": {
+      "type": "number"
+     },
+     "falsePositivePct": {
+      "type": "number",
+      "description": "Rounded to 2 decimals."
+     },
+     "skipPct": {
+      "type": "number",
+      "description": "Rounded to 2 decimals."
+     },
+     "perFilterBytes": {
+      "type": "integer"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "const": "warning"
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings, in the page's order."
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation, with commit counts in en-US format."
+     },
+     "bootstrapScript": {
+      "type": "string"
+     },
+     "verifyCmd": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "commits",
+     "coreBytes",
+     "bloomBytes",
+     "coreMib",
+     "bloomMib",
+     "totalMib",
+     "falsePositiveRate",
+     "falsePositivePct",
+     "skipPct",
+     "perFilterBytes",
+     "findings",
+     "summary",
+     "bootstrapScript",
+     "verifyCmd"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "reachableCommits": 500000,
+     "avgFilterEntriesPerCommit": 16,
+     "objectHash": "sha1"
+    },
+    "output": {
+     "ok": true,
+     "commits": 500000,
+     "coreBytes": 30001136,
+     "bloomBytes": 12000012,
+     "coreMib": 28.61,
+     "bloomMib": 11.44,
+     "totalMib": 40.06,
+     "falsePositiveRate": 0.008193722065862417,
+     "falsePositivePct": 0.82,
+     "skipPct": 99.18,
+     "perFilterBytes": 20,
+     "findings": [],
+     "summary": "For 500,000 commits, about 20 bytes of filter each. On a path-limited log, roughly 99.18% of the commits that did not touch the path are skipped without a tree diff. Commits that did touch it, and commits with no filter, are still diffed.",
+     "bootstrapScript": "#!/usr/bin/env bash\n# Build a full changed-path Bloom commit-graph, then keep it current.\nset -euo pipefail\n\n# 1. Read the graph and its Bloom filters (both default to true in current git):\ngit config core.commitGraph true\ngit config commitGraph.readChangedPaths true\n\n# 2. One-time full build. -1 lifts any commitGraph.maxNewFilters limit:\ngit commit-graph write --reachable --changed-paths --max-new-filters=-1\n\n# 3. Keep it current after each fetch. Once filters exist, new layers keep writing them:\ngit config fetch.writeCommitGraph true\n\n# Or update by hand as a new incremental layer:\n# git commit-graph write --reachable --changed-paths --split",
+     "verifyCmd": "# Checksum and chunk integrity, then the files on disk:\ngit commit-graph verify\nls -lh .git/objects/info/commit-graph .git/objects/info/commit-graphs 2>/dev/null"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set26-sea-trials.eddsa-jws-cookie",
+   "name": "EdDSA JWS Cookie Sizer and Module",
+   "version": "1.0.0",
+   "set": 26,
+   "setName": "Sea Trials",
+   "description": "Compares the size of an EdDSA (Ed25519) JWT with an RS256 one for the same claims, checks the session cookie against the 4,096-byte name-plus-value limit browsers apply and reports the whole Set-Cookie line, and writes a zero-dependency TypeScript signer and verifier for node:crypto that pins the exact protected header, requires canonical base64url, accepts aud as a string or array and enforces exp and nbf with your issuer, audience and clock skew. Claims can be given as a byte count or as JSON text to measure.",
+   "specs": [
+    "RFC 7515 JWS compact serialization",
+    "RFC 8037 EdDSA (Ed25519) for JOSE",
+    "RFC 7519 JWT claims (iss, aud, exp, nbf)",
+    "RFC 6265 cookie size limits"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "claimsBytes": {
+      "type": "number",
+      "description": "Claims size in bytes; fractions dropped, below 2 counts as 2. Required unless claimsJson is valid JSON."
+     },
+     "claimsJson": {
+      "type": "string",
+      "description": "Claims JSON text; when it parses, its minified UTF-8 size replaces claimsBytes."
+     },
+     "clockSkewSec": {
+      "type": "number",
+      "description": "Allowed clock skew in seconds; default 30, kept within 0 to 300, fractions dropped.",
+      "default": 30
+     },
+     "issuer": {
+      "type": "string",
+      "description": "Expected iss."
+     },
+     "audience": {
+      "type": "string",
+      "description": "Expected aud."
+     },
+     "cookieName": {
+      "type": "string",
+      "default": "__Host-sid"
+     },
+     "cookieAttrs": {
+      "type": "string",
+      "default": "Path=/; Secure; HttpOnly; SameSite=Lax",
+      "description": "Cookie attributes; empty for none."
+     }
+    },
+    "required": [
+     "issuer",
+     "audience"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "claimsBytesUsed": {
+      "type": "integer"
+     },
+     "claimsFromJson": {
+      "type": "boolean"
+     },
+     "eddsaTokenBytes": {
+      "type": "integer"
+     },
+     "rs256TokenBytes": {
+      "type": "integer"
+     },
+     "savedBytesPerRequest": {
+      "type": "integer"
+     },
+     "cookieNameValueBytes": {
+      "type": "integer"
+     },
+     "cookieBudgetLeftBytes": {
+      "type": "integer",
+      "description": "Negative when the cookie is over the limit."
+     },
+     "setCookieLineBytes": {
+      "type": "integer"
+     },
+     "exceedsCookieLimit": {
+      "type": "boolean"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "const": "warning"
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings, in the page's order."
+     },
+     "jwsModuleTs": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "claimsBytesUsed",
+     "claimsFromJson",
+     "eddsaTokenBytes",
+     "rs256TokenBytes",
+     "savedBytesPerRequest",
+     "cookieNameValueBytes",
+     "cookieBudgetLeftBytes",
+     "setCookieLineBytes",
+     "exceedsCookieLimit",
+     "findings",
+     "jwsModuleTs"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "claimsBytes": 320,
+     "clockSkewSec": 30,
+     "issuer": "https://auth.example.com",
+     "audience": "api.example.com",
+     "cookieName": "__Host-sid",
+     "cookieAttrs": "Path=/; Secure; HttpOnly; SameSite=Lax"
+    },
+    "output": {
+     "ok": true,
+     "claimsBytesUsed": 320,
+     "claimsFromJson": false,
+     "eddsaTokenBytes": 551,
+     "rs256TokenBytes": 807,
+     "savedBytesPerRequest": 256,
+     "cookieNameValueBytes": 562,
+     "cookieBudgetLeftBytes": 3534,
+     "setCookieLineBytes": 602,
+     "exceedsCookieLimit": false,
+     "findings": [],
+     "jwsModuleTs": "// Zero-dependency RFC 7515 / RFC 8037 EdDSA (Ed25519) JWS signer and verifier.\n// Uses node:crypto only. For tokens this service both issues and verifies.\nimport { KeyObject, sign, verify } from 'node:crypto';\n\nconst PROTECTED_HEADER_B64 = Buffer.from('{\"alg\":\"EdDSA\",\"typ\":\"JWT\"}', 'utf8').toString('base64url');\nconst EXPECTED_ISS = \"https://auth.example.com\";\nconst EXPECTED_AUD = \"api.example.com\";\nconst CLOCK_SKEW_SEC = 30;\nconst MAX_TOKEN_CHARS = 4096;\nconst B64URL = /^[A-Za-z0-9_-]+$/;\n\nexport interface StandardJwtClaims {\n  iss: string;\n  aud: string | string[];\n  sub: string;\n  iat: number;\n  nbf?: number;\n  exp: number;\n  [key: string]: unknown;\n}\n\nexport function signEdDsaJws(claims: StandardJwtClaims, privateKey: KeyObject): string {\n  if (privateKey.type !== 'private' || privateKey.asymmetricKeyType !== 'ed25519') {\n    throw new Error('[KeyTypeMismatch] Expected an Ed25519 private KeyObject.');\n  }\n  const payloadB64 = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url');\n  const signingInput = `${PROTECTED_HEADER_B64}.${payloadB64}`;\n  // Ed25519 signs the message directly; the digest argument must be null.\n  const signatureB64 = sign(null, Buffer.from(signingInput, 'ascii'), privateKey).toString('base64url');\n  return `${signingInput}.${signatureB64}`;\n}\n\nexport function verifyEdDsaJws(token: string, publicKey: KeyObject): StandardJwtClaims {\n  if (publicKey.type !== 'public' || publicKey.asymmetricKeyType !== 'ed25519') {\n    throw new Error('[KeyTypeMismatch] Expected an Ed25519 public KeyObject.');\n  }\n  if (typeof token !== 'string' || token.length > MAX_TOKEN_CHARS) {\n    throw new Error('[MalformedJws] Token is missing or too long.');\n  }\n  const parts = token.split('.');\n  if (parts.length !== 3) throw new Error('[MalformedJws] Expected 3 dot-separated segments.');\n  const [headerB64, payloadB64, sigB64] = parts;\n\n  // Exact match against the one header this service issues. Nothing is parsed\n  // before the signature check, so alg:none, HS256 confusion and headers that\n  // carry crit, jwk or kid all stop here.\n  if (headerB64 !== PROTECTED_HEADER_B64) {\n    throw new Error('[AlgorithmRejected] Only the pinned EdDSA header is accepted.');\n  }\n  if (!B64URL.test(payloadB64) || !B64URL.test(sigB64)) {\n    throw new Error('[MalformedJws] Segments must be unpadded base64url.');\n  }\n\n  // Buffer decoding is lenient, so require the canonical encoding: one\n  // signature then maps to exactly one token string.\n  const sigBytes = Buffer.from(sigB64, 'base64url');\n  if (sigBytes.byteLength !== 64 || sigBytes.toString('base64url') !== sigB64) {\n    throw new Error('[SignatureInvalid] Signature is not a canonical 64-byte value.');\n  }\n  const signingInput = Buffer.from(`${headerB64}.${payloadB64}`, 'ascii');\n  if (!verify(null, signingInput, publicKey, sigBytes)) {\n    throw new Error('[SignatureInvalid] Ed25519 verification failed.');\n  }\n\n  let claims: StandardJwtClaims;\n  try {\n    claims = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));\n  } catch {\n    throw new Error('[MalformedJws] Payload is not valid JSON.');\n  }\n  if (claims === null || typeof claims !== 'object' || Array.isArray(claims)) {\n    throw new Error('[MalformedJws] Payload must be a JSON object.');\n  }\n\n  const audOk = Array.isArray(claims.aud)\n    ? claims.aud.includes(EXPECTED_AUD)\n    : claims.aud === EXPECTED_AUD;\n  if (claims.iss !== EXPECTED_ISS || !audOk) {\n    throw new Error('[ClaimMismatch] Invalid issuer or audience claim.');\n  }\n\n  const nowSec = Math.floor(Date.now() / 1000);\n  if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || nowSec >= claims.exp + CLOCK_SKEW_SEC) {\n    throw new Error('[TokenExpired] JWT exp claim is missing or has elapsed.');\n  }\n  if (claims.nbf !== undefined && (typeof claims.nbf !== 'number' || nowSec + CLOCK_SKEW_SEC < claims.nbf)) {\n    throw new Error('[TokenNotYetValid] JWT nbf claim is invalid or in the future.');\n  }\n  return claims;\n}\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Sea Trials (Set 26): the engines are the page's own global functions dohQuery, tcpMem, bgwriter, commitGraph and jwsSize.
+  // Each tool hands an engine what the page's form hands it. Optional numbers default to the page's own starting values,
+  // which are also what the engines use for an empty box. Outputs are the engine's own result, with the page's
+  // fixed-decimal strings read back as numbers and its warnings listed as findings.
+  var DOH = root.dohQuery, TCP = root.tcpMem, BGW = root.bgwriter, CGR = root.commitGraph, JWS = root.jwsSize, U8 = root.utf8len;
+  if (typeof DOH !== 'function' || typeof TCP !== 'function' || typeof BGW !== 'function' || typeof CGR !== 'function' || typeof JWS !== 'function' || typeof U8 !== 'function') throw new Error('Sea Trials engines did not load.');
+  var P = 'fgt.set26-sea-trials.';
+  var QT = ['A', 'NS', 'CNAME', 'SOA', 'PTR', 'MX', 'TXT', 'AAAA', 'SRV', 'DS', 'DNSKEY', 'SVCB', 'HTTPS', 'CAA'];
+  function call(fn, o, extra) { try { return fn(o, extra); } catch (e) { throw (e && e.code) ? e : E('E_VALUE', String((e && e.message) || e)); } }
+  function num(i, k) { return req(i, k, 'number'); }
+  function onum(i, k, d) { return opt(i, k, 'number', d); }
+  function bool(i, k, d) { return opt(i, k, 'boolean', d); }
+  function str(i, k, d) { return opt(i, k, 'string', d); }
+  function fixed(s) { var n = Number(s); if (typeof s !== 'string' || !isFinite(n)) throw E('E_ENGINE', 'Unexpected page value "' + s + '".'); return n; }
+  function findings(list) { return (list || []).map(function (t) { return { level: 'warning', message: String(t) }; }); }
+  function en(v) { return Number(v).toLocaleString('en-US'); }
+
+  // ---- 1: DoH GET query ----
+  reg(P + 'doh-get-query', function (i) {
+    if (i.qname === undefined || i.qname === null) throw E('E_MISSING', 'Missing required field "qname".');
+    var o = { endpointUrl: str(i, 'endpointUrl', 'https://cloudflare-dns.com/dns-query'), qname: typed(i, 'qname', 'string'),
+      qtype: oneOf(i, 'qtype', QT, 'A'), edns: bool(i, 'dnssecOk', false), ad: bool(i, 'adBit', false) };
+    var r = call(DOH, o);
+    return { host: r.host, wireBytes: r.bytes, dnsParam: r.param, paramChars: r.param.length, url: r.url, urlChars: r.url.length,
+      hexDump: r.hexDump, curlChecks: r.curl, findings: findings(r.warnings) };
+  });
+
+  // ---- 2: tcp_mem and orphans ----
+  reg(P + 'tcp-mem-orphans', function (i) {
+    var cur = onum(i, 'currentMaxOrphans', null);
+    var r = call(TCP, { hostRamGib: num(i, 'hostRamGib'), pageSize: oneOf(i, 'pageSizeBytes', [4096, 16384, 65536], 4096),
+      share: onum(i, 'ramShare', 0.25), finTimeout: onum(i, 'finTimeoutSec', 15), currentOrphans: cur === null ? '' : cur });
+    return { minPages: r.minPages, pressurePages: r.pressurePages, maxPages: r.maxPages, maxTcpGib: fixed(r.maxTcpGib),
+      tcpMaxOrphans: r.orphans, worstCaseOrphanMib: r.worstMib, ramShareUsed: r.share, finTimeoutSecUsed: r.fin,
+      findings: findings(r.warnings), sysctlConf: r.sysctl, diagnosticCmd: r.diag };
+  });
+
+  // ---- 3: Postgres bgwriter pacing ----
+  reg(P + 'postgres-bgwriter', function (i) {
+    var r = call(BGW, { rate: num(i, 'dirtyRateMibSec'), delay: onum(i, 'preferredDelayMs', 50), mult: onum(i, 'lruMultiplier', 3), cap: onum(i, 'pagesPerRoundCap', 1000) });
+    return { bgwriterDelayMs: r.delay, bgwriterLruMaxpages: r.pages, bgwriterLruMultiplier: fixed(r.mult),
+      defaultCeilingMibSec: fixed(r.defaultCap), tunedCeilingMibSec: fixed(r.tunedCap), targetMibSec: fixed(r.targetMib),
+      findings: findings(r.warnings), postgresqlConf: r.conf, auditSql: r.sql };
+  });
+
+  // ---- 4: commit-graph Bloom sizer ----
+  reg(P + 'commit-graph-bloom', function (i) {
+    var r = call(CGR, { totalCommits: num(i, 'reachableCommits'), avgEntries: num(i, 'avgFilterEntriesPerCommit'), hash: oneOf(i, 'objectHash', ['sha1', 'sha256'], 'sha1') });
+    return { commits: r.N, coreBytes: r.coreBytes, bloomBytes: r.bloomBytes, coreMib: fixed(r.coreMib), bloomMib: fixed(r.bloomMib), totalMib: fixed(r.totalMib),
+      falsePositiveRate: r.fpr, falsePositivePct: fixed((r.fpr * 100).toFixed(2)), skipPct: fixed(r.skipPct), perFilterBytes: r.perFilterBytes,
+      findings: findings(r.warnings),
+      summary: 'For ' + en(r.N) + ' commits, about ' + r.perFilterBytes + ' bytes of filter each. On a path-limited log, roughly ' + r.skipPct + '% of the commits that did not touch the path are skipped without a tree diff. Commits that did touch it, and commits with no filter, are still diffed.',
+      bootstrapScript: r.script, verifyCmd: r.verify };
+  });
+
+  // ---- 5: EdDSA JWS sizer and module ----
+  reg(P + 'eddsa-jws-cookie', function (i) {
+    var doc = root.document, el = doc && doc.getElementById('jws-tpl');
+    if (!el) throw E('E_ENGINE', 'The JWS module template is not on this page.');
+    var extra = [], bytes = i.claimsBytes, pasted = str(i, 'claimsJson', '').trim(), usedJson = false;
+    if (pasted) {
+      try { bytes = U8(JSON.stringify(JSON.parse(pasted))); usedJson = true; }
+      catch (e) { extra.push('The pasted claims are not valid JSON, so the byte count above is used instead.'); }
+    }
+    if (!usedJson) bytes = num(i, 'claimsBytes');
+    var r = call(JWS, { claimsBytes: bytes, cookieName: str(i, 'cookieName', '__Host-sid'), cookieAttrs: str(i, 'cookieAttrs', 'Path=/; Secure; HttpOnly; SameSite=Lax'),
+      issuer: req(i, 'issuer', 'string'), audience: req(i, 'audience', 'string'), skew: onum(i, 'clockSkewSec', 30) }, el.textContent);
+    return { claimsBytesUsed: r.claims, claimsFromJson: usedJson, eddsaTokenBytes: r.eddsa, rs256TokenBytes: r.rs256, savedBytesPerRequest: r.saved,
+      cookieNameValueBytes: r.nameValue, cookieBudgetLeftBytes: r.remaining, setCookieLineBytes: r.line, exceedsCookieLimit: r.exceeds,
+      findings: findings(extra.concat(r.warnings)), jwsModuleTs: r.module };
+  });
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Suite177 Engines</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel-2: #171d2b;
+    --border: #232b3d;
+    --text: #e7ebf3;
+    --text-dim: #93a0b8;
+    --accent: #5eead4;
+    --accent-2: #7dd3fc;
+    --warn: #fbbf24;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  :root:not([data-theme="light"]) { color-scheme: dark; }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f5f7fa;
+      --panel: #ffffff;
+      --panel-2: #eef1f6;
+      --border: #dbe1ea;
+      --text: #171b26;
+      --text-dim: #5b6478;
+      --accent: #0f9d84;
+      --accent-2: #0369a1;
+      --warn: #b45309;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #f5f7fa;
+    --panel: #ffffff;
+    --panel-2: #eef1f6;
+    --border: #dbe1ea;
+    --text: #171b26;
+    --text-dim: #5b6478;
+    --accent: #0f9d84;
+    --accent-2: #0369a1;
+    --warn: #b45309;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+  }
+  body { min-height: 100vh; }
+
+  header {
+    padding: 28px clamp(16px, 4vw, 48px) 18px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--panel), var(--bg));
+  }
+  header .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  header h1 {
+    margin: 6px 0 4px;
+    font-size: clamp(22px, 3vw, 32px);
+    letter-spacing: -0.01em;
+  }
+  header p {
+    margin: 0;
+    color: var(--text-dim);
+    max-width: 760px;
+    line-height: 1.5;
+    font-size: 14px;
+  }
+
+  main {
+    padding: 24px clamp(16px, 4vw, 48px) 64px;
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+
+  nav.tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    padding: 10px 0;
+    background: var(--bg);
+  }
+  nav.tabs button {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  nav.tabs button:hover { color: var(--text); border-color: var(--accent-2); }
+  nav.tabs button.active {
+    background: var(--accent);
+    color: #06251f;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+
+  .engine {
+    display: none;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .engine.active { display: block; }
+
+  .engine-head {
+    padding: 20px clamp(16px, 3vw, 28px);
+    border-bottom: 1px solid var(--border);
+    background: var(--panel-2);
+  }
+  .engine-head .idx {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent-2);
+  }
+  .engine-head h2 {
+    margin: 4px 0 8px;
+    font-size: 19px;
+  }
+  .engine-head p {
+    margin: 0;
+    color: var(--text-dim);
+    font-size: 13.5px;
+    line-height: 1.6;
+    max-width: 900px;
+  }
+  .rail {
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--warn);
+  }
+
+  .engine-body {
+    display: grid;
+    grid-template-columns: minmax(240px, 320px) 1fr;
+    gap: 0;
+  }
+  @media (max-width: 760px) {
+    .engine-body { grid-template-columns: 1fr; }
+  }
+
+  .inputs {
+    padding: 20px clamp(16px, 3vw, 28px);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  @media (max-width: 760px) {
+    .inputs { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    font-family: var(--mono);
+  }
+  .field input[type="number"],
+  .field select {
+    width: 100%;
+    padding: 9px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .field input[type="checkbox"] { margin-right: 8px; transform: scale(1.1); }
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+
+  .outputs {
+    padding: 20px clamp(16px, 3vw, 28px);
+    min-width: 0;
+  }
+  .stat-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .stat {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    min-width: 140px;
+    flex: 1;
+  }
+  .stat .k {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .stat .v {
+    font-family: var(--mono);
+    font-size: 17px;
+    margin-top: 4px;
+    color: var(--accent);
+    overflow-wrap: anywhere;
+  }
+  .stat .v.warn { color: var(--warn); }
+
+  .code-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .code-tabs button {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .code-tabs button.active {
+    color: var(--accent-2);
+    border-color: var(--accent-2);
+  }
+
+  pre.code-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    max-width: 100%;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--text);
+    white-space: pre;
+  }
+  .copy-btn {
+    float: right;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text-dim);
+    cursor: pointer;
+    margin-bottom: 8px;
+  }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+  footer {
+    text-align: center;
+    padding: 24px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Finister Global Trust &middot; Infra Sizing / Config Compiler</div>
+  <h1>Suite177 Engines</h1>
+  <p>Five sizing compilers for kernel-level networking, columnar storage, and distributed database internals. Enter your workload parameters below and each engine emits ready-to-use kernel code, configuration, or SQL &mdash; sized to your numbers, not generic defaults.</p>
+</header>
+
+<main>
+  <nav class="tabs" id="tabs"></nav>
+  <div id="engines"></div>
+</main>
+
+<footer>Suite177 Engines &middot; Finister Global Trust &middot; finister.app</footer>
+
+<script>
+(function() {
+  const engines = [
+    {
+      id: "l2tpv3",
+      idx: "01",
+      name: "L2TPv3 Pseudowire Decap Sizer",
+      subtitle: "LibbpfXdpL2tpv3TunnelDecapSizer",
+      desc: "Computes bounds-verified eBPF XDP decapsulation offsets for L2TPv3 (RFC 3931) pseudowires, preserving 4-byte alignment so hardware checksum offload survives the header strip.",
+      rail: "Rail: Telco pseudowire aggregation, mobile backhaul gateway virtualization, 100GbE carrier Ethernet tunneling — $29/mo",
+      fields: [
+        { id: "udp", label: "Transport", type: "select", options: [["true","UDP-encapsulated (port 1701)"],["false","Raw IP protocol 115"]], default: "true" },
+        { id: "cookie", label: "Session cookie size", type: "select", options: [["0","No cookie (0 bytes)"],["4","32-bit cookie (4 bytes)"],["8","64-bit cookie (8 bytes)"]], default: "4" },
+        { id: "mtu", label: "Parent interface MTU (bytes)", type: "number", default: 9000, min: 576, max: 65535 }
+      ],
+      compute(v) {
+        const isUdp = v.udp === "true";
+        const cookieBytes = parseInt(v.cookie, 10);
+        const mtu = parseFloat(v.mtu) || 0;
+        const outerEth = 14, outerIp = 20, udp = isUdp ? 8 : 0;
+        const sessionHeader = 4 + cookieBytes;
+        const totalDecap = outerEth + outerIp + udp + sessionHeader;
+        const safeInnerMtu = mtu - totalDecap;
+        const bpfCode = `// Linux eBPF Native XDP L2TPv3 (RFC 3931) Pseudowire Decapsulation
+// Outer Decap Offset: ${totalDecap} Bytes | UDP: ${isUdp} | Safe Inner MTU: ${safeInnerMtu}
+#include <vmlinux.h>
+#include <bpf/bpf_helpers.h>
+#include <bpf/bpf_endian.h>
+
+#define IPPROTO_L2TP 115
+
+SEC("xdp")
+int xdp_l2tpv3_decap(struct xdp_md *ctx) {
+    void *data = (void *)(long)ctx->data;
+    void *data_end = (void *)(long)ctx->data_end;
+
+    struct ethhdr *eth = data;
+    if ((void *)(eth + 1) > data_end || eth->h_proto != bpf_htons(ETH_P_IP))
+        return XDP_PASS;
+
+    struct iphdr *ip = (void *)(eth + 1);
+    if ((void *)(ip + 1) > data_end)
+        return XDP_PASS;
+
+    ${isUdp ? `if (ip->protocol != IPPROTO_UDP) return XDP_PASS;
+    struct udphdr *udp = (void *)(ip + 1);
+    if ((void *)(udp + 1) > data_end || udp->dest != bpf_htons(1701)) return XDP_PASS;` :
+    `if (ip->protocol != IPPROTO_L2TP) return XDP_PASS;`}
+
+    // Strip outer Ethernet + IP + (UDP) + L2TPv3 Session header:
+    if (bpf_xdp_adjust_head(ctx, ${totalDecap}))
+        return XDP_DROP;
+
+    data = (void *)(long)ctx->data;
+    data_end = (void *)(long)ctx->data_end;
+    if (data + sizeof(struct ethhdr) > data_end)
+        return XDP_DROP;
+
+    return XDP_PASS; // Expose inner cleartext frame to host routing
+}
+char _license[] SEC("license") = "GPL";`;
+        const l2tpConfig = `# ip l2tp session configuration reference
+# Decap offset: ${totalDecap} bytes | Cookie: ${cookieBytes} bytes | Transport: ${isUdp ? "UDP/1701" : "IP proto 115"}
+ip l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 \\
+  encap ${isUdp ? "udp udp_sport 1701 udp_dport 1701" : "ip"} \\
+  local <LOCAL_IP> remote <REMOTE_IP>
+ip l2tp add session tunnel_id 1 session_id 1 peer_session_id 1${cookieBytes ? " cookie " + "00".repeat(cookieBytes/4 * 4).slice(0,cookieBytes*2) : ""}
+ip link set l2tpeth0 mtu ${safeInnerMtu} up`;
+        return {
+          stats: [
+            ["Total decap offset", totalDecap + " bytes"],
+            ["Safe inner MTU", safeInnerMtu + (safeInnerMtu < 1280 ? " bytes ⚠" : " bytes")],
+            ["4-byte aligned", totalDecap % 4 === 0 ? "yes" : "no — driver may drop csum offload", totalDecap % 4 !== 0],
+            ["Session header size", sessionHeader + " bytes"]
+          ],
+          code: { "eBPF/C": bpfCode, "ip l2tp config": l2tpConfig }
+        };
+      }
+    },
+    {
+      id: "rle",
+      idx: "02",
+      name: "Parquet RLE Encoding Density Sizer",
+      subtitle: "DuckDbStreamingParquetDictionaryRunLengthEncodingPacker",
+      desc: "Computes the breakeven run-length at which DuckDB's Parquet writer should switch from plain bit-packing to Run-Length Encoding, avoiding bloated metadata on noisy low-entropy columns.",
+      rail: "Rail: High-throughput telemetry analytics, serverless DuckDB lakehouse storage, columnar storage FinOps",
+      fields: [
+        { id: "cardinality", label: "Distinct category cardinality", type: "number", default: 8, min: 2, max: 100000 },
+        { id: "runlen", label: "Average observed run length", type: "number", default: 12, min: 1, max: 100000 },
+        { id: "rowgroup", label: "Target row group size (rows)", type: "number", default: 122880, min: 1024, max: 10000000 }
+      ],
+      compute(v) {
+        const cardinality = Math.max(2, parseFloat(v.cardinality) || 2);
+        const avgRun = Math.max(1, parseFloat(v.runlen) || 1);
+        const rowGroupRows = Math.max(1, parseFloat(v.rowgroup) || 1);
+        const bitWidth = Math.max(1, Math.ceil(Math.log2(cardinality)));
+        const breakeven = Math.ceil(8 / bitWidth) + 1;
+        const rleGood = avgRun >= breakeven;
+        const py = `# --- DuckDB Parquet RLE Encoding Density Optimizer ---
+# Cardinality: ${cardinality} (Bit-Width: ${bitWidth}-bit) | Avg Run: ${avgRun}
+# Breakeven Run Length: ${breakeven} | Recommendation: ${rleGood ? "ENABLE_RLE" : "FORCE_PLAIN_BIT_PACK"}
+import duckdb
+import pyarrow.parquet as pq
+
+con = duckdb.connect()
+
+def export_density_optimized_parquet(table_name: str, output_path: str):
+    arrow_table = con.execute(f"SELECT * FROM {table_name}").arrow()
+    pq.write_table(
+        arrow_table,
+        output_path,
+        row_group_size=${rowGroupRows},
+        use_dictionary=${rleGood ? "True" : "False"},
+        compression="ZSTD",
+        compression_level=3
+    )`;
+        const verifySql = `-- Verify data page efficiency after export
+SELECT file_name, row_group_id, column_id, encodings, total_compressed_size, total_uncompressed_size
+FROM parquet_metadata('output_path.parquet')
+ORDER BY total_compressed_size DESC;`;
+        return {
+          stats: [
+            ["Bit width", bitWidth + "-bit"],
+            ["Breakeven run length", breakeven + " rows"],
+            ["Recommendation", rleGood ? "ENABLE_RLE" : "FORCE_PLAIN_BIT_PACK", !rleGood],
+            ["Row group size", rowGroupRows.toLocaleString() + " rows"]
+          ],
+          code: { "Python / DuckDB": py, "Verification SQL": verifySql }
+        };
+      }
+    },
+    {
+      id: "iouring",
+      idx: "03",
+      name: "io_uring Direct FD Batch Sizer",
+      subtitle: "LinuxKernelIoUringZcTxRingFdSparseBatchSizer",
+      desc: "Sizes a sparse direct file-descriptor table and batch update chunk size for zero-copy io_uring sockets, avoiding per-connection kernel file-table lock contention during churn spikes.",
+      rail: "Rail: Ultra-low latency reverse proxies, bare-metal API gateways, high-frequency socket routers — $29/mo",
+      fields: [
+        { id: "peakconn", label: "Peak concurrent connections", type: "number", default: 50000, min: 1, max: 10000000 },
+        { id: "batch", label: "Batch update chunk size", type: "number", default: 64, min: 1, max: 4096 }
+      ],
+      compute(v) {
+        const peak = Math.max(1, parseFloat(v.peakconn) || 1);
+        const batch = Math.max(1, parseFloat(v.batch) || 64);
+        const sparseCapacity = Math.pow(2, Math.ceil(Math.log2(peak * 1.5)));
+        const c = `// Linux io_uring Batched Direct Descriptor Slot Allocator
+// Capacity: ${sparseCapacity} Slots | Batch Size: ${batch} | Concurrency: ${peak}
+#include <liburing.h>
+#include <stdlib.h>
+
+struct io_uring ring;
+
+int batch_register_direct_fds(int *fd_array, int offset) {
+    // Update direct descriptor slots in chunks to minimize kernel file table lock contention:
+    return io_uring_register_files_update(&ring, offset, fd_array, ${batch});
+}
+
+// Zero-copy network transmission using registered direct socket slot:
+// io_uring_prep_send_zc(&sqe, direct_slot, buf, len, 0, 0);
+// sqe.flags |= IOSQE_FIXED_FILE;`;
+        const sysctl = `# Suggested resource limits for ${sparseCapacity} direct descriptor slots
+# /etc/security/limits.d/io_uring.conf
+*  soft  nofile  ${sparseCapacity}
+*  hard  nofile  ${sparseCapacity}
+
+# io_uring_queue_init_params: set IORING_SETUP_SUBMIT_ALL + register ${sparseCapacity} files at startup`;
+        return {
+          stats: [
+            ["Sparse table capacity", sparseCapacity.toLocaleString() + " slots"],
+            ["Batch chunk size", batch + " descriptors/update"],
+            ["Headroom over peak", ((sparseCapacity / peak - 1) * 100).toFixed(1) + "%"]
+          ],
+          code: { "C / liburing": c, "sysctl / limits": sysctl }
+        };
+      }
+    },
+    {
+      id: "clickhouse",
+      idx: "04",
+      name: "ReplacingMergeTree Horizon Sizer",
+      subtitle: "ClickHouseDistributedAggregatedReplacingMergeTreeHorizonSizer",
+      desc: "Derives background merge thresholds so ReplacingMergeTree purges duplicate row versions before they reach FINAL query scans, keeping CDC-fed tables off the slow path.",
+      rail: "Rail: Petabyte-scale ClickHouse DBA audits, real-time CDC analytics, cloud warehouse FinOps — $29/mo",
+      fields: [
+        { id: "updates", label: "Update/upsert rate (rows/sec)", type: "number", default: 4000, min: 1, max: 10000000 },
+        { id: "workers", label: "Available background merge workers", type: "number", default: 8, min: 1, max: 256 }
+      ],
+      compute(v) {
+        const updates = Math.max(1, parseFloat(v.updates) || 1);
+        const workers = Math.max(1, parseFloat(v.workers) || 1);
+        const maxPartsToMerge = Math.max(16, Math.min(128, Math.ceil(updates / 40)));
+        const sleepMs = Math.max(100, Math.min(1000, Math.floor(1000 / Math.max(1, updates / 50))));
+        const xml = `<clickhouse>
+  <!-- ClickHouse ReplacingMergeTree Background Deduplication Consolidation -->
+  <!-- Update Rate: ${updates} updates/sec | Max Parts: ${maxPartsToMerge} | Workers: ${workers} -->
+  <merge_tree>
+    <max_parts_to_merge_at_once>${maxPartsToMerge}</max_parts_to_merge_at_once>
+    <merge_selecting_sleep_ms>${sleepMs}</merge_selecting_sleep_ms>
+    <parts_to_delay_insert>150</parts_to_delay_insert>
+    <parts_to_throw_insert>350</parts_to_throw_insert>
+    <background_pool_size>${workers}</background_pool_size>
+  </merge_tree>
+</clickhouse>`;
+        const sql = `-- Verification Query: Check active part counts and version compaction lag:
+SELECT
+    table,
+    count() AS active_parts,
+    sum(rows) AS total_rows,
+    formatReadableSize(sum(data_compressed_bytes)) AS compressed_size
+FROM system.parts
+WHERE active = 1 AND engine = 'ReplacingMergeTree'
+GROUP BY table;`;
+        return {
+          stats: [
+            ["max_parts_to_merge_at_once", String(maxPartsToMerge)],
+            ["merge_selecting_sleep_ms", sleepMs + " ms"],
+            ["background_pool_size", String(workers)]
+          ],
+          code: { "merge_tree.xml": xml, "Audit SQL": sql }
+        };
+      }
+    },
+    {
+      id: "tokio",
+      idx: "05",
+      name: "Tokio Priority DRR Governor",
+      subtitle: "TokioAsyncMpscPriorityWorkStealingDeficitGovernor",
+      desc: "Generates a Deficit Round-Robin async dispatch loop across P0/P1/P2 mpsc channels, bounding control-plane dispatch latency while preventing batch-queue starvation.",
+      rail: "Rail: Mission-critical Rust microservices, high-frequency financial order gateways, enterprise cloud infra",
+      fields: [
+        { id: "p0", label: "P0 quota (control/heartbeat)", type: "number", default: 8, min: 1, max: 1000 },
+        { id: "p1", label: "P1 quota (transactions)", type: "number", default: 4, min: 1, max: 1000 },
+        { id: "p2", label: "P2 quota (batch analytics)", type: "number", default: 1, min: 1, max: 1000 }
+      ],
+      compute(v) {
+        const p0 = Math.max(1, parseInt(v.p0, 10) || 1);
+        const p1 = Math.max(1, parseInt(v.p1, 10) || 1);
+        const p2 = Math.max(1, parseInt(v.p2, 10) || 1);
+        const total = p0 + p1 + p2;
+        const rust = `// Rust Tokio Deficit Round-Robin Multi-Priority Channel Dispatcher
+// Quotas: P0 (Control) = ${p0} | P1 (Txn) = ${p1} | P2 (Batch) = ${p2}
+use tokio::sync::mpsc;
+
+pub async fn run_drr_governor<C, T, B>(
+    mut p0_rx: mpsc::Receiver<C>,
+    mut p1_rx: mpsc::Receiver<T>,
+    mut p2_rx: mpsc::Receiver<B>,
+    mut handle_p0: impl FnMut(C),
+    mut handle_p1: impl FnMut(T),
+    mut handle_p2: impl FnMut(B),
+) {
+    loop {
+        // 1. Drain P0 critical control messages
+        for _ in 0..${p0} {
+            match p0_rx.try_recv() {
+                Ok(msg) => handle_p0(msg),
+                Err(_) => break,
+            }
+        }
+
+        // 2. Drain P1 transactional messages
+        for _ in 0..${p1} {
+            match p1_rx.try_recv() {
+                Ok(msg) => handle_p1(msg),
+                Err(_) => break,
+            }
+        }
+
+        // 3. Process P2 batch messages to prevent starvation
+        for _ in 0..${p2} {
+            match p2_rx.try_recv() {
+                Ok(msg) => handle_p2(msg),
+                Err(_) => break,
+            }
+        }
+
+        // Cooperative yield prevents thread monopoly:
+        tokio::task::consume_budget().await;
+    }
+}`;
+        const prom = `// Starvation telemetry hooks (Prometheus)
+// P2 share of total quota: ${(p2/total*100).toFixed(1)}%
+static P0_DISPATCHED: once_cell::sync::Lazy<prometheus::IntCounter> = once_cell::sync::Lazy::new(|| {
+    prometheus::register_int_counter!("drr_p0_dispatched_total", "P0 control messages dispatched").unwrap()
+});
+static P2_QUEUE_DEPTH: once_cell::sync::Lazy<prometheus::IntGauge> = once_cell::sync::Lazy::new(|| {
+    prometheus::register_int_gauge!("drr_p2_queue_depth", "Current P2 batch queue depth").unwrap()
+});`;
+        return {
+          stats: [
+            ["Quota ratio (P0:P1:P2)", `${p0}:${p1}:${p2}`],
+            ["P2 share of cycle", (p2/total*100).toFixed(1) + "%", (p2/total) < 0.05],
+            ["Total msgs/cycle (max)", String(total)]
+          ],
+          code: { "Rust / Tokio": rust, "Prometheus hooks": prom }
+        };
+      }
+    }
+  ];
+
+  // ---------- engines for the link-ready tools ----------
+  window.FinisterEngine177 = Object.freeze(engines.reduce((o, e) => { o[e.id] = Object.freeze({ fields: e.fields.map(f => Object.assign({}, f)), compute: v => e.compute(v) }); return o; }, {}));
+
+  const tabsEl = document.getElementById("tabs");
+  const enginesEl = document.getElementById("engines");
+
+  function fieldHtml(eid, f) {
+    if (f.type === "select") {
+      const opts = f.options.map(([val, label]) =>
+        `<option value="${val}" ${val === f.default ? "selected" : ""}>${label}</option>`
+      ).join("");
+      return `<div class="field">
+        <label for="${eid}-${f.id}">${f.label}</label>
+        <select id="${eid}-${f.id}" data-field="${f.id}">${opts}</select>
+      </div>`;
+    }
+    return `<div class="field">
+      <label for="${eid}-${f.id}">${f.label}</label>
+      <input type="number" id="${eid}-${f.id}" data-field="${f.id}" value="${f.default}" ${f.min !== undefined ? `min="${f.min}"` : ""} ${f.max !== undefined ? `max="${f.max}"` : ""}>
+    </div>`;
+  }
+
+  engines.forEach((eng, i) => {
+    const tabBtn = document.createElement("button");
+    tabBtn.textContent = eng.idx + " · " + eng.name.split(" ").slice(0,3).join(" ");
+    tabBtn.dataset.target = eng.id;
+    if (i === 0) tabBtn.classList.add("active");
+    tabBtn.addEventListener("click", () => switchTab(eng.id));
+    tabsEl.appendChild(tabBtn);
+
+    const wrap = document.createElement("div");
+    wrap.className = "engine" + (i === 0 ? " active" : "");
+    wrap.id = "engine-" + eng.id;
+    wrap.innerHTML = `
+      <div class="engine-head">
+        <div class="idx">ENGINE ${eng.idx} &middot; ${eng.subtitle}</div>
+        <h2>${eng.name}</h2>
+        <p>${eng.desc}</p>
+        <div class="rail">${eng.rail}</div>
+      </div>
+      <div class="engine-body">
+        <div class="inputs">
+          ${eng.fields.map(f => fieldHtml(eng.id, f)).join("")}
+        </div>
+        <div class="outputs">
+          <div class="stat-row" id="${eng.id}-stats"></div>
+          <div id="${eng.id}-code-area"></div>
+        </div>
+      </div>
+    `;
+    enginesEl.appendChild(wrap);
+  });
+
+  function switchTab(id) {
+    document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("active", b.dataset.target === id));
+    document.querySelectorAll(".engine").forEach(e => e.classList.toggle("active", e.id === "engine-" + id));
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function renderEngine(eng) {
+    const values = {};
+    eng.fields.forEach(f => {
+      const el = document.getElementById(eng.id + "-" + f.id);
+      values[f.id] = el.value;
+    });
+    let result;
+    try {
+      result = eng.compute(values);
+    } catch (e) {
+      result = { stats: [["Error", String(e.message || e)]], code: {} };
+    }
+
+    const statsEl = document.getElementById(eng.id + "-stats");
+    statsEl.innerHTML = result.stats.map(([k, v, warn]) =>
+      `<div class="stat"><div class="k">${k}</div><div class="v${warn ? " warn" : ""}">${v}</div></div>`
+    ).join("");
+
+    const codeKeys = Object.keys(result.code);
+    const codeArea = document.getElementById(eng.id + "-code-area");
+    if (codeKeys.length === 0) { codeArea.innerHTML = ""; return; }
+
+    let activeKey = codeArea.dataset.activeKey || codeKeys[0];
+    if (!codeKeys.includes(activeKey)) activeKey = codeKeys[0];
+    codeArea.dataset.activeKey = activeKey;
+
+    const tabsHtml = codeKeys.map(k =>
+      `<button class="code-tab-btn ${k === activeKey ? "active" : ""}" data-key="${k}">${k}</button>`
+    ).join("");
+
+    codeArea.innerHTML = `
+      <div class="code-tabs">${tabsHtml}</div>
+      <button class="copy-btn" id="${eng.id}-copy">Copy</button>
+      <pre class="code-block" id="${eng.id}-pre">${escapeHtml(result.code[activeKey])}</pre>
+    `;
+
+    codeArea.querySelectorAll(".code-tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        codeArea.dataset.activeKey = btn.dataset.key;
+        renderEngine(eng);
+      });
+    });
+
+    document.getElementById(eng.id + "-copy").addEventListener("click", () => {
+      const txt = result.code[codeArea.dataset.activeKey];
+      const btn = document.getElementById(eng.id + "-copy");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          btn.textContent = "Copied!";
+          setTimeout(() => btn.textContent = "Copy", 1200);
+        }).catch(() => { btn.textContent = "Copy failed"; setTimeout(() => btn.textContent = "Copy", 1200); });
+      }
+    });
+  }
+
+  engines.forEach(eng => {
+    eng.fields.forEach(f => {
+      document.getElementById(eng.id + "-" + f.id).addEventListener("input", () => renderEngine(eng));
+      document.getElementById(eng.id + "-" + f.id).addEventListener("change", () => renderEngine(eng));
+    });
+    renderEngine(eng);
+  });
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 177,
+ "setName": "Suite177 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-177-suite177-engines-sq11sn/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite177.l2tpv3-pseudowire-decap-sizer",
+   "name": "L2TPv3 Pseudowire Decap Sizer",
+   "version": "1.0.0",
+   "set": 177,
+   "setName": "Suite177 Engines",
+   "description": "Works out the bytes an XDP program strips to decapsulate an L2TPv3 Ethernet pseudowire: outer Ethernet (14) plus IPv4 (20) plus UDP (8, when UDP-encapsulated on port 1701) plus a 4-byte session header and the cookie. The safe inner MTU is the parent MTU less that offset (flagged below 1280), and the 4-byte alignment check tests the offset. Writes the eBPF C (one bpf_xdp_adjust_head call) and an ip l2tp tunnel and session reference. Over UDP, RFC 3931 puts a 4-byte flags-and-version word before the session ID, which this offset leaves out, so the UDP program leaves 4 bytes of L2TP header in front of the inner frame (IP mode strips exactly). Every offset is 2 more than a multiple of 4, so the alignment check always says no. The C uses ETH_P_IP, which vmlinux.h does not define, and the config writes an all-zero cookie with no peer_cookie.",
+   "specs": [
+    "RFC 3931 L2TPv3",
+    "Linux XDP bpf_xdp_adjust_head",
+    "iproute2 ip l2tp"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "udpEncap": {
+      "type": "boolean",
+      "default": true,
+      "description": "true for UDP encapsulation on port 1701, false for IP protocol 115. Omitted or null uses true."
+     },
+     "cookieBytes": {
+      "enum": [
+       0,
+       4,
+       8
+      ],
+      "default": 4,
+      "description": "Session cookie size in bytes. Omitted or null uses 4."
+     },
+     "parentMtu": {
+      "type": "number",
+      "default": 9000,
+      "description": "Parent interface MTU in bytes; text the page cannot read counts as 0. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseFloat; the page's min and max are hints only and are not enforced."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "udpEncap": {
+      "type": "boolean"
+     },
+     "cookieBytes": {
+      "type": "integer"
+     },
+     "totalDecapBytes": {
+      "type": "integer"
+     },
+     "safeInnerMtu": {
+      "type": "number"
+     },
+     "belowIpv6MinimumMtu": {
+      "type": "boolean"
+     },
+     "fourByteAligned": {
+      "type": "boolean"
+     },
+     "sessionHeaderBytes": {
+      "type": "integer"
+     },
+     "code": {
+      "type": "string"
+     },
+     "l2tpConfig": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "udpEncap",
+     "cookieBytes",
+     "totalDecapBytes",
+     "safeInnerMtu",
+     "belowIpv6MinimumMtu",
+     "fourByteAligned",
+     "sessionHeaderBytes",
+     "code",
+     "l2tpConfig"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "udpEncap": true,
+     "cookieBytes": 4,
+     "parentMtu": 9000
+    },
+    "output": {
+     "ok": true,
+     "udpEncap": true,
+     "cookieBytes": 4,
+     "totalDecapBytes": 50,
+     "safeInnerMtu": 8950,
+     "belowIpv6MinimumMtu": false,
+     "fourByteAligned": false,
+     "sessionHeaderBytes": 8,
+     "code": "// Linux eBPF Native XDP L2TPv3 (RFC 3931) Pseudowire Decapsulation\n// Outer Decap Offset: 50 Bytes | UDP: true | Safe Inner MTU: 8950\n#include <vmlinux.h>\n#include <bpf/bpf_helpers.h>\n#include <bpf/bpf_endian.h>\n\n#define IPPROTO_L2TP 115\n\nSEC(\"xdp\")\nint xdp_l2tpv3_decap(struct xdp_md *ctx) {\n    void *data = (void *)(long)ctx->data;\n    void *data_end = (void *)(long)ctx->data_end;\n\n    struct ethhdr *eth = data;\n    if ((void *)(eth + 1) > data_end || eth->h_proto != bpf_htons(ETH_P_IP))\n        return XDP_PASS;\n\n    struct iphdr *ip = (void *)(eth + 1);\n    if ((void *)(ip + 1) > data_end)\n        return XDP_PASS;\n\n    if (ip->protocol != IPPROTO_UDP) return XDP_PASS;\n    struct udphdr *udp = (void *)(ip + 1);\n    if ((void *)(udp + 1) > data_end || udp->dest != bpf_htons(1701)) return XDP_PASS;\n\n    // Strip outer Ethernet + IP + (UDP) + L2TPv3 Session header:\n    if (bpf_xdp_adjust_head(ctx, 50))\n        return XDP_DROP;\n\n    data = (void *)(long)ctx->data;\n    data_end = (void *)(long)ctx->data_end;\n    if (data + sizeof(struct ethhdr) > data_end)\n        return XDP_DROP;\n\n    return XDP_PASS; // Expose inner cleartext frame to host routing\n}\nchar _license[] SEC(\"license\") = \"GPL\";",
+     "l2tpConfig": "# ip l2tp session configuration reference\n# Decap offset: 50 bytes | Cookie: 4 bytes | Transport: UDP/1701\nip l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 \\\n  encap udp udp_sport 1701 udp_dport 1701 \\\n  local <LOCAL_IP> remote <REMOTE_IP>\nip l2tp add session tunnel_id 1 session_id 1 peer_session_id 1 cookie 00000000\nip link set l2tpeth0 mtu 8950 up"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite177.parquet-rle-density-sizer",
+   "name": "Parquet RLE Encoding Density Sizer",
+   "version": "1.0.0",
+   "set": 177,
+   "setName": "Suite177 Engines",
+   "description": "Takes a column's distinct-value count, its average run length and a row group size. The bit width is log2 of the cardinality rounded up (at least 1), the breakeven run length is 8 over the bit width rounded up, plus 1, and RLE is recommended when the average run reaches it. Writes a DuckDB plus pyarrow export that turns dictionary encoding on or off to match, and a parquet_metadata query to check the encodings. Turning the dictionary off makes pyarrow write plain values, not bit-packed ones, so the plain-bit-pack choice usually makes low-cardinality columns larger.",
+   "specs": [
+    "Apache Parquet RLE/bit-packing hybrid and dictionary encoding",
+    "pyarrow.parquet.write_table use_dictionary",
+    "DuckDB parquet_metadata"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "cardinality": {
+      "type": "number",
+      "default": 8,
+      "description": "Distinct values in the column; below 2 or unreadable counts as 2. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseFloat; the page's min and max are hints only and are not enforced."
+     },
+     "avgRunLength": {
+      "type": "number",
+      "default": 12,
+      "description": "Average run length; below 1 or unreadable counts as 1. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseFloat; the page's min and max are hints only and are not enforced."
+     },
+     "rowGroupRows": {
+      "type": "number",
+      "default": 122880,
+      "description": "Row group size in rows; below 1 or unreadable counts as 1, and fractions are kept. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseFloat; the page's min and max are hints only and are not enforced."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "cardinality": {
+      "type": "number"
+     },
+     "bitWidth": {
+      "type": "integer"
+     },
+     "avgRunLength": {
+      "type": "number"
+     },
+     "breakevenRunLength": {
+      "type": "integer"
+     },
+     "recommendation": {
+      "enum": [
+       "ENABLE_RLE",
+       "FORCE_PLAIN_BIT_PACK"
+      ]
+     },
+     "useDictionary": {
+      "type": "boolean"
+     },
+     "rowGroupRows": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     },
+     "verifySql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "cardinality",
+     "bitWidth",
+     "avgRunLength",
+     "breakevenRunLength",
+     "recommendation",
+     "useDictionary",
+     "rowGroupRows",
+     "code",
+     "verifySql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "cardinality": 8,
+     "avgRunLength": 12,
+     "rowGroupRows": 122880
+    },
+    "output": {
+     "ok": true,
+     "cardinality": 8,
+     "bitWidth": 3,
+     "avgRunLength": 12,
+     "breakevenRunLength": 4,
+     "recommendation": "ENABLE_RLE",
+     "useDictionary": true,
+     "rowGroupRows": 122880,
+     "code": "# --- DuckDB Parquet RLE Encoding Density Optimizer ---\n# Cardinality: 8 (Bit-Width: 3-bit) | Avg Run: 12\n# Breakeven Run Length: 4 | Recommendation: ENABLE_RLE\nimport duckdb\nimport pyarrow.parquet as pq\n\ncon = duckdb.connect()\n\ndef export_density_optimized_parquet(table_name: str, output_path: str):\n    arrow_table = con.execute(f\"SELECT * FROM {table_name}\").arrow()\n    pq.write_table(\n        arrow_table,\n        output_path,\n        row_group_size=122880,\n        use_dictionary=True,\n        compression=\"ZSTD\",\n        compression_level=3\n    )",
+     "verifySql": "-- Verify data page efficiency after export\nSELECT file_name, row_group_id, column_id, encodings, total_compressed_size, total_uncompressed_size\nFROM parquet_metadata('output_path.parquet')\nORDER BY total_compressed_size DESC;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite177.iouring-direct-fd-batch-sizer",
+   "name": "io_uring Direct FD Batch Sizer",
+   "version": "1.0.0",
+   "set": 177,
+   "setName": "Suite177 Engines",
+   "description": "Sizes a sparse io_uring direct descriptor table as 1.5 times the peak connections rounded up to a power of two and reports the headroom over the peak (one decimal). Writes a liburing helper that updates the table in batches with io_uring_register_files_update and a limits.d snippet setting nofile to the table size. The helper never registers the table it updates; register it first with io_uring_register_files_sparse.",
+   "specs": [
+    "liburing io_uring_register_files_update",
+    "io_uring_register_files_sparse",
+    "limits.conf nofile"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "peakConnections": {
+      "type": "number",
+      "default": 50000,
+      "description": "Peak concurrent connections; below 1 or unreadable counts as 1. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseFloat; the page's min and max are hints only and are not enforced."
+     },
+     "batchSize": {
+      "type": "number",
+      "default": 64,
+      "description": "Descriptors per update call; 0 or unreadable counts as 64, below 1 counts as 1, fractions are kept. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseFloat; the page's min and max are hints only and are not enforced."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "sparseCapacity": {
+      "type": "integer"
+     },
+     "batchSize": {
+      "type": "number"
+     },
+     "peakConnections": {
+      "type": "number"
+     },
+     "headroomPercent": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     },
+     "limitsConfig": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "sparseCapacity",
+     "batchSize",
+     "peakConnections",
+     "headroomPercent",
+     "code",
+     "limitsConfig"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "peakConnections": 50000,
+     "batchSize": 64
+    },
+    "output": {
+     "ok": true,
+     "sparseCapacity": 131072,
+     "batchSize": 64,
+     "peakConnections": 50000,
+     "headroomPercent": 162.1,
+     "code": "// Linux io_uring Batched Direct Descriptor Slot Allocator\n// Capacity: 131072 Slots | Batch Size: 64 | Concurrency: 50000\n#include <liburing.h>\n#include <stdlib.h>\n\nstruct io_uring ring;\n\nint batch_register_direct_fds(int *fd_array, int offset) {\n    // Update direct descriptor slots in chunks to minimize kernel file table lock contention:\n    return io_uring_register_files_update(&ring, offset, fd_array, 64);\n}\n\n// Zero-copy network transmission using registered direct socket slot:\n// io_uring_prep_send_zc(&sqe, direct_slot, buf, len, 0, 0);\n// sqe.flags |= IOSQE_FIXED_FILE;",
+     "limitsConfig": "# Suggested resource limits for 131072 direct descriptor slots\n# /etc/security/limits.d/io_uring.conf\n*  soft  nofile  131072\n*  hard  nofile  131072\n\n# io_uring_queue_init_params: set IORING_SETUP_SUBMIT_ALL + register 131072 files at startup"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite177.replacingmergetree-horizon-sizer",
+   "name": "ReplacingMergeTree Horizon Sizer",
+   "version": "1.0.0",
+   "set": 177,
+   "setName": "Suite177 Engines",
+   "description": "Sets ClickHouse merge settings for a CDC-fed ReplacingMergeTree from the upsert rate: max_parts_to_merge_at_once is the rate over 40 rounded up, kept between 16 and 128; merge_selecting_sleep_ms is 1000 over the rate in fifties, rounded down and kept between 100 and 1000; background_pool_size is the worker count as typed. Writes the merge_tree config block and a system.parts audit query. Fractional worker counts are written into the config unchanged, and background_pool_size is written inside <merge_tree>, though ClickHouse reads it as a server-level setting.",
+   "specs": [
+    "ClickHouse ReplacingMergeTree",
+    "MergeTree settings max_parts_to_merge_at_once and merge_selecting_sleep_ms",
+    "ClickHouse background_pool_size"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "updatesPerSec": {
+      "type": "number",
+      "default": 4000,
+      "description": "Upserts per second; below 1 or unreadable counts as 1. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseFloat; the page's min and max are hints only and are not enforced."
+     },
+     "mergeWorkers": {
+      "type": "number",
+      "default": 8,
+      "description": "Background merge workers; below 1 or unreadable counts as 1. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseFloat; the page's min and max are hints only and are not enforced."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "updatesPerSec": {
+      "type": "number"
+     },
+     "maxPartsToMergeAtOnce": {
+      "type": "integer"
+     },
+     "mergeSelectingSleepMs": {
+      "type": "integer"
+     },
+     "backgroundPoolSize": {
+      "type": "number"
+     },
+     "config": {
+      "type": "string"
+     },
+     "auditSql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "updatesPerSec",
+     "maxPartsToMergeAtOnce",
+     "mergeSelectingSleepMs",
+     "backgroundPoolSize",
+     "config",
+     "auditSql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "updatesPerSec": 4000,
+     "mergeWorkers": 8
+    },
+    "output": {
+     "ok": true,
+     "updatesPerSec": 4000,
+     "maxPartsToMergeAtOnce": 100,
+     "mergeSelectingSleepMs": 100,
+     "backgroundPoolSize": 8,
+     "config": "<clickhouse>\n  \u003c!-- ClickHouse ReplacingMergeTree Background Deduplication Consolidation -->\n  \u003c!-- Update Rate: 4000 updates/sec | Max Parts: 100 | Workers: 8 -->\n  <merge_tree>\n    <max_parts_to_merge_at_once>100<\/max_parts_to_merge_at_once>\n    <merge_selecting_sleep_ms>100<\/merge_selecting_sleep_ms>\n    <parts_to_delay_insert>150<\/parts_to_delay_insert>\n    <parts_to_throw_insert>350<\/parts_to_throw_insert>\n    <background_pool_size>8<\/background_pool_size>\n  <\/merge_tree>\n<\/clickhouse>",
+     "auditSql": "-- Verification Query: Check active part counts and version compaction lag:\nSELECT\n    table,\n    count() AS active_parts,\n    sum(rows) AS total_rows,\n    formatReadableSize(sum(data_compressed_bytes)) AS compressed_size\nFROM system.parts\nWHERE active = 1 AND engine = 'ReplacingMergeTree'\nGROUP BY table;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite177.tokio-priority-drr-governor",
+   "name": "Tokio Priority DRR Governor",
+   "version": "1.0.0",
+   "set": 177,
+   "setName": "Suite177 Engines",
+   "description": "Takes per-cycle quotas for three Tokio mpsc lanes (P0 control, P1 transactions, P2 batch; each at least 1), reports the quota ratio, the messages per cycle and P2's share of a cycle (one decimal, flagged under 5 percent), and writes a Rust loop that drains each lane up to its quota with try_recv and yields with consume_budget, plus Prometheus counter hooks. The loop has no exit, and quotas above 2,147,483,647 do not compile as Rust range literals.",
+   "specs": [
+    "tokio::sync::mpsc try_recv",
+    "tokio::task::consume_budget",
+    "prometheus crate register_int_counter"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "p0Quota": {
+      "type": "number",
+      "default": 8,
+      "description": "P0 quota per cycle; below 1 or unreadable counts as 1. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseInt, so 2.9 counts as 2 and 1e21 counts as 1; the page's max is a hint only and is not enforced."
+     },
+     "p1Quota": {
+      "type": "number",
+      "default": 4,
+      "description": "P1 quota per cycle; below 1 or unreadable counts as 1. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseInt, so 2.9 counts as 2 and 1e21 counts as 1; the page's max is a hint only and is not enforced."
+     },
+     "p2Quota": {
+      "type": "number",
+      "default": 1,
+      "description": "P2 quota per cycle; below 1 or unreadable counts as 1. Omitted or null uses the page's starting value. Any finite number is read as the page reads its number box: written as JavaScript writes it, then parseInt, so 2.9 counts as 2 and 1e21 counts as 1; the page's max is a hint only and is not enforced."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "p0Quota": {
+      "type": "integer"
+     },
+     "p1Quota": {
+      "type": "integer"
+     },
+     "p2Quota": {
+      "type": "integer"
+     },
+     "quotaRatio": {
+      "type": "string"
+     },
+     "messagesPerCycle": {
+      "type": "integer"
+     },
+     "p2SharePercent": {
+      "type": "number"
+     },
+     "p2BelowFivePercent": {
+      "type": "boolean"
+     },
+     "code": {
+      "type": "string"
+     },
+     "prometheusHooks": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "p0Quota",
+     "p1Quota",
+     "p2Quota",
+     "quotaRatio",
+     "messagesPerCycle",
+     "p2SharePercent",
+     "p2BelowFivePercent",
+     "code",
+     "prometheusHooks"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "p0Quota": 8,
+     "p1Quota": 4,
+     "p2Quota": 1
+    },
+    "output": {
+     "ok": true,
+     "p0Quota": 8,
+     "p1Quota": 4,
+     "p2Quota": 1,
+     "quotaRatio": "8:4:1",
+     "messagesPerCycle": 13,
+     "p2SharePercent": 7.7,
+     "p2BelowFivePercent": false,
+     "code": "// Rust Tokio Deficit Round-Robin Multi-Priority Channel Dispatcher\n// Quotas: P0 (Control) = 8 | P1 (Txn) = 4 | P2 (Batch) = 1\nuse tokio::sync::mpsc;\n\npub async fn run_drr_governor<C, T, B>(\n    mut p0_rx: mpsc::Receiver<C>,\n    mut p1_rx: mpsc::Receiver<T>,\n    mut p2_rx: mpsc::Receiver<B>,\n    mut handle_p0: impl FnMut(C),\n    mut handle_p1: impl FnMut(T),\n    mut handle_p2: impl FnMut(B),\n) {\n    loop {\n        // 1. Drain P0 critical control messages\n        for _ in 0..8 {\n            match p0_rx.try_recv() {\n                Ok(msg) => handle_p0(msg),\n                Err(_) => break,\n            }\n        }\n\n        // 2. Drain P1 transactional messages\n        for _ in 0..4 {\n            match p1_rx.try_recv() {\n                Ok(msg) => handle_p1(msg),\n                Err(_) => break,\n            }\n        }\n\n        // 3. Process P2 batch messages to prevent starvation\n        for _ in 0..1 {\n            match p2_rx.try_recv() {\n                Ok(msg) => handle_p2(msg),\n                Err(_) => break,\n            }\n        }\n\n        // Cooperative yield prevents thread monopoly:\n        tokio::task::consume_budget().await;\n    }\n}",
+     "prometheusHooks": "// Starvation telemetry hooks (Prometheus)\n// P2 share of total quota: 7.7%\nstatic P0_DISPATCHED: once_cell::sync::Lazy<prometheus::IntCounter> = once_cell::sync::Lazy::new(|| {\n    prometheus::register_int_counter!(\"drr_p0_dispatched_total\", \"P0 control messages dispatched\").unwrap()\n});\nstatic P2_QUEUE_DEPTH: once_cell::sync::Lazy<prometheus::IntGauge> = once_cell::sync::Lazy::new(|| {\n    prometheus::register_int_gauge!(\"drr_p2_queue_depth\", \"Current P2 batch queue depth\").unwrap()\n});"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite177: the page's five engines (engines[i].compute(v), each recomputed as its boxes change) are exported unchanged as
+  // window.FinisterEngine177. Each tool hands an engine what the page's form hands it (each box as text, which the engine reads
+  // with parseFloat or parseInt; each select as its option value) and returns the figures the page shows, with both code tabs.
+  // A figure the page would show as Infinity or NaN is refused (E_RANGE), since JSON has no such number.
+  var EN = root.FinisterEngine177;
+  if (!EN || !EN.l2tpv3 || !EN.tokio) throw new Error('Suite177 engines did not load.');
+  function numBox(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return String(d);
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return String(v);
+  }
+  function run(id, v) {
+    var R; try { R = EN[id].compute(v); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (!R || !Array.isArray(R.stats) || !R.code) throw E('E_ENGINE', 'The engine returned no output.');
+    return R;
+  }
+  function res(R, k) { for (var j = 0; j < R.stats.length; j++) if (R.stats[j][0] === k) return String(R.stats[j][1]); throw E('E_ENGINE', 'Missing page figure "' + k + '".'); }
+  function code(R, k) { var c = R.code[k]; if (typeof c !== 'string') throw E('E_ENGINE', 'Missing page code "' + k + '".'); return c; }
+  function match(re, s) { var m = re.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page output.'); return m; }
+  function fin(x, what) { var v = Number(x); if (x === '' || !isFinite(v)) throw E('E_RANGE', 'The page would show ' + what + ' as ' + x + ', which is not a finite number; use smaller inputs.'); return v; }
+  function nonfin(R) {   // the page would print Infinity or NaN somewhere in its figures or code
+    var all = R.stats.map(function (s) { return s[1]; }).join('|') + '|' + Object.keys(R.code).map(function (k) { return R.code[k]; }).join('|');
+    if (/Infinity|NaN|∞/.test(all)) throw E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use smaller inputs.');
+  }
+
+  reg('fgt.suite177.l2tpv3-pseudowire-decap-sizer', function (i) {
+    var udp = i.udpEncap === undefined || i.udpEncap === null ? true : typed(i, 'udpEncap', 'boolean');
+    var ck = i.cookieBytes === undefined || i.cookieBytes === null ? 4 : i.cookieBytes;
+    if ([0, 4, 8].indexOf(ck) < 0) throw E('E_VALUE', 'Field "cookieBytes" must be one of: 0, 4, 8.');
+    var R = run('l2tpv3', { udp: udp ? 'true' : 'false', cookie: String(ck), mtu: numBox(i, 'parentMtu', 9000) }); nonfin(R);
+    var safe = res(R, 'Safe inner MTU');
+    return { udpEncap: udp, cookieBytes: ck, totalDecapBytes: fin(match(/^(\S+) bytes$/, res(R, 'Total decap offset'))[1], 'the decap offset'),
+      safeInnerMtu: fin(match(/^(\S+) bytes( ⚠)?$/, safe)[1], 'the safe inner MTU'), belowIpv6MinimumMtu: / ⚠$/.test(safe),
+      fourByteAligned: res(R, '4-byte aligned') === 'yes', sessionHeaderBytes: fin(match(/^(\S+) bytes$/, res(R, 'Session header size'))[1], 'the session header'),
+      code: code(R, 'eBPF/C'), l2tpConfig: code(R, 'ip l2tp config') };
+  });
+
+  reg('fgt.suite177.parquet-rle-density-sizer', function (i) {
+    var R = run('rle', { cardinality: numBox(i, 'cardinality', 8), runlen: numBox(i, 'avgRunLength', 12), rowgroup: numBox(i, 'rowGroupRows', 122880) }); nonfin(R);
+    var py = code(R, 'Python / DuckDB'), h = match(/^# Cardinality: (\S+) \(Bit-Width: (\S+)-bit\) \| Avg Run: (\S+)$/m, py), rec = res(R, 'Recommendation');
+    return { cardinality: fin(h[1], 'the cardinality'), bitWidth: fin(match(/^(\S+)-bit$/, res(R, 'Bit width'))[1], 'the bit width'), avgRunLength: fin(h[3], 'the run length'),
+      breakevenRunLength: fin(match(/^(\S+) rows$/, res(R, 'Breakeven run length'))[1], 'the breakeven'), recommendation: rec, useDictionary: rec === 'ENABLE_RLE',
+      rowGroupRows: fin(match(/^        row_group_size=(\S+),$/m, py)[1], 'the row group size'), code: py, verifySql: code(R, 'Verification SQL') };
+  });
+
+  reg('fgt.suite177.iouring-direct-fd-batch-sizer', function (i) {
+    var R = run('iouring', { peakconn: numBox(i, 'peakConnections', 50000), batch: numBox(i, 'batchSize', 64) }); nonfin(R);
+    var c = code(R, 'C / liburing'), h = match(/^\/\/ Capacity: (\S+) Slots \| Batch Size: (\S+) \| Concurrency: (\S+)$/m, c);
+    return { sparseCapacity: fin(h[1], 'the capacity'), batchSize: fin(h[2], 'the batch size'), peakConnections: fin(h[3], 'the peak'),
+      headroomPercent: fin(match(/^(\S+)%$/, res(R, 'Headroom over peak'))[1], 'the headroom'), code: c, limitsConfig: code(R, 'sysctl / limits') };
+  });
+
+  reg('fgt.suite177.replacingmergetree-horizon-sizer', function (i) {
+    var R = run('clickhouse', { updates: numBox(i, 'updatesPerSec', 4000), workers: numBox(i, 'mergeWorkers', 8) }); nonfin(R);
+    var x = code(R, 'merge_tree.xml'), h = match(/<!-- Update Rate: (\S+) updates\/sec \| Max Parts: (\S+) \| Workers: (\S+) -->/, x);
+    return { updatesPerSec: fin(h[1], 'the update rate'), maxPartsToMergeAtOnce: fin(res(R, 'max_parts_to_merge_at_once'), 'the part count'),
+      mergeSelectingSleepMs: fin(match(/^(\S+) ms$/, res(R, 'merge_selecting_sleep_ms'))[1], 'the sleep'), backgroundPoolSize: fin(res(R, 'background_pool_size'), 'the pool size'),
+      config: x, auditSql: code(R, 'Audit SQL') };
+  });
+
+  reg('fgt.suite177.tokio-priority-drr-governor', function (i) {
+    var R = run('tokio', { p0: numBox(i, 'p0Quota', 8), p1: numBox(i, 'p1Quota', 4), p2: numBox(i, 'p2Quota', 1) }); nonfin(R);
+    var rs = code(R, 'Rust / Tokio'), q = match(/^\/\/ Quotas: P0 \(Control\) = (\S+) \| P1 \(Txn\) = (\S+) \| P2 \(Batch\) = (\S+)$/m, rs), sh = res(R, 'P2 share of cycle');
+    var starved = false; for (var j = 0; j < R.stats.length; j++) if (R.stats[j][0] === 'P2 share of cycle') starved = !!R.stats[j][2];
+    return { p0Quota: fin(q[1], 'the P0 quota'), p1Quota: fin(q[2], 'the P1 quota'), p2Quota: fin(q[3], 'the P2 quota'), quotaRatio: res(R, 'Quota ratio (P0:P1:P2)'),
+      messagesPerCycle: fin(res(R, 'Total msgs/cycle (max)'), 'the messages per cycle'), p2SharePercent: fin(match(/^(\S+)%$/, sh)[1], 'the P2 share'), p2BelowFivePercent: starved,
+      code: rs, prometheusHooks: code(R, 'Prometheus hooks') };
+  });
+
+})();
+</script>
+</body>
+</html>

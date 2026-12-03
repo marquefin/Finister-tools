@@ -1,0 +1,2153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reveille — Dev Utility Engines, Set 26</title>
+<meta name="description" content="Five browser-side developer utilities: RFC 9460 HTTPS/SVCB records, Linux listen backlogs, PostgreSQL huge pages, git geometric repack, and AES-256-GCM key rotation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root {
+  --bg: #E8ECEF; --surface: #FFFFFF; --ink: #12263F; --muted: #4F6175; --line: #C5CED6;
+  --accent: #1B4F8C; --accent-ink: #FFFFFF; --signal: #F2C230; --code-bg: #F1F4F7;
+  --warn-bg: #FFF3C7; --warn-ink: #574100; --err-bg: #FBE3E0; --err-ink: #8A1C10;
+  --ok-bg: #DDF1E4; --ok-ink: #14532D;
+  --flag-red: #C8322B; --flag-blue: #1B4F8C;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0E1A2A; --surface: #16263A; --ink: #E7EDF3; --muted: #A3B3C4; --line: #2C4059;
+    --accent: #F2C230; --accent-ink: #12263F; --code-bg: #0F1D2E;
+    --warn-bg: #3A3110; --warn-ink: #F5E3A0; --err-bg: #42201C; --err-ink: #F6C1BA;
+    --ok-bg: #143524; --ok-ink: #BFE8CD; --flag-blue: #3F7FC4;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0E1A2A; --surface: #16263A; --ink: #E7EDF3; --muted: #A3B3C4; --line: #2C4059;
+  --accent: #F2C230; --accent-ink: #12263F; --code-bg: #0F1D2E;
+  --warn-bg: #3A3110; --warn-ink: #F5E3A0; --err-bg: #42201C; --err-ink: #F6C1BA;
+  --ok-bg: #143524; --ok-ink: #BFE8CD; --flag-blue: #3F7FC4;
+}
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Barlow", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 1rem; line-height: 1.5;
+}
+.wrap { max-width: 68rem; margin: 0 auto; padding: 0 1rem 3rem; }
+.flags { display: flex; height: 0.5rem; }
+.flags span { flex: 1; }
+.flags span:nth-child(1) { background: var(--signal); }
+.flags span:nth-child(2) { background: var(--flag-blue); }
+.flags span:nth-child(3) { background: var(--flag-red); }
+.flags span:nth-child(4) { background: var(--surface); }
+.flags span:nth-child(5) { background: var(--ink); }
+header.mast { padding: 1.5rem 0 1rem; }
+h1 {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700;
+  font-size: clamp(2.6rem, 9vw, 4.5rem); line-height: 0.95; margin: 0; letter-spacing: 0.01em;
+}
+.mast p { margin: 0.6rem 0 0; color: var(--muted); max-width: 46rem; }
+nav.tabs { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.25rem 0 0.75rem; -webkit-overflow-scrolling: touch; }
+nav.tabs a {
+  flex: 0 0 auto; text-decoration: none; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 0.3rem; padding: 0.5rem 0.8rem;
+  font-weight: 500; white-space: nowrap;
+}
+nav.tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--signal); outline-offset: 2px;
+}
+section.engine[hidden] { display: none; }
+h2 {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 600;
+  font-size: 1.9rem; line-height: 1.1; margin: 0.75rem 0 0.25rem;
+}
+.lede { color: var(--muted); margin: 0 0 1rem; max-width: 48rem; }
+.grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 56rem) { .grid { grid-template-columns: 22rem 1fr; align-items: start; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 0.4rem; padding: 1rem; min-width: 0; }
+form label { display: block; font-weight: 500; margin-top: 0.8rem; }
+form label:first-child { margin-top: 0; }
+form .hint { display: block; font-weight: 400; color: var(--muted); font-size: 0.875rem; }
+input[type="text"], input[type="number"], select, textarea {
+  width: 100%; margin-top: 0.25rem; padding: 0.5rem 0.6rem; font: inherit;
+  font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 0.9rem;
+  color: var(--ink); background: var(--code-bg); border: 1px solid var(--line); border-radius: 0.3rem;
+}
+textarea { min-height: 4.5rem; resize: vertical; }
+label.check { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 400; }
+label.check input { margin-top: 0.3rem; }
+.out h3 { font-size: 1rem; font-weight: 600; margin: 1.1rem 0 0.35rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.out h3:first-child { margin-top: 0; }
+.codebox { overflow-x: auto; background: var(--code-bg); border: 1px solid var(--line); border-radius: 0.3rem; }
+pre {
+  margin: 0; padding: 0.7rem 0.8rem; font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.82rem; line-height: 1.5; white-space: pre; color: var(--ink);
+}
+pre.wrap-pre { white-space: pre-wrap; word-break: break-all; }
+button.copy {
+  font: inherit; font-size: 0.85rem; font-weight: 500; padding: 0.2rem 0.6rem; cursor: pointer;
+  color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 0.3rem;
+}
+dl.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem; margin: 0; }
+dl.stats div { border-left: 0.25rem solid var(--accent); padding: 0.1rem 0 0.1rem 0.6rem; }
+dl.stats dt { color: var(--muted); font-size: 0.875rem; }
+dl.stats dd { margin: 0; font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 600; font-size: 1.6rem; line-height: 1.15; overflow-wrap: anywhere; }
+ul.msgs { list-style: none; margin: 0.8rem 0 0; padding: 0; display: grid; gap: 0.4rem; }
+ul.msgs li { padding: 0.5rem 0.7rem; border-radius: 0.3rem; font-size: 0.95rem; }
+li.warn { background: var(--warn-bg); color: var(--warn-ink); }
+li.err { background: var(--err-bg); color: var(--err-ink); }
+li.note { background: var(--code-bg); color: var(--ink); border: 1px solid var(--line); }
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.chip { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.82rem; padding: 0.15rem 0.5rem; border-radius: 0.3rem; border: 1px solid var(--line); background: var(--code-bg); }
+.chip.merge { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+.chip.new { background: var(--ok-bg); color: var(--ok-ink); border-color: transparent; }
+table.wire { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+table.wire th, table.wire td { text-align: left; padding: 0.3rem 0.6rem; border-top: 1px solid var(--line); vertical-align: top; }
+table.wire tr:first-child th, table.wire tr:first-child td { border-top: 0; }
+table.wire td { font-family: "IBM Plex Mono", ui-monospace, monospace; word-break: break-all; }
+table.wire th { font-weight: 500; white-space: nowrap; }
+details.review { margin-top: 1rem; }
+details.review summary { cursor: pointer; font-weight: 600; }
+details.review ul { margin: 0.6rem 0 0; padding-left: 1.2rem; max-width: 52rem; }
+details.review li { margin-bottom: 0.4rem; }
+footer { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.95rem; }
+footer p { margin: 0 0 0.6rem; max-width: 50rem; }
+footer blockquote { margin: 0.8rem 0; padding-left: 0.8rem; border-left: 0.25rem solid var(--signal); color: var(--ink); max-width: 44rem; }
+#selftest { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 0.3rem; font-weight: 500; }
+#selftest.ok { background: var(--ok-bg); color: var(--ok-ink); }
+#selftest.bad { background: var(--err-bg); color: var(--err-ink); }
+code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.88em; }
+</style>
+</head>
+<body>
+<div class="flags" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+<div class="wrap">
+  <header class="mast">
+    <h1>Reveille</h1>
+    <p>Dev Utility Engines, Set 26. Five calculators that turn a spec into a record, a sysctl file or a module you can deploy. Everything runs in this page; nothing you type leaves your browser.</p>
+  </header>
+
+  <nav class="tabs" aria-label="Engines">
+    <a href="#https">HTTPS / SVCB record</a>
+    <a href="#backlog">Listen backlogs</a>
+    <a href="#hugepages">Postgres huge pages</a>
+    <a href="#repack">Geometric repack</a>
+    <a href="#aesgcm">AES-GCM rotation</a>
+  </nav>
+
+  <!-- 1 -->
+  <section class="engine" data-view="https">
+    <h2>HTTPS and SVCB record builder</h2>
+    <p class="lede">Builds an RFC 9460 record in zone-file form and in RFC 3597 generic form (<code>TYPE65 \# …</code>) for DNS servers that don’t know the type yet.</p>
+    <div class="grid">
+      <form class="panel" data-engine="https">
+        <label>Record type
+          <select name="rrtype"><option value="HTTPS">HTTPS (type 65)</option><option value="SVCB">SVCB (type 64)</option></select>
+        </label>
+        <label>Owner name
+          <input type="text" name="domain" value="app.example.com" autocomplete="off" spellcheck="false">
+        </label>
+        <label>TTL (seconds)
+          <input type="number" name="ttl" value="3600" min="0">
+        </label>
+        <label>Priority
+          <span class="hint">0 is AliasMode; 1–65535 is ServiceMode.</span>
+          <input type="number" name="priority" value="1" min="0" max="65535">
+        </label>
+        <label>Target name
+          <span class="hint">“.” means the owner name itself.</span>
+          <input type="text" name="targetName" value="." autocomplete="off" spellcheck="false">
+        </label>
+        <label>ALPN IDs
+          <span class="hint">Comma-separated, in preference order.</span>
+          <input type="text" name="alpns" value="h3, h2" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="check"><input type="checkbox" name="noDefaultAlpn"> <span>Set no-default-alpn</span></label>
+        <label>Port (optional)
+          <input type="number" name="port" min="1" max="65535" placeholder="443">
+        </label>
+        <label>IPv4 hints (optional)
+          <input type="text" name="ipv4Hints" value="192.0.2.10, 192.0.2.11" autocomplete="off" spellcheck="false">
+        </label>
+        <label>IPv6 hints (optional)
+          <input type="text" name="ipv6Hints" value="2001:db8::10" autocomplete="off" spellcheck="false">
+        </label>
+        <label>ECH config list, Base64 (optional)
+          <textarea name="ech" spellcheck="false"></textarea>
+        </label>
+      </form>
+      <div class="panel out" data-out="https" aria-live="polite"></div>
+    </div>
+    <details class="review">
+      <summary>What I changed from the spec, and why</summary>
+      <ul>
+        <li>AliasMode with target “.” is not a violation. RFC 9460 §2.5.1 defines it as “this service is not available.” The spec threw an error; this tool warns instead.</li>
+        <li>SvcParams in AliasMode are a SHOULD NOT (recipients ignore them), not a MUST NOT. The tool drops them and says so rather than refusing.</li>
+        <li>The spec advised pairing <code>ipv4hint</code> with <code>ipv6hint</code> but had no IPv6 input. Key 6 is now supported, with full IPv6 parsing.</li>
+        <li>The “Chromium discards the whole RRset” line was attributed to RFC 9460. The RFC doesn’t require that; it’s client behavior, so the warning is worded as something to test.</li>
+        <li>Added label-length, name-length, ALPN and Base64 validation. The spec’s encoder would emit corrupt wire data for a 64-character label and crash on bad Base64.</li>
+        <li>Ports are validated, not silently clamped. TTL is an input. The <code>dig</code> output includes a <code>TYPE65</code> form for older dig builds.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- 2 -->
+  <section class="engine" data-view="backlog" hidden>
+    <h2>Listen backlog sizer</h2>
+    <p class="lede">Sizes the accept queue and SYN queue from your connection rate, handshake round trip and the longest pause before your server calls <code>accept()</code>.</p>
+    <div class="grid">
+      <form class="panel" data-engine="backlog">
+        <label>Peak new connections per second
+          <input type="number" name="rate" value="6000" min="1">
+        </label>
+        <label>p95 handshake round trip (ms)
+          <input type="number" name="rtt" value="85" min="1">
+        </label>
+        <label>Longest accept stall (ms)
+          <span class="hint">GC pause or blocked event loop.</span>
+          <input type="number" name="stall" value="50" min="1">
+        </label>
+        <label>Burst factor
+          <span class="hint">Multiplier over the steady-state queue depth.</span>
+          <input type="number" name="burst" value="4" min="1" step="0.5">
+        </label>
+        <label>Backlog your app passes to listen()
+          <span class="hint">Node and nginx on Linux default to 511.</span>
+          <input type="number" name="appBacklog" value="511" min="1">
+        </label>
+        <label>Listening port
+          <input type="number" name="port" value="443" min="1" max="65535">
+        </label>
+      </form>
+      <div class="panel out" data-out="backlog" aria-live="polite"></div>
+    </div>
+    <details class="review">
+      <summary>What I changed from the spec, and why</summary>
+      <ul>
+        <li>The spec said “2x burst factor” but multiplied by 2 twice, so the real factor was 4. It’s now one explicit input, defaulting to 4 so the numbers match the spec’s output.</li>
+        <li>On current kernels the SYN queue for a listener is also bounded by its accept backlog, so raising <code>tcp_max_syn_backlog</code> alone does little. The output says this next to the setting instead of presenting the two queues as independent.</li>
+        <li><code>netdev_max_backlog</code> is a per-CPU packet queue, not a listen queue. It’s kept, but marked as a heuristic with the counter that tells you whether it matters.</li>
+        <li>Added the part the spec only warned about: the nginx and Node lines that raise the app’s own backlog, and how many milliseconds of stall the current backlog survives.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- 3 -->
+  <section class="engine" data-view="hugepages" hidden>
+    <h2>PostgreSQL huge pages sizer</h2>
+    <p class="lede">Estimates <code>vm.nr_hugepages</code> for your shared memory and shows the page-table memory that 4 kB pages can cost across backends.</p>
+    <div class="grid">
+      <form class="panel" data-engine="hugepages">
+        <label>shared_buffers (GB)
+          <input type="number" name="sharedBuffersGb" value="32" min="0.125" step="0.5">
+        </label>
+        <label>wal_buffers (MB)
+          <input type="number" name="walBuffersMb" value="64" min="0">
+        </label>
+        <label>max_connections
+          <input type="number" name="maxConnections" value="400" min="1">
+        </label>
+        <label>Backends that touch most of the buffer pool
+          <input type="number" name="activeBackends" value="250" min="1">
+        </label>
+        <label>Huge page size
+          <select name="pageSize"><option value="2">2 MB</option><option value="1024">1 GB</option></select>
+        </label>
+        <label>Reservation headroom (%)
+          <input type="number" name="marginPct" value="4" min="0" max="50" step="0.5">
+        </label>
+        <label>Non-shared memory for the pod (GiB)
+          <span class="hint">work_mem, backends and maintenance. Used only for the Kubernetes snippet.</span>
+          <input type="number" name="podMemoryGi" value="8" min="1">
+        </label>
+      </form>
+      <div class="panel out" data-out="hugepages" aria-live="polite"></div>
+    </div>
+    <details class="review">
+      <summary>What I changed from the spec, and why</summary>
+      <ul>
+        <li>The Kubernetes snippet requested <code>memory</code> of 1.25 × shared_buffers on top of the huge pages. Huge pages are accounted separately, so that double-counted the buffer pool (about 40 GiB wasted in the example). Regular memory is now its own input.</li>
+        <li>“Cuts TLB misses by 512x” is not a defensible number. Each TLB entry covers 512 times more memory; the miss reduction depends on the workload and CPU. The output states what is actually true.</li>
+        <li>The page-table figure is an upper bound: a backend only gets page-table entries for pages it has touched. It’s labeled that way.</li>
+        <li>The shared-memory total is an estimate. The exact figure comes from PostgreSQL itself, so the verification step is promoted and corrected: <code>postgres -C</code> works only while the server is stopped; <code>SHOW</code> works while it runs.</li>
+        <li>Added 1 GB pages, which must be reserved on the kernel command line, not through <code>vm.nr_hugepages</code> alone.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- 4 -->
+  <section class="engine" data-view="repack" hidden>
+    <h2>Geometric repack simulator</h2>
+    <p class="lede">Shows which packfiles <code>git repack --geometric</code> would roll up, using the same split rule Git uses.</p>
+    <div class="grid">
+      <form class="panel" data-engine="repack">
+        <label>Object count per pack
+          <span class="hint">Non-kept packs, separated by commas or spaces.</span>
+          <textarea name="packs" spellcheck="false">1200, 2400, 2100, 4500, 480000</textarea>
+        </label>
+        <label>Geometric factor
+          <input type="number" name="factor" value="2" min="2" step="1">
+        </label>
+        <label>Average compressed bytes per object
+          <input type="number" name="avgBytes" value="1600" min="1">
+        </label>
+      </form>
+      <div class="panel out" data-out="repack" aria-live="polite"></div>
+    </div>
+    <details class="review">
+      <summary>What I changed from the spec, and why</summary>
+      <ul>
+        <li>Off-by-equality bug. Git keeps a pack when it has <em>at least</em> factor × the objects of the next smaller one. The spec required strictly more, so packs of 100, 200 and 400 objects would be merged here but left alone by Git. Fixed and covered by a self-test.</li>
+        <li>The spec said leaving out <code>--pack-kept-objects</code> stops <code>.keep</code> packs from being deleted. That flag doesn’t delete anything; it copies kept objects into the new pack. <code>-d</code> never removes kept packs either way.</li>
+        <li>The inspect command (<code>verify-pack | grep</code>) didn’t produce per-pack object counts. Replaced with a <code>git show-index</code> loop whose output you can paste straight into this form.</li>
+        <li><code>git maintenance start</code> does not run geometric repacks by default; its scheduled task is <code>incremental-repack</code>. The output says so and tells you where to check.</li>
+        <li>“Disk write saved” is the share of objects not rewritten, which approximates bytes. It’s labeled as an estimate.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- 5 -->
+  <section class="engine" data-view="aesgcm" hidden>
+    <h2>AES-GCM key rotation and envelope</h2>
+    <p class="lede">Turns your encryption rate into a key-rotation interval under the NIST SP 800-38D limit for random 96-bit IVs, and generates a Node.js envelope module with a fixed 16-byte tag.</p>
+    <div class="grid">
+      <form class="panel" data-engine="aesgcm">
+        <label>Encryptions per second, per key
+          <span class="hint">Total across every process and host that shares the key.</span>
+          <input type="number" name="rate" value="5000" min="0.001" step="any">
+        </label>
+        <label>Rotate at this fraction of 2³²
+          <input type="number" name="safety" value="0.5" min="0.05" max="1" step="0.05">
+        </label>
+        <label>Largest single plaintext (MB)
+          <input type="number" name="maxMb" value="256" min="0" step="any">
+        </label>
+      </form>
+      <div class="panel out" data-out="aesgcm" aria-live="polite"></div>
+    </div>
+    <details class="review">
+      <summary>What I changed from the spec, and why</summary>
+      <ul>
+        <li>The spec’s module counted invocations in one module-level variable. That counter is per process, shared by every key the process uses, and resets on restart. It could not enforce a per-key limit across a fleet, though the copy said it did. The generated module now keeps one counter per key and states plainly that fleet-wide enforcement is the time-based rotation above.</li>
+        <li>The rate input is now defined as the total for the key across all hosts. The spec’s wording invited a per-process number, which would understate usage.</li>
+        <li>The short-tag risk is real (Node has accepted shorter GCM tags when no length is set, and deprecated that), but “enables key recovery” needs many forgery attempts. The wording is toned down to match.</li>
+        <li>The 64 GiB single-message limit is kept as a check, with a note that anything near that size should be chunked long before the limit applies.</li>
+      </ul>
+    </details>
+  </section>
+
+  <footer>
+    <p><span id="selftest">Running self-check…</span></p>
+    <p>A Finister Global Trust tool, built by Marque Treyvaughn Finister. Members: Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar’Kayla Jataun Wheat-Finister and Alonzo James Coleman Junior.</p>
+    <blockquote>And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work. — 2 Corinthians 9:8 (KJV)</blockquote>
+    <p>Outputs are starting points. Check them against your own systems before you deploy; the sizing engines use estimates that are marked as such.</p>
+  </footer>
+</div>
+
+<script id="engines">
+var Engines = (function () {
+  'use strict';
+
+  function u16(v) { return [(v >>> 8) & 255, v & 255]; }
+  function toHex(bytes) {
+    return bytes.map(function (b) { return b.toString(16).padStart(2, '0'); }).join('').toUpperCase();
+  }
+  function intIn(v, name, min, max) {
+    var n = Number(v);
+    if (v === '' || v === null || v === undefined || !Number.isInteger(n) || n < min || n > max) {
+      throw new Error(name + ' must be a whole number from ' + min + ' to ' + max + '.');
+    }
+    return n;
+  }
+  function posNum(v, name, min) {
+    var n = Number(v);
+    if (v === '' || v === null || v === undefined || !Number.isFinite(n) || n < min) {
+      throw new Error(name + ' must be a number of at least ' + min + '.');
+    }
+    return n;
+  }
+  function nextPow2(n) { return Math.pow(2, Math.ceil(Math.log2(Math.max(1, n)))); }
+
+  /* ---------- 1. RFC 9460 HTTPS / SVCB ---------- */
+
+  function encodeName(name) {
+    var t = String(name).trim();
+    if (t === '.') return [0];
+    var clean = t.replace(/\.$/, '').toLowerCase();
+    if (!clean) throw new Error('A hostname is empty.');
+    var out = [];
+    clean.split('.').forEach(function (label) {
+      if (!label.length) throw new Error('“' + t + '” has an empty label (two dots in a row).');
+      if (label.length > 63) throw new Error('The label “' + label.slice(0, 16) + '…” is longer than 63 characters.');
+      if (!/^[a-z0-9_-]+$/.test(label)) throw new Error('“' + label + '” has characters that aren’t allowed in a hostname. Use letters, digits, hyphens and underscores.');
+      out.push(label.length);
+      for (var i = 0; i < label.length; i++) out.push(label.charCodeAt(i));
+    });
+    out.push(0);
+    if (out.length > 255) throw new Error('“' + t + '” is longer than 255 bytes in wire form.');
+    return out;
+  }
+
+  function parseIPv4(s) {
+    var t = String(s).trim();
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(t)) throw new Error('“' + t + '” is not an IPv4 address.');
+    var o = t.split('.').map(Number);
+    if (o.some(function (x) { return x > 255; })) throw new Error('“' + t + '” is not an IPv4 address.');
+    return o;
+  }
+
+  function parseIPv6(s) {
+    var t = String(s).trim();
+    var bad = new Error('“' + t + '” is not an IPv6 address.');
+    if (!/^[0-9a-fA-F:.]+$/.test(t) || t.indexOf(':') === -1) throw bad;
+    var body = t;
+    if (body.indexOf('.') !== -1) {
+      var cut = body.lastIndexOf(':');
+      var v4;
+      try { v4 = parseIPv4(body.slice(cut + 1)); } catch (e) { throw bad; }
+      body = body.slice(0, cut + 1) + ((v4[0] << 8) | v4[1]).toString(16) + ':' + ((v4[2] << 8) | v4[3]).toString(16);
+    }
+    var halves = body.split('::');
+    if (halves.length > 2) throw bad;
+    var head = halves[0] ? halves[0].split(':') : [];
+    var groups;
+    if (halves.length === 2) {
+      var tail = halves[1] ? halves[1].split(':') : [];
+      var fill = 8 - head.length - tail.length;
+      if (fill < 1) throw bad;
+      groups = head.concat(new Array(fill).fill('0'), tail);
+    } else {
+      groups = head;
+    }
+    if (groups.length !== 8) throw bad;
+    var out = [];
+    groups.forEach(function (g) {
+      if (!/^[0-9a-fA-F]{1,4}$/.test(g)) throw bad;
+      var v = parseInt(g, 16);
+      out.push((v >>> 8) & 255, v & 255);
+    });
+    return out;
+  }
+
+  function decodeBase64(b64) {
+    var t = String(b64).replace(/\s+/g, '');
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(t) || t.length % 4 !== 0) {
+      throw new Error('The ECH value is not valid Base64. Paste the ECHConfigList exactly as your TLS server or CDN gives it.');
+    }
+    var bin;
+    try { bin = atob(t); } catch (e) { throw new Error('The ECH value is not valid Base64.'); }
+    var out = [];
+    for (var i = 0; i < bin.length; i++) out.push(bin.charCodeAt(i));
+    return { text: t, bytes: out };
+  }
+
+  function httpsSvcb(input) {
+    var warnings = [], notes = [], segments = [];
+    var rrtype = input.rrtype === 'SVCB' ? 'SVCB' : 'HTTPS';
+    var typeNum = rrtype === 'SVCB' ? 64 : 65;
+
+    var ownerRaw = String(input.domain || '').trim();
+    if (!ownerRaw || ownerRaw === '.') throw new Error('Enter the owner name, for example app.example.com.');
+    encodeName(ownerRaw);
+    var owner = ownerRaw.toLowerCase().replace(/\.$/, '');
+    var ttl = intIn(input.ttl === undefined ? 3600 : input.ttl, 'TTL', 0, 2147483647);
+    var prio = intIn(input.priority, 'Priority', 0, 65535);
+
+    var targetRaw = String(input.targetName || '').trim();
+    if (!targetRaw) throw new Error('Enter a target name: “.” for the owner name itself, or a hostname.');
+    var isRoot = targetRaw === '.';
+    var targetWire = encodeName(targetRaw);
+    var target = isRoot ? '.' : targetRaw.toLowerCase().replace(/\.$/, '') + '.';
+
+    var alpns = (input.alpns || []).map(function (a) { return String(a).trim(); }).filter(Boolean);
+    var v4 = (input.ipv4Hints || []).map(function (a) { return String(a).trim(); }).filter(Boolean);
+    var v6 = (input.ipv6Hints || []).map(function (a) { return String(a).trim(); }).filter(Boolean);
+    var echText = String(input.ech || '').trim();
+    var hasPort = input.port !== undefined && input.port !== null && input.port !== '';
+    var hasParams = alpns.length > 0 || Boolean(input.noDefaultAlpn) || hasPort || v4.length > 0 || v6.length > 0 || echText !== '';
+
+    var wire = u16(prio).concat(targetWire);
+    segments.push({ label: 'Priority', hex: toHex(u16(prio)) });
+    segments.push({ label: 'Target name', hex: toHex(targetWire) });
+    var pres = [];
+
+    function addParam(key, name, value) {
+      var tlv = u16(key).concat(u16(value.length), value);
+      wire = wire.concat(tlv);
+      segments.push({ label: 'Key ' + key + ' (' + name + ')', hex: toHex(tlv) });
+    }
+
+    if (prio === 0) {
+      if (isRoot) {
+        warnings.push('AliasMode with target “.” tells clients this service is not available (RFC 9460 §2.5.1). To alias, enter a real hostname. To serve from this name, use priority 1 or higher.');
+      } else if (target === owner + '.') {
+        warnings.push('This record aliases the name to itself, which is a loop. Point it at a different hostname.');
+      }
+      if (hasParams) {
+        warnings.push('AliasMode records should not carry parameters and clients ignore them (RFC 9460 §2.4.2), so the parameters were left out of the record.');
+      }
+    } else {
+      // SvcParams in strictly increasing key order: 1 alpn, 2 no-default-alpn, 3 port, 4 ipv4hint, 5 ech, 6 ipv6hint
+      if (input.noDefaultAlpn && alpns.length === 0) {
+        throw new Error('no-default-alpn needs an explicit ALPN list (RFC 9460 §7.1). Add at least one ALPN ID or clear the checkbox.');
+      }
+      if (alpns.length > 0) {
+        var alpnWire = [];
+        alpns.forEach(function (id) {
+          if (!/^[\x21-\x7e]+$/.test(id) || /[,\\"]/.test(id)) throw new Error('“' + id + '” is not a usable ALPN ID. Use IDs such as h3, h2 or http/1.1.');
+          if (id.length > 255) throw new Error('An ALPN ID is longer than 255 bytes.');
+          alpnWire.push(id.length);
+          for (var i = 0; i < id.length; i++) alpnWire.push(id.charCodeAt(i));
+        });
+        pres.push('alpn="' + alpns.join(',') + '"');
+        addParam(1, 'alpn', alpnWire);
+      }
+      if (input.noDefaultAlpn) {
+        pres.push('no-default-alpn');
+        addParam(2, 'no-default-alpn', []);
+        if (rrtype === 'HTTPS') {
+          warnings.push('With no-default-alpn, a client that only speaks HTTP/1.1 over TLS cannot use this record. If every record in the set has it, those clients have nothing usable. Some browsers have ignored such records outright; test with the clients you care about.');
+        }
+      }
+      if (hasPort) {
+        var p = intIn(input.port, 'Port', 1, 65535);
+        pres.push('port=' + p);
+        addParam(3, 'port', u16(p));
+      }
+      if (v4.length > 0) {
+        var v4Wire = [];
+        v4.forEach(function (ip) { v4Wire = v4Wire.concat(parseIPv4(ip)); });
+        pres.push('ipv4hint=' + v4.join(','));
+        addParam(4, 'ipv4hint', v4Wire);
+      }
+      if (echText) {
+        var ech = decodeBase64(echText);
+        pres.push('ech=' + ech.text);
+        addParam(5, 'ech', ech.bytes);
+      }
+      if (v6.length > 0) {
+        var v6Wire = [];
+        v6.forEach(function (ip) { v6Wire = v6Wire.concat(parseIPv6(ip)); });
+        pres.push('ipv6hint=' + v6.map(function (s) { return s.toLowerCase(); }).join(','));
+        addParam(6, 'ipv6hint', v6Wire);
+      }
+      if (isRoot && (v4.length > 0 || v6.length > 0)) {
+        notes.push('With target “.”, clients already look up A and AAAA for this name, so the hints mostly repeat that answer. Keep them in sync with those records.');
+      }
+      if (v4.length > 0 && v6.length === 0) {
+        notes.push('If the service is dual-stack, add IPv6 hints too. RFC 9460 §7.3 recommends publishing both.');
+      }
+      if (rrtype === 'HTTPS' && alpns.length === 0) {
+        notes.push('Without an ALPN list, clients learn only the default protocol. Add h2 or h3 to advertise them.');
+      }
+      if (alpns.indexOf('h3') !== -1) {
+        notes.push('h3 only works if UDP on port ' + (hasPort ? Number(input.port) : 443) + ' reaches the target.');
+      }
+    }
+
+    if (wire.length > 65535) throw new Error('The record data is longer than 65,535 bytes.');
+    var hexWire = toHex(wire);
+    var suffix = pres.length ? ' ' + pres.join(' ') : '';
+    return {
+      rrtype: rrtype,
+      zoneRecord: owner + '. ' + ttl + ' IN ' + rrtype + ' ' + prio + ' ' + target + suffix,
+      genericRecord: owner + '. ' + ttl + ' IN TYPE' + typeNum + ' \\# ' + wire.length + ' ' + hexWire,
+      wireHex: hexWire,
+      wireByteLength: wire.length,
+      segments: segments,
+      warnings: warnings,
+      notes: notes,
+      digCmd: '# dig 9.16.21 or newer:\ndig +noall +answer ' + owner + ' ' + rrtype + ' @8.8.8.8\n# older dig:\ndig +noall +answer ' + owner + ' TYPE' + typeNum + ' @8.8.8.8',
+      mode: prio === 0 ? 'AliasMode' : 'ServiceMode'
+    };
+  }
+
+  /* ---------- 2. Linux listen backlogs ---------- */
+
+  function listenBacklog(input) {
+    var rate = posNum(input.rate, 'Connection rate', 1);
+    var rttMs = posNum(input.rtt, 'Handshake round trip', 1);
+    var stallMs = posNum(input.stall, 'Accept stall', 1);
+    var burst = posNum(input.burst === undefined ? 4 : input.burst, 'Burst factor', 1);
+    var appBacklog = intIn(input.appBacklog === undefined ? 511 : input.appBacklog, 'App backlog', 1, 2147483647);
+    var port = intIn(input.port === undefined ? 443 : input.port, 'Port', 1, 65535);
+
+    var halfOpen = Math.ceil(rate * rttMs / 1000);
+    var acceptSteady = Math.ceil(rate * stallMs / 1000);
+    var somaxconn = Math.min(65535, Math.max(1024, nextPow2(acceptSteady * burst)));
+    var synBacklog = Math.min(65536, Math.max(somaxconn, nextPow2(halfOpen * 4)));
+    var netdev = Math.min(65536, Math.max(4096, somaxconn * 2));
+    var survivesMs = (appBacklog + 1) / rate * 1000;
+
+    var warnings = [];
+    if (appBacklog < somaxconn) {
+      warnings.push('Your app calls listen() with ' + appBacklog.toLocaleString('en-US') + '. Linux uses the smaller of that and somaxconn, so the accept queue stays at ' + appBacklog.toLocaleString('en-US') + ' until the app asks for more. At this rate that queue fills after about ' + survivesMs.toFixed(0) + ' ms without accept().');
+    }
+    if (acceptSteady * burst > 65535) {
+      warnings.push('The burst you describe needs more than 65,535 queued connections. Spread load over more listeners (SO_REUSEPORT) or shorten the stall; a deeper queue only delays the drops.');
+    }
+
+    var sysctl =
+      '# /etc/sysctl.d/99-tcp-listen-backlogs.conf\n' +
+      '# Ceiling for the accept queue (completed handshakes). listen() is capped to this.\n' +
+      'net.core.somaxconn = ' + somaxconn + '\n\n' +
+      '# SYN queue ceiling. On current kernels a listener\'s SYN queue is also bounded by\n' +
+      '# its accept backlog, so this matters mostly when syncookies are off.\n' +
+      'net.ipv4.tcp_max_syn_backlog = ' + synBacklog + '\n' +
+      'net.ipv4.tcp_syncookies = 1\n\n' +
+      '# Heuristic. Per-CPU packet queue, not a listen queue. Raise it only if the second\n' +
+      '# column of /proc/net/softnet_stat is growing.\n' +
+      'net.core.netdev_max_backlog = ' + netdev + '\n\n' +
+      '# Default. With 0, a full accept queue drops the final ACK and the client retries;\n' +
+      '# with 1 the client gets a reset.\n' +
+      'net.ipv4.tcp_abort_on_overflow = 0';
+
+    var appSnippet =
+      '# nginx\n' +
+      'listen ' + port + (port === 443 ? ' ssl' : '') + ' backlog=' + somaxconn + ';\n\n' +
+      '// Node.js\n' +
+      'server.listen({ port: ' + port + ', backlog: ' + somaxconn + ' });';
+
+    var diag =
+      'sudo sysctl --system\n' +
+      '# For a listener, Send-Q is the effective backlog and Recv-Q is what is queued now:\n' +
+      'ss -lnt \'( sport = :' + port + ' )\'\n' +
+      '# These should stop growing after the change:\n' +
+      'nstat -az TcpExtListenOverflows TcpExtListenDrops TcpExtSyncookiesSent';
+
+    return {
+      halfOpen: halfOpen, acceptSteady: acceptSteady, somaxconn: somaxconn, synBacklog: synBacklog,
+      netdev: netdev, effectiveNow: Math.min(appBacklog, somaxconn), survivesMs: survivesMs,
+      warnings: warnings, sysctl: sysctl, appSnippet: appSnippet, diag: diag
+    };
+  }
+
+  /* ---------- 3. PostgreSQL huge pages ---------- */
+
+  function hugePages(input) {
+    var sbGb = posNum(input.sharedBuffersGb, 'shared_buffers', 0.125);
+    var walMb = posNum(input.walBuffersMb === undefined ? 64 : input.walBuffersMb, 'wal_buffers', 0);
+    var maxConn = intIn(input.maxConnections, 'max_connections', 1, 262143);
+    var backends = intIn(input.activeBackends, 'Backends', 1, 262143);
+    var pageMb = Number(input.pageSize) === 1024 ? 1024 : 2;
+    var margin = posNum(input.marginPct === undefined ? 4 : input.marginPct, 'Headroom', 0);
+    var podGi = posNum(input.podMemoryGi === undefined ? 8 : input.podMemoryGi, 'Pod memory', 1);
+
+    var sharedMb = sbGb * 1024;
+    var auxMb = Math.ceil(sharedMb * 0.025 + maxConn * 0.25);
+    var estMb = Math.ceil(sharedMb + walMb + auxMb);
+    var nr = Math.ceil(estMb * (1 + margin / 100) / pageMb);
+    var reservedMb = nr * pageMb;
+
+    // 4 kB pages: 262,144 entries x 8 bytes = 2 MiB of page tables per GiB mapped, per process.
+    var pt4kMb = 2 * sbGb * backends;
+    var ptHugeMb = pt4kMb / (pageMb * 1024 / 4);
+    var savedGb = (pt4kMb - ptHugeMb) / 1024;
+
+    var warnings = [];
+    if (backends > maxConn) warnings.push('You entered more active backends than max_connections allows. The page-table figure uses the number you typed.');
+    if (margin > 15) warnings.push('Reserved huge pages can’t be used for anything else. ' + margin + '% headroom sets aside ' + Math.round(reservedMb - estMb).toLocaleString('en-US') + ' MB that the rest of the host loses.');
+
+    var sizeGuc = pageMb === 1024 ? '1GB' : '2MB';
+    var host;
+    if (pageMb === 1024) {
+      host =
+        '# 1 GB pages must be reserved at boot. Add to the kernel command line, then reboot:\n' +
+        'hugepagesz=1G hugepages=' + nr + '\n\n' +
+        '# postgresql.conf\n';
+    } else {
+      host =
+        '# /etc/sysctl.d/99-postgres-hugepages.conf\n' +
+        'vm.nr_hugepages = ' + nr + '\n\n' +
+        '# postgresql.conf\n';
+    }
+    host +=
+      "shared_buffers = '" + sbGb + "GB'\n" +
+      '# "on" refuses to start if the pages are missing; "try" falls back to 4 kB pages silently.\n' +
+      'huge_pages = on\n' +
+      'huge_page_size = ' + sizeGuc;
+
+    var res = pageMb === 1024 ? ('hugepages-1Gi: "' + nr + 'Gi"') : ('hugepages-2Mi: "' + reservedMb + 'Mi"');
+    var k8s =
+      '# Huge pages are accounted separately from memory, and requests must equal limits.\n' +
+      'resources:\n' +
+      '  requests:\n' +
+      '    memory: "' + podGi + 'Gi"\n' +
+      '    ' + res + '\n' +
+      '  limits:\n' +
+      '    memory: "' + podGi + 'Gi"\n' +
+      '    ' + res;
+
+    var verify =
+      '# Exact page count from PostgreSQL 15+. Server stopped:\n' +
+      'postgres -D "$PGDATA" -C shared_memory_size_in_huge_pages\n' +
+      '# Server running:\n' +
+      'psql -c "SHOW shared_memory_size_in_huge_pages;"\n' +
+      '# After restart, HugePages_Rsvd plus used pages should cover that number:\n' +
+      'grep -E "^(HugePages_|Hugepagesize|PageTables)" /proc/meminfo';
+
+    return {
+      estimatedSharedMemMb: estMb, nrHugepages: nr, reservedMb: reservedMb, pageMb: pageMb,
+      pageTable4kMb: pt4kMb, pageTableHugeMb: ptHugeMb, savedGb: savedGb, reach: pageMb * 1024 / 4,
+      warnings: warnings, hostSnippet: host, k8sSnippet: k8s, verifyCmd: verify
+    };
+  }
+
+  /* ---------- 4. git repack --geometric ---------- */
+
+  function geometricRepack(input) {
+    var r = intIn(input.factor === undefined ? 2 : input.factor, 'Geometric factor', 2, 1000);
+    var avg = posNum(input.avgBytes === undefined ? 1600 : input.avgBytes, 'Bytes per object', 1);
+    var counts = (input.packs || []).map(function (n) {
+      var v = Number(n);
+      if (!Number.isInteger(v) || v < 1) throw new Error('“' + n + '” is not a pack object count. Enter whole numbers of 1 or more.');
+      return v;
+    });
+    if (counts.length === 0) throw new Error('Enter at least one pack object count.');
+    var sorted = counts.slice().sort(function (a, b) { return a - b; });
+    var total = sorted.reduce(function (a, v) { return a + v; }, 0);
+
+    // Mirrors split_pack_geometry() in Git's builtin/repack.c.
+    var i;
+    for (i = sorted.length - 1; i > 0; i--) {
+      if (sorted[i] < r * sorted[i - 1]) break;
+    }
+    var split = i;
+    if (split) split++;
+    var merged = 0;
+    for (i = 0; i < split; i++) merged += sorted[i];
+    for (i = split; i < sorted.length; i++) {
+      if (sorted[i] < r * merged) { split++; merged += sorted[i]; } else break;
+    }
+
+    var untouched = sorted.slice(split);
+    var result = split ? [merged].concat(untouched) : sorted.slice();
+    var commands =
+      '# Object count per pack (paste the numbers into this form):\n' +
+      'for i in .git/objects/pack/pack-*.idx; do\n' +
+      '  [ -e "${i%.idx}.keep" ] || echo "$(git show-index < "$i" | wc -l) $i"\n' +
+      'done\n\n' +
+      '# Roll up, delete the packs that were merged, refresh the multi-pack index:\n' +
+      'git repack --geometric=' + r + ' -d --write-midx\n\n' +
+      '# On servers, add a multi-pack bitmap:\n' +
+      'git repack --geometric=' + r + ' -d --write-midx --write-bitmap-index';
+
+    return {
+      factor: r, sorted: sorted, split: split, resultingPacks: result,
+      packsMerged: split, objectsRewritten: merged, totalObjects: total,
+      untouchedCount: untouched.length,
+      writeSavedPct: total ? (total - merged) / total * 100 : 100,
+      tempDiskMb: merged * avg / 1048576,
+      commands: commands
+    };
+  }
+
+  /* ---------- 5. AES-256-GCM (NIST SP 800-38D) ---------- */
+
+  function aesGcm(input) {
+    var rate = posNum(input.rate, 'Encryption rate', 0.000001);
+    var safety = posNum(input.safety === undefined ? 0.5 : input.safety, 'Fraction', 0.05);
+    if (safety > 1) throw new Error('The fraction can’t be more than 1. NIST caps a key at 2³² encryptions with random IVs.');
+    var maxMb = posNum(input.maxMb === undefined ? 1 : input.maxMb, 'Plaintext size', 0);
+
+    var cap = 4294967296;
+    var maxMsgs = Math.floor(cap * safety);
+    var seconds = maxMsgs / rate;
+    var days = seconds / 86400;
+    var prob = maxMsgs * (maxMsgs - 1) / Math.pow(2, 97);
+    var maxPayloadMb = (cap - 2) * 16 / 1048576;
+
+    var human;
+    if (days >= 730) human = (days / 365).toFixed(1) + ' years';
+    else if (days >= 2) human = days.toFixed(1) + ' days';
+    else if (seconds >= 7200) human = (seconds / 3600).toFixed(1) + ' hours';
+    else human = (seconds / 60).toFixed(1) + ' minutes';
+
+    var warnings = [];
+    if (maxMb > maxPayloadMb) warnings.push('One GCM message can’t exceed 2³⁹ − 256 bits, about 64 GiB. Split this payload into chunks, each sealed with its own IV.');
+    else if (maxMb > 1024) warnings.push('This is within GCM’s limit, but the module below buffers the whole message in memory and nothing is authenticated until the end. Chunk payloads this large.');
+    if (seconds < 3600) warnings.push('At this rate the key lasts under an hour. Rotating that often is hard to run. Derive a fresh key per tenant, session or batch (HKDF) so each key sees far fewer messages.');
+
+    var module =
+`// AES-256-GCM envelope for Node.js (node:crypto).
+// Invocation cap sized against NIST SP 800-38D section 8.3 for random 96-bit IVs.
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+
+const ALGO = 'aes-256-gcm';
+const IV_BYTES = 12;   // 96-bit IV, used directly as the counter block prefix
+const TAG_BYTES = 16;  // full 128-bit tag, fixed on both sides
+const MAX_INVOCATIONS_PER_KEY = ${maxMsgs};
+
+function assertKey(key: Buffer): void {
+  if (key.byteLength !== 32) {
+    throw new Error('AES-256-GCM key must be exactly 32 bytes.');
+  }
+}
+
+// One sealer per key. The counter lives in this process only: it resets on
+// restart and is not shared across workers or hosts. Across a fleet, rotate
+// the key on the schedule computed from your total encryption rate.
+export function createSealer(key: Buffer) {
+  assertKey(key);
+  let invocations = 0;
+
+  return {
+    get invocations(): number {
+      return invocations;
+    },
+
+    seal(plaintext: Buffer, aad: Buffer): Buffer {
+      if (invocations >= MAX_INVOCATIONS_PER_KEY) {
+        throw new Error('KeyRotationRequired: invocation cap reached for this key.');
+      }
+      invocations += 1;
+
+      const iv = randomBytes(IV_BYTES);
+      const cipher = createCipheriv(ALGO, key, iv, { authTagLength: TAG_BYTES });
+      cipher.setAAD(aad);
+      const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+
+      // Envelope: [12-byte IV][16-byte tag][ciphertext]
+      return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]);
+    },
+  };
+}
+
+export function openAes256Gcm(key: Buffer, envelope: Buffer, aad: Buffer): Buffer {
+  assertKey(key);
+  if (envelope.byteLength < IV_BYTES + TAG_BYTES) {
+    throw new Error('Malformed envelope: shorter than IV plus tag.');
+  }
+
+  const iv = envelope.subarray(0, IV_BYTES);
+  const tag = envelope.subarray(IV_BYTES, IV_BYTES + TAG_BYTES);
+  const ciphertext = envelope.subarray(IV_BYTES + TAG_BYTES);
+
+  // authTagLength pins the tag to 16 bytes so a shortened tag is rejected.
+  const decipher = createDecipheriv(ALGO, key, iv, { authTagLength: TAG_BYTES });
+  decipher.setAAD(aad);
+  decipher.setAuthTag(tag);
+
+  // final() throws if the key, IV, AAD, tag or ciphertext do not match.
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+}
+`;
+
+    return {
+      maxMessages: maxMsgs, rotationDays: days, rotationHuman: human,
+      collisionProbability: prob, collisionLog2: Math.log2(prob),
+      exceedsSingleMessageLimit: maxMb > maxPayloadMb, warnings: warnings, module: module
+    };
+  }
+
+  /* ---------- reference self-tests ---------- */
+
+  function selfTest() {
+    var failures = [], total = 0;
+    function check(name, got, want) {
+      total++;
+      if (JSON.stringify(got) !== JSON.stringify(want)) failures.push(name + ': got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want));
+    }
+    function wire(o) { return httpsSvcb(Object.assign({ domain: 'example.com', rrtype: 'SVCB' }, o)).wireHex; }
+
+    // RFC 9460 Appendix D test vectors
+    check('9460 alias', wire({ priority: 0, targetName: 'foo.example.com.' }), '000003666F6F076578616D706C6503636F6D00');
+    check('9460 service dot', wire({ priority: 1, targetName: '.' }), '000100');
+    check('9460 port', wire({ priority: 16, targetName: 'foo.example.com.', port: 53 }), '001003666F6F076578616D706C6503636F6D00000300020035');
+    check('9460 ipv6hint', wire({ priority: 1, targetName: 'foo.example.com.', ipv6Hints: ['2001:db8::1', '2001:db8::53:1'] }),
+      '000103666F6F076578616D706C6503636F6D000006002020010DB800000000000000000000000120010DB8000000000000000000530001');
+    check('alpn + ipv4hint order', wire({ priority: 16, targetName: 'foo.example.org.', ipv4Hints: ['192.0.2.1'], alpns: ['h2', 'h3-19'] }),
+      '001003666F6F076578616D706C65036F7267000001000902683205' + '68332D3139' + '00040004C0000201');
+    check('ipv4-mapped ipv6', parseIPv6('::ffff:198.51.100.100'), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 198, 51, 100, 100]);
+
+    // Git split rule
+    check('geometric holds at equality', geometricRepack({ packs: [100, 200, 400] }).resultingPacks, [100, 200, 400]);
+    check('geometric roll-up', geometricRepack({ packs: [1200, 2400, 2100, 4500, 480000] }).resultingPacks, [10200, 480000]);
+    check('geometric cascade', geometricRepack({ packs: [5, 5, 12, 100] }).resultingPacks, [22, 100]);
+
+    // Sizing arithmetic
+    var b = listenBacklog({ rate: 6000, rtt: 85, stall: 50 });
+    check('backlog', [b.halfOpen, b.acceptSteady, b.somaxconn, b.synBacklog], [510, 300, 2048, 2048]);
+    check('hugepages', hugePages({ sharedBuffersGb: 32, maxConnections: 400, activeBackends: 250 }).nrHugepages, 17551);
+    check('gcm bound', Math.round(aesGcm({ rate: 5000, safety: 1 }).collisionLog2), -33);
+
+    return { total: total, passed: total - failures.length, failures: failures };
+  }
+
+  return {
+    httpsSvcb: httpsSvcb, listenBacklog: listenBacklog, hugePages: hugePages,
+    geometricRepack: geometricRepack, aesGcm: aesGcm, selfTest: selfTest
+  };
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var fmt = function (n) { return Number(n).toLocaleString('en-US'); };
+  var list = function (s) { return String(s || '').split(/[\s,]+/).filter(Boolean); };
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function copyText(text, btn) {
+    function done() { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); }
+    function fallback() {
+      var ta = el('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { btn.textContent = 'Select and copy'; }
+      document.body.removeChild(ta);
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else fallback();
+    } catch (e) { fallback(); }
+  }
+
+  function code(out, title, text, wrap) {
+    var h = el('h3'); h.appendChild(el('span', '', title));
+    var b = el('button', 'copy', 'Copy'); b.type = 'button';
+    b.addEventListener('click', function () { copyText(text, b); });
+    h.appendChild(b); out.appendChild(h);
+    var box = el('div', 'codebox'); box.tabIndex = 0;
+    box.appendChild(el('pre', wrap ? 'wrap-pre' : '', text));
+    out.appendChild(box);
+  }
+
+  function stats(out, pairs) {
+    var dl = el('dl', 'stats');
+    pairs.forEach(function (p) {
+      var d = el('div'); d.appendChild(el('dt', '', p[0])); d.appendChild(el('dd', '', p[1])); dl.appendChild(d);
+    });
+    out.appendChild(dl);
+  }
+
+  function msgs(out, warnings, notes) {
+    if (!(warnings && warnings.length) && !(notes && notes.length)) return;
+    var ul = el('ul', 'msgs');
+    (warnings || []).forEach(function (w) { ul.appendChild(el('li', 'warn', w)); });
+    (notes || []).forEach(function (n) { ul.appendChild(el('li', 'note', n)); });
+    out.appendChild(ul);
+  }
+
+  function heading(out, text) { var h = el('h3'); h.appendChild(el('span', '', text)); out.appendChild(h); }
+
+  function read(form) {
+    var o = {};
+    Array.prototype.forEach.call(form.elements, function (f) {
+      if (!f.name) return;
+      o[f.name] = f.type === 'checkbox' ? f.checked : f.value.trim();
+    });
+    return o;
+  }
+  var opt = function (v) { return v === '' ? undefined : v; };
+
+  var renderers = {
+    https: function (f, out) {
+      var r = Engines.httpsSvcb({
+        rrtype: f.rrtype, domain: f.domain, ttl: f.ttl, priority: f.priority, targetName: f.targetName,
+        alpns: list(f.alpns), noDefaultAlpn: f.noDefaultAlpn, port: opt(f.port),
+        ipv4Hints: list(f.ipv4Hints), ipv6Hints: list(f.ipv6Hints), ech: f.ech
+      });
+      stats(out, [['Mode', r.mode], ['Record data', r.wireByteLength + ' bytes']]);
+      msgs(out, r.warnings, r.notes);
+      code(out, 'Zone file record', r.zoneRecord, true);
+      code(out, 'Generic form for older DNS servers', r.genericRecord, true);
+      heading(out, 'Wire layout');
+      var box = el('div', 'codebox'); var t = el('table', 'wire');
+      r.segments.forEach(function (s) {
+        var tr = el('tr'); tr.appendChild(el('th', '', s.label)); tr.appendChild(el('td', '', s.hex)); t.appendChild(tr);
+      });
+      box.appendChild(t); out.appendChild(box);
+      code(out, 'Check it after publishing', r.digCmd);
+    },
+
+    backlog: function (f, out) {
+      var r = Engines.listenBacklog({ rate: f.rate, rtt: f.rtt, stall: f.stall, burst: f.burst, appBacklog: f.appBacklog, port: f.port });
+      stats(out, [
+        ['Handshakes in flight', fmt(r.halfOpen)],
+        ['Queued during a stall', fmt(r.acceptSteady)],
+        ['somaxconn', fmt(r.somaxconn)],
+        ['tcp_max_syn_backlog', fmt(r.synBacklog)]
+      ]);
+      msgs(out, r.warnings, []);
+      code(out, 'Kernel settings', r.sysctl);
+      code(out, 'Raise the backlog in your server', r.appSnippet);
+      code(out, 'Apply and verify', r.diag);
+    },
+
+    hugepages: function (f, out) {
+      var r = Engines.hugePages(f);
+      stats(out, [
+        ['Huge pages to reserve', fmt(r.nrHugepages)],
+        ['Reserved', fmt(r.reservedMb) + ' MB'],
+        ['Shared memory, estimated', fmt(r.estimatedSharedMemMb) + ' MB'],
+        ['Page tables at 4 kB, up to', (r.pageTable4kMb / 1024).toFixed(2) + ' GB'],
+        ['Page tables with huge pages', r.pageTableHugeMb < 1 ? (r.pageTableHugeMb * 1024).toFixed(0) + ' kB' : r.pageTableHugeMb.toFixed(1) + ' MB']
+      ]);
+      msgs(out, r.warnings, [
+        'The 4 kB figure is a ceiling: it assumes every listed backend has touched the whole buffer pool. Compare it with PageTables in /proc/meminfo on your host.',
+        'Each TLB entry covers ' + fmt(r.reach) + ' times more memory with ' + (r.pageMb === 1024 ? '1 GB' : '2 MB') + ' pages. How many misses that removes depends on your workload.',
+        'The page count is an estimate with headroom. Replace it with the exact number PostgreSQL reports (commands below) before you rely on it.'
+      ]);
+      code(out, 'Host and PostgreSQL settings', r.hostSnippet);
+      code(out, 'Kubernetes resources', r.k8sSnippet);
+      code(out, 'Get the exact number and verify', r.verifyCmd);
+    },
+
+    repack: function (f, out) {
+      var r = Engines.geometricRepack({ packs: list(f.packs), factor: f.factor, avgBytes: f.avgBytes });
+      stats(out, [
+        ['Packs merged', r.packsMerged + ' of ' + r.sorted.length],
+        ['Objects rewritten', fmt(r.objectsRewritten)],
+        ['Temporary write', r.tempDiskMb.toFixed(2) + ' MB'],
+        ['Not rewritten, by objects', r.writeSavedPct.toFixed(1) + '%']
+      ]);
+      msgs(out, [], [
+        r.split === 0
+          ? 'Every pack already has at least ' + r.factor + ' times the objects of the next smaller one. Git would do nothing.'
+          : 'Git merges the ' + r.packsMerged + ' smallest packs into one of ' + fmt(r.objectsRewritten) + ' objects and leaves ' + r.untouchedCount + ' larger pack' + (r.untouchedCount === 1 ? '' : 's') + ' alone. A full repack would rewrite all ' + fmt(r.totalObjects) + ' objects.',
+        'git maintenance start schedules incremental-repack by default, not a geometric repack. Recent Git versions add a geometric option; check git help maintenance on your version.'
+      ]);
+      heading(out, 'Before, smallest first');
+      var a = el('div', 'chips');
+      r.sorted.forEach(function (n, i) { a.appendChild(el('span', 'chip' + (i < r.split ? ' merge' : ''), fmt(n))); });
+      out.appendChild(a);
+      heading(out, 'After');
+      var b = el('div', 'chips');
+      r.resultingPacks.forEach(function (n, i) { b.appendChild(el('span', 'chip' + (r.split && i === 0 ? ' new' : ''), fmt(n))); });
+      out.appendChild(b);
+      code(out, 'Commands', r.commands);
+    },
+
+    aesgcm: function (f, out) {
+      var r = Engines.aesGcm({ rate: f.rate, safety: f.safety, maxMb: f.maxMb });
+      stats(out, [
+        ['Rotate the key every', r.rotationHuman],
+        ['Messages per key', fmt(r.maxMessages)],
+        ['IV collision chance at rotation', r.collisionProbability.toExponential(2)],
+        ['As a power of two', '2^' + r.collisionLog2.toFixed(1)]
+      ]);
+      msgs(out, r.warnings, [
+        'NIST SP 800-38D §8.3 allows at most 2³² encryptions per key with random IVs, which keeps the collision chance at or below 2⁻³². Your setting stays inside that.',
+        'The rotation interval is what protects you across a fleet. The counter in the module only guards a single process.'
+      ]);
+      code(out, 'aes-gcm-envelope.ts', r.module);
+    }
+  };
+
+  function run(form) {
+    var name = form.getAttribute('data-engine');
+    var out = document.querySelector('[data-out="' + name + '"]');
+    out.textContent = '';
+    try { renderers[name](read(form), out); }
+    catch (e) {
+      var ul = el('ul', 'msgs'); ul.style.marginTop = '0';
+      ul.appendChild(el('li', 'err', e.message)); out.appendChild(ul);
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('form[data-engine]'), function (form) {
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+    form.addEventListener('input', function () { run(form); });
+    form.addEventListener('change', function () { run(form); });
+    run(form);
+  });
+
+  var views = ['https', 'backlog', 'hugepages', 'repack', 'aesgcm'];
+  function show() {
+    var h = location.hash.replace('#', '');
+    var v = views.indexOf(h) !== -1 ? h : 'https';
+    Array.prototype.forEach.call(document.querySelectorAll('section.engine'), function (s) {
+      s.hidden = s.getAttribute('data-view') !== v;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('nav.tabs a'), function (a) {
+      if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('hashchange', show);
+  show();
+
+  var badge = document.getElementById('selftest');
+  try {
+    var t = Engines.selfTest();
+    if (t.passed === t.total) {
+      badge.textContent = 'Self-check passed: ' + t.passed + ' of ' + t.total + ' reference cases, including RFC 9460 test vectors.';
+      badge.className = 'ok';
+    } else {
+      badge.textContent = 'Self-check failed: ' + (t.total - t.passed) + ' of ' + t.total + ' cases. Don’t trust the outputs in this browser.';
+      badge.className = 'bad';
+      if (window.console) console.error(t.failures);
+    }
+  } catch (e) {
+    badge.textContent = 'Self-check could not run: ' + e.message;
+    badge.className = 'bad';
+  }
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 26,
+ "setName": "Reveille",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-26-reveille-7mf2km/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set26-reveille.https-svcb-record",
+   "name": "RFC 9460 HTTPS and SVCB Record Builder",
+   "version": "1.0.0",
+   "set": 26,
+   "setName": "Reveille",
+   "description": "Builds an RFC 9460 HTTPS (type 65) or SVCB (type 64) record from an owner name, TTL, priority and target: in ServiceMode it encodes alpn, no-default-alpn, port, ipv4hint, ech and ipv6hint in key order, and in AliasMode (priority 0) it leaves parameters out. Returns the zone-file line, the generic TYPE64/TYPE65 form for older DNS servers, the wire bytes in hex with a per-field layout, dig commands, and warnings and notes on self-aliases, the \".\" alias, no-default-alpn, missing IPv6 hints and h3 over UDP. Reproduces the RFC 9460 Appendix D test vectors.",
+   "specs": [
+    "RFC 9460 SVCB and HTTPS resource records",
+    "RFC 9460 Appendix D test vectors",
+    "RFC 3597 generic record format",
+    "RFC 1035 name wire format"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "rrtype": {
+      "enum": [
+       "HTTPS",
+       "SVCB"
+      ],
+      "default": "HTTPS"
+     },
+     "domain": {
+      "type": "string",
+      "description": "Owner name, for example app.example.com; a trailing dot is dropped."
+     },
+     "ttl": {
+      "type": "number",
+      "description": "TTL in seconds; a whole number from 0 to 2,147,483,647, default 3600.",
+      "default": 3600
+     },
+     "priority": {
+      "type": "number",
+      "description": "SvcPriority, a whole number from 0 to 65,535; 0 is AliasMode."
+     },
+     "targetName": {
+      "type": "string",
+      "description": "Target name: \".\" for the owner name itself, or a hostname."
+     },
+     "alpns": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "default": [],
+      "description": "ALPN IDs such as h3 and h2, in the order to publish."
+     },
+     "noDefaultAlpn": {
+      "type": "boolean",
+      "default": false,
+      "description": "Set no-default-alpn; needs at least one ALPN ID."
+     },
+     "port": {
+      "type": "number",
+      "description": "Port parameter, 1 to 65,535; left out of the record when omitted."
+     },
+     "ipv4Hints": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "default": [],
+      "description": "IPv4 hint addresses."
+     },
+     "ipv6Hints": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "default": [],
+      "description": "IPv6 hint addresses."
+     },
+     "ech": {
+      "type": "string",
+      "default": "",
+      "description": "ECHConfigList in standard Base64; empty for none."
+     }
+    },
+    "required": [
+     "domain",
+     "priority",
+     "targetName"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "rrtype": {
+      "enum": [
+       "HTTPS",
+       "SVCB"
+      ]
+     },
+     "mode": {
+      "enum": [
+       "AliasMode",
+       "ServiceMode"
+      ]
+     },
+     "zoneRecord": {
+      "type": "string"
+     },
+     "genericRecord": {
+      "type": "string"
+     },
+     "wireHex": {
+      "type": "string",
+      "description": "Record data in uppercase hex."
+     },
+     "wireByteLength": {
+      "type": "integer"
+     },
+     "segments": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "hex": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "hex"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Wire layout: priority, target name, then one entry per parameter."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning), then its notes (level info), in the page's order."
+     },
+     "digCmd": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "rrtype",
+     "mode",
+     "zoneRecord",
+     "genericRecord",
+     "wireHex",
+     "wireByteLength",
+     "segments",
+     "findings",
+     "digCmd"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "rrtype": "HTTPS",
+     "domain": "app.example.com",
+     "ttl": 3600,
+     "priority": 1,
+     "targetName": ".",
+     "alpns": [
+      "h3",
+      "h2"
+     ],
+     "noDefaultAlpn": false,
+     "ipv4Hints": [
+      "192.0.2.10",
+      "192.0.2.11"
+     ],
+     "ipv6Hints": [
+      "2001:db8::10"
+     ],
+     "ech": ""
+    },
+    "output": {
+     "ok": true,
+     "rrtype": "HTTPS",
+     "mode": "ServiceMode",
+     "zoneRecord": "app.example.com. 3600 IN HTTPS 1 . alpn=\"h3,h2\" ipv4hint=192.0.2.10,192.0.2.11 ipv6hint=2001:db8::10",
+     "genericRecord": "app.example.com. 3600 IN TYPE65 \\# 45 0001000001000602683302683200040008C000020AC000020B0006001020010DB8000000000000000000000010",
+     "wireHex": "0001000001000602683302683200040008C000020AC000020B0006001020010DB8000000000000000000000010",
+     "wireByteLength": 45,
+     "segments": [
+      {
+       "label": "Priority",
+       "hex": "0001"
+      },
+      {
+       "label": "Target name",
+       "hex": "00"
+      },
+      {
+       "label": "Key 1 (alpn)",
+       "hex": "00010006026833026832"
+      },
+      {
+       "label": "Key 4 (ipv4hint)",
+       "hex": "00040008C000020AC000020B"
+      },
+      {
+       "label": "Key 6 (ipv6hint)",
+       "hex": "0006001020010DB8000000000000000000000010"
+      }
+     ],
+     "findings": [
+      {
+       "level": "info",
+       "message": "With target “.”, clients already look up A and AAAA for this name, so the hints mostly repeat that answer. Keep them in sync with those records."
+      },
+      {
+       "level": "info",
+       "message": "h3 only works if UDP on port 443 reaches the target."
+      }
+     ],
+     "digCmd": "# dig 9.16.21 or newer:\ndig +noall +answer app.example.com HTTPS @8.8.8.8\n# older dig:\ndig +noall +answer app.example.com TYPE65 @8.8.8.8"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set26-reveille.listen-backlog",
+   "name": "Linux Listen Backlog Sizer",
+   "version": "1.0.0",
+   "set": 26,
+   "setName": "Reveille",
+   "description": "Sizes Linux listen queues from a peak connection rate: handshakes in flight from the round-trip time, connections queued during an accept() stall, net.core.somaxconn as a power of two (1,024 to 65,535) after a burst factor, tcp_max_syn_backlog and netdev_max_backlog, and how long the app's own listen() backlog lasts. Warns when the app's backlog caps the queue or the burst needs more than 65,535, and gives the sysctl drop-in, nginx and Node.js listen settings, and ss and nstat checks.",
+   "specs": [
+    "Linux net.core.somaxconn and listen() backlog",
+    "Linux net.ipv4.tcp_max_syn_backlog, tcp_syncookies, tcp_abort_on_overflow",
+    "Linux net.core.netdev_max_backlog"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "connectionsPerSec": {
+      "type": "number",
+      "description": "Peak new connections per second; at least 1."
+     },
+     "handshakeRttMs": {
+      "type": "number",
+      "description": "p95 handshake round trip in ms; at least 1."
+     },
+     "acceptStallMs": {
+      "type": "number",
+      "description": "Longest accept() stall in ms; at least 1."
+     },
+     "burstFactor": {
+      "type": "number",
+      "description": "Burst factor; at least 1, default 4.",
+      "default": 4
+     },
+     "appBacklog": {
+      "type": "number",
+      "description": "Backlog the app passes to listen(); a whole number of at least 1, default 511.",
+      "default": 511
+     },
+     "port": {
+      "type": "number",
+      "description": "Listening port, 1 to 65,535, default 443.",
+      "default": 443
+     }
+    },
+    "required": [
+     "connectionsPerSec",
+     "handshakeRttMs",
+     "acceptStallMs"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "handshakesInFlight": {
+      "type": "integer"
+     },
+     "queuedDuringStall": {
+      "type": "integer"
+     },
+     "somaxconn": {
+      "type": "integer"
+     },
+     "tcpMaxSynBacklog": {
+      "type": "integer"
+     },
+     "netdevMaxBacklog": {
+      "type": "integer"
+     },
+     "effectiveBacklogNow": {
+      "type": "integer",
+      "description": "The smaller of the app backlog and somaxconn."
+     },
+     "acceptQueueFillMs": {
+      "type": "number",
+      "description": "How long the app backlog lasts at this rate without accept()."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning), then its notes (level info), in the page's order."
+     },
+     "sysctlConf": {
+      "type": "string"
+     },
+     "appSnippet": {
+      "type": "string"
+     },
+     "diagnosticCmd": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "handshakesInFlight",
+     "queuedDuringStall",
+     "somaxconn",
+     "tcpMaxSynBacklog",
+     "netdevMaxBacklog",
+     "effectiveBacklogNow",
+     "acceptQueueFillMs",
+     "findings",
+     "sysctlConf",
+     "appSnippet",
+     "diagnosticCmd"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "connectionsPerSec": 6000,
+     "handshakeRttMs": 85,
+     "acceptStallMs": 50,
+     "burstFactor": 4,
+     "appBacklog": 511,
+     "port": 443
+    },
+    "output": {
+     "ok": true,
+     "handshakesInFlight": 510,
+     "queuedDuringStall": 300,
+     "somaxconn": 2048,
+     "tcpMaxSynBacklog": 2048,
+     "netdevMaxBacklog": 4096,
+     "effectiveBacklogNow": 511,
+     "acceptQueueFillMs": 85.33333333333333,
+     "findings": [
+      {
+       "level": "warning",
+       "message": "Your app calls listen() with 511. Linux uses the smaller of that and somaxconn, so the accept queue stays at 511 until the app asks for more. At this rate that queue fills after about 85 ms without accept()."
+      }
+     ],
+     "sysctlConf": "# /etc/sysctl.d/99-tcp-listen-backlogs.conf\n# Ceiling for the accept queue (completed handshakes). listen() is capped to this.\nnet.core.somaxconn = 2048\n\n# SYN queue ceiling. On current kernels a listener's SYN queue is also bounded by\n# its accept backlog, so this matters mostly when syncookies are off.\nnet.ipv4.tcp_max_syn_backlog = 2048\nnet.ipv4.tcp_syncookies = 1\n\n# Heuristic. Per-CPU packet queue, not a listen queue. Raise it only if the second\n# column of /proc/net/softnet_stat is growing.\nnet.core.netdev_max_backlog = 4096\n\n# Default. With 0, a full accept queue drops the final ACK and the client retries;\n# with 1 the client gets a reset.\nnet.ipv4.tcp_abort_on_overflow = 0",
+     "appSnippet": "# nginx\nlisten 443 ssl backlog=2048;\n\n// Node.js\nserver.listen({ port: 443, backlog: 2048 });",
+     "diagnosticCmd": "sudo sysctl --system\n# For a listener, Send-Q is the effective backlog and Recv-Q is what is queued now:\nss -lnt '( sport = :443 )'\n# These should stop growing after the change:\nnstat -az TcpExtListenOverflows TcpExtListenDrops TcpExtSyncookiesSent"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set26-reveille.postgres-huge-pages",
+   "name": "PostgreSQL Huge Pages Sizer",
+   "version": "1.0.0",
+   "set": 26,
+   "setName": "Reveille",
+   "description": "Estimates PostgreSQL shared memory from shared_buffers, wal_buffers and max_connections, and the huge pages to reserve (2 MB or 1 GB) with headroom. Compares page-table memory at 4 kB pages with huge pages for the backends that touch the buffer pool, and gives the vm.nr_hugepages or kernel boot setting, postgresql.conf lines (huge_pages = on, huge_page_size), Kubernetes resources with requests equal to limits, and the shared_memory_size_in_huge_pages commands that give the exact count.",
+   "specs": [
+    "PostgreSQL huge_pages, huge_page_size, shared_memory_size_in_huge_pages",
+    "Linux vm.nr_hugepages and hugepagesz boot parameters",
+    "Kubernetes hugepages-2Mi and hugepages-1Gi resources"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sharedBuffersGb": {
+      "type": "number",
+      "description": "shared_buffers in GB; at least 0.125."
+     },
+     "walBuffersMb": {
+      "type": "number",
+      "description": "wal_buffers in MB; 0 or more, default 64.",
+      "default": 64
+     },
+     "maxConnections": {
+      "type": "number",
+      "description": "max_connections, a whole number from 1 to 262,143."
+     },
+     "activeBackends": {
+      "type": "number",
+      "description": "Backends that touch most of the buffer pool, a whole number from 1 to 262,143."
+     },
+     "hugePageSizeMb": {
+      "enum": [
+       2,
+       1024
+      ],
+      "default": 2,
+      "description": "Huge page size in MB: 2 or 1024 (1 GB)."
+     },
+     "marginPct": {
+      "type": "number",
+      "description": "Reservation headroom in percent; 0 or more, default 4.",
+      "default": 4
+     },
+     "podMemoryGi": {
+      "type": "number",
+      "description": "Non-shared memory for the pod in GiB; at least 1, default 8.",
+      "default": 8
+     }
+    },
+    "required": [
+     "sharedBuffersGb",
+     "maxConnections",
+     "activeBackends"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "nrHugepages": {
+      "type": "integer"
+     },
+     "reservedMb": {
+      "type": "number"
+     },
+     "estimatedSharedMemMb": {
+      "type": "integer"
+     },
+     "hugePageSizeMb": {
+      "enum": [
+       2,
+       1024
+      ]
+     },
+     "pageTables4kMbMax": {
+      "type": "number",
+      "description": "Page tables at 4 kB pages if every listed backend maps the whole buffer pool."
+     },
+     "pageTablesHugeMb": {
+      "type": "number"
+     },
+     "pageTablesSavedGb": {
+      "type": "number"
+     },
+     "tlbReachMultiple": {
+      "type": "integer",
+      "description": "How many times more memory one TLB entry covers."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning), then its notes (level info), in the page's order."
+     },
+     "hostSnippet": {
+      "type": "string"
+     },
+     "k8sSnippet": {
+      "type": "string"
+     },
+     "verifyCmd": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "nrHugepages",
+     "reservedMb",
+     "estimatedSharedMemMb",
+     "hugePageSizeMb",
+     "pageTables4kMbMax",
+     "pageTablesHugeMb",
+     "pageTablesSavedGb",
+     "tlbReachMultiple",
+     "findings",
+     "hostSnippet",
+     "k8sSnippet",
+     "verifyCmd"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "sharedBuffersGb": 32,
+     "walBuffersMb": 64,
+     "maxConnections": 400,
+     "activeBackends": 250,
+     "hugePageSizeMb": 2,
+     "marginPct": 4,
+     "podMemoryGi": 8
+    },
+    "output": {
+     "ok": true,
+     "nrHugepages": 17552,
+     "reservedMb": 35104,
+     "estimatedSharedMemMb": 33752,
+     "hugePageSizeMb": 2,
+     "pageTables4kMbMax": 16000,
+     "pageTablesHugeMb": 31.25,
+     "pageTablesSavedGb": 15.594482421875,
+     "tlbReachMultiple": 512,
+     "findings": [
+      {
+       "level": "info",
+       "message": "The 4 kB figure is a ceiling: it assumes every listed backend has touched the whole buffer pool. Compare it with PageTables in /proc/meminfo on your host."
+      },
+      {
+       "level": "info",
+       "message": "Each TLB entry covers 512 times more memory with 2 MB pages. How many misses that removes depends on your workload."
+      },
+      {
+       "level": "info",
+       "message": "The page count is an estimate with headroom. Replace it with the exact number PostgreSQL reports (commands below) before you rely on it."
+      }
+     ],
+     "hostSnippet": "# /etc/sysctl.d/99-postgres-hugepages.conf\nvm.nr_hugepages = 17552\n\n# postgresql.conf\nshared_buffers = '32GB'\n# \"on\" refuses to start if the pages are missing; \"try\" falls back to 4 kB pages silently.\nhuge_pages = on\nhuge_page_size = 2MB",
+     "k8sSnippet": "# Huge pages are accounted separately from memory, and requests must equal limits.\nresources:\n  requests:\n    memory: \"8Gi\"\n    hugepages-2Mi: \"35104Mi\"\n  limits:\n    memory: \"8Gi\"\n    hugepages-2Mi: \"35104Mi\"",
+     "verifyCmd": "# Exact page count from PostgreSQL 15+. Server stopped:\npostgres -D \"$PGDATA\" -C shared_memory_size_in_huge_pages\n# Server running:\npsql -c \"SHOW shared_memory_size_in_huge_pages;\"\n# After restart, HugePages_Rsvd plus used pages should cover that number:\ngrep -E \"^(HugePages_|Hugepagesize|PageTables)\" /proc/meminfo"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set26-reveille.geometric-repack",
+   "name": "git repack --geometric Simulator",
+   "version": "1.0.0",
+   "set": 26,
+   "setName": "Reveille",
+   "description": "Simulates git repack --geometric with the same split rule as Git's split_pack_geometry(): sorts the pack object counts, finds the smallest packs that break the geometric progression, merges them into one and leaves the larger packs alone. Reports the packs before and after, objects rewritten against a full repack, the temporary disk write, and the commands to list pack sizes and run the repack with a multi-pack index and bitmap.",
+   "specs": [
+    "git repack --geometric (builtin/repack.c split_pack_geometry)",
+    "git multi-pack-index and bitmaps"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "packs": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 1,
+      "description": "Object count per pack; whole numbers of 1 or more, in any order."
+     },
+     "factor": {
+      "type": "number",
+      "description": "Geometric factor, a whole number from 2 to 1,000, default 2.",
+      "default": 2
+     },
+     "avgBytesPerObject": {
+      "type": "number",
+      "description": "Average compressed bytes per object; at least 1, default 1600.",
+      "default": 1600
+     }
+    },
+    "required": [
+     "packs"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "factor": {
+      "type": "integer"
+     },
+     "sortedPacks": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "packsMerged": {
+      "type": "integer"
+     },
+     "resultingPacks": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "objectsRewritten": {
+      "type": "integer"
+     },
+     "totalObjects": {
+      "type": "integer"
+     },
+     "untouchedPacks": {
+      "type": "integer"
+     },
+     "notRewrittenPct": {
+      "type": "number",
+      "description": "Share of objects not rewritten, compared with a full repack."
+     },
+     "tempDiskMb": {
+      "type": "number"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning), then its notes (level info), in the page's order."
+     },
+     "commands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "factor",
+     "sortedPacks",
+     "packsMerged",
+     "resultingPacks",
+     "objectsRewritten",
+     "totalObjects",
+     "untouchedPacks",
+     "notRewrittenPct",
+     "tempDiskMb",
+     "findings",
+     "commands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "packs": [
+      1200,
+      2400,
+      2100,
+      4500,
+      480000
+     ],
+     "factor": 2,
+     "avgBytesPerObject": 1600
+    },
+    "output": {
+     "ok": true,
+     "factor": 2,
+     "sortedPacks": [
+      1200,
+      2100,
+      2400,
+      4500,
+      480000
+     ],
+     "packsMerged": 4,
+     "resultingPacks": [
+      10200,
+      480000
+     ],
+     "objectsRewritten": 10200,
+     "totalObjects": 490200,
+     "untouchedPacks": 1,
+     "notRewrittenPct": 97.91921664626683,
+     "tempDiskMb": 15.56396484375,
+     "findings": [
+      {
+       "level": "info",
+       "message": "Git merges the 4 smallest packs into one of 10,200 objects and leaves 1 larger pack alone. A full repack would rewrite all 490,200 objects."
+      },
+      {
+       "level": "info",
+       "message": "git maintenance start schedules incremental-repack by default, not a geometric repack. Recent Git versions add a geometric option; check git help maintenance on your version."
+      }
+     ],
+     "commands": "# Object count per pack (paste the numbers into this form):\nfor i in .git/objects/pack/pack-*.idx; do\n  [ -e \"${i%.idx}.keep\" ] || echo \"$(git show-index < \"$i\" | wc -l) $i\"\ndone\n\n# Roll up, delete the packs that were merged, refresh the multi-pack index:\ngit repack --geometric=2 -d --write-midx\n\n# On servers, add a multi-pack bitmap:\ngit repack --geometric=2 -d --write-midx --write-bitmap-index"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set26-reveille.aes-gcm-rotation",
+   "name": "AES-256-GCM Key Rotation and Envelope",
+   "version": "1.0.0",
+   "set": 26,
+   "setName": "Reveille",
+   "description": "Sizes AES-256-GCM key rotation against NIST SP 800-38D for random 96-bit IVs: messages per key at a chosen fraction of 2^32, how long the key lasts at your encryption rate, and the IV collision chance at rotation. Warns about single messages over GCM's 64 GiB limit, very large buffered messages and keys that last under an hour, and writes a Node.js TypeScript envelope (12-byte IV, 16-byte tag, per-process invocation cap) using node:crypto.",
+   "specs": [
+    "NIST SP 800-38D section 8.3 invocation limit",
+    "NIST SP 800-38D section 5.2.1.1 plaintext length limit",
+    "Node.js node:crypto aes-256-gcm"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "encryptionsPerSec": {
+      "type": "number",
+      "description": "Encryptions per second, per key; at least 0.000001."
+     },
+     "rotateFraction": {
+      "type": "number",
+      "description": "Rotate at this fraction of 2^32 encryptions; 0.05 to 1, default 0.5.",
+      "default": 0.5
+     },
+     "maxPlaintextMb": {
+      "type": "number",
+      "description": "Largest single plaintext in MB; 0 or more, default 1 (the page form starts at 256).",
+      "default": 1
+     }
+    },
+    "required": [
+     "encryptionsPerSec"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "maxMessagesPerKey": {
+      "type": "integer"
+     },
+     "rotationDays": {
+      "type": "number"
+     },
+     "rotationHuman": {
+      "type": "string",
+      "description": "As the page shows it, in minutes, hours, days or years."
+     },
+     "ivCollisionProbability": {
+      "type": "number"
+     },
+     "ivCollisionLog2": {
+      "type": "number"
+     },
+     "exceedsSingleMessageLimit": {
+      "type": "boolean"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings (level warning), then its notes (level info), in the page's order."
+     },
+     "aesGcmEnvelopeTs": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "maxMessagesPerKey",
+     "rotationDays",
+     "rotationHuman",
+     "ivCollisionProbability",
+     "ivCollisionLog2",
+     "exceedsSingleMessageLimit",
+     "findings",
+     "aesGcmEnvelopeTs"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "encryptionsPerSec": 5000,
+     "rotateFraction": 0.5,
+     "maxPlaintextMb": 256
+    },
+    "output": {
+     "ok": true,
+     "maxMessagesPerKey": 2147483648,
+     "rotationDays": 4.971026962962963,
+     "rotationHuman": "5.0 days",
+     "ivCollisionProbability": 2.9103830443181176e-11,
+     "ivCollisionLog2": -35.000000000671804,
+     "exceedsSingleMessageLimit": false,
+     "findings": [
+      {
+       "level": "info",
+       "message": "NIST SP 800-38D §8.3 allows at most 2³² encryptions per key with random IVs, which keeps the collision chance at or below 2⁻³². Your setting stays inside that."
+      },
+      {
+       "level": "info",
+       "message": "The rotation interval is what protects you across a fleet. The counter in the module only guards a single process."
+      }
+     ],
+     "aesGcmEnvelopeTs": "// AES-256-GCM envelope for Node.js (node:crypto).\n// Invocation cap sized against NIST SP 800-38D section 8.3 for random 96-bit IVs.\nimport { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';\n\nconst ALGO = 'aes-256-gcm';\nconst IV_BYTES = 12;   // 96-bit IV, used directly as the counter block prefix\nconst TAG_BYTES = 16;  // full 128-bit tag, fixed on both sides\nconst MAX_INVOCATIONS_PER_KEY = 2147483648;\n\nfunction assertKey(key: Buffer): void {\n  if (key.byteLength !== 32) {\n    throw new Error('AES-256-GCM key must be exactly 32 bytes.');\n  }\n}\n\n// One sealer per key. The counter lives in this process only: it resets on\n// restart and is not shared across workers or hosts. Across a fleet, rotate\n// the key on the schedule computed from your total encryption rate.\nexport function createSealer(key: Buffer) {\n  assertKey(key);\n  let invocations = 0;\n\n  return {\n    get invocations(): number {\n      return invocations;\n    },\n\n    seal(plaintext: Buffer, aad: Buffer): Buffer {\n      if (invocations >= MAX_INVOCATIONS_PER_KEY) {\n        throw new Error('KeyRotationRequired: invocation cap reached for this key.');\n      }\n      invocations += 1;\n\n      const iv = randomBytes(IV_BYTES);\n      const cipher = createCipheriv(ALGO, key, iv, { authTagLength: TAG_BYTES });\n      cipher.setAAD(aad);\n      const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);\n\n      // Envelope: [12-byte IV][16-byte tag][ciphertext]\n      return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]);\n    },\n  };\n}\n\nexport function openAes256Gcm(key: Buffer, envelope: Buffer, aad: Buffer): Buffer {\n  assertKey(key);\n  if (envelope.byteLength < IV_BYTES + TAG_BYTES) {\n    throw new Error('Malformed envelope: shorter than IV plus tag.');\n  }\n\n  const iv = envelope.subarray(0, IV_BYTES);\n  const tag = envelope.subarray(IV_BYTES, IV_BYTES + TAG_BYTES);\n  const ciphertext = envelope.subarray(IV_BYTES + TAG_BYTES);\n\n  // authTagLength pins the tag to 16 bytes so a shortened tag is rejected.\n  const decipher = createDecipheriv(ALGO, key, iv, { authTagLength: TAG_BYTES });\n  decipher.setAAD(aad);\n  decipher.setAuthTag(tag);\n\n  // final() throws if the key, IV, AAD, tag or ciphertext do not match.\n  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);\n}\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Reveille (Set 26): the engines are the page's own window.Engines functions httpsSvcb, listenBacklog, hugePages,
+  // geometricRepack and aesGcm, which already take a JSON object. Each tool hands the engine what the page's form
+  // hands it (lists as arrays, numbers as numbers). An optional field left out is passed as undefined, so the engine
+  // applies its own default. Warnings are listed as findings with level "warning", and the page's notes, which it
+  // shows below the warnings, with level "info".
+  var ENG = root.Engines;
+  if (!ENG || typeof ENG.httpsSvcb !== 'function' || typeof ENG.listenBacklog !== 'function' || typeof ENG.hugePages !== 'function' ||
+      typeof ENG.geometricRepack !== 'function' || typeof ENG.aesGcm !== 'function') throw new Error('Reveille engines did not load.');
+  var P = 'fgt.set26-reveille.';
+  function call(fn, o) { try { return fn(o); } catch (e) { throw (e && e.code) ? e : E('E_VALUE', String((e && e.message) || e)); } }
+  function onum(i, k) { return opt(i, k, 'number', undefined); }
+  function strList(i, k) {
+    var v = opt(i, k, 'array', []);
+    v.forEach(function (x, n) { if (typeof x !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be an array of strings (item ' + n + ' is not).'); });
+    return v;
+  }
+  function fnd(warnings, notes) {
+    return (warnings || []).map(function (t) { return { level: 'warning', message: String(t) }; })
+      .concat((notes || []).map(function (t) { return { level: 'info', message: String(t) }; }));
+  }
+  function en(v) { return Number(v).toLocaleString('en-US'); }
+
+  // ---- 1: RFC 9460 HTTPS and SVCB record ----
+  reg(P + 'https-svcb-record', function (i) {
+    var r = call(ENG.httpsSvcb, {
+      rrtype: oneOf(i, 'rrtype', ['HTTPS', 'SVCB'], 'HTTPS'), domain: req(i, 'domain', 'string'), ttl: onum(i, 'ttl'),
+      priority: req(i, 'priority', 'number'), targetName: req(i, 'targetName', 'string'),
+      alpns: strList(i, 'alpns'), noDefaultAlpn: opt(i, 'noDefaultAlpn', 'boolean', false), port: onum(i, 'port'),
+      ipv4Hints: strList(i, 'ipv4Hints'), ipv6Hints: strList(i, 'ipv6Hints'), ech: opt(i, 'ech', 'string', '') });
+    return { rrtype: r.rrtype, mode: r.mode, zoneRecord: r.zoneRecord, genericRecord: r.genericRecord, wireHex: r.wireHex,
+      wireByteLength: r.wireByteLength, segments: r.segments, findings: fnd(r.warnings, r.notes), digCmd: r.digCmd };
+  });
+
+  // ---- 2: Linux listen backlogs ----
+  reg(P + 'listen-backlog', function (i) {
+    var r = call(ENG.listenBacklog, { rate: req(i, 'connectionsPerSec', 'number'), rtt: req(i, 'handshakeRttMs', 'number'),
+      stall: req(i, 'acceptStallMs', 'number'), burst: onum(i, 'burstFactor'), appBacklog: onum(i, 'appBacklog'), port: onum(i, 'port') });
+    return { handshakesInFlight: r.halfOpen, queuedDuringStall: r.acceptSteady, somaxconn: r.somaxconn, tcpMaxSynBacklog: r.synBacklog,
+      netdevMaxBacklog: r.netdev, effectiveBacklogNow: r.effectiveNow, acceptQueueFillMs: r.survivesMs,
+      findings: fnd(r.warnings, []), sysctlConf: r.sysctl, appSnippet: r.appSnippet, diagnosticCmd: r.diag };
+  });
+
+  // ---- 3: PostgreSQL huge pages ----
+  reg(P + 'postgres-huge-pages', function (i) {
+    var r = call(ENG.hugePages, { sharedBuffersGb: req(i, 'sharedBuffersGb', 'number'), walBuffersMb: onum(i, 'walBuffersMb'),
+      maxConnections: req(i, 'maxConnections', 'number'), activeBackends: req(i, 'activeBackends', 'number'),
+      pageSize: oneOf(i, 'hugePageSizeMb', [2, 1024], 2), marginPct: onum(i, 'marginPct'), podMemoryGi: onum(i, 'podMemoryGi') });
+    var notes = [
+      'The 4 kB figure is a ceiling: it assumes every listed backend has touched the whole buffer pool. Compare it with PageTables in /proc/meminfo on your host.',
+      'Each TLB entry covers ' + en(r.reach) + ' times more memory with ' + (r.pageMb === 1024 ? '1 GB' : '2 MB') + ' pages. How many misses that removes depends on your workload.',
+      'The page count is an estimate with headroom. Replace it with the exact number PostgreSQL reports (commands below) before you rely on it.'];
+    return { nrHugepages: r.nrHugepages, reservedMb: r.reservedMb, estimatedSharedMemMb: r.estimatedSharedMemMb, hugePageSizeMb: r.pageMb,
+      pageTables4kMbMax: r.pageTable4kMb, pageTablesHugeMb: r.pageTableHugeMb, pageTablesSavedGb: r.savedGb, tlbReachMultiple: r.reach,
+      findings: fnd(r.warnings, notes), hostSnippet: r.hostSnippet, k8sSnippet: r.k8sSnippet, verifyCmd: r.verifyCmd };
+  });
+
+  // ---- 4: git repack --geometric ----
+  reg(P + 'geometric-repack', function (i) {
+    var packs = req(i, 'packs', 'array');
+    packs.forEach(function (x, n) { if (typeof x !== 'number') throw E('E_TYPE', 'Field "packs" must be an array of numbers (item ' + n + ' is not).'); });
+    var r = call(ENG.geometricRepack, { packs: packs, factor: onum(i, 'factor'), avgBytes: onum(i, 'avgBytesPerObject') });
+    var notes = [
+      r.split === 0
+        ? 'Every pack already has at least ' + r.factor + ' times the objects of the next smaller one. Git would do nothing.'
+        : 'Git merges the ' + r.packsMerged + ' smallest packs into one of ' + en(r.objectsRewritten) + ' objects and leaves ' + r.untouchedCount + ' larger pack' + (r.untouchedCount === 1 ? '' : 's') + ' alone. A full repack would rewrite all ' + en(r.totalObjects) + ' objects.',
+      'git maintenance start schedules incremental-repack by default, not a geometric repack. Recent Git versions add a geometric option; check git help maintenance on your version.'];
+    return { factor: r.factor, sortedPacks: r.sorted, packsMerged: r.packsMerged, resultingPacks: r.resultingPacks,
+      objectsRewritten: r.objectsRewritten, totalObjects: r.totalObjects, untouchedPacks: r.untouchedCount,
+      notRewrittenPct: r.writeSavedPct, tempDiskMb: r.tempDiskMb, findings: fnd([], notes), commands: r.commands };
+  });
+
+  // ---- 5: AES-256-GCM key rotation and envelope ----
+  reg(P + 'aes-gcm-rotation', function (i) {
+    var r = call(ENG.aesGcm, { rate: req(i, 'encryptionsPerSec', 'number'), safety: onum(i, 'rotateFraction'), maxMb: onum(i, 'maxPlaintextMb') });
+    var notes = [
+      'NIST SP 800-38D §8.3 allows at most 2³² encryptions per key with random IVs, which keeps the collision chance at or below 2⁻³². Your setting stays inside that.',
+      'The rotation interval is what protects you across a fleet. The counter in the module only guards a single process.'];
+    return { maxMessagesPerKey: r.maxMessages, rotationDays: r.rotationDays, rotationHuman: r.rotationHuman,
+      ivCollisionProbability: r.collisionProbability, ivCollisionLog2: r.collisionLog2, exceedsSingleMessageLimit: r.exceedsSingleMessageLimit,
+      findings: fnd(r.warnings, notes), aesGcmEnvelopeTs: r.module };
+  });
+
+})();
+</script>
+</body>
+</html>

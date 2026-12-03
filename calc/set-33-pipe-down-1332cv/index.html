@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pipe Down — Dev Utility Engines, Set 33</title>
+<meta name="description" content="Five browser-side developer utilities: RFC 9460 HTTPS/SVCB records, Linux listen backlogs, PostgreSQL huge pages, git geometric repack, and AES-256-GCM key limits.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Oswald:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root {
+  --bg: #F3F1EC; --surface: #FFFFFF; --ink: #15202E; --muted: #55606E; --line: #D3CFC6;
+  --accent: #23395B; --accent-ink: #FFFFFF; --brass: #B8862B; --code-bg: #F7F5F0;
+  --warn-bg: #FCEFC9; --warn-ink: #5A4200; --err-bg: #F9E0DC; --err-ink: #8A1C10;
+  --note-bg: #E5ECF4; --note-ink: #1E3550; --ok: #2F6B45;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0C131D; --surface: #141F2D; --ink: #E8ECF1; --muted: #A2AEBC; --line: #2A3A4E;
+    --accent: #D9A441; --accent-ink: #0C131D; --brass: #D9A441; --code-bg: #0F1824;
+    --warn-bg: #3A2F10; --warn-ink: #F3DFA2; --err-bg: #401E1A; --err-ink: #F5C0B8;
+    --note-bg: #17283D; --note-ink: #C9DAEE; --ok: #7CC495;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Source Sans 3", "Segoe UI", system-ui, sans-serif; font-size: 1rem; line-height: 1.5;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+}
+.wrap { max-width: 70rem; margin: 0 auto; padding: 0 1rem 3rem; }
+.rule { height: 0.35rem; background: linear-gradient(90deg, var(--accent) 0 70%, var(--brass) 70% 100%); }
+header.mast { padding: 1.4rem 0 0.9rem; }
+.eyebrow { font-family: "Oswald", "Arial Narrow", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.8rem; color: var(--brass); margin: 0; }
+h1 { font-family: "Oswald", "Arial Narrow", sans-serif; font-weight: 600; font-size: clamp(2.4rem, 8vw, 4rem); line-height: 1; margin: 0.2rem 0 0; }
+.mast p { margin: 0.6rem 0 0; color: var(--muted); max-width: 46rem; }
+nav.tabs { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.3rem 0 0.8rem; -webkit-overflow-scrolling: touch; }
+nav.tabs a { flex: 0 0 auto; text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0.45rem 0.9rem; font-weight: 600; white-space: nowrap; font-size: 0.95rem; }
+nav.tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+section.engine[hidden] { display: none; }
+h2 { font-family: "Oswald", "Arial Narrow", sans-serif; font-weight: 500; font-size: 1.8rem; line-height: 1.1; margin: 0.6rem 0 0.25rem; }
+.lede { color: var(--muted); margin: 0 0 1rem; max-width: 50rem; }
+.grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 58rem) { .grid { grid-template-columns: 22rem minmax(0, 1fr); align-items: start; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 0.5rem; padding: 1rem; min-width: 0; }
+form label { display: block; font-weight: 600; margin-top: 0.85rem; }
+form > label:first-child { margin-top: 0; }
+.hint { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; }
+input[type="text"], input[type="number"], select, textarea {
+  width: 100%; margin-top: 0.25rem; padding: 0.5rem 0.6rem; font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 0.88rem;
+  color: var(--ink); background: var(--code-bg); border: 1px solid var(--line); border-radius: 0.35rem;
+}
+textarea { min-height: 5rem; resize: vertical; }
+label.check { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 400; }
+label.check input { margin-top: 0.3rem; }
+fieldset { border: 1px solid var(--line); border-radius: 0.35rem; margin: 0.85rem 0 0; padding: 0.5rem 0.75rem; }
+legend { font-weight: 600; padding: 0 0.3rem; }
+fieldset label.check { margin-top: 0.25rem; display: inline-flex; margin-right: 0.9rem; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
+.stat { border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.55rem 0.7rem; background: var(--code-bg); }
+.stat b { display: block; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 1.15rem; font-weight: 500; overflow-wrap: anywhere; }
+.stat span { font-size: 0.8rem; color: var(--muted); }
+.out h3 { font-size: 1rem; font-weight: 700; margin: 1rem 0 0.35rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.codebox { overflow-x: auto; background: var(--code-bg); border: 1px solid var(--line); border-radius: 0.35rem; }
+pre { margin: 0; padding: 0.7rem 0.8rem; font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 0.82rem; line-height: 1.55; white-space: pre; }
+pre.wrapit { white-space: pre-wrap; word-break: break-all; }
+button.copy { font: inherit; font-size: 0.82rem; font-weight: 600; color: var(--accent); background: transparent; border: 1px solid var(--line); border-radius: 0.3rem; padding: 0.2rem 0.6rem; cursor: pointer; min-height: 2rem; }
+button.copy:hover { border-color: var(--accent); }
+.msg { border-radius: 0.35rem; padding: 0.55rem 0.75rem; margin: 0 0 0.5rem; font-size: 0.93rem; }
+.msg.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.msg.err { background: var(--err-bg); color: var(--err-ink); }
+.msg.note { background: var(--note-bg); color: var(--note-ink); }
+.summary { font-size: 1rem; margin: 0 0 0.8rem; }
+table.packs { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+table.packs th, table.packs td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); }
+table.packs td.n { font-family: "JetBrains Mono", ui-monospace, monospace; text-align: right; }
+table.packs th.n { text-align: right; }
+.tag { font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 999px; white-space: nowrap; }
+.tag.m { background: var(--warn-bg); color: var(--warn-ink); }
+.tag.k { background: var(--note-bg); color: var(--note-ink); }
+footer { margin-top: 2.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.92rem; }
+footer blockquote { margin: 0 0 0.8rem; font-style: italic; color: var(--ink); max-width: 44rem; }
+footer cite { font-style: normal; color: var(--brass); font-weight: 600; }
+footer ul { padding-left: 1.1rem; margin: 0.4rem 0 0; }
+</style>
+</head>
+<body>
+<div class="rule" aria-hidden="true"></div>
+<div class="wrap">
+<header class="mast">
+  <p class="eyebrow">Finister Global Trust · Dev Utility Engines · Set 33</p>
+  <h1>Pipe Down</h1>
+  <p>Five engines that run entirely in your browser: type the inputs, get records, sysctls, config and code you can paste. Nothing is sent anywhere.</p>
+</header>
+
+<nav class="tabs" aria-label="Engines">
+  <a href="#svcb">HTTPS / SVCB</a>
+  <a href="#backlog">Listen backlog</a>
+  <a href="#hugepages">Postgres huge pages</a>
+  <a href="#repack">Geometric repack</a>
+  <a href="#aesgcm">AES-256-GCM limits</a>
+</nav>
+
+<!-- 1 -->
+<section class="engine" id="view-svcb" data-view="svcb">
+  <h2>RFC 9460 HTTPS / SVCB synthesizer</h2>
+  <p class="lede">Builds an HTTPS (type 65) or SVCB (type 64) record in zone-file form and as RFC 3597 hex. Parameters are written in ascending key order, as the wire format requires. Checked against the RFC 9460 Appendix D test vectors.</p>
+  <div class="grid">
+    <form class="panel" id="f-svcb" autocomplete="off">
+      <label>Record type
+        <select name="rrType"><option value="HTTPS">HTTPS (65)</option><option value="SVCB">SVCB (64)</option></select>
+      </label>
+      <label>Owner name <input type="text" name="ownerDomain" value="example.com"></label>
+      <label>SvcPriority <span class="hint">0 = AliasMode (apex alias), 1–65535 = ServiceMode</span>
+        <input type="number" name="svcPriority" value="1" min="0" max="65535"></label>
+      <label>TargetName <span class="hint">"." = the owner itself (ServiceMode) or "service unavailable" (AliasMode)</span>
+        <input type="text" name="targetName" value="."></label>
+      <label>TTL (seconds) <input type="number" name="ttlSec" value="300" min="0"></label>
+      <label>alpn <span class="hint">comma-separated, e.g. h3,h2</span><input type="text" name="alpn" value="h3,h2"></label>
+      <label class="check"><input type="checkbox" name="noDefaultAlpn"> no-default-alpn</label>
+      <label>port <span class="hint">blank = default</span><input type="number" name="port" min="0" max="65535" value=""></label>
+      <label>ipv4hint <span class="hint">comma-separated</span><input type="text" name="ipv4" value="192.0.2.10, 192.0.2.11"></label>
+      <label>ipv6hint <span class="hint">comma-separated</span><input type="text" name="ipv6" value="2001:db8::10"></label>
+      <label>ech <span class="hint">ECHConfigList, Base64</span><textarea name="ech" rows="2"></textarea></label>
+      <fieldset><legend>mandatory</legend>
+        <label class="check"><input type="checkbox" name="m_alpn"> alpn</label>
+        <label class="check"><input type="checkbox" name="m_port"> port</label>
+        <label class="check"><input type="checkbox" name="m_ipv4hint"> ipv4hint</label>
+        <label class="check"><input type="checkbox" name="m_ech"> ech</label>
+        <label class="check"><input type="checkbox" name="m_ipv6hint"> ipv6hint</label>
+      </fieldset>
+    </form>
+    <div class="panel out" id="o-svcb" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="engine" id="view-backlog" data-view="backlog" hidden>
+  <h2>Linux listen backlog sizer</h2>
+  <p class="lede">Sizes the SYN queue and the accept queue from your connection rate, round-trip time and worst stall, using Little's Law (queue length = arrival rate × time in queue). Flags the case where the application's own listen() backlog quietly caps everything.</p>
+  <div class="grid">
+    <form class="panel" id="f-backlog" autocomplete="off">
+      <label>Peak new connections / second <span class="hint">deploys, LB drains, reconnect storms</span><input type="number" name="rate" value="6000" min="1"></label>
+      <label>p95 client RTT (ms)<input type="number" name="rtt" value="65" min="0"></label>
+      <label>Worst accept stall (ms) <span class="hint">GC pause, event-loop block, CPU starvation</span><input type="number" name="stall" value="120" min="0"></label>
+      <label>Application listen() backlog <span class="hint">Node and Nginx default to 511</span><input type="number" name="backlog" value="511" min="1"></label>
+      <label class="check"><input type="checkbox" name="cookies" checked> tcp_syncookies enabled</label>
+    </form>
+    <div class="panel out" id="o-backlog" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="engine" id="view-hugepages" data-view="hugepages" hidden>
+  <h2>PostgreSQL huge pages sizer</h2>
+  <p class="lede">Estimates how many huge pages to reserve before PostgreSQL's first start, and how much page-table memory huge pages save. On PostgreSQL 15+, confirm with the server's own exact figure (command below).</p>
+  <div class="grid">
+    <form class="panel" id="f-hugepages" autocomplete="off">
+      <label>shared_buffers (GiB)<input type="number" name="sb" value="64" min="0.125" step="any"></label>
+      <label>wal_buffers (MiB) <span class="hint">blank = default (1/32 of shared_buffers, max 16)</span><input type="number" name="wal" value="64" min="0" step="any"></label>
+      <label>min_dynamic_shared_memory (MiB) <span class="hint">PG 14+, 0 if unused</span><input type="number" name="dsm" value="1024" min="0" step="any"></label>
+      <label>max_connections<input type="number" name="conns" value="400" min="1"></label>
+      <label>Huge page size
+        <select name="hp"><option value="2">2 MiB (x86-64 / ARM64 4K)</option><option value="1024">1 GiB</option></select></label>
+      <label class="check"><input type="checkbox" name="arm64k"> ARM64 kernel with 64 KiB base pages</label>
+    </form>
+    <div class="panel out" id="o-hugepages" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="engine" id="view-repack" data-view="repack" hidden>
+  <h2>git repack --geometric simulator</h2>
+  <p class="lede">Runs Git's two-phase split on your packfiles: sort by object count, find where the factor-r progression breaks, then widen the roll-up while the merged pack would still break it. Shows which packs get rewritten and which are left alone.</p>
+  <div class="grid">
+    <form class="panel" id="f-repack" autocomplete="off">
+      <label>Packs <span class="hint">one per line: name objects MiB [keep]. Get counts with <code>git verify-pack -v</code> or <code>git show-index</code>.</span>
+        <textarea name="packs" rows="8">pack-base-2019 4200000 2850
+pack-2024-q4 610000 410
+pack-nov-week1 38000 26
+pack-nov-week2 21000 15
+pack-fetch-a 2400 1.9
+pack-fetch-b 1800 1.4
+pack-fetch-c 950 0.8
+pack-vendored 900000 700 keep</textarea></label>
+      <label>Geometric factor r<input type="number" name="factor" value="2" min="2" step="1"></label>
+      <label>Loose objects <span class="hint">from <code>git count-objects -v</code></span><input type="number" name="loose" value="3500" min="0"></label>
+    </form>
+    <div class="panel out" id="o-repack" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="engine" id="view-aesgcm" data-view="aesgcm" hidden>
+  <h2>AES-256-GCM nonce &amp; key limits</h2>
+  <p class="lede">Checks your encryption volume against NIST SP 800-38D's 2<sup>32</sup> random-IV limit per key and GCM's 2<sup>36</sup> − 32 byte per-message limit, then writes a Node.js module that pins the tag length and splits the IV budget across processes.</p>
+  <div class="grid">
+    <form class="panel" id="f-aesgcm" autocomplete="off">
+      <label>Encryptions / second <span class="hint">total across every process using the key</span><input type="number" name="rate" value="25000" min="0.001" step="any"></label>
+      <label>Key rotation period (days)<input type="number" name="days" value="30" min="0.01" step="any"></label>
+      <label>Largest single message (GiB)<input type="number" name="payload" value="12" min="0" step="any"></label>
+      <label>Processes sharing the key<input type="number" name="procs" value="8" min="1" step="1"></label>
+      <label class="check"><input type="checkbox" name="hkdf"> Derive a fresh subkey per message (HKDF)</label>
+    </form>
+    <div class="panel out" id="o-aesgcm" aria-live="polite"></div>
+  </div>
+</section>
+
+<footer>
+  <blockquote>“And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work.” <cite>— 2 Corinthians 9:8</cite></blockquote>
+  <p>Built by <strong>Marque Treyvaughn Finister</strong> for <strong>Finister Global Trust</strong> · <a href="https://finister.app">finister.app</a></p>
+  <p>Trust members:</p>
+  <ul>
+    <li>Billy Earl Bell Junior</li>
+    <li>Gretta Janeen Marshall</li>
+    <li>Vandre Lequan Pendergrass</li>
+    <li>Mar'Kayla Jataun Wheat-Finister</li>
+    <li>Alonzo James Coleman Junior</li>
+  </ul>
+  <p>These engines give starting points, not guarantees. Test changes on a non-production host first.</p>
+</footer>
+</div>
+
+<script>
+(function (root) {
+  'use strict';
+  function ceilPow2(val, minVal, maxVal) { var v = Math.max(minVal, val); return Math.min(maxVal, Math.pow(2, Math.ceil(Math.log2(v)))); }
+  function fmt(n) { return Number(n).toLocaleString('en-US'); }
+  function num(v, name) { var n = Number(v); if (v === '' || v == null || !Number.isFinite(n)) throw new Error(name + ' must be a number.'); return n; }
+  function b64decode(s) {
+    var clean = String(s).replace(/\s+/g, '');
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(clean) || clean.length % 4 !== 0) throw new Error('ech is not valid Base64 (standard alphabet, padded).');
+    var bin = atob(clean); var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return { clean: clean, bytes: out };
+  }
+
+  // ---------- 1. HTTPS / SVCB ----------
+  var SVC_KEY_IDS = { mandatory: 0, alpn: 1, 'no-default-alpn': 2, port: 3, ipv4hint: 4, ech: 5, ipv6hint: 6 };
+  function normName(name) { var c = String(name || '').trim().toLowerCase(); if (c === '' || c === '.') return '.'; c = c.replace(/^\.+/, '').replace(/\.+$/, ''); return c + '.'; }
+  function encodeDnsWireName(fqdn) {
+    if (fqdn === '.') return new Uint8Array([0]);
+    var labels = fqdn.slice(0, -1).split('.'), out = [];
+    for (var i = 0; i < labels.length; i++) {
+      var l = labels[i];
+      if (l.length < 1 || l.length > 63) throw new Error('Invalid DNS label "' + l + '" (must be 1–63 characters).');
+      if (!/^[a-z0-9_-]+$/.test(l)) throw new Error('Label "' + l + '" has characters outside a–z, 0–9, _ and - (use Punycode for international names).');
+      out.push(l.length); for (var j = 0; j < l.length; j++) out.push(l.charCodeAt(j));
+    }
+    out.push(0);
+    if (out.length > 255) throw new Error('Name is longer than 255 octets in wire form.');
+    return new Uint8Array(out);
+  }
+  function parseIpv4(ip) {
+    var s = String(ip).trim(), parts = s.split('.');
+    if (parts.length !== 4 || parts.some(function (p) { return !/^\d{1,3}$/.test(p) || Number(p) > 255; })) throw new Error('Invalid ipv4hint "' + s + '".');
+    return parts.map(Number);
+  }
+  function expandIpv6Bytes(ip) {
+    var clean = String(ip).trim().toLowerCase();
+    if (clean.indexOf('.') !== -1) throw new Error('IPv4-embedded IPv6 hint "' + clean + '" is not supported; write it in hex.');
+    var sides = clean.split('::');
+    if (sides.length > 2) throw new Error('Invalid ipv6hint "' + clean + '".');
+    var left = sides[0] ? sides[0].split(':') : [], right = sides.length === 2 && sides[1] ? sides[1].split(':') : [];
+    var fill = 8 - (left.length + right.length);
+    if ((sides.length === 2 && fill < 1) || (sides.length === 1 && fill !== 0)) throw new Error('Malformed ipv6hint "' + clean + '".');
+    var groups = left.concat(Array(fill).fill('0'), right), bytes = new Uint8Array(16);
+    groups.forEach(function (g, idx) {
+      if (!/^[0-9a-f]{1,4}$/.test(g)) throw new Error('Invalid group "' + g + '" in "' + clean + '".');
+      var v = parseInt(g, 16); bytes[idx * 2] = v >>> 8; bytes[idx * 2 + 1] = v & 0xff;
+    });
+    return bytes;
+  }
+  function compressIpv6(bytes) {
+    var g = []; for (var i = 0; i < 16; i += 2) g.push(((bytes[i] << 8) | bytes[i + 1]).toString(16));
+    var best = -1, bestLen = 0, cur = -1, curLen = 0;
+    for (var k = 0; k < 8; k++) { if (g[k] === '0') { if (cur < 0) { cur = k; curLen = 0; } curLen++; if (curLen > bestLen) { best = cur; bestLen = curLen; } } else cur = -1; }
+    if (bestLen < 2) return g.join(':');
+    return g.slice(0, best).join(':') + '::' + g.slice(best + bestLen).join(':');
+  }
+
+  function synthesizeServiceBinding(input) {
+    var rrType = input.rrType === 'SVCB' ? 'SVCB' : 'HTTPS', typeNum = rrType === 'SVCB' ? 64 : 65;
+    var ownerRaw = String(input.ownerDomain || '').trim();
+    if (!ownerRaw || ownerRaw === '.') throw new Error('Owner name is required.');
+    var owner = normName(ownerRaw); encodeDnsWireName(owner);
+    var prio = num(input.svcPriority, 'SvcPriority');
+    if (!Number.isInteger(prio) || prio < 0 || prio > 65535) throw new Error('SvcPriority must be a whole number from 0 to 65535.');
+    var ttl = num(input.ttlSec === '' ? 300 : input.ttlSec, 'TTL');
+    if (!Number.isInteger(ttl) || ttl < 0 || ttl > 2147483647) throw new Error('TTL must be a whole number of seconds.');
+    var target = normName(input.targetName), targetWire = encodeDnsWireName(target);
+    var warnings = [], notes = [], mode = prio === 0 ? 'AliasMode' : 'ServiceMode';
+    var alpns = (input.alpnProtocols || []).map(function (p) { return String(p).trim(); }).filter(Boolean);
+    var v4 = (input.ipv4Hints || []).map(function (s) { return String(s).trim(); }).filter(Boolean);
+    var v6 = (input.ipv6Hints || []).map(function (s) { return String(s).trim(); }).filter(Boolean);
+    var ech = String(input.echConfigListBase64 || '').trim();
+    var mand = (input.mandatoryKeys || []).slice();
+    var hasPort = input.port !== undefined && input.port !== null && input.port !== '';
+    var anyParam = alpns.length || input.noDefaultAlpn || hasPort || v4.length || ech || v6.length || mand.length;
+
+    if (mode === 'AliasMode') {
+      if (target === '.') notes.push('AliasMode with TargetName "." means the service is not available at this name (RFC 9460 §2.5.1). Clients will not connect through this record.');
+      else if (target === owner) warnings.push('The AliasMode target is the owner name itself: that is an alias loop.');
+      if (anyParam) warnings.push('RFC 9460 §2.4.2: AliasMode records SHOULD NOT carry SvcParams, and resolvers MUST ignore them, so they were left out of the output.');
+      alpns = []; v4 = []; v6 = []; ech = ''; mand = []; hasPort = false;
+    } else if (target === '.') {
+      notes.push('ServiceMode TargetName "." means the endpoint is the owner name itself (' + owner + ').');
+    }
+
+    var params = [], present = {}, enc = new TextEncoder();
+    if (alpns.length) {
+      var ab = [];
+      alpns.forEach(function (p) {
+        if (/[,\\"\s]/.test(p)) throw new Error('ALPN ID "' + p + '" contains a comma, backslash, quote or space; this tool does not write escaped value lists.');
+        var b = enc.encode(p);
+        if (b.length < 1 || b.length > 255) throw new Error('ALPN ID "' + p + '" must be 1–255 octets.');
+        ab.push(b.length); for (var i = 0; i < b.length; i++) ab.push(b[i]);
+      });
+      present[1] = true;
+      params.push({ keyId: 1, text: 'alpn="' + alpns.join(',') + '"', value: new Uint8Array(ab) });
+    } else if (mode === 'ServiceMode' && rrType === 'HTTPS') {
+      notes.push('No alpn: clients assume only the default protocol (http/1.1). Add "h3,h2" to advertise HTTP/3 and HTTP/2.');
+    }
+    if (input.noDefaultAlpn && mode === 'ServiceMode') {
+      if (!present[1]) throw new Error('RFC 9460 §7.1.1: no-default-alpn needs an alpn parameter in the same record.');
+      present[2] = true;
+      params.push({ keyId: 2, text: 'no-default-alpn', value: new Uint8Array(0) });
+    }
+    if (hasPort) {
+      var p = num(input.port, 'port');
+      if (!Number.isInteger(p) || p < 0 || p > 65535) throw new Error('port must be a whole number from 0 to 65535.');
+      present[3] = true;
+      params.push({ keyId: 3, text: 'port=' + p, value: new Uint8Array([p >>> 8, p & 0xff]) });
+    }
+    if (v4.length) {
+      var vb = []; v4.forEach(function (ip) { vb.push.apply(vb, parseIpv4(ip)); });
+      present[4] = true;
+      params.push({ keyId: 4, text: 'ipv4hint=' + v4.map(function (s) { return parseIpv4(s).join('.'); }).join(','), value: new Uint8Array(vb) });
+    }
+    if (ech) {
+      var d = b64decode(ech);
+      if (d.bytes.length < 2) throw new Error('ech decodes to fewer than 2 octets; an ECHConfigList starts with a 2-octet length.');
+      var declared = (d.bytes[0] << 8) | d.bytes[1];
+      if (declared !== d.bytes.length - 2) warnings.push('ech: the ECHConfigList length prefix (' + declared + ') does not match the decoded payload (' + (d.bytes.length - 2) + ' octets). Check the value.');
+      present[5] = true;
+      params.push({ keyId: 5, text: 'ech="' + d.clean + '"', value: d.bytes });
+    }
+    if (v6.length) {
+      var chunks = v6.map(expandIpv6Bytes), v6b = new Uint8Array(chunks.length * 16);
+      chunks.forEach(function (c, i) { v6b.set(c, i * 16); });
+      present[6] = true;
+      params.push({ keyId: 6, text: 'ipv6hint=' + chunks.map(compressIpv6).join(','), value: v6b });
+    }
+    if (mand.length) {
+      var sorted = Array.from(new Set(mand)).filter(function (n) { return SVC_KEY_IDS[n] !== undefined && n !== 'mandatory'; })
+        .map(function (n) { return { name: n, id: SVC_KEY_IDS[n] }; }).sort(function (a, b) { return a.id - b.id; });
+      var mb = new Uint8Array(sorted.length * 2);
+      sorted.forEach(function (e, i) {
+        if (!present[e.id]) throw new Error('RFC 9460 §8: mandatory lists "' + e.name + '", but that parameter is not in this record.');
+        if (rrType === 'HTTPS' && (e.name === 'port' || e.name === 'no-default-alpn')) warnings.push('"' + e.name + '" is automatically mandatory in HTTPS records and SHOULD NOT also be listed in mandatory (RFC 9460 §8).');
+        mb[i * 2] = e.id >>> 8; mb[i * 2 + 1] = e.id & 0xff;
+      });
+      if (sorted.length) params.push({ keyId: 0, text: 'mandatory=' + sorted.map(function (e) { return e.name; }).join(','), value: mb });
+    }
+    params.sort(function (a, b) { return a.keyId - b.keyId; });
+
+    var len = 2 + targetWire.length + params.reduce(function (s, x) { return s + 4 + x.value.length; }, 0);
+    if (len > 65535) throw new Error('RDATA is larger than 65535 octets.');
+    var rd = new Uint8Array(len);
+    rd[0] = prio >>> 8; rd[1] = prio & 0xff; rd.set(targetWire, 2);
+    var c = 2 + targetWire.length;
+    params.forEach(function (x) {
+      rd[c] = x.keyId >>> 8; rd[c + 1] = x.keyId & 0xff; rd[c + 2] = x.value.length >>> 8; rd[c + 3] = x.value.length & 0xff;
+      rd.set(x.value, c + 4); c += 4 + x.value.length;
+    });
+    var hex = Array.from(rd).map(function (b) { return b.toString(16).padStart(2, '0').toUpperCase(); }).join('');
+    var paramText = params.map(function (x) { return x.text; }).join(' ');
+    if (len > 512) warnings.push('RDATA is ' + len + ' octets. Large records can push responses past the common 1232-octet EDNS buffer and force TCP.');
+
+    return {
+      mode: mode, rrType: rrType, typeNum: typeNum, len: len, paramCount: params.length,
+      keyOrder: params.map(function (x) { return x.keyId; }).join(' < ') || 'none',
+      presentation: owner + ' ' + ttl + ' IN ' + rrType + ' ' + prio + ' ' + target + (paramText ? ' ' + paramText : ''),
+      rfc3597: owner + ' ' + ttl + ' IN TYPE' + typeNum + ' \\# ' + len + ' ' + hex,
+      hexGrouped: hex.replace(/(.{2})/g, '$1 ').trim(),
+      warnings: warnings, notes: notes,
+      dig: 'dig +noall +answer ' + rrType + ' ' + owner + ' @1.1.1.1\n# Raw RFC 3597 view, to compare with the hex above:\ndig +noall +answer +unknownformat TYPE' + typeNum + ' ' + owner + ' @1.1.1.1',
+      explanation: mode + ' ' + rrType + ' record for ' + owner + ': ' + len + ' octets of RDATA, ' + params.length + ' parameter(s).'
+    };
+  }
+
+  // ---------- 2. Listen backlog ----------
+  function sizeListenQueues(input) {
+    var rate = num(input.rate, 'Peak new connections/second'), rttMs = num(input.rtt, 'RTT'), stallMs = num(input.stall, 'Accept stall');
+    var appBacklog = Math.floor(num(input.backlog, 'listen() backlog')), syncookies = !!input.cookies;
+    if (rate <= 0) throw new Error('Peak new connections/second must be above 0.');
+    if (rttMs < 0 || stallMs < 0) throw new Error('RTT and stall must be 0 or more.');
+    if (appBacklog < 1) throw new Error('listen() backlog must be at least 1.');
+    var warnings = [], notes = [];
+    var halfOpen = Math.ceil(rate * rttMs / 1000), stallBurst = Math.ceil(rate * stallMs / 1000);
+    var somax = ceilPow2(Math.max(stallBurst * 2, halfOpen * 2), 4096, 65535);
+    var synBacklog = ceilPow2(halfOpen * 2, 4096, 262144);
+    var effective = Math.min(appBacklog, somax);
+    if (appBacklog < somax) warnings.push('listen(fd, ' + fmt(appBacklog) + ') caps the accept queue at ' + fmt(appBacklog) + ', whatever somaxconn says' + (appBacklog < stallBurst ? ', and that is smaller than the ~' + fmt(stallBurst) + ' connections that pile up during one ' + stallMs + ' ms stall.' : '.') + ' Pass backlog ' + fmt(somax) + ' in the listener and restart it.');
+    if (effective < stallBurst) warnings.push('The effective accept queue (' + fmt(effective) + ') is smaller than the stall burst (' + fmt(stallBurst) + '): expect TcpExtListenOverflows during stalls.');
+    notes.push('On current kernels the SYN queue is also capped by the listen backlog, min(backlog, somaxconn). Raising tcp_max_syn_backlog alone does not make it bigger.');
+    if (syncookies) notes.push('With tcp_syncookies=1, a full SYN queue falls back to SYN cookies instead of dropping. Cookies carry TCP options only coarsely, so treat a rising TcpExtSyncookiesSent as a sign the queues are too small.');
+    else warnings.push('tcp_syncookies=0: once the SYN queue is full, new SYNs are dropped and clients wait 1 s, then 3 s, then 7 s before retrying. The sysctl below turns cookies back on.');
+    notes.push('Kernels 5.4 and later already default somaxconn to 4096; older kernels default to 128.');
+    var sysctl = '# /etc/sysctl.d/99-listen-queues.conf  then: sudo sysctl --system\n' +
+      'net.core.somaxconn = ' + somax + '\n' +
+      'net.ipv4.tcp_max_syn_backlog = ' + synBacklog + '\n' +
+      'net.ipv4.tcp_syncookies = 1\n' +
+      '# Leave at 0: on overflow the final ACK is dropped and the client resends it,\n' +
+      '# which rides out short bursts. 1 sends RST and fails the connection outright.\n' +
+      'net.ipv4.tcp_abort_on_overflow = 0';
+    var runtime = '# The listener backlog must go up too: the kernel uses min(backlog, somaxconn).\n' +
+      '# Node.js:  server.listen({ port: 443, host: "0.0.0.0", backlog: ' + somax + ' })\n' +
+      '# Nginx:    listen 443 ssl backlog=' + somax + ';     # Linux default is 511\n' +
+      '# Go:       net.Listen already uses the value of /proc/sys/net/core/somaxconn\n' +
+      '# Rust:     socket2 / tokio TcpSocket::listen(' + somax + ')\n' +
+      '# Restart the process after changing somaxconn: backlog is fixed when listen() runs.';
+    var diag = '# LISTEN rows: Recv-Q = waiting to be accepted, Send-Q = effective backlog\n' +
+      "ss -lnt 'sport = :443'\n\n" +
+      '# Overflow counters since boot (watch how they change during a deploy):\n' +
+      'nstat -az TcpExtListenOverflows TcpExtListenDrops TcpExtSyncookiesSent TcpExtTCPReqQFullDoCookies TcpExtTCPReqQFullDrop';
+    return {
+      halfOpen: halfOpen, stallBurst: stallBurst, somax: somax, synBacklog: synBacklog, effective: effective,
+      warnings: warnings, notes: notes, sysctl: sysctl, runtime: runtime, diag: diag,
+      explanation: 'At ' + fmt(rate) + ' new connections/s, a ' + rttMs + ' ms RTT keeps about ' + fmt(halfOpen) + ' handshakes half-open, and a ' + stallMs + ' ms stall queues about ' + fmt(stallBurst) + ' finished connections. somaxconn ' + fmt(somax) + ' with listen(fd, ' + fmt(somax) + ') gives at least 2× headroom on both.'
+    };
+  }
+
+  // ---------- 3. Postgres huge pages ----------
+  function sizePostgresHugePages(input) {
+    var sbGib = num(input.sb, 'shared_buffers');
+    if (sbGib <= 0) throw new Error('shared_buffers must be above 0.');
+    var sbMib = sbGib * 1024;
+    var walDefault = input.wal === '' || input.wal == null;
+    var walMib = walDefault ? Math.min(16, Math.max(0.0625, sbMib / 32)) : num(input.wal, 'wal_buffers');
+    var dsmMib = input.dsm === '' || input.dsm == null ? 0 : num(input.dsm, 'min_dynamic_shared_memory');
+    var backends = Math.floor(num(input.conns, 'max_connections'));
+    if (backends < 1) throw new Error('max_connections must be at least 1.');
+    if (walMib < 0 || dsmMib < 0) throw new Error('Sizes must be 0 or more.');
+    var hp = Number(input.hp) === 1024 ? 1024 : 2;
+    var warnings = [], notes = [];
+    var overheadMib = Math.ceil(sbMib * 0.025 + backends * 0.2 + 128);
+    var totalMib = sbMib + walMib + dsmMib + overheadMib;
+    var pages = Math.ceil((totalMib / hp) * 1.03);
+    var totalBytes = totalMib * 1048576;
+    var pte4k = backends * (totalBytes / 4096) * 8;
+    var pteHuge = backends * (totalBytes / (hp * 1048576)) * 8;
+    var gib = function (b) { return (b / 1073741824).toFixed(2); }, mib = function (b) { return (b / 1048576).toFixed(2); };
+    if (input.arm64k) warnings.push('ARM64 kernels with 64 KiB base pages use 512 MiB huge pages by default, so the 2 MiB / 1 GiB maths here does not apply. Use the PostgreSQL command below for the real count.');
+    if (hp === 1024 && totalMib < 4096) warnings.push('With less than ~4 GiB of shared memory, 1 GiB pages waste much of the last page. 2 MiB pages are the usual choice.');
+    if (hp === 1024) notes.push('1 GiB pages must be reserved at boot on the kernel command line. Once memory fragments they usually cannot be allocated later.');
+    notes.push('This count is an estimate for provisioning before the first start (overhead modelled at ~2.5% of shared_buffers + 0.2 MiB per connection + 128 MiB, plus a 3% cushion). On PostgreSQL 15+ use the server\'s exact figure once you can run the command below.');
+    notes.push('Page-table figures are upper bounds: they assume every backend touches every page of shared memory.');
+    var conf = '# postgresql.conf (restart required)\n' +
+      "shared_buffers = '" + sbGib + "GB'\n" +
+      (walDefault ? '#wal_buffers = -1               # default: 1/32 of shared_buffers, max 16MB\n' : "wal_buffers = '" + walMib + "MB'\n") +
+      (dsmMib ? "min_dynamic_shared_memory = '" + dsmMib + "MB'   # PG 14+\n" : '') +
+      'huge_pages = on                  # refuse to start instead of falling back to 4 KiB pages\n' +
+      "huge_page_size = '" + (hp === 1024 ? '1GB' : '2MB') + "'         # PG 14+";
+    var sysfs = hp === 1024 ? '/sys/kernel/mm/hugepages/hugepages-1048576kB/nr_hugepages' : '/sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages';
+    var linux = (hp === 2
+      ? '# /etc/sysctl.d/99-postgres-hugepages.conf  then: sudo sysctl --system\nvm.nr_hugepages = ' + pages + '\n'
+      : '# Kernel command line (GRUB_CMDLINE_LINUX), regenerate GRUB config, reboot:\nhugepagesz=1G hugepages=' + pages + '\n') +
+      '\n# Optional: keep Transparent Huge Pages from compacting memory elsewhere on the host.\n' +
+      '# PostgreSQL does not need THP. To make it permanent, add transparent_hugepage=madvise\n' +
+      '# to the kernel command line. Until the next boot:\n' +
+      'echo madvise | sudo tee /sys/kernel/mm/transparent_hugepage/enabled\n\n' +
+      '# Check the reservation, then (after start) how much PostgreSQL took:\n' +
+      'cat ' + sysfs + '\n' +
+      "grep -E '^(HugePages_|Hugepagesize|PageTables)' /proc/meminfo";
+    var exact = '# PostgreSQL 15+: exact huge-page count for the current configuration.\n' +
+      '# Run as the postgres user with the server STOPPED:\n' +
+      'postgres -D "$PGDATA" -C shared_memory_size_in_huge_pages\n\n' +
+      '# After start (PostgreSQL 17+):\n' +
+      'psql -c "SHOW huge_pages_status;"   # on / off / unknown';
+    return {
+      totalMib: totalMib, pages: pages, hp: hp, pte4k: gib(pte4k), pteHuge: mib(pteHuge), saved: gib(pte4k - pteHuge),
+      warnings: warnings, notes: notes, conf: conf, linux: linux, exact: exact,
+      explanation: 'About ' + (totalMib / 1024).toFixed(1) + ' GiB of shared memory → reserve ' + fmt(pages) + ' × ' + (hp === 1024 ? '1 GiB' : '2 MiB') + ' pages. With 4 KiB pages, ' + fmt(backends) + ' backends could need up to ' + gib(pte4k) + ' GiB of page tables; with huge pages, up to ' + mib(pteHuge) + ' MiB.'
+    };
+  }
+
+  // ---------- 4. Geometric repack ----------
+  function parsePackList(text) {
+    var packs = [];
+    String(text || '').split(/\r?\n/).forEach(function (line, i) {
+      var t = line.trim(); if (!t || t[0] === '#') return;
+      var f = t.split(/[\s,]+/);
+      if (f.length < 3) throw new Error('Line ' + (i + 1) + ': expected "name objects MiB [keep]".');
+      var objs = Number(f[1]), size = Number(f[2]);
+      if (!Number.isInteger(objs) || objs < 0) throw new Error('Line ' + (i + 1) + ': the object count must be a whole number.');
+      if (!Number.isFinite(size) || size < 0) throw new Error('Line ' + (i + 1) + ': the size must be a number of MiB.');
+      packs.push({ name: f[0], objects: objs, mib: size, keep: /^(keep|\.keep|k)$/i.test(f[3] || '') });
+    });
+    return packs;
+  }
+  function simulateGeometricRepack(input) {
+    var factor = num(input.factor === '' ? 2 : input.factor, 'factor');
+    if (!Number.isInteger(factor) || factor < 2) throw new Error('The --geometric factor must be a whole number of at least 2.');
+    var packs = parsePackList(input.packs);
+    var kept = packs.filter(function (p) { return p.keep; });
+    var cand = packs.filter(function (p) { return !p.keep; }).sort(function (a, b) { return a.objects - b.objects; });
+    if (!cand.length) throw new Error('Add at least one pack without a .keep file.');
+    var loose = Math.max(0, Math.floor(Number(input.loose) || 0));
+    var i;
+    for (i = cand.length - 1; i > 0; i--) { if (cand[i].objects < factor * cand[i - 1].objects) break; }
+    var split = i > 0 ? i + 1 : 0, total = 0;
+    for (var j = 0; j < split; j++) total += cand[j].objects;
+    for (var k = split; k < cand.length; k++) { if (cand[k].objects < factor * total) { split++; total += cand[k].objects; } else break; }
+    var merged = cand.slice(0, split), untouched = cand.slice(split);
+    var mergedObj = merged.reduce(function (s, p) { return s + p.objects; }, 0);
+    var mergedMib = merged.reduce(function (s, p) { return s + p.mib; }, 0);
+    var allMib = packs.reduce(function (s, p) { return s + p.mib; }, 0);
+    var savedPct = allMib > 0 ? (1 - mergedMib / allMib) * 100 : 0;
+    var notes = [];
+    if (loose) notes.push(fmt(loose) + ' loose objects also go into the new pack. Git rolls loose objects up whether or not they are reachable; they do not change the split.');
+    if (kept.length) notes.push(kept.length + ' pack(s) with a .keep file are left out of the progression and never rewritten.');
+    notes.push('The I/O figure is an estimate: the new pack is roughly the size of the packs it replaces. "git repack -ad" also recomputes deltas, so it costs more than its size suggests.');
+    notes.push('The "incremental" maintenance strategy runs the incremental-repack task, which uses "git multi-pack-index repack" (batch size), not --geometric. Run the command below on a schedule, or check "git help maintenance" on your Git version for a geometric task.');
+    var cmds = '# Geometric roll-up; delete replaced packs; refresh the multi-pack index and its bitmap:\n' +
+      'git repack --geometric=' + factor + ' -d --write-midx --write-bitmap-index\n\n' +
+      '# Check the result:\n' +
+      'git count-objects -vH\n\n' +
+      '# Stop foreground "gc --auto" from running a full repack after commands:\n' +
+      'git config gc.auto 0\n' +
+      'git config maintenance.auto false\n' +
+      '# Background tasks (commit-graph, prefetch, loose-objects, incremental-repack):\n' +
+      'git maintenance start';
+    var expl = merged.length === 0
+      ? 'All ' + cand.length + ' pack(s) already form a factor-' + factor + ' progression (' + cand.map(function (c) { return fmt(c.objects); }).join(' → ') + '). No packs are rewritten' + (loose ? '; only loose objects are packed.' : '.')
+      : 'Roll up the ' + merged.length + ' smallest pack(s) (' + fmt(mergedObj) + ' objects, about ' + mergedMib.toFixed(1) + ' MiB) into one new pack and leave ' + untouched.length + ' larger pack(s) alone. That writes about ' + savedPct.toFixed(1) + '% less than repacking all ' + allMib.toFixed(1) + ' MiB.';
+    return { factor: factor, cand: cand, split: split, kept: kept, mergedCount: merged.length, untouchedCount: untouched.length, newObjects: mergedObj + loose, mergedMib: mergedMib, allMib: allMib, savedPct: savedPct, notes: notes, cmds: cmds, explanation: expl };
+  }
+
+  // ---------- 5. AES-256-GCM ----------
+  var NIST_CAP = 4294967296, MAX_GCM_PT = 68719476704;
+  function aesGcmBounds(input) {
+    var rate = num(input.rate, 'Encryptions/second'), days = num(input.days, 'Rotation period'), payloadGib = num(input.payload, 'Largest message');
+    var procs = Math.floor(num(input.procs === '' ? 1 : input.procs, 'Processes'));
+    if (rate <= 0 || days <= 0) throw new Error('Rate and rotation period must be above 0.');
+    if (payloadGib < 0) throw new Error('Largest message must be 0 or more.');
+    if (procs < 1) throw new Error('Processes must be at least 1.');
+    var hkdf = !!input.hkdf, n = rate * 86400 * days, warnings = [], notes = [];
+    var bits = hkdf ? 256 : 96;
+    var log2p = Math.log2(n) + Math.log2(Math.max(n - 1, 1)) - 1 - bits;
+    var p = Math.pow(2, log2p);
+    var probText = p >= 0.5 ? '≥ 0.5' : p.toExponential(2);
+    var exceeds = !hkdf && n > NIST_CAP, safeDays = NIST_CAP / (rate * 86400), perProc = Math.floor(NIST_CAP / procs);
+    if (exceeds) warnings.push(fmt(Math.round(n)) + ' encryptions in ' + days + ' days is over the 2^32 random-IV limit for one key (NIST SP 800-38D §8.3). Rotate at least every ' + safeDays.toFixed(2) + ' days, or derive a subkey per message.');
+    var exceedsCounter = payloadGib * 1073741824 > MAX_GCM_PT;
+    if (exceedsCounter) warnings.push(payloadGib + ' GiB is over GCM\'s per-message limit of 2^36 − 32 bytes (~64 GiB). Split it into framed chunks (64 KiB–1 MiB), each its own AEAD message, with the chunk number and a last-chunk flag in the AAD.');
+    if (!hkdf && procs > 1) notes.push(procs + ' processes share this key, so each needs its own share of the 2^32 budget (' + fmt(perProc) + ' each). A counter inside one process cannot see the others, so the module below enforces the per-process share.');
+    if (hkdf) notes.push('Every message gets its own key from a 256-bit random salt, which makes a fixed zero IV safe. The only repeat that matters is two equal salts. Cost: one HKDF per message and 32 extra bytes on the wire.');
+    notes.push('Why 2^32: it keeps the chance of any IV repeat under one key at about 2^-32. A single repeat reveals the XOR of two plaintexts and lets an attacker recover the GHASH key and forge tags.');
+    notes.push('authTagLength: 16 on decrypt rejects short tags. Without it, Node accepts tags shorter than 16 bytes (deprecated in recent versions), which weakens forgery resistance.');
+    var mod = hkdf ? [
+      '// AES-256-GCM with a fresh HKDF-SHA256 subkey per message (node:crypto, no dependencies)',
+      "import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';",
+      '',
+      'const SALT_LEN = 32;',
+      'const TAG_LEN = 16;',
+      "const INFO = Buffer.from('aes256gcm-msg-v1');",
+      'const ZERO_IV = Buffer.alloc(12, 0); // safe ONLY because each message has its own key',
+      '',
+      'function subkey(master, salt) {',
+      "  return Buffer.from(hkdfSync('sha256', master, salt, INFO, 32));",
+      '}',
+      '',
+      '// Wire: [32B salt | 16B tag | ciphertext]',
+      'export function seal(master32, plaintext, aad) {',
+      "  if (master32.length !== 32) throw new Error('Expected a 32-byte master key.');",
+      '  const salt = randomBytes(SALT_LEN);',
+      '  const key = subkey(master32, salt);',
+      '  try {',
+      "    const c = createCipheriv('aes-256-gcm', key, ZERO_IV, { authTagLength: TAG_LEN });",
+      '    c.setAAD(aad);',
+      '    const ct = Buffer.concat([c.update(plaintext), c.final()]);',
+      '    return Buffer.concat([salt, c.getAuthTag(), ct]);',
+      '  } finally { key.fill(0); }',
+      '}',
+      '',
+      'export function open(master32, wire, aad) {',
+      "  if (master32.length !== 32) throw new Error('Expected a 32-byte master key.');",
+      "  if (wire.length < SALT_LEN + TAG_LEN) throw new Error('Ciphertext too short.');",
+      '  const salt = wire.subarray(0, SALT_LEN);',
+      '  const tag = wire.subarray(SALT_LEN, SALT_LEN + TAG_LEN);',
+      '  const ct = wire.subarray(SALT_LEN + TAG_LEN);',
+      '  const key = subkey(master32, salt);',
+      '  try {',
+      "    const d = createDecipheriv('aes-256-gcm', key, ZERO_IV, { authTagLength: TAG_LEN });",
+      '    d.setAAD(aad);',
+      '    d.setAuthTag(tag);',
+      '    return Buffer.concat([d.update(ct), d.final()]); // throws on a bad tag',
+      '  } finally { key.fill(0); }',
+      '}'
+    ].join('\n') : [
+      '// AES-256-GCM: random 96-bit IV, pinned 128-bit tag, per-process IV budget (node:crypto)',
+      "import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';",
+      '',
+      'const IV_LEN = 12;',
+      'const TAG_LEN = 16;',
+      '// 2^32 is the limit for ALL processes using a key; this process gets its share only.',
+      'const PER_PROCESS_LIMIT = ' + perProc + '; // 2^32 / ' + procs + ' process(es)',
+      'const used = new Map(); // keyId -> encryptions done in this process',
+      '',
+      '// Wire: [12B IV | ciphertext | 16B tag]',
+      'export function encrypt(keyId, key32, plaintext, aad) {',
+      "  if (key32.length !== 32) throw new Error('Expected a 32-byte key.');",
+      '  const n = used.get(keyId) ?? 0;',
+      '  if (n >= PER_PROCESS_LIMIT) throw new Error(`Key ${keyId}: IV budget for this process is used up; rotate the key.`);',
+      '  used.set(keyId, n + 1);',
+      '  const iv = randomBytes(IV_LEN);',
+      "  const c = createCipheriv('aes-256-gcm', key32, iv, { authTagLength: TAG_LEN });",
+      '  c.setAAD(aad);',
+      '  const ct = Buffer.concat([c.update(plaintext), c.final()]);',
+      '  return Buffer.concat([iv, ct, c.getAuthTag()]);',
+      '}',
+      '',
+      'export function decrypt(key32, packet, aad) {',
+      "  if (key32.length !== 32) throw new Error('Expected a 32-byte key.');",
+      "  if (packet.length < IV_LEN + TAG_LEN) throw new Error('Packet too short.');",
+      '  const iv = packet.subarray(0, IV_LEN);',
+      '  const tag = packet.subarray(packet.length - TAG_LEN);',
+      '  const ct = packet.subarray(IV_LEN, packet.length - TAG_LEN);',
+      "  const d = createDecipheriv('aes-256-gcm', key32, iv, { authTagLength: TAG_LEN });",
+      '  d.setAAD(aad);',
+      '  d.setAuthTag(tag);',
+      '  return Buffer.concat([d.update(ct), d.final()]); // throws on a bad tag',
+      '}'
+    ].join('\n');
+    return {
+      n: Math.round(n), prob: probText, log2p: log2p, exceeds: exceeds, hkdf: hkdf,
+      safeDays: hkdf ? 'not limited' : safeDays.toFixed(2), perProc: perProc, exceedsCounter: exceedsCounter,
+      warnings: warnings, notes: notes, mod: mod,
+      explanation: fmt(rate) + ' encryptions/s for ' + days + ' days = ' + fmt(Math.round(n)) + ' messages under one key. ' +
+        (hkdf ? 'With a subkey per message, the chance of a salt repeat is about 2^' + log2p.toFixed(1) + '.' : 'Chance of an IV repeat: about 2^' + log2p.toFixed(1) + '. The 2^32 limit is reached after ' + safeDays.toFixed(2) + ' days.')
+    };
+  }
+
+  root.Engines = { synthesizeServiceBinding: synthesizeServiceBinding, sizeListenQueues: sizeListenQueues, sizePostgresHugePages: sizePostgresHugePages, simulateGeometricRepack: simulateGeometricRepack, aesGcmBounds: aesGcmBounds };
+})(window);
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var E = window.Engines;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function block(title, text, wrap) {
+    return '<h3><span>' + esc(title) + '</span><button type="button" class="copy">Copy</button></h3>' +
+      '<div class="codebox"><pre' + (wrap ? ' class="wrapit"' : '') + '>' + esc(text) + '</pre></div>';
+  }
+  function msgs(r) {
+    var h = '';
+    (r.warnings || []).forEach(function (w) { h += '<p class="msg warn"><strong>Warning:</strong> ' + esc(w) + '</p>'; });
+    (r.notes || []).forEach(function (n) { h += '<p class="msg note">' + esc(n) + '</p>'; });
+    return h;
+  }
+  function stats(list) {
+    return '<div class="stats">' + list.map(function (s) { return '<div class="stat"><b>' + esc(s[1]) + '</b><span>' + esc(s[0]) + '</span></div>'; }).join('') + '</div>';
+  }
+  function fmt(n) { return Number(n).toLocaleString('en-US'); }
+  function vals(form) {
+    var o = {};
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (!el.name) return;
+      o[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    return o;
+  }
+  function list(s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+
+  var renderers = {
+    svcb: function (v) {
+      var mand = ['alpn', 'port', 'ipv4hint', 'ech', 'ipv6hint'].filter(function (k) { return v['m_' + k]; });
+      var r = E.synthesizeServiceBinding({
+        rrType: v.rrType, ownerDomain: v.ownerDomain, svcPriority: v.svcPriority, targetName: v.targetName, ttlSec: v.ttlSec,
+        alpnProtocols: list(v.alpn), noDefaultAlpn: v.noDefaultAlpn, port: v.port, ipv4Hints: list(v.ipv4), ipv6Hints: list(v.ipv6),
+        echConfigListBase64: v.ech, mandatoryKeys: mand
+      });
+      return '<p class="summary">' + esc(r.explanation) + '</p>' +
+        stats([['Mode', r.mode], ['RDATA octets', r.len], ['Parameters', r.paramCount], ['Key order', r.keyOrder]]) + msgs(r) +
+        block('Zone file (BIND 9.18+, Knot, NSD)', r.presentation, true) +
+        block('RFC 3597 generic form (any server)', r.rfc3597, true) +
+        block('RDATA hex', r.hexGrouped, true) +
+        block('Verify', r.dig);
+    },
+    backlog: function (v) {
+      var r = E.sizeListenQueues(v);
+      return '<p class="summary">' + esc(r.explanation) + '</p>' +
+        stats([['Half-open SYNs', fmt(r.halfOpen)], ['Stall burst', fmt(r.stallBurst)], ['somaxconn', fmt(r.somax)], ['tcp_max_syn_backlog', fmt(r.synBacklog)], ['Effective accept queue now', fmt(r.effective)]]) + msgs(r) +
+        block('sysctl', r.sysctl) + block('Application listener', r.runtime) + block('Diagnose', r.diag);
+    },
+    hugepages: function (v) {
+      var r = E.sizePostgresHugePages(v);
+      return '<p class="summary">' + esc(r.explanation) + '</p>' +
+        stats([['Shared memory (est.)', (r.totalMib / 1024).toFixed(1) + ' GiB'], ['Huge pages to reserve', fmt(r.pages)], ['Page tables, 4 KiB (max)', r.pte4k + ' GiB'], ['Page tables, huge (max)', r.pteHuge + ' MiB']]) + msgs(r) +
+        block('Exact count (PostgreSQL 15+)', r.exact) + block('postgresql.conf', r.conf) + block('Linux', r.linux);
+    },
+    repack: function (v) {
+      var r = E.simulateGeometricRepack(v);
+      var rows = r.cand.map(function (p, i) {
+        return '<tr><td>' + esc(p.name) + '</td><td class="n">' + fmt(p.objects) + '</td><td class="n">' + p.mib + '</td><td>' + (i < r.split ? '<span class="tag m">rolled up</span>' : 'untouched') + '</td></tr>';
+      }).join('') + r.kept.map(function (p) {
+        return '<tr><td>' + esc(p.name) + '</td><td class="n">' + fmt(p.objects) + '</td><td class="n">' + p.mib + '</td><td><span class="tag k">.keep</span></td></tr>';
+      }).join('');
+      return '<p class="summary">' + esc(r.explanation) + '</p>' +
+        stats([['Packs rolled up', r.mergedCount], ['Packs untouched', r.untouchedCount], ['Objects in new pack', fmt(r.newObjects)], ['Write saved vs -ad', r.savedPct.toFixed(1) + '%']]) +
+        '<div class="codebox"><table class="packs"><thead><tr><th>Pack (smallest first)</th><th class="n">Objects</th><th class="n">MiB</th><th>Result</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<div style="height:.8rem"></div>' + msgs(r) + block('Commands', r.cmds);
+    },
+    aesgcm: function (v) {
+      var r = E.aesGcmBounds(v);
+      return '<p class="summary">' + esc(r.explanation) + '</p>' +
+        stats([['Messages per key', fmt(r.n)], [r.hkdf ? 'Salt-repeat chance' : 'IV-repeat chance', r.prob], [r.hkdf ? 'Rotation limit' : 'Days to 2^32', r.safeDays], ['Over 2^32?', r.exceeds ? 'Yes' : 'No'], ['Message too big?', r.exceedsCounter ? 'Yes' : 'No']]) + msgs(r) +
+        block('Node.js module (ESM)', r.mod);
+    }
+  };
+
+  function run(id) {
+    var form = document.getElementById('f-' + id), out = document.getElementById('o-' + id);
+    try { out.innerHTML = renderers[id](vals(form)); }
+    catch (e) { out.innerHTML = '<p class="msg err"><strong>Can’t build this yet:</strong> ' + esc(e.message) + '</p>'; }
+  }
+  Object.keys(renderers).forEach(function (id) {
+    var form = document.getElementById('f-' + id);
+    form.addEventListener('input', function () { run(id); });
+    form.addEventListener('change', function () { run(id); });
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+    run(id);
+  });
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button.copy'); if (!b) return;
+    var pre = b.closest('h3').nextElementSibling.querySelector('pre');
+    var text = pre.textContent;
+    function done(ok) { b.textContent = ok ? 'Copied' : 'Select & copy'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); }
+    try {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { selectPre(pre); done(false); });
+    } catch (err) { selectPre(pre); done(false); }
+  });
+  function selectPre(pre) { try { var r = document.createRange(); r.selectNodeContents(pre); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) {} }
+
+  var views = ['svcb', 'backlog', 'hugepages', 'repack', 'aesgcm'];
+  function show() {
+    var h = (location.hash || '').slice(1); if (views.indexOf(h) === -1) h = 'svcb';
+    views.forEach(function (v) { document.getElementById('view-' + v).hidden = v !== h; });
+    document.querySelectorAll('nav.tabs a').forEach(function (a) {
+      if (a.getAttribute('href') === '#' + h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('hashchange', show);
+  show();
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 33,
+ "setName": "Pipe Down",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-33-pipe-down-1332cv/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set33-pipe-down.svcb-record",
+   "name": "RFC 9460 HTTPS and SVCB Record Synthesizer",
+   "version": "1.0.0",
+   "set": 33,
+   "setName": "Pipe Down",
+   "description": "Builds an HTTPS (type 65) or SVCB (type 64) record in zone-file form and in RFC 3597 generic form with the RDATA as hex. Writes SvcParams in ascending key order as the wire format requires (mandatory, alpn, no-default-alpn, port, ipv4hint, ech, ipv6hint), compresses IPv6 hints, checks the ECHConfigList length prefix, drops SvcParams from AliasMode records, and enforces RFC 9460 rules: no-default-alpn needs alpn, every mandatory key must be present, port and no-default-alpn are automatically mandatory in HTTPS records.",
+   "specs": [
+    "RFC 9460 SVCB and HTTPS RRs",
+    "RFC 3597 unknown RR types",
+    "RFC 1035 DNS wire names",
+    "RFC 5952 IPv6 text form",
+    "RFC 9849 TLS ECH"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "rrType": {
+      "enum": [
+       "HTTPS",
+       "SVCB"
+      ],
+      "default": "HTTPS"
+     },
+     "ownerDomain": {
+      "type": "string",
+      "description": "Owner name."
+     },
+     "svcPriority": {
+      "type": "integer",
+      "default": 1,
+      "description": "0 = AliasMode, 1–65535 = ServiceMode."
+     },
+     "targetName": {
+      "type": "string",
+      "default": ".",
+      "description": "\".\" means the owner itself (ServiceMode) or service unavailable (AliasMode)."
+     },
+     "ttlSec": {
+      "type": "integer",
+      "default": 300
+     },
+     "alpn": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "ALPN IDs, comma-separated or as an array, e.g. \"h3,h2\"."
+     },
+     "noDefaultAlpn": {
+      "type": "boolean",
+      "default": false
+     },
+     "port": {
+      "type": "integer",
+      "description": "Leave out for the default port."
+     },
+     "ipv4hint": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "IPv4 hints, comma-separated or as an array."
+     },
+     "ipv6hint": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "IPv6 hints, comma-separated or as an array."
+     },
+     "ech": {
+      "type": "string",
+      "description": "ECHConfigList as padded standard Base64."
+     },
+     "mandatory": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "alpn",
+        "port",
+        "ipv4hint",
+        "ech",
+        "ipv6hint"
+       ]
+      },
+      "description": "Keys to list in mandatory."
+     }
+    },
+    "required": [
+     "ownerDomain"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "mode": {
+      "enum": [
+       "AliasMode",
+       "ServiceMode"
+      ]
+     },
+     "rrType": {
+      "type": "string"
+     },
+     "typeCode": {
+      "type": "integer"
+     },
+     "rdataLength": {
+      "type": "integer"
+     },
+     "paramCount": {
+      "type": "integer"
+     },
+     "keyOrder": {
+      "type": "string",
+      "description": "SvcParamKey numbers in wire order, e.g. \"1 < 4 < 6\", or \"none\"."
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings, then its notes, in the page's order."
+     },
+     "presentation": {
+      "type": "string",
+      "description": "Zone-file line."
+     },
+     "rfc3597": {
+      "type": "string",
+      "description": "RFC 3597 generic form: TYPE64/65 \\# length hex."
+     },
+     "rdataHex": {
+      "type": "string",
+      "description": "RDATA as upper-case hex."
+     },
+     "verifyCommands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "mode",
+     "rrType",
+     "typeCode",
+     "rdataLength",
+     "paramCount",
+     "keyOrder",
+     "summary",
+     "findings",
+     "presentation",
+     "rfc3597",
+     "rdataHex",
+     "verifyCommands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "rrType": "HTTPS",
+     "ownerDomain": "example.com",
+     "svcPriority": 1,
+     "targetName": ".",
+     "ttlSec": 300,
+     "alpn": "h3,h2",
+     "ipv4hint": "192.0.2.10, 192.0.2.11",
+     "ipv6hint": "2001:db8::10"
+    },
+    "output": {
+     "ok": true,
+     "mode": "ServiceMode",
+     "rrType": "HTTPS",
+     "typeCode": 65,
+     "rdataLength": 45,
+     "paramCount": 3,
+     "keyOrder": "1 < 4 < 6",
+     "summary": "ServiceMode HTTPS record for example.com.: 45 octets of RDATA, 3 parameter(s).",
+     "findings": [
+      {
+       "level": "info",
+       "message": "ServiceMode TargetName \".\" means the endpoint is the owner name itself (example.com.)."
+      }
+     ],
+     "presentation": "example.com. 300 IN HTTPS 1 . alpn=\"h3,h2\" ipv4hint=192.0.2.10,192.0.2.11 ipv6hint=2001:db8::10",
+     "rfc3597": "example.com. 300 IN TYPE65 \\# 45 0001000001000602683302683200040008C000020AC000020B0006001020010DB8000000000000000000000010",
+     "rdataHex": "0001000001000602683302683200040008C000020AC000020B0006001020010DB8000000000000000000000010",
+     "verifyCommands": "dig +noall +answer HTTPS example.com. @1.1.1.1\n# Raw RFC 3597 view, to compare with the hex above:\ndig +noall +answer +unknownformat TYPE65 example.com. @1.1.1.1"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set33-pipe-down.listen-backlog",
+   "name": "Linux Listen Backlog (SYN and Accept Queue) Sizer",
+   "version": "1.0.0",
+   "set": 33,
+   "setName": "Pipe Down",
+   "description": "Sizes the SYN queue and accept queue with Little's Law from the peak new-connection rate, p95 RTT and worst accept stall: half-open handshakes, the stall burst, net.core.somaxconn and tcp_max_syn_backlog (powers of two with 2x headroom), and the effective accept queue given the application's own listen() backlog, which quietly caps it. Flags overflow risk and syncookies off, and returns the sysctl file, listener settings for Node.js, Nginx, Go and Rust, and ss and nstat diagnostics.",
+   "specs": [
+    "Linux listen(2) backlog",
+    "Linux net.core.somaxconn",
+    "Linux tcp_max_syn_backlog",
+    "RFC 4987 SYN cookies",
+    "Little's Law"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "connectionsPerSecond": {
+      "type": "number",
+      "default": 6000,
+      "description": "Peak new connections per second (above 0)."
+     },
+     "rttMs": {
+      "type": "number",
+      "default": 65,
+      "description": "p95 client RTT, ms."
+     },
+     "stallMs": {
+      "type": "number",
+      "default": 120,
+      "description": "Worst accept stall, ms."
+     },
+     "listenBacklog": {
+      "type": "number",
+      "default": 511,
+      "description": "The application's listen() backlog."
+     },
+     "syncookies": {
+      "type": "boolean",
+      "default": true,
+      "description": "net.ipv4.tcp_syncookies is on."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "halfOpenSyns": {
+      "type": "integer"
+     },
+     "stallBurst": {
+      "type": "integer"
+     },
+     "somaxconn": {
+      "type": "integer"
+     },
+     "tcpMaxSynBacklog": {
+      "type": "integer"
+     },
+     "effectiveAcceptQueue": {
+      "type": "integer"
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings, then its notes, in the page's order."
+     },
+     "sysctl": {
+      "type": "string"
+     },
+     "listenerConfig": {
+      "type": "string"
+     },
+     "diagnose": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "halfOpenSyns",
+     "stallBurst",
+     "somaxconn",
+     "tcpMaxSynBacklog",
+     "effectiveAcceptQueue",
+     "summary",
+     "findings",
+     "sysctl",
+     "listenerConfig",
+     "diagnose"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "connectionsPerSecond": 6000,
+     "rttMs": 65,
+     "stallMs": 120,
+     "listenBacklog": 511,
+     "syncookies": true
+    },
+    "output": {
+     "ok": true,
+     "halfOpenSyns": 390,
+     "stallBurst": 720,
+     "somaxconn": 4096,
+     "tcpMaxSynBacklog": 4096,
+     "effectiveAcceptQueue": 511,
+     "summary": "At 6,000 new connections/s, a 65 ms RTT keeps about 390 handshakes half-open, and a 120 ms stall queues about 720 finished connections. somaxconn 4,096 with listen(fd, 4,096) gives at least 2× headroom on both.",
+     "findings": [
+      {
+       "level": "warning",
+       "message": "listen(fd, 511) caps the accept queue at 511, whatever somaxconn says, and that is smaller than the ~720 connections that pile up during one 120 ms stall. Pass backlog 4,096 in the listener and restart it."
+      },
+      {
+       "level": "warning",
+       "message": "The effective accept queue (511) is smaller than the stall burst (720): expect TcpExtListenOverflows during stalls."
+      },
+      {
+       "level": "info",
+       "message": "On current kernels the SYN queue is also capped by the listen backlog, min(backlog, somaxconn). Raising tcp_max_syn_backlog alone does not make it bigger."
+      },
+      {
+       "level": "info",
+       "message": "With tcp_syncookies=1, a full SYN queue falls back to SYN cookies instead of dropping. Cookies carry TCP options only coarsely, so treat a rising TcpExtSyncookiesSent as a sign the queues are too small."
+      },
+      {
+       "level": "info",
+       "message": "Kernels 5.4 and later already default somaxconn to 4096; older kernels default to 128."
+      }
+     ],
+     "sysctl": "# /etc/sysctl.d/99-listen-queues.conf  then: sudo sysctl --system\nnet.core.somaxconn = 4096\nnet.ipv4.tcp_max_syn_backlog = 4096\nnet.ipv4.tcp_syncookies = 1\n# Leave at 0: on overflow the final ACK is dropped and the client resends it,\n# which rides out short bursts. 1 sends RST and fails the connection outright.\nnet.ipv4.tcp_abort_on_overflow = 0",
+     "listenerConfig": "# The listener backlog must go up too: the kernel uses min(backlog, somaxconn).\n# Node.js:  server.listen({ port: 443, host: \"0.0.0.0\", backlog: 4096 })\n# Nginx:    listen 443 ssl backlog=4096;     # Linux default is 511\n# Go:       net.Listen already uses the value of /proc/sys/net/core/somaxconn\n# Rust:     socket2 / tokio TcpSocket::listen(4096)\n# Restart the process after changing somaxconn: backlog is fixed when listen() runs.",
+     "diagnose": "# LISTEN rows: Recv-Q = waiting to be accepted, Send-Q = effective backlog\nss -lnt 'sport = :443'\n\n# Overflow counters since boot (watch how they change during a deploy):\nnstat -az TcpExtListenOverflows TcpExtListenDrops TcpExtSyncookiesSent TcpExtTCPReqQFullDoCookies TcpExtTCPReqQFullDrop"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set33-pipe-down.pg-huge-pages",
+   "name": "PostgreSQL Huge Pages Sizer",
+   "version": "1.0.0",
+   "set": 33,
+   "setName": "Pipe Down",
+   "description": "Estimates how many 2 MiB or 1 GiB huge pages to reserve before PostgreSQL's first start from shared_buffers, wal_buffers (or its default of 1/32 of shared_buffers up to 16 MiB), min_dynamic_shared_memory and max_connections, with a modelled overhead and a 3% cushion, and the upper bound on page-table memory with 4 KiB pages against huge pages. Returns postgresql.conf, the sysctl or kernel command line, and the PostgreSQL 15+ command for the exact count.",
+   "specs": [
+    "PostgreSQL huge_pages",
+    "PostgreSQL shared_memory_size_in_huge_pages",
+    "Linux HugeTLB pages",
+    "Linux transparent huge pages"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sharedBuffersGib": {
+      "type": "number",
+      "default": 64
+     },
+     "walBuffersMib": {
+      "oneOf": [
+       {
+        "type": "number"
+       },
+       {
+        "const": "default"
+       }
+      ],
+      "default": 64,
+      "description": "MiB, or \"default\" for 1/32 of shared_buffers (max 16 MiB)."
+     },
+     "minDynamicSharedMemoryMib": {
+      "type": "number",
+      "default": 1024,
+      "description": "PG 14+; 0 if unused."
+     },
+     "maxConnections": {
+      "type": "number",
+      "default": 400
+     },
+     "hugePageMib": {
+      "enum": [
+       2,
+       1024
+      ],
+      "default": 2,
+      "description": "Huge page size in MiB."
+     },
+     "arm64With64kPages": {
+      "type": "boolean",
+      "default": false,
+      "description": "ARM64 kernel with 64 KiB base pages."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "sharedMemoryMib": {
+      "type": "number",
+      "description": "Estimated shared memory."
+     },
+     "hugePages": {
+      "type": "integer"
+     },
+     "hugePageMib": {
+      "type": "integer"
+     },
+     "pageTables4kMaxGib": {
+      "type": "number"
+     },
+     "pageTablesHugeMaxMib": {
+      "type": "number"
+     },
+     "pageTablesSavedGib": {
+      "type": "number"
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings, then its notes, in the page's order."
+     },
+     "exactCountCommand": {
+      "type": "string"
+     },
+     "postgresqlConf": {
+      "type": "string"
+     },
+     "linuxConfig": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "sharedMemoryMib",
+     "hugePages",
+     "hugePageMib",
+     "pageTables4kMaxGib",
+     "pageTablesHugeMaxMib",
+     "pageTablesSavedGib",
+     "summary",
+     "findings",
+     "exactCountCommand",
+     "postgresqlConf",
+     "linuxConfig"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "sharedBuffersGib": 64,
+     "walBuffersMib": 64,
+     "minDynamicSharedMemoryMib": 1024,
+     "maxConnections": 400,
+     "hugePageMib": 2,
+     "arm64With64kPages": false
+    },
+    "output": {
+     "ok": true,
+     "sharedMemoryMib": 68471,
+     "hugePages": 35263,
+     "hugePageMib": 2,
+     "pageTables4kMaxGib": 52.24,
+     "pageTablesHugeMaxMib": 104.48,
+     "pageTablesSavedGib": 52.14,
+     "summary": "About 66.9 GiB of shared memory → reserve 35,263 × 2 MiB pages. With 4 KiB pages, 400 backends could need up to 52.24 GiB of page tables; with huge pages, up to 104.48 MiB.",
+     "findings": [
+      {
+       "level": "info",
+       "message": "This count is an estimate for provisioning before the first start (overhead modelled at ~2.5% of shared_buffers + 0.2 MiB per connection + 128 MiB, plus a 3% cushion). On PostgreSQL 15+ use the server's exact figure once you can run the command below."
+      },
+      {
+       "level": "info",
+       "message": "Page-table figures are upper bounds: they assume every backend touches every page of shared memory."
+      }
+     ],
+     "exactCountCommand": "# PostgreSQL 15+: exact huge-page count for the current configuration.\n# Run as the postgres user with the server STOPPED:\npostgres -D \"$PGDATA\" -C shared_memory_size_in_huge_pages\n\n# After start (PostgreSQL 17+):\npsql -c \"SHOW huge_pages_status;\"   # on / off / unknown",
+     "postgresqlConf": "# postgresql.conf (restart required)\nshared_buffers = '64GB'\nwal_buffers = '64MB'\nmin_dynamic_shared_memory = '1024MB'   # PG 14+\nhuge_pages = on                  # refuse to start instead of falling back to 4 KiB pages\nhuge_page_size = '2MB'         # PG 14+",
+     "linuxConfig": "# /etc/sysctl.d/99-postgres-hugepages.conf  then: sudo sysctl --system\nvm.nr_hugepages = 35263\n\n# Optional: keep Transparent Huge Pages from compacting memory elsewhere on the host.\n# PostgreSQL does not need THP. To make it permanent, add transparent_hugepage=madvise\n# to the kernel command line. Until the next boot:\necho madvise | sudo tee /sys/kernel/mm/transparent_hugepage/enabled\n\n# Check the reservation, then (after start) how much PostgreSQL took:\ncat /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages\ngrep -E '^(HugePages_|Hugepagesize|PageTables)' /proc/meminfo"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set33-pipe-down.geometric-repack",
+   "name": "git repack --geometric Simulator",
+   "version": "1.0.0",
+   "set": 33,
+   "setName": "Pipe Down",
+   "description": "Runs Git's two-phase geometric split on a list of packfiles: sorts packs without a .keep file by object count, finds where the factor-r progression breaks, widens the roll-up while the merged pack would still break it, and reports which packs are rolled up and which are left alone, the objects in the new pack (loose objects included), and the write saved against repacking everything. Returns the git repack and maintenance commands.",
+   "specs": [
+    "git-repack --geometric",
+    "git-multi-pack-index",
+    "git-maintenance"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "packs": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "One pack per line (or array item): name objects MiB [keep]. Lines starting with # are skipped."
+     },
+     "factor": {
+      "type": "integer",
+      "default": 2,
+      "description": "Geometric factor, at least 2."
+     },
+     "looseObjects": {
+      "type": "number",
+      "default": 0,
+      "description": "Loose objects (git count-objects -v)."
+     }
+    },
+    "required": [
+     "packs"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "factor": {
+      "type": "integer"
+     },
+     "packs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "objects": {
+         "type": "integer"
+        },
+        "mib": {
+         "type": "number"
+        },
+        "result": {
+         "enum": [
+          "rolled up",
+          "untouched",
+          "keep"
+         ]
+        }
+       },
+       "required": [
+        "name",
+        "objects",
+        "mib",
+        "result"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Packs smallest first, then .keep packs, as the page's table lists them."
+     },
+     "packsRolledUp": {
+      "type": "integer"
+     },
+     "packsUntouched": {
+      "type": "integer"
+     },
+     "objectsInNewPack": {
+      "type": "integer"
+     },
+     "rolledUpMib": {
+      "type": "number"
+     },
+     "allPacksMib": {
+      "type": "number"
+     },
+     "writeSavedPercent": {
+      "type": "number"
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's notes."
+     },
+     "commands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "factor",
+     "packs",
+     "packsRolledUp",
+     "packsUntouched",
+     "objectsInNewPack",
+     "rolledUpMib",
+     "allPacksMib",
+     "writeSavedPercent",
+     "summary",
+     "findings",
+     "commands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "packs": [
+      "pack-base-2019 4200000 2850",
+      "pack-2024-q4 610000 410",
+      "pack-nov-week1 38000 26",
+      "pack-nov-week2 21000 15",
+      "pack-fetch-a 2400 1.9",
+      "pack-fetch-b 1800 1.4",
+      "pack-fetch-c 950 0.8",
+      "pack-vendored 900000 700 keep"
+     ],
+     "factor": 2,
+     "looseObjects": 3500
+    },
+    "output": {
+     "ok": true,
+     "factor": 2,
+     "packs": [
+      {
+       "name": "pack-fetch-c",
+       "objects": 950,
+       "mib": 0.8,
+       "result": "rolled up"
+      },
+      {
+       "name": "pack-fetch-b",
+       "objects": 1800,
+       "mib": 1.4,
+       "result": "rolled up"
+      },
+      {
+       "name": "pack-fetch-a",
+       "objects": 2400,
+       "mib": 1.9,
+       "result": "rolled up"
+      },
+      {
+       "name": "pack-nov-week2",
+       "objects": 21000,
+       "mib": 15,
+       "result": "rolled up"
+      },
+      {
+       "name": "pack-nov-week1",
+       "objects": 38000,
+       "mib": 26,
+       "result": "rolled up"
+      },
+      {
+       "name": "pack-2024-q4",
+       "objects": 610000,
+       "mib": 410,
+       "result": "untouched"
+      },
+      {
+       "name": "pack-base-2019",
+       "objects": 4200000,
+       "mib": 2850,
+       "result": "untouched"
+      },
+      {
+       "name": "pack-vendored",
+       "objects": 900000,
+       "mib": 700,
+       "result": "keep"
+      }
+     ],
+     "packsRolledUp": 5,
+     "packsUntouched": 2,
+     "objectsInNewPack": 67650,
+     "rolledUpMib": 45.1,
+     "allPacksMib": 4005.1000000000004,
+     "writeSavedPercent": 98.87393573194177,
+     "summary": "Roll up the 5 smallest pack(s) (64,150 objects, about 45.1 MiB) into one new pack and leave 2 larger pack(s) alone. That writes about 98.9% less than repacking all 4005.1 MiB.",
+     "findings": [
+      {
+       "level": "info",
+       "message": "3,500 loose objects also go into the new pack. Git rolls loose objects up whether or not they are reachable; they do not change the split."
+      },
+      {
+       "level": "info",
+       "message": "1 pack(s) with a .keep file are left out of the progression and never rewritten."
+      },
+      {
+       "level": "info",
+       "message": "The I/O figure is an estimate: the new pack is roughly the size of the packs it replaces. \"git repack -ad\" also recomputes deltas, so it costs more than its size suggests."
+      },
+      {
+       "level": "info",
+       "message": "The \"incremental\" maintenance strategy runs the incremental-repack task, which uses \"git multi-pack-index repack\" (batch size), not --geometric. Run the command below on a schedule, or check \"git help maintenance\" on your Git version for a geometric task."
+      }
+     ],
+     "commands": "# Geometric roll-up; delete replaced packs; refresh the multi-pack index and its bitmap:\ngit repack --geometric=2 -d --write-midx --write-bitmap-index\n\n# Check the result:\ngit count-objects -vH\n\n# Stop foreground \"gc --auto\" from running a full repack after commands:\ngit config gc.auto 0\ngit config maintenance.auto false\n# Background tasks (commit-graph, prefetch, loose-objects, incremental-repack):\ngit maintenance start"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set33-pipe-down.aes-gcm-limits",
+   "name": "AES-256-GCM Nonce and Key Usage Limits Checker",
+   "version": "1.0.0",
+   "set": 33,
+   "setName": "Pipe Down",
+   "description": "Checks encryption volume under one AES-256-GCM key against NIST SP 800-38D's 2^32 random-IV limit and GCM's 2^36 - 32 byte per-message limit: messages per key over the rotation period, the birthday chance of an IV (or, with an HKDF subkey per message, a salt) repeat, days until 2^32, and each process's share of the IV budget. Returns a Node.js module that pins the 16-byte tag and enforces the per-process share, or derives a subkey per message.",
+   "specs": [
+    "NIST SP 800-38D GCM",
+    "RFC 5869 HKDF",
+    "Node.js crypto createCipheriv"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "encryptionsPerSecond": {
+      "type": "number",
+      "default": 25000,
+      "description": "Across every process using the key."
+     },
+     "rotationDays": {
+      "type": "number",
+      "default": 30
+     },
+     "largestMessageGib": {
+      "type": "number",
+      "default": 12
+     },
+     "processes": {
+      "type": "number",
+      "default": 8,
+      "description": "Processes sharing the key."
+     },
+     "hkdfPerMessage": {
+      "type": "boolean",
+      "default": false,
+      "description": "Derive a fresh subkey per message."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "messagesPerKey": {
+      "type": "integer"
+     },
+     "repeatChance": {
+      "type": "string",
+      "description": "As the page shows it, e.g. 1.23e-5 or ≥ 0.5."
+     },
+     "log2RepeatChance": {
+      "type": "number"
+     },
+     "over2to32": {
+      "type": "boolean"
+     },
+     "daysTo2to32": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Null with a subkey per message (not limited)."
+     },
+     "perProcessLimit": {
+      "type": "integer"
+     },
+     "messageTooBig": {
+      "type": "boolean"
+     },
+     "hkdfPerMessage": {
+      "type": "boolean"
+     },
+     "summary": {
+      "type": "string",
+      "description": "The page's one-paragraph explanation."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "message"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's warnings, then its notes, in the page's order."
+     },
+     "module": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "messagesPerKey",
+     "repeatChance",
+     "log2RepeatChance",
+     "over2to32",
+     "daysTo2to32",
+     "perProcessLimit",
+     "messageTooBig",
+     "hkdfPerMessage",
+     "summary",
+     "findings",
+     "module"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "encryptionsPerSecond": 25000,
+     "rotationDays": 30,
+     "largestMessageGib": 12,
+     "processes": 8,
+     "hkdfPerMessage": false
+    },
+    "output": {
+     "ok": true,
+     "messagesPerKey": 64800000000,
+     "repeatChance": "2.65e-8",
+     "log2RepeatChance": -25.169450476055218,
+     "over2to32": true,
+     "daysTo2to32": 1.99,
+     "perProcessLimit": 536870912,
+     "messageTooBig": false,
+     "hkdfPerMessage": false,
+     "summary": "25,000 encryptions/s for 30 days = 64,800,000,000 messages under one key. Chance of an IV repeat: about 2^-25.2. The 2^32 limit is reached after 1.99 days.",
+     "findings": [
+      {
+       "level": "warning",
+       "message": "64,800,000,000 encryptions in 30 days is over the 2^32 random-IV limit for one key (NIST SP 800-38D §8.3). Rotate at least every 1.99 days, or derive a subkey per message."
+      },
+      {
+       "level": "info",
+       "message": "8 processes share this key, so each needs its own share of the 2^32 budget (536,870,912 each). A counter inside one process cannot see the others, so the module below enforces the per-process share."
+      },
+      {
+       "level": "info",
+       "message": "Why 2^32: it keeps the chance of any IV repeat under one key at about 2^-32. A single repeat reveals the XOR of two plaintexts and lets an attacker recover the GHASH key and forge tags."
+      },
+      {
+       "level": "info",
+       "message": "authTagLength: 16 on decrypt rejects short tags. Without it, Node accepts tags shorter than 16 bytes (deprecated in recent versions), which weakens forgery resistance."
+      }
+     ],
+     "module": "// AES-256-GCM: random 96-bit IV, pinned 128-bit tag, per-process IV budget (node:crypto)\nimport { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';\n\nconst IV_LEN = 12;\nconst TAG_LEN = 16;\n// 2^32 is the limit for ALL processes using a key; this process gets its share only.\nconst PER_PROCESS_LIMIT = 536870912; // 2^32 / 8 process(es)\nconst used = new Map(); // keyId -> encryptions done in this process\n\n// Wire: [12B IV | ciphertext | 16B tag]\nexport function encrypt(keyId, key32, plaintext, aad) {\n  if (key32.length !== 32) throw new Error('Expected a 32-byte key.');\n  const n = used.get(keyId) ?? 0;\n  if (n >= PER_PROCESS_LIMIT) throw new Error(`Key ${keyId}: IV budget for this process is used up; rotate the key.`);\n  used.set(keyId, n + 1);\n  const iv = randomBytes(IV_LEN);\n  const c = createCipheriv('aes-256-gcm', key32, iv, { authTagLength: TAG_LEN });\n  c.setAAD(aad);\n  const ct = Buffer.concat([c.update(plaintext), c.final()]);\n  return Buffer.concat([iv, ct, c.getAuthTag()]);\n}\n\nexport function decrypt(key32, packet, aad) {\n  if (key32.length !== 32) throw new Error('Expected a 32-byte key.');\n  if (packet.length < IV_LEN + TAG_LEN) throw new Error('Packet too short.');\n  const iv = packet.subarray(0, IV_LEN);\n  const tag = packet.subarray(packet.length - TAG_LEN);\n  const ct = packet.subarray(IV_LEN, packet.length - TAG_LEN);\n  const d = createDecipheriv('aes-256-gcm', key32, iv, { authTagLength: TAG_LEN });\n  d.setAAD(aad);\n  d.setAuthTag(tag);\n  return Buffer.concat([d.update(ct), d.final()]); // throws on a bad tag\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Pipe Down (Set 33) engines are the page's own functions, which the page already exports as window.Engines.
+  // Each tool calls them exactly as the page's renderer does and returns the data the page renders.
+  var W = root, ENG = W.Engines;
+  if (!ENG || !ENG.synthesizeServiceBinding) throw new Error('Pipe Down engine did not load.');
+  var P = 'fgt.set33-pipe-down.';
+  // The page lists warnings ("Warning: …") first, then notes.
+  function findings(r) { return (r.warnings || []).map(function (m) { return { level: 'warning', message: String(m) }; })
+    .concat((r.notes || []).map(function (m) { return { level: 'info', message: String(m) }; })); }
+  function engineErr(e) { if (e && e.code) return e; return E('E_ENGINE', String((e && e.message) || e)); }
+  function call(fn, arg) { try { return fn(arg); } catch (e) { throw engineErr(e); } }
+  function str(i, k, d) { var v = i[k]; if (v === undefined || v === null) return d; if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string.'); return v; }
+  function bool(i, k, d) { var v = i[k]; if (v === undefined || v === null) return d; if (typeof v !== 'boolean') throw E('E_TYPE', 'Field "' + k + '" must be a boolean.'); return v; }
+  function num(i, k, d) { var v = i[k]; if (v === undefined || v === null) return d; if (typeof v !== 'number' || !isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a number.'); return v; }
+  // A list the page reads from a comma-separated box: a string split on commas, or an array of strings.
+  function list(i, k) { var v = i[k]; if (v === undefined || v === null) return [];
+    if (typeof v === 'string') return v.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (Array.isArray(v)) return v.map(function (x) { if (typeof x !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.'); return x.trim(); }).filter(Boolean);
+    throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.'); }
+  function lines(i, k) { var v = i[k]; if (v === undefined || v === null || v === '') throw E('E_MISSING', 'Missing required field "' + k + '".');
+    if (Array.isArray(v)) { v.forEach(function (x) { if (typeof x !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.'); }); return v.join('\n'); }
+    if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.'); return v; }
+  var MKEYS = ['alpn', 'port', 'ipv4hint', 'ech', 'ipv6hint'];
+
+  // ---- 1 RFC 9460 HTTPS / SVCB record synthesizer (the page's svcb renderer) ----
+  reg(P + 'svcb-record', function (i) {
+    var owner = req(i, 'ownerDomain', 'string');
+    var mand = i.mandatory === undefined || i.mandatory === null ? [] : i.mandatory;
+    if (!Array.isArray(mand)) throw E('E_TYPE', 'Field "mandatory" must be an array.');
+    mand.forEach(function (m) { if (MKEYS.indexOf(m) < 0) throw E('E_VALUE', 'Field "mandatory" may list only: ' + MKEYS.join(', ') + '.'); });
+    // The page passes mandatory keys in its checkbox order.
+    mand = MKEYS.filter(function (k) { return mand.indexOf(k) >= 0; });
+    var port = i.port === undefined || i.port === null ? '' : num(i, 'port');
+    var r = call(ENG.synthesizeServiceBinding, { rrType: oneOf(i, 'rrType', ['HTTPS', 'SVCB'], 'HTTPS'), ownerDomain: owner, svcPriority: num(i, 'svcPriority', 1),
+      targetName: str(i, 'targetName', '.'), ttlSec: num(i, 'ttlSec', 300), alpnProtocols: list(i, 'alpn'), noDefaultAlpn: bool(i, 'noDefaultAlpn', false), port: port,
+      ipv4Hints: list(i, 'ipv4hint'), ipv6Hints: list(i, 'ipv6hint'), echConfigListBase64: str(i, 'ech', ''), mandatoryKeys: mand });
+    return { mode: r.mode, rrType: r.rrType, typeCode: r.typeNum, rdataLength: r.len, paramCount: r.paramCount, keyOrder: r.keyOrder, summary: r.explanation,
+      findings: findings(r), presentation: r.presentation, rfc3597: r.rfc3597, rdataHex: r.hexGrouped.replace(/ /g, ''), verifyCommands: r.dig };
+  });
+
+  // ---- 2 Linux listen backlog sizer (the page's backlog renderer) ----
+  reg(P + 'listen-backlog', function (i) {
+    var r = call(ENG.sizeListenQueues, { rate: num(i, 'connectionsPerSecond', 6000), rtt: num(i, 'rttMs', 65), stall: num(i, 'stallMs', 120), backlog: num(i, 'listenBacklog', 511), cookies: bool(i, 'syncookies', true) });
+    return { halfOpenSyns: r.halfOpen, stallBurst: r.stallBurst, somaxconn: r.somax, tcpMaxSynBacklog: r.synBacklog, effectiveAcceptQueue: r.effective, summary: r.explanation,
+      findings: findings(r), sysctl: r.sysctl, listenerConfig: r.runtime, diagnose: r.diag };
+  });
+
+  // ---- 3 PostgreSQL huge pages sizer (the page's hugepages renderer) ----
+  reg(P + 'pg-huge-pages', function (i) {
+    var wal = i.walBuffersMib === 'default' ? '' : num(i, 'walBuffersMib', 64);
+    var hp = i.hugePageMib === undefined || i.hugePageMib === null ? 2 : i.hugePageMib;
+    if (hp !== 2 && hp !== 1024) throw E('E_VALUE', 'Field "hugePageMib" must be 2 or 1024.');
+    var r = call(ENG.sizePostgresHugePages, { sb: num(i, 'sharedBuffersGib', 64), wal: wal, dsm: num(i, 'minDynamicSharedMemoryMib', 1024), conns: num(i, 'maxConnections', 400),
+      hp: String(hp), arm64k: bool(i, 'arm64With64kPages', false) });
+    return { sharedMemoryMib: r.totalMib, hugePages: r.pages, hugePageMib: r.hp, pageTables4kMaxGib: Number(r.pte4k), pageTablesHugeMaxMib: Number(r.pteHuge), pageTablesSavedGib: Number(r.saved),
+      summary: r.explanation, findings: findings(r), exactCountCommand: r.exact, postgresqlConf: r.conf, linuxConfig: r.linux };
+  });
+
+  // ---- 4 git repack --geometric simulator (the page's repack renderer) ----
+  reg(P + 'geometric-repack', function (i) {
+    var r = call(ENG.simulateGeometricRepack, { packs: lines(i, 'packs'), factor: num(i, 'factor', 2), loose: num(i, 'looseObjects', 0) });
+    var packs = r.cand.map(function (p, n) { return { name: p.name, objects: p.objects, mib: p.mib, result: n < r.split ? 'rolled up' : 'untouched' }; })
+      .concat(r.kept.map(function (p) { return { name: p.name, objects: p.objects, mib: p.mib, result: 'keep' }; }));
+    return { factor: r.factor, packs: packs, packsRolledUp: r.mergedCount, packsUntouched: r.untouchedCount, objectsInNewPack: r.newObjects, rolledUpMib: r.mergedMib, allPacksMib: r.allMib,
+      writeSavedPercent: r.savedPct, summary: r.explanation, findings: findings(r), commands: r.cmds };
+  });
+
+  // ---- 5 AES-256-GCM nonce and key limits (the page's aesgcm renderer) ----
+  reg(P + 'aes-gcm-limits', function (i) {
+    var r = call(ENG.aesGcmBounds, { rate: num(i, 'encryptionsPerSecond', 25000), days: num(i, 'rotationDays', 30), payload: num(i, 'largestMessageGib', 12), procs: num(i, 'processes', 8), hkdf: bool(i, 'hkdfPerMessage', false) });
+    return { messagesPerKey: r.n, repeatChance: r.prob, log2RepeatChance: r.log2p, over2to32: r.exceeds, daysTo2to32: r.hkdf ? null : Number(r.safeDays), perProcessLimit: r.perProc,
+      messageTooBig: r.exceedsCounter, hkdfPerMessage: r.hkdf, summary: r.explanation, findings: findings(r), module: r.mod };
+  });
+
+})();
+</script>
+</body>
+</html>

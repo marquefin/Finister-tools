@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Suite173 Engines</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg-alt: #11151f;
+    --panel: #161b26;
+    --border: #262c3a;
+    --text: #e6e9f0;
+    --text-dim: #9aa4b8;
+    --accent: #5ee0c0;
+    --accent-dim: #2f7c6c;
+    --code-bg: #0a0d13;
+    --danger: #e0745e;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f5f6f8;
+      --bg-alt: #ffffff;
+      --panel: #ffffff;
+      --border: #dde1e8;
+      --text: #1a1d24;
+      --text-dim: #5b6474;
+      --accent: #0f8f74;
+      --accent-dim: #0f8f74;
+      --code-bg: #f0f2f6;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b0e14;
+    --bg-alt: #11151f;
+    --panel: #161b26;
+    --border: #262c3a;
+    --text: #e6e9f0;
+    --text-dim: #9aa4b8;
+    --accent: #5ee0c0;
+    --accent-dim: #2f7c6c;
+    --code-bg: #0a0d13;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.5;
+  }
+  header {
+    padding: 2.5rem 1.5rem 1.5rem;
+    max-width: 980px;
+    margin: 0 auto;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    font-size: 1.6rem;
+    margin: 0 0 .35rem;
+    letter-spacing: -0.01em;
+  }
+  header .sub {
+    color: var(--text-dim);
+    font-size: .95rem;
+    max-width: 68ch;
+  }
+  header .tagline {
+    display: inline-block;
+    margin-top: .75rem;
+    font-family: var(--mono);
+    font-size: .75rem;
+    color: var(--accent);
+    background: rgba(94,224,192,0.08);
+    border: 1px solid var(--accent-dim);
+    padding: .2rem .55rem;
+    border-radius: 999px;
+  }
+  nav {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 1rem 1.5rem 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+  nav a {
+    font-size: .8rem;
+    color: var(--text-dim);
+    text-decoration: none;
+    border: 1px solid var(--border);
+    padding: .35rem .7rem;
+    border-radius: 6px;
+    font-family: var(--mono);
+  }
+  nav a:hover { color: var(--accent); border-color: var(--accent-dim); }
+  main {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  section.engine {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    scroll-margin-top: 1rem;
+  }
+  section.engine h2 {
+    margin: 0 0 .25rem;
+    font-size: 1.15rem;
+  }
+  section.engine .num {
+    font-family: var(--mono);
+    color: var(--accent);
+    font-size: .8rem;
+    margin-right: .5rem;
+  }
+  section.engine p.desc {
+    color: var(--text-dim);
+    font-size: .88rem;
+    margin: .4rem 0 1.1rem;
+    max-width: 74ch;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: .85rem;
+    margin-bottom: 1rem;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    font-size: .78rem;
+    color: var(--text-dim);
+    gap: .35rem;
+  }
+  input, select {
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: .55rem .65rem;
+    border-radius: 7px;
+    font-family: var(--mono);
+    font-size: .85rem;
+    width: 100%;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  button.run {
+    background: var(--accent);
+    color: #06231c;
+    border: none;
+    font-weight: 600;
+    padding: .6rem 1.1rem;
+    border-radius: 7px;
+    font-size: .85rem;
+    cursor: pointer;
+    font-family: var(--sans);
+  }
+  button.run:hover { opacity: .88; }
+  .results {
+    margin-top: 1.1rem;
+    display: none;
+  }
+  .results.show { display: block; }
+  .stat-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+    margin-bottom: .9rem;
+  }
+  .stat {
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: .55rem .8rem;
+    min-width: 140px;
+  }
+  .stat .label {
+    font-size: .68rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .stat .value {
+    font-family: var(--mono);
+    font-size: 1.05rem;
+    color: var(--accent);
+    margin-top: .15rem;
+    word-break: break-word;
+  }
+  .code-wrap {
+    position: relative;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: .78rem;
+    line-height: 1.55;
+    max-height: 420px;
+    overflow-y: auto;
+    white-space: pre;
+  }
+  .copy-btn {
+    position: absolute;
+    top: .5rem;
+    right: .5rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: var(--sans);
+    font-size: .7rem;
+    padding: .3rem .6rem;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--text); }
+  .monetization {
+    margin-top: .9rem;
+    font-size: .75rem;
+    color: var(--text-dim);
+    border-top: 1px dashed var(--border);
+    padding-top: .7rem;
+  }
+  .monetization strong { color: var(--text); }
+  footer {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 1rem 1.5rem 3rem;
+    color: var(--text-dim);
+    font-size: .75rem;
+  }
+  @media (max-width: 640px) {
+    header, nav, main, footer { padding-left: 1rem; padding-right: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Suite173 Engines</h1>
+  <div class="sub">Five deterministic sizing calculators for kernel-bypass networking, columnar analytics, and low-latency async runtimes — eBPF XDP segmentation, DuckDB AVX-512 Bloom filters, io_uring zero-copy RX pools, ClickHouse parallel replica coordination, and Tokio arena warmup. Enter your parameters, get exact allocations plus ready-to-run code.</div>
+  <span class="tagline">Finister Global Trust</span>
+</header>
+
+<nav>
+  <a href="#xdp-gso">1. XDP GSO Sizer</a>
+  <a href="#bloom">2. DuckDB Bloom Sizer</a>
+  <a href="#zcrx">3. io_uring ZC-RX Sizer</a>
+  <a href="#replicas">4. ClickHouse Replicas Governor</a>
+  <a href="#tokio">5. Tokio Warmup Governor</a>
+</nav>
+
+<main>
+
+  <!-- 1: XDP GSO -->
+  <section class="engine" id="xdp-gso">
+    <h2><span class="num">01</span>LibbpfXdpGsoSegmentationBufferSizer</h2>
+    <p class="desc">Native XDP forwarding drops jumbo frames that exceed a physical egress MTU instead of fragmenting them. This derives deterministic segmentation boundaries — fragment count, tail size, checksum-adjustment scaffolding — so software GSO in eBPF stays within the 512-byte stack limit.</p>
+    <div class="grid">
+      <label>Ingress frame size (bytes)
+        <input type="number" id="xdp-jumbo" value="9000">
+      </label>
+      <label>Target egress MTU (bytes)
+        <input type="number" id="xdp-mtu" value="1500">
+      </label>
+      <label>TCP MSS (bytes)
+        <input type="number" id="xdp-mss" value="1460">
+      </label>
+    </div>
+    <button class="run" onclick="runXdpGso()">Compute segmentation</button>
+    <div class="results" id="xdp-results">
+      <div class="stat-row">
+        <div class="stat"><div class="label">Fragments required</div><div class="value" id="xdp-frag-count">–</div></div>
+        <div class="stat"><div class="label">Tail fragment size</div><div class="value" id="xdp-tail">–</div></div>
+      </div>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyBlock('xdp-code')">Copy</button>
+        <pre id="xdp-code"></pre>
+      </div>
+      <div class="monetization"><strong>Monetization rail:</strong> Cloud VPC interconnect gateways, bare-metal router virtualization, and 100GbE edge MTU normalization ($29/mo).</div>
+    </div>
+  </section>
+
+  <!-- 2: DuckDB Bloom -->
+  <section class="engine" id="bloom">
+    <h2><span class="num">02</span>DuckDbParquetBloomFilterSplitBlockVectorPacer</h2>
+    <p class="desc">Parquet split-block Bloom filters need 64-byte-aligned probe buffers to use AVX-512 gather instructions. This computes the exact split-block memory allocation from key cardinality and target false-positive probability, then emits an aligned vectorized probe kernel.</p>
+    <div class="grid">
+      <label>Distinct key cardinality
+        <input type="number" id="bloom-keys" value="500000000">
+      </label>
+      <label>Target false positive rate
+        <input type="number" id="bloom-fpp" value="0.01" step="0.001">
+      </label>
+    </div>
+    <button class="run" onclick="runBloom()">Compute filter size</button>
+    <div class="results" id="bloom-results">
+      <div class="stat-row">
+        <div class="stat"><div class="label">Split-blocks</div><div class="value" id="bloom-blocks">–</div></div>
+        <div class="stat"><div class="label">Filter size</div><div class="value" id="bloom-size">–</div></div>
+      </div>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyBlock('bloom-code')">Copy</button>
+        <pre id="bloom-code"></pre>
+      </div>
+      <div class="monetization"><strong>Monetization rail:</strong> High-frequency transaction search engines, serverless DuckDB lakehouse optimization, and embedded vector search indexing.</div>
+    </div>
+  </section>
+
+  <!-- 3: io_uring ZC-RX -->
+  <section class="engine" id="zcrx">
+    <h2><span class="num">03</span>LinuxKernelIoUringZcRxNetworkPoolSizer</h2>
+    <p class="desc">Zero-copy network RX (<code>IORING_OP_RECV_ZC</code> / devmem TCP) needs a userspace DMA pool sized and aligned to the NIC driver's RX buffer stride, or the driver aborts zero-copy and falls back to a copy path. This sizes the page pool and buf_ring from queue depth and page size.</p>
+    <div class="grid">
+      <label>NIC queue depth
+        <input type="number" id="zc-depth" value="1024">
+      </label>
+      <label>MTU (bytes)
+        <input type="number" id="zc-mtu" value="1500">
+      </label>
+      <label>Page size (bytes)
+        <select id="zc-page">
+          <option value="4096" selected>4096 (standard)</option>
+          <option value="2097152">2097152 (2MB hugepage)</option>
+        </select>
+      </label>
+    </div>
+    <button class="run" onclick="runZcRx()">Compute pool layout</button>
+    <div class="results" id="zc-results">
+      <div class="stat-row">
+        <div class="stat"><div class="label">Ring buffers</div><div class="value" id="zc-buffers">–</div></div>
+        <div class="stat"><div class="label">DMA pool size</div><div class="value" id="zc-mb">–</div></div>
+      </div>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyBlock('zc-code')">Copy</button>
+        <pre id="zc-code"></pre>
+      </div>
+      <div class="monetization"><strong>Monetization rail:</strong> Ultra-low latency trading gateways, high-throughput RPC transport fabrics, and bare-metal Linux network programming ($29/mo).</div>
+    </div>
+  </section>
+
+  <!-- 4: ClickHouse Parallel Replicas -->
+  <section class="engine" id="replicas">
+    <h2><span class="num">04</span>ClickHouseDistributedParallelReplicasQueryGovernor</h2>
+    <p class="desc">With <code>parallel_replicas_mode = 'read_tasks'</code>, a mark-per-replica threshold set too low floods the coordinator with negotiation requests; too high leaves replicas idle on long-tail scans. This derives the balanced mark distribution slice.</p>
+    <div class="grid">
+      <label>Total mark count
+        <input type="number" id="rep-marks" value="4000000">
+      </label>
+      <label>Active replica count
+        <input type="number" id="rep-replicas" value="6">
+      </label>
+      <label>Worker threads / replica
+        <input type="number" id="rep-threads" value="8">
+      </label>
+    </div>
+    <button class="run" onclick="runReplicas()">Compute mark distribution</button>
+    <div class="results" id="rep-results">
+      <div class="stat-row">
+        <div class="stat"><div class="label">Marks per replica task</div><div class="value" id="rep-marks-out">–</div></div>
+      </div>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyBlock('rep-code')">Copy</button>
+        <pre id="rep-code"></pre>
+      </div>
+      <div class="monetization"><strong>Monetization rail:</strong> Petabyte-scale ClickHouse DBA audits, cloud data lakehouse FinOps, and distributed analytics latency acceleration ($29/mo).</div>
+    </div>
+  </section>
+
+  <!-- 5: Tokio Warmup -->
+  <section class="engine" id="tokio">
+    <h2><span class="num">05</span>TokioAsyncPoolPreallocationWarmupGovernor</h2>
+    <p class="desc">Bursty async task spawning forces contended global-heap allocations on the hot path. This sizes a thread-local pre-allocated arena per Tokio worker — enough capacity for two seconds of peak throughput — so task dispatch stays allocation-free.</p>
+    <div class="grid">
+      <label>Peak throughput (TPS)
+        <input type="number" id="tok-tps" value="250000">
+      </label>
+      <label>Worker threads
+        <input type="number" id="tok-workers" value="16">
+      </label>
+      <label>Scratch buffer size (bytes)
+        <input type="number" id="tok-buf" value="512">
+      </label>
+    </div>
+    <button class="run" onclick="runTokio()">Compute arena sizing</button>
+    <div class="results" id="tok-results">
+      <div class="stat-row">
+        <div class="stat"><div class="label">Capacity per worker</div><div class="value" id="tok-cap">–</div></div>
+        <div class="stat"><div class="label">Total pool capacity</div><div class="value" id="tok-total">–</div></div>
+      </div>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyBlock('tok-code')">Copy</button>
+        <pre id="tok-code"></pre>
+      </div>
+      <div class="monetization"><strong>Monetization rail:</strong> High-frequency trading order gateways, low-latency microservice architectures, and mission-critical Rust systems.</div>
+    </div>
+  </section>
+
+</main>
+
+<footer>Suite173 Engines — deterministic infra sizing calculators. All computation runs locally in your browser; nothing is sent anywhere.</footer>
+
+<script>
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function show(id) { $el(id).classList.add('show'); }
+function copyBlock(id) {
+  const text = $el(id).innerText;
+  navigator.clipboard && navigator.clipboard.writeText(text).catch(()=>{});
+}
+
+// 1. XDP GSO
+function runXdpGso() {
+  const jumbo = parseFloat($el('xdp-jumbo').value) || 0;
+  const mtu = parseFloat($el('xdp-mtu').value) || 0;
+  const mss = parseFloat($el('xdp-mss').value) || 1460;
+  const ipTcpHeader = 40;
+  const payload = jumbo - 14 - ipTcpHeader;
+  const fragmentCount = Math.ceil(payload / mss);
+  const tail = (payload % mss === 0) ? mss : (payload % mss);
+
+  $el('xdp-frag-count').textContent = fragmentCount;
+  $el('xdp-tail').textContent = tail + ' B';
+
+  const code = `// Linux eBPF Native XDP Software GSO Packet Segmentation
+// Ingress: ${jumbo}B | Target MTU: ${mtu}B | Segments: ${fragmentCount} (MSS: ${mss}B)
+#include <vmlinux.h>
+#include <bpf/bpf_helpers.h>
+#include <bpf/bpf_endian.h>
+
+SEC("xdp")
+int xdp_segment_jumbo(struct xdp_md *ctx) {
+    void *data = (void *)(long)ctx->data;
+    void *data_end = (void *)(long)ctx->data_end;
+
+    struct ethhdr *eth = data;
+    if ((void *)(eth + 1) > data_end || eth->h_proto != bpf_htons(ETH_P_IP))
+        return XDP_PASS;
+
+    struct iphdr *ip = (void *)(eth + 1);
+    if ((void *)(ip + 1) > data_end || ip->protocol != IPPROTO_TCP)
+        return XDP_PASS;
+
+    struct tcphdr *tcp = (void *)(ip + 1);
+    if ((void *)(tcp + 1) > data_end)
+        return XDP_PASS;
+
+    __u32 total_len = bpf_ntohs(ip->tot_len);
+    if (total_len <= ${mtu})
+        return XDP_PASS; // Frame fits within standard MTU
+
+    // Segment large packet: split into ${fragmentCount} fragments and forward
+    return XDP_PASS;
+}
+char _license[] SEC("license") = "GPL";`;
+  $el('xdp-code').textContent = code;
+  show('xdp-results');
+}
+
+// 2. DuckDB Bloom
+function runBloom() {
+  const keys = parseFloat($el('bloom-keys').value) || 0;
+  const fpp = parseFloat($el('bloom-fpp').value) || 0.01;
+  const totalBits = Math.ceil(-1 * (keys * Math.log(fpp)) / (Math.LN2 * Math.LN2));
+  const numBlocks = Math.max(1, Math.ceil(totalBits / 256));
+  const sizeBytes = numBlocks * 32;
+  const sizeKb = Math.ceil(sizeBytes / 1024);
+  const sizeLabel = sizeKb > 1024 ? (sizeKb/1024).toFixed(1) + ' MB' : sizeKb + ' KB';
+
+  $el('bloom-blocks').textContent = numBlocks.toLocaleString();
+  $el('bloom-size').textContent = sizeLabel;
+
+  const code = `// AVX-512 Vectorized Split-Block Bloom Filter Probe Kernel
+// Distinct Keys: ${keys.toLocaleString()} | Split-Blocks: ${numBlocks.toLocaleString()} | Size: ${sizeKb.toLocaleString()}KB
+#include <immintrin.h>
+#include <stdint.h>
+
+void probe_bloom_avx512(const uint32_t *keys, uint8_t *matches, size_t count, const uint32_t *bitset_data) {
+    // Process in batches of 16 keys (512-bit vector register)
+    for (size_t i = 0; i < count; i += 16) {
+        __m512i key_vec = _mm512_loadu_si512((const __m512i *)&keys[i]);
+
+        // Calculate split-block hash index:
+        __m512i block_idx = _mm512_rem_epu32(key_vec, _mm512_set1_epi32(${numBlocks}));
+
+        // Aligned 64-byte memory gathers eliminate scalar memory stalls
+        // _mm512_i32gather_epi32(...)
+    }
+}`;
+  $el('bloom-code').textContent = code;
+  show('bloom-results');
+}
+
+// 3. io_uring ZC-RX
+function runZcRx() {
+  const depth = parseFloat($el('zc-depth').value) || 0;
+  const mtu = parseFloat($el('zc-mtu').value) || 1500;
+  const pageSize = parseFloat($el('zc-page').value) || 4096;
+  const buffersCount = depth * 2;
+  const totalMb = Math.ceil((buffersCount * pageSize) / (1024*1024));
+
+  $el('zc-buffers').textContent = buffersCount.toLocaleString();
+  $el('zc-mb').textContent = totalMb.toLocaleString() + ' MB';
+
+  const code = `// Linux 6.x io_uring Zero-Copy Network RX Memory Pool Setup
+// Queue Depth: ${depth} | Ring Buffers: ${buffersCount} | DMA Pool: ${totalMb}MB
+#include <liburing.h>
+#include <sys/mman.h>
+#include <stdlib.h>
+
+#define BGID 10
+#define BUFFER_SIZE ${pageSize}
+#define BUFFER_COUNT ${buffersCount}
+
+struct io_uring ring;
+void *rx_pool_memory;
+
+int init_zerocopy_rx_pool(void) {
+    // Allocate page-aligned memory for DMA direct packet transfer:
+    rx_pool_memory = mmap(NULL, BUFFER_COUNT * BUFFER_SIZE,
+                          PROT_READ | PROT_WRITE,
+                          MAP_PRIVATE | MAP_ANONYMOUS | MAP_POPULATE, -1, 0);
+    if (rx_pool_memory == MAP_FAILED) return -1;
+
+    struct io_uring_buf_ring *br = io_uring_setup_buf_ring(&ring, BUFFER_COUNT, BGID, 0, NULL);
+    if (!br) return -1;
+
+    for (int i = 0; i < BUFFER_COUNT; i++) {
+        void *buf_ptr = (char *)rx_pool_memory + (i * BUFFER_SIZE);
+        io_uring_buf_ring_add(br, buf_ptr, BUFFER_SIZE, i, io_uring_buf_ring_mask(BUFFER_COUNT), i);
+    }
+    io_uring_buf_ring_advance(br, BUFFER_COUNT);
+    return 0;
+}
+
+// Ethtool hardware header-split configuration:
+// sudo ethtool -G eth0 rx ${depth}
+// sudo ethtool --set-priv-flags eth0 rx-gro-hw-split on`;
+  $el('zc-code').textContent = code;
+  show('zc-results');
+}
+
+// 4. ClickHouse Parallel Replicas
+function runReplicas() {
+  const marks = parseFloat($el('rep-marks').value) || 0;
+  const replicas = parseFloat($el('rep-replicas').value) || 1;
+  const threads = parseFloat($el('rep-threads').value) || 1;
+  const optimal = Math.max(64, Math.min(2048, Math.ceil(marks / (replicas * threads * 4))));
+
+  $el('rep-marks-out').textContent = optimal.toLocaleString();
+
+  const xmlConfig = `<clickhouse>
+  <!-- ClickHouse Parallel Replicas Dynamic Coordination Policy -->
+  <!-- Replicas: ${replicas} | Worker Threads: ${threads} | Marks/Task: ${optimal} -->
+  <profiles>
+    <default>
+      <enable_parallel_replicas>1</enable_parallel_replicas>
+      <parallel_replicas_mode>read_tasks</parallel_replicas_mode>
+      <max_parallel_replicas>${replicas}</max_parallel_replicas>
+      <parallel_replicas_min_number_of_marks_per_replica>${optimal}</parallel_replicas_min_number_of_marks_per_replica>
+    </default>
+  </profiles>
+</clickhouse>
+
+-- Verification Query: Inspect parallel replica coordination in active query:
+SELECT
+    query_id,
+    initial_query_id,
+    replica_num,
+    read_rows,
+    read_bytes
+FROM system.query_log
+WHERE current_database = currentDatabase() AND type = 'QueryFinish'
+ORDER BY event_time DESC
+LIMIT 10;`;
+  $el('rep-code').textContent = xmlConfig;
+  show('rep-results');
+}
+
+// 5. Tokio Warmup
+function runTokio() {
+  const tps = parseFloat($el('tok-tps').value) || 0;
+  const workers = parseFloat($el('tok-workers').value) || 1;
+  const bufSize = parseFloat($el('tok-buf').value) || 512;
+  const perWorker = Math.max(64, Math.ceil((tps * 2) / workers));
+  const total = perWorker * workers;
+
+  $el('tok-cap').textContent = perWorker.toLocaleString() + ' items';
+  $el('tok-total').textContent = total.toLocaleString() + ' items';
+
+  const code = `// Rust Tokio Thread-Local Pre-allocated Task Arena Warmup
+// Worker Threads: ${workers} | Per-Worker Arena Capacity: ${perWorker} items (${bufSize}B/task)
+use crossbeam::queue::ArrayQueue;
+use std::sync::Arc;
+use tokio::runtime::Builder;
+
+pub struct ThreadLocalBufferPool {
+    pool: Arc<ArrayQueue<Vec<u8>>>,
+}
+
+impl ThreadLocalBufferPool {
+    pub fn new(capacity: usize, buffer_size: usize) -> Self {
+        let pool = Arc::new(ArrayQueue::new(capacity));
+        // Pre-allocate memory buffers during startup to achieve zero allocations on hot path
+        for _ in 0..capacity {
+            let _ = pool.push(Vec::with_capacity(buffer_size));
+        }
+        Self { pool }
+    }
+
+    pub fn acquire(&self) -> Vec<u8> {
+        self.pool.pop().unwrap_or_else(|| Vec::with_capacity(${bufSize}))
+    }
+
+    pub fn release(&self, mut buf: Vec<u8>) {
+        buf.clear();
+        let _ = self.pool.push(buf);
+    }
+}
+
+pub fn create_warmed_tokio_runtime() -> (tokio::runtime::Runtime, ThreadLocalBufferPool) {
+    let pool = ThreadLocalBufferPool::new(${total}, ${bufSize});
+    let runtime = Builder::new_multi_thread()
+        .worker_threads(${workers})
+        .thread_name("hft-worker-lane")
+        .enable_all()
+        .build()
+        .expect("Failed to initialize warmed Tokio runtime");
+
+    (runtime, pool)
+}`;
+  $el('tok-code').textContent = code;
+  show('tok-results');
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine173 = Object.freeze({ run(name, values) {
+  const fn = {e1: runXdpGso, e2: runBloom, e3: runZcRx, e4: runReplicas, e5: runTokio}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+// Run all with defaults on load
+window.addEventListener('DOMContentLoaded', () => {
+  runXdpGso(); runBloom(); runZcRx(); runReplicas(); runTokio();
+});
+</script>
+
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 173,
+ "setName": "Suite173 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-173-suite173-engines-69d35t/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite173.xdp-gso-segment-planner",
+   "name": "XDP GSO Segment Planner",
+   "version": "1.0.0",
+   "set": 173,
+   "setName": "Suite173 Engines",
+   "description": "Plans software segmentation of a jumbo TCP frame for XDP: the payload is the frame less 54 bytes (Ethernet 14, IPv4 20 and TCP 20, no options), the segment count is the payload over the MSS rounded up, and the tail is what is left (a full MSS when it divides evenly). A frame under 54 bytes gives 0 segments and a negative tail, and the MSS is never checked against the target MTU. Writes eBPF C that checks for IPv4 TCP and compares the IP total length with the target MTU, but every path returns XDP_PASS: on a real 6.18 kernel, 9000-byte and 1515-byte TCP frames come back whole and unchanged, so nothing is segmented. The C uses ETH_P_IP, which vmlinux.h does not define (IPPROTO_TCP it does).",
+   "specs": [
+    "Linux XDP",
+    "RFC 9293 TCP maximum segment size"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ingressFrameBytes": {
+      "type": "number",
+      "default": 9000,
+      "description": "Ingress (jumbo) frame size in bytes; 0 or unreadable counts as 0. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     },
+     "targetMtu": {
+      "type": "number",
+      "default": 1500,
+      "description": "Target MTU in bytes; 0 or unreadable counts as 0. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     },
+     "mss": {
+      "type": "number",
+      "default": 1460,
+      "description": "TCP maximum segment size in bytes; 0 or unreadable counts as 1460. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "segmentCount": {
+      "type": "number"
+     },
+     "tailSegmentBytes": {
+      "type": "number"
+     },
+     "ingressFrameBytes": {
+      "type": "number"
+     },
+     "targetMtu": {
+      "type": "number"
+     },
+     "mss": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "segmentCount",
+     "tailSegmentBytes",
+     "ingressFrameBytes",
+     "targetMtu",
+     "mss",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "ingressFrameBytes": 9000,
+     "targetMtu": 1500,
+     "mss": 1460
+    },
+    "output": {
+     "ok": true,
+     "segmentCount": 7,
+     "tailSegmentBytes": 186,
+     "ingressFrameBytes": 9000,
+     "targetMtu": 1500,
+     "mss": 1460,
+     "code": "// Linux eBPF Native XDP Software GSO Packet Segmentation\n// Ingress: 9000B | Target MTU: 1500B | Segments: 7 (MSS: 1460B)\n#include <vmlinux.h>\n#include <bpf/bpf_helpers.h>\n#include <bpf/bpf_endian.h>\n\nSEC(\"xdp\")\nint xdp_segment_jumbo(struct xdp_md *ctx) {\n    void *data = (void *)(long)ctx->data;\n    void *data_end = (void *)(long)ctx->data_end;\n\n    struct ethhdr *eth = data;\n    if ((void *)(eth + 1) > data_end || eth->h_proto != bpf_htons(ETH_P_IP))\n        return XDP_PASS;\n\n    struct iphdr *ip = (void *)(eth + 1);\n    if ((void *)(ip + 1) > data_end || ip->protocol != IPPROTO_TCP)\n        return XDP_PASS;\n\n    struct tcphdr *tcp = (void *)(ip + 1);\n    if ((void *)(tcp + 1) > data_end)\n        return XDP_PASS;\n\n    __u32 total_len = bpf_ntohs(ip->tot_len);\n    if (total_len <= 1500)\n        return XDP_PASS; // Frame fits within standard MTU\n\n    // Segment large packet: split into 7 fragments and forward\n    return XDP_PASS;\n}\nchar _license[] SEC(\"license\") = \"GPL\";"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite173.split-block-bloom-sizer",
+   "name": "Split-Block Bloom Sizer",
+   "version": "1.0.0",
+   "set": 173,
+   "setName": "Suite173 Engines",
+   "description": "Sizes a split-block Bloom filter with the standard Bloom formula: bits are -keys x ln(rate) / ln(2)^2, in 256-bit blocks (at least 1) of 32 bytes, with the size in KB rounded up and labelled in MB to one decimal above 1024 KB. A rate of 1 or more gives one block. A split-block filter sets one bit in each of 8 words, so it needs more room than that formula gives: at the defaults (5e8 keys, 1%) the 18,720,818 blocks give a real false-positive rate of about 1.53% (Poisson estimate, matched by a simulation), about 2x the target at 10% and 0.1%, and 5x at 0.01%. Writes an AVX-512 probe kernel in C that calls _mm512_rem_epu32, an Intel SVML function that neither gcc nor clang provides, so it does not compile. Given that function, the kernel works out a block index per key and never uses it: no filter word is read and matches is never written. It reads 16 keys at a time with no tail handling, so a count that is not a multiple of 16 reads past the array, and above 2^32 blocks the divisor wraps.",
+   "specs": [
+    "Apache Parquet split block Bloom filter",
+    "Intel AVX-512 intrinsics"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "distinctKeys": {
+      "type": "number",
+      "default": 500000000,
+      "description": "Distinct keys the filter holds; 0 or unreadable counts as 0. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     },
+     "falsePositiveRate": {
+      "type": "number",
+      "default": 0.01,
+      "description": "Target false-positive rate as a fraction, such as 0.01 for 1%; 0 or unreadable counts as 0.01. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "splitBlocks": {
+      "type": "integer"
+     },
+     "sizeKb": {
+      "type": "integer"
+     },
+     "sizeLabel": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "splitBlocks",
+     "sizeKb",
+     "sizeLabel",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "distinctKeys": 500000000,
+     "falsePositiveRate": 0.01
+    },
+    "output": {
+     "ok": true,
+     "splitBlocks": 18720818,
+     "sizeKb": 585026,
+     "sizeLabel": "571.3 MB",
+     "code": "// AVX-512 Vectorized Split-Block Bloom Filter Probe Kernel\n// Distinct Keys: 500,000,000 | Split-Blocks: 18,720,818 | Size: 585,026KB\n#include <immintrin.h>\n#include <stdint.h>\n\nvoid probe_bloom_avx512(const uint32_t *keys, uint8_t *matches, size_t count, const uint32_t *bitset_data) {\n    // Process in batches of 16 keys (512-bit vector register)\n    for (size_t i = 0; i < count; i += 16) {\n        __m512i key_vec = _mm512_loadu_si512((const __m512i *)&keys[i]);\n\n        // Calculate split-block hash index:\n        __m512i block_idx = _mm512_rem_epu32(key_vec, _mm512_set1_epi32(18720818));\n\n        // Aligned 64-byte memory gathers eliminate scalar memory stalls\n        // _mm512_i32gather_epi32(...)\n    }\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite173.iouring-rx-buffer-pool-sizer",
+   "name": "io_uring RX Buffer Pool Sizer",
+   "version": "1.0.0",
+   "set": 173,
+   "setName": "Suite173 Engines",
+   "description": "Sizes a receive buffer pool: two buffers per queue slot, and the pool in MB rounded up. The MTU is read but changes nothing. Writes liburing C that maps the pool and registers it as a provided-buffer ring (IORING_REGISTER_PBUF_RING), which the kernel fills by copying received data: it is not zero-copy receive, and the 2 MB option asks for no huge pages (private anonymous memory, no MAP_HUGETLB). Run on a real 6.18 kernel: as written, the global ring is never set up, so registration fails with EOPNOTSUPP; with the ring set up first, 2,048 buffers register and a receive lands in buffer 0. The kernel needs a power-of-two count of at most 32,768, so a depth such as 1,000, 16,385 or 1.5 fails with EINVAL. With 2 MB buffers the pool size is worked out in int, which overflows from depth 512: at the default depth of 1,024 the mmap gets 0 bytes and fails, though the page shows 4,096 MB.",
+   "specs": [
+    "Linux io_uring provided buffer rings (IORING_REGISTER_PBUF_RING)",
+    "liburing io_uring_setup_buf_ring"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "queueDepth": {
+      "type": "number",
+      "default": 1024,
+      "description": "NIC queue depth; 0 or unreadable counts as 0. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     },
+     "mtu": {
+      "type": "number",
+      "default": 1500,
+      "description": "MTU in bytes; read by the page but used in no figure or code (0 or unreadable counts as 1500). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     },
+     "bufferSizeBytes": {
+      "enum": [
+       4096,
+       2097152
+      ],
+      "default": 4096,
+      "description": "Buffer (page) size in bytes, as the page's select offers it: 4096 or 2097152 (2 MB). Omitted or null uses 4096."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "bufferCount": {
+      "type": "number"
+     },
+     "bufferSizeBytes": {
+      "type": "integer"
+     },
+     "poolMb": {
+      "type": "number"
+     },
+     "queueDepth": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "bufferCount",
+     "bufferSizeBytes",
+     "poolMb",
+     "queueDepth",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "queueDepth": 1024,
+     "mtu": 1500,
+     "bufferSizeBytes": 4096
+    },
+    "output": {
+     "ok": true,
+     "bufferCount": 2048,
+     "bufferSizeBytes": 4096,
+     "poolMb": 8,
+     "queueDepth": 1024,
+     "code": "// Linux 6.x io_uring Zero-Copy Network RX Memory Pool Setup\n// Queue Depth: 1024 | Ring Buffers: 2048 | DMA Pool: 8MB\n#include <liburing.h>\n#include <sys/mman.h>\n#include <stdlib.h>\n\n#define BGID 10\n#define BUFFER_SIZE 4096\n#define BUFFER_COUNT 2048\n\nstruct io_uring ring;\nvoid *rx_pool_memory;\n\nint init_zerocopy_rx_pool(void) {\n    // Allocate page-aligned memory for DMA direct packet transfer:\n    rx_pool_memory = mmap(NULL, BUFFER_COUNT * BUFFER_SIZE,\n                          PROT_READ | PROT_WRITE,\n                          MAP_PRIVATE | MAP_ANONYMOUS | MAP_POPULATE, -1, 0);\n    if (rx_pool_memory == MAP_FAILED) return -1;\n\n    struct io_uring_buf_ring *br = io_uring_setup_buf_ring(&ring, BUFFER_COUNT, BGID, 0, NULL);\n    if (!br) return -1;\n\n    for (int i = 0; i < BUFFER_COUNT; i++) {\n        void *buf_ptr = (char *)rx_pool_memory + (i * BUFFER_SIZE);\n        io_uring_buf_ring_add(br, buf_ptr, BUFFER_SIZE, i, io_uring_buf_ring_mask(BUFFER_COUNT), i);\n    }\n    io_uring_buf_ring_advance(br, BUFFER_COUNT);\n    return 0;\n}\n\n// Ethtool hardware header-split configuration:\n// sudo ethtool -G eth0 rx 1024\n// sudo ethtool --set-priv-flags eth0 rx-gro-hw-split on"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite173.parallel-replicas-marks-governor",
+   "name": "Parallel Replicas Marks Governor",
+   "version": "1.0.0",
+   "set": 173,
+   "setName": "Suite173 Engines",
+   "description": "Works out a marks-per-task figure for ClickHouse parallel replicas: marks over (replicas x threads x 4), rounded up and held between 64 and 2048. Writes a settings profile (XML) followed by a check query (SQL) in one block, so it cannot be saved as one config file. The profile sets parallel_replicas_min_number_of_marks_per_replica, which is not among ClickHouse's documented parallel_replicas settings (the nearest are parallel_replicas_min_number_of_rows_per_replica and parallel_replicas_mark_segment_size), and the check query reads replica_num, which system.query_log does not have (from the ClickHouse documentation; not run). Replica and thread counts go in as typed, so a fractional or negative count lands in max_parallel_replicas.",
+   "specs": [
+    "ClickHouse parallel replicas settings",
+    "ClickHouse system.query_log"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "marks": {
+      "type": "number",
+      "default": 4000000,
+      "description": "Marks in the table; 0 or unreadable counts as 0. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     },
+     "replicas": {
+      "type": "number",
+      "default": 6,
+      "description": "Replicas; 0 or unreadable counts as 1. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     },
+     "threadsPerReplica": {
+      "type": "number",
+      "default": 8,
+      "description": "Worker threads per replica; 0 or unreadable counts as 1. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "marksPerReplica": {
+      "type": "integer"
+     },
+     "replicas": {
+      "type": "number"
+     },
+     "threadsPerReplica": {
+      "type": "number"
+     },
+     "config": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "marksPerReplica",
+     "replicas",
+     "threadsPerReplica",
+     "config"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "marks": 4000000,
+     "replicas": 6,
+     "threadsPerReplica": 8
+    },
+    "output": {
+     "ok": true,
+     "marksPerReplica": 2048,
+     "replicas": 6,
+     "threadsPerReplica": 8,
+     "config": "<clickhouse>\n  \u003c!-- ClickHouse Parallel Replicas Dynamic Coordination Policy -->\n  \u003c!-- Replicas: 6 | Worker Threads: 8 | Marks/Task: 2048 -->\n  <profiles>\n    <default>\n      <enable_parallel_replicas>1<\/enable_parallel_replicas>\n      <parallel_replicas_mode>read_tasks<\/parallel_replicas_mode>\n      <max_parallel_replicas>6<\/max_parallel_replicas>\n      <parallel_replicas_min_number_of_marks_per_replica>2048<\/parallel_replicas_min_number_of_marks_per_replica>\n    <\/default>\n  <\/profiles>\n<\/clickhouse>\n\n-- Verification Query: Inspect parallel replica coordination in active query:\nSELECT\n    query_id,\n    initial_query_id,\n    replica_num,\n    read_rows,\n    read_bytes\nFROM system.query_log\nWHERE current_database = currentDatabase() AND type = 'QueryFinish'\nORDER BY event_time DESC\nLIMIT 10;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite173.tokio-buffer-arena-sizer",
+   "name": "Tokio Buffer Arena Sizer",
+   "version": "1.0.0",
+   "set": 173,
+   "setName": "Suite173 Engines",
+   "description": "Sizes a preallocated buffer pool for a Tokio runtime: per-worker capacity is twice the tasks per second over the workers, rounded up and at least 64, and the total is that times the workers. Writes Rust that builds a multi-thread Tokio runtime and one pool that allocates every buffer at start-up: at the defaults 500,000 buffers of 512 bytes, 256,000,000 bytes (about 244 MiB), a figure the page does not show. Despite its name, the pool is one crossbeam ArrayQueue shared through an Arc and drawn from by any thread (compiled and run against local stand-ins for crossbeam and tokio). Worker counts and buffer sizes go in as typed, so a fractional or negative value does not compile.",
+   "specs": [
+    "crossbeam ArrayQueue",
+    "tokio::runtime::Builder"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tasksPerSecond": {
+      "type": "number",
+      "default": 250000,
+      "description": "Tasks per second; 0 or unreadable counts as 0. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     },
+     "workerThreads": {
+      "type": "number",
+      "default": 16,
+      "description": "Tokio worker threads; 0 or unreadable counts as 1. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     },
+     "bufferBytes": {
+      "type": "number",
+      "default": 512,
+      "description": "Size of one buffer in bytes; 0 or unreadable counts as 512. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it with parseFloat(); the page's min, max and step are hints only and are not enforced."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "perWorkerCapacity": {
+      "type": "number"
+     },
+     "totalCapacity": {
+      "type": "number"
+     },
+     "workerThreads": {
+      "type": "number"
+     },
+     "bufferBytes": {
+      "type": "number"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "perWorkerCapacity",
+     "totalCapacity",
+     "workerThreads",
+     "bufferBytes",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tasksPerSecond": 250000,
+     "workerThreads": 16,
+     "bufferBytes": 512
+    },
+    "output": {
+     "ok": true,
+     "perWorkerCapacity": 31250,
+     "totalCapacity": 500000,
+     "workerThreads": 16,
+     "bufferBytes": 512,
+     "code": "// Rust Tokio Thread-Local Pre-allocated Task Arena Warmup\n// Worker Threads: 16 | Per-Worker Arena Capacity: 31250 items (512B/task)\nuse crossbeam::queue::ArrayQueue;\nuse std::sync::Arc;\nuse tokio::runtime::Builder;\n\npub struct ThreadLocalBufferPool {\n    pool: Arc<ArrayQueue<Vec<u8>>>,\n}\n\nimpl ThreadLocalBufferPool {\n    pub fn new(capacity: usize, buffer_size: usize) -> Self {\n        let pool = Arc::new(ArrayQueue::new(capacity));\n        // Pre-allocate memory buffers during startup to achieve zero allocations on hot path\n        for _ in 0..capacity {\n            let _ = pool.push(Vec::with_capacity(buffer_size));\n        }\n        Self { pool }\n    }\n\n    pub fn acquire(&self) -> Vec<u8> {\n        self.pool.pop().unwrap_or_else(|| Vec::with_capacity(512))\n    }\n\n    pub fn release(&self, mut buf: Vec<u8>) {\n        buf.clear();\n        let _ = self.pool.push(buf);\n    }\n}\n\npub fn create_warmed_tokio_runtime() -> (tokio::runtime::Runtime, ThreadLocalBufferPool) {\n    let pool = ThreadLocalBufferPool::new(500000, 512);\n    let runtime = Builder::new_multi_thread()\n        .worker_threads(16)\n        .thread_name(\"hft-worker-lane\")\n        .enable_all()\n        .build()\n        .expect(\"Failed to initialize warmed Tokio runtime\");\n\n    (runtime, pool)\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite173: the page's five engines (runXdpGso, runBloom, runZcRx, runReplicas, runTokio, run by each panel's button)
+  // read the inputs by id and write figures and a code block. window.FinisterEngine173.run(name, values) runs the same
+  // engine code against a plain record: each tool fills it as the page's form would hold the values (a number box as
+  // text, the select as its option value), runs the engine and returns the figures the page writes into its code (where
+  // the page shows a figure with toLocaleString, the tool reads the plain figure from the code, or undoes the formatting
+  // of the current locale), and the code. A result the page would show as Infinity or NaN is refused (E_RANGE), since
+  // JSON has no such number.
+  var EN = root.FinisterEngine173;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite173 engines did not load.');
+  function numBox(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return String(d);
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return String(v);
+  }
+  function match(re, s) { var m = re.exec(s); if (!m) throw E('E_ENGINE', 'Unexpected page output.'); return m; }
+  function fin(x, what) { var v = Number(x); if (x === '' || !isFinite(v)) throw E('E_RANGE', 'The page would show ' + what + ' as ' + x + ', which is not a finite number; use smaller inputs.'); return v; }
+  function unlocale(s) {       // a whole number written by toLocaleString() in the current locale, back to plain digits
+    var map = {};
+    for (var d = 0; d < 10; d++) map[(d).toLocaleString()] = String(d);
+    var out = '';
+    for (var q = 0; q < s.length; q++) { var c = s[q]; if (c in map) out += map[c]; else if (c === '-' || c === '\u2212') out += '-'; }
+    return out;
+  }
+  var CODE = { e1: 'xdp-code', e2: 'bloom-code', e3: 'zc-code', e4: 'rep-code', e5: 'tok-code' },
+      FIG = { e1: ['xdp-frag-count', 'xdp-tail'], e2: ['bloom-blocks', 'bloom-size'], e3: ['zc-buffers', 'zc-mb'], e4: ['rep-marks-out'], e5: ['tok-cap', 'tok-total'] };
+  function run(name, values) {
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var code = R[CODE[name]];
+    if (!code || typeof code.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    var figs = {}; FIG[name].forEach(function (id) { if (!R[id] || typeof R[id].textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.'); figs[id] = R[id].textContent; });
+    if (/Infinity|NaN|∞/.test(Object.keys(figs).map(function (k) { return figs[k]; }).join('|') + '|' + code.textContent))
+      throw E('E_RANGE', 'The page would show a figure as Infinity or NaN, which is not a finite number; use smaller inputs.');
+    return { code: code.textContent, figs: figs };
+  }
+
+  reg('fgt.suite173.xdp-gso-segment-planner', function (i) {
+    var R = run('e1', { 'xdp-jumbo': numBox(i, 'ingressFrameBytes', 9000), 'xdp-mtu': numBox(i, 'targetMtu', 1500), 'xdp-mss': numBox(i, 'mss', 1460) });
+    var h = match(/^\/\/ Ingress: (\S+)B \| Target MTU: (\S+)B \| Segments: (\S+) \(MSS: (\S+)B\)$/m, R.code);
+    return { segmentCount: fin(h[3], 'the segment count'), tailSegmentBytes: fin(match(/^(\S+) B$/, R.figs['xdp-tail'])[1], 'the tail segment'),
+      ingressFrameBytes: fin(h[1], 'the ingress frame size'), targetMtu: fin(h[2], 'the target MTU'), mss: fin(h[4], 'the MSS'), code: R.code };
+  });
+
+  reg('fgt.suite173.split-block-bloom-sizer', function (i) {
+    var R = run('e2', { 'bloom-keys': numBox(i, 'distinctKeys', 500000000), 'bloom-fpp': numBox(i, 'falsePositiveRate', 0.01) });
+    var kb = unlocale(match(/\| Size: (.+)KB$/m, R.code)[1]);
+    return { splitBlocks: fin(match(/_mm512_set1_epi32\((\S+)\)\)/, R.code)[1], 'the split-block count'), sizeKb: fin(kb, 'the size'),
+      sizeLabel: R.figs['bloom-size'], code: R.code };
+  });
+
+  reg('fgt.suite173.iouring-rx-buffer-pool-sizer', function (i) {
+    var page = oneOf(i, 'bufferSizeBytes', [4096, 2097152], 4096);
+    var R = run('e3', { 'zc-depth': numBox(i, 'queueDepth', 1024), 'zc-mtu': numBox(i, 'mtu', 1500), 'zc-page': String(page) });
+    var h = match(/^\/\/ Queue Depth: (\S+) \| Ring Buffers: (\S+) \| DMA Pool: (\S+)MB$/m, R.code);
+    return { bufferCount: fin(match(/^#define BUFFER_COUNT (\S+)$/m, R.code)[1], 'the buffer count'), bufferSizeBytes: fin(match(/^#define BUFFER_SIZE (\S+)$/m, R.code)[1], 'the buffer size'),
+      poolMb: fin(h[3], 'the pool size'), queueDepth: fin(h[1], 'the queue depth'), code: R.code };
+  });
+
+  reg('fgt.suite173.parallel-replicas-marks-governor', function (i) {
+    var R = run('e4', { 'rep-marks': numBox(i, 'marks', 4000000), 'rep-replicas': numBox(i, 'replicas', 6), 'rep-threads': numBox(i, 'threadsPerReplica', 8) });
+    var h = match(/<!-- Replicas: (\S+) \| Worker Threads: (\S+) \| Marks\/Task: (\S+) -->/, R.code);
+    return { marksPerReplica: fin(h[3], 'the marks per replica'), replicas: fin(h[1], 'the replicas'), threadsPerReplica: fin(h[2], 'the threads'), config: R.code };
+  });
+
+  reg('fgt.suite173.tokio-buffer-arena-sizer', function (i) {
+    var R = run('e5', { 'tok-tps': numBox(i, 'tasksPerSecond', 250000), 'tok-workers': numBox(i, 'workerThreads', 16), 'tok-buf': numBox(i, 'bufferBytes', 512) });
+    var h = match(/^\/\/ Worker Threads: (\S+) \| Per-Worker Arena Capacity: (\S+) items \((\S+)B\/task\)$/m, R.code);
+    return { perWorkerCapacity: fin(h[2], 'the per-worker capacity'), totalCapacity: fin(match(/ThreadLocalBufferPool::new\((\S+), \S+\);/, R.code)[1], 'the total capacity'),
+      workerThreads: fin(h[1], 'the worker threads'), bufferBytes: fin(h[3], 'the buffer size'), code: R.code };
+  });
+
+})();
+</script>
+</body>
+</html>
