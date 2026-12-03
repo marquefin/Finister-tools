@@ -1,0 +1,1575 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Field Day: Dev Utility Engines, Set 12 · runner copy</title>
+<meta name="description" content="Five client-side generators: Clear-Site-Data headers, TCP Fast Open key rotation, Postgres slot WAL limits, git sparse exclusions, and Node.js diagnostic reports.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "name": "Field Day: Dev Utility Engines, Set 12",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (runs in the browser)",
+      "creator": { "@id": "https://finister.app/#marque-finister" },
+      "publisher": { "@id": "https://finister.app/#finister-global-trust" }
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  --bg:#E4E7E6; --surface:#F4F5F3; --ink:#13233B; --muted:#56616C; --line:#C2C8CA;
+  --deck:#8E2B26; --brass:#8A6A1F; --ok:#2C6646; --warn:#8A5A0B; --fail:#9B2620;
+  --code-bg:#17222F; --code-ink:#E2E8EE; --field:#FFFFFF;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --stencil:"Big Shoulders Stencil Display","Arial Narrow",Impact,sans-serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D141C; --surface:#152029; --ink:#DCE3EA; --muted:#94A1AE; --line:#2A3947;
+    --deck:#D9705F; --brass:#D4B062; --ok:#71C394; --warn:#E3B05A; --fail:#F08479;
+    --code-bg:#090F16; --code-ink:#DCE3EA; --field:#0F1922; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D141C; --surface:#152029; --ink:#DCE3EA; --muted:#94A1AE; --line:#2A3947;
+  --deck:#D9705F; --brass:#D4B062; --ok:#71C394; --warn:#E3B05A; --fail:#F08479;
+  --code-bg:#090F16; --code-ink:#DCE3EA; --field:#0F1922; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);-webkit-text-size-adjust:100%}
+a{color:var(--deck)}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header.top{padding:36px 0 20px;border-bottom:4px solid var(--ink)}
+.mast{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.mast h1{font-family:var(--stencil);font-weight:900;font-size:clamp(3rem,9vw,6.2rem);line-height:.86;margin:0;letter-spacing:.01em}
+.hull{font-family:var(--stencil);font-weight:900;font-size:clamp(4.5rem,15vw,10rem);line-height:.8;color:var(--deck);margin:0}
+.lede{max-width:62ch;margin:14px 0 0;color:var(--muted);font-size:1.05rem}
+.set{font-weight:600;color:var(--ink)}
+
+nav.tabs{display:flex;gap:6px;overflow-x:auto;padding:14px 0;border-bottom:1px solid var(--line);scrollbar-width:thin}
+nav.tabs button{flex:0 0 auto;font:500 .95rem var(--sans);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:3px;padding:8px 12px;cursor:pointer}
+nav.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+section.engine{display:none;padding:26px 0 40px}
+section.engine.on{display:block}
+.engine h2{font-size:1.65rem;line-height:1.2;margin:0 0 6px;font-weight:600}
+.engine .spec{color:var(--muted);margin:0 0 4px;font-size:.95rem}
+.engine .why{max-width:72ch;margin:10px 0 22px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+form.inputs{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--deck);padding:18px;border-radius:2px}
+.f{margin:0 0 14px}
+.f label,.f .lab{display:block;font-weight:600;font-size:.92rem;margin-bottom:4px}
+.f small{display:block;color:var(--muted);font-size:.82rem;margin-top:3px}
+input[type=text],input[type=number],textarea,select{width:100%;font:15px/1.4 var(--mono);color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:2px;padding:8px 9px}
+textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px}
+.row>input{flex:1;min-width:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cb{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:.95rem}
+.cb input{margin-top:4px;accent-color:var(--deck)}
+.cb code{font:14px var(--mono)}
+button.act{font:600 .9rem var(--sans);border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:2px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+button.ghost{background:transparent;color:var(--ink)}
+
+.checks{list-style:none;margin:0 0 20px;padding:0;border-top:1px solid var(--line)}
+.checks li{padding:9px 0 9px 30px;border-bottom:1px solid var(--line);position:relative;font-size:.95rem}
+.checks li::before{position:absolute;left:2px;top:9px;font-weight:700;font-family:var(--mono)}
+.checks li.ok::before{content:"✓";color:var(--ok)}
+.checks li.warn::before{content:"!";color:var(--warn)}
+.checks li.fail::before{content:"✕";color:var(--fail)}
+.checks li.fail{color:var(--fail)}
+.out-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 6px}
+.out-h h3{margin:0;font-size:1rem;font-weight:600}
+.copy{font:500 .82rem var(--sans);background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:2px;padding:4px 9px;cursor:pointer}
+pre{margin:0;background:var(--code-bg);color:var(--code-ink);font:13.5px/1.55 var(--mono);padding:14px;border-radius:2px;overflow-x:auto;white-space:pre}
+.big{font:600 1.05rem var(--mono);background:var(--surface);border:1px dashed var(--deck);padding:12px;overflow-x:auto;white-space:pre}
+.empty{color:var(--muted);font-style:italic}
+
+footer{border-top:4px solid var(--ink);padding:26px 0 40px;margin-top:10px}
+footer .verse{font-size:1.08rem;max-width:64ch;margin:0 0 6px}
+footer .ref{color:var(--muted);margin:0 0 18px}
+footer .trust{font-weight:600;margin:0}
+footer ul{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--muted)}
+footer .note{color:var(--muted);font-size:.85rem;margin-top:18px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top wrap">
+  <div class="mast">
+    <h1>Field<br>Day</h1>
+    <p class="hull" aria-label="Set 12">12</p>
+  </div>
+  <p class="lede"><span class="set">Dev Utility Engines, Set 12.</span> Five generators for clearing out what shouldn’t linger: browser state after logout, stale TCP Fast Open keys, runaway WAL behind a dead replication slot, heavy folders in a monorepo checkout, and crash evidence that vanishes with the process. Everything runs in this page; nothing you type leaves your browser.</p>
+</header>
+
+<div class="wrap">
+<nav class="tabs" role="tablist" aria-label="Engines">
+  <button role="tab" data-t="clear" aria-selected="true">Clear-Site-Data</button>
+  <button role="tab" data-t="tfo" aria-selected="false">TCP Fast Open keys</button>
+  <button role="tab" data-t="slot" aria-selected="false">Postgres slot WAL limit</button>
+  <button role="tab" data-t="sparse" aria-selected="false">Git sparse exclusions</button>
+  <button role="tab" data-t="report" aria-selected="false">Node.js diagnostic reports</button>
+</nav>
+
+<!-- 1. CLEAR-SITE-DATA -->
+<section class="engine on" id="e-clear" role="tabpanel">
+  <h2>Clear-Site-Data header synthesizer</h2>
+  <p class="spec">W3C Clear Site Data (Working Draft). Value is a comma-separated list of double-quoted directive strings.</p>
+  <p class="why">Builds the logout response header plus Express, Fastify and Nginx stanzas. The header wipes state in the browser; it does not end the session on your server, so every snippet revokes the session first.</p>
+  <div class="grid">
+    <form class="inputs" id="f-clear" onsubmit="return false">
+      <div class="f"><span class="lab">Directives</span>
+        <label class="cb"><input type="checkbox" id="c-cookies" checked><span><code>"cookies"</code> cookies and HTTP auth credentials for the whole registrable domain</span></label>
+        <label class="cb"><input type="checkbox" id="c-storage" checked><span><code>"storage"</code> localStorage, sessionStorage, IndexedDB, Cache API, service worker registrations</span></label>
+        <label class="cb"><input type="checkbox" id="c-cache"><span><code>"cache"</code> HTTP cache for the origin</span></label>
+        <label class="cb"><input type="checkbox" id="c-exec"><span><code>"executionContexts"</code> reload open tabs on the origin</span></label>
+        <label class="cb"><input type="checkbox" id="c-prefetch"><span><code>"prefetchCache"</code> speculative prefetches (Chromium)</span></label>
+        <label class="cb"><input type="checkbox" id="c-prerender"><span><code>"prerenderCache"</code> speculative prerenders (Chromium)</span></label>
+        <label class="cb"><input type="checkbox" id="c-all"><span><code>"*"</code> everything, including directives added to the spec later</span></label>
+      </div>
+      <div class="f"><span class="lab">Your setup</span>
+        <label class="cb"><input type="checkbox" id="c-sw"><span>The app depends on a service worker for offline use</span></label>
+        <label class="cb"><input type="checkbox" id="c-subs"><span>Other apps live on sibling subdomains (app.example.com, shop.example.com)</span></label>
+        <label class="cb"><input type="checkbox" id="c-ngx" checked><span>Nginx <code>server{}</code> already sets security headers with <code>add_header</code></span></label>
+      </div>
+      <div class="f"><label for="c-path">Logout path</label><input type="text" id="c-path" value="/api/auth/logout"></div>
+      <div class="f"><label for="c-cookie">Session cookie name</label><input type="text" id="c-cookie" value="sid"></div>
+    </form>
+    <div>
+      <ul class="checks" id="k-clear"></ul>
+      <div class="out-h"><h3>Header</h3><button class="copy" data-c="o-clear-h">Copy</button></div>
+      <div class="big" id="o-clear-h"></div>
+      <div class="out-h"><h3>Express</h3><button class="copy" data-c="o-clear-ex">Copy</button></div><pre id="o-clear-ex"></pre>
+      <div class="out-h"><h3>Fastify</h3><button class="copy" data-c="o-clear-fa">Copy</button></div><pre id="o-clear-fa"></pre>
+      <div class="out-h"><h3>Nginx</h3><button class="copy" data-c="o-clear-ng">Copy</button></div><pre id="o-clear-ng"></pre>
+      <div class="out-h"><h3>Verify in DevTools</h3><button class="copy" data-c="o-clear-v">Copy</button></div><pre id="o-clear-v"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 2. TFO KEYS -->
+<section class="engine" id="e-tfo" role="tabpanel">
+  <h2>TCP Fast Open key rotation planner</h2>
+  <p class="spec">RFC 7413 TFO cookies, Linux <code>net.ipv4.tcp_fastopen_key</code> (primary,backup; two-key form needs Linux 5.2 or newer).</p>
+  <p class="why">The kernel signs new TFO cookies with the primary key and still accepts cookies made with the backup key. Across a cluster that shares a VIP, rotation has to happen in three passes, or one host will hand out cookies its neighbors reject.</p>
+  <div class="grid">
+    <form class="inputs" id="f-tfo" onsubmit="return false">
+      <div class="f"><label for="t-active">Current key (signing today)</label>
+        <div class="row"><input type="text" id="t-active" spellcheck="false" autocomplete="off"><button type="button" class="act ghost" data-gen="t-active">Generate</button></div>
+        <small>32 hex characters; dashes optional. Prefer <code>openssl rand -hex 16</code> on a trusted host for production keys.</small></div>
+      <div class="f"><label for="t-next">Next key (leave empty for steady state)</label>
+        <div class="row"><input type="text" id="t-next" spellcheck="false" autocomplete="off"><button type="button" class="act ghost" data-gen="t-next">Generate</button></div></div>
+      <div class="pair">
+        <div class="f"><label for="t-mode">tcp_fastopen mode</label>
+          <select id="t-mode"><option value="2">2: server only</option><option value="3">3: server and client</option></select></div>
+        <div class="f"><label for="t-hosts">Hosts sharing the VIP</label><input type="number" id="t-hosts" min="1" value="4"></div>
+      </div>
+      <div class="f"><label for="t-file">Drop-in file</label><input type="text" id="t-file" value="/etc/sysctl.d/60-tcp-fastopen.conf"></div>
+    </form>
+    <div>
+      <ul class="checks" id="k-tfo"></ul>
+      <div id="o-tfo"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. SLOT -->
+<section class="engine" id="e-slot" role="tabpanel">
+  <h2>Replication slot WAL limit sizer</h2>
+  <p class="spec">PostgreSQL 13+ <code>max_slot_wal_keep_size</code>, reloadable without restart.</p>
+  <p class="why">A stalled CDC consumer makes its slot hold WAL until the disk fills and the primary goes down. This sizes the cap from the volume that actually holds <code>pg_wal</code>, and tells you honestly how long an outage it covers before the slot is invalidated.</p>
+  <div class="grid">
+    <form class="inputs" id="f-slot" onsubmit="return false">
+      <div class="pair">
+        <div class="f"><label for="s-total">pg_wal volume size (GB)</label><input type="number" id="s-total" min="1" step="any" value="500"></div>
+        <div class="f"><label for="s-free">Free on it now (GB)</label><input type="number" id="s-free" min="0" step="any" value="220"></div>
+        <div class="f"><label for="s-rate">Peak WAL rate (GB/hour)</label><input type="number" id="s-rate" min="0.001" step="any" value="12"></div>
+        <div class="f"><label for="s-hours">Consumer outage to survive (hours)</label><input type="number" id="s-hours" min="0.1" step="any" value="8"></div>
+        <div class="f"><label for="s-ceil">Never fill past (%)</label><input type="number" id="s-ceil" min="50" max="98" value="85"></div>
+        <div class="f"><label for="s-mwal">max_wal_size (GB)</label><input type="number" id="s-mwal" min="0.1" step="any" value="4"></div>
+      </div>
+      <small>Use the peak rate, not the average: bulk loads, VACUUM and full-page writes right after checkpoints can multiply WAL several times. The measurement query is below.</small>
+    </form>
+    <div>
+      <ul class="checks" id="k-slot"></ul>
+      <div class="out-h"><h3>Recommended value</h3><button class="copy" data-c="o-slot-v">Copy</button></div>
+      <div class="big" id="o-slot-v"></div>
+      <div class="out-h"><h3>Apply</h3><button class="copy" data-c="o-slot-a">Copy</button></div><pre id="o-slot-a"></pre>
+      <div class="out-h"><h3>Monitor slots</h3><button class="copy" data-c="o-slot-m">Copy</button></div><pre id="o-slot-m"></pre>
+      <div class="out-h"><h3>Measure your WAL rate (psql)</h3><button class="copy" data-c="o-slot-r">Copy</button></div><pre id="o-slot-r"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 4. SPARSE -->
+<section class="engine" id="e-sparse" role="tabpanel">
+  <h2>Sparse checkout exclusion builder</h2>
+  <p class="spec">Git non-cone sparse-checkout patterns with a blobless partial clone. Recent Git (2.37+) recommended.</p>
+  <p class="why">Cone mode can only include directories. To take the whole repository minus a few heavy folders, you need the non-cone pattern <code>/*</code> followed by negations. Set 11 covered inclusion globs; this one is the “everything except” case.</p>
+  <div class="grid">
+    <form class="inputs" id="f-sparse" onsubmit="return false">
+      <div class="f"><label for="g-url">Repository URL</label><input type="text" id="g-url" value="https://github.com/acme/monorepo.git" spellcheck="false"></div>
+      <div class="pair">
+        <div class="f"><label for="g-dir">Local folder</label><input type="text" id="g-dir" value="monorepo"></div>
+        <div class="f"><label for="g-branch">Branch (empty = default)</label><input type="text" id="g-branch" value=""></div>
+      </div>
+      <div class="f"><label for="g-ex">Directories to leave out, one per line</label>
+        <textarea id="g-ex" spellcheck="false">tests/fixtures/videos
+docs/assets/large-binaries
+design/source-files</textarea></div>
+    </form>
+    <div>
+      <ul class="checks" id="k-sparse"></ul>
+      <div class="out-h"><h3>Clone and configure</h3><button class="copy" data-c="o-sp-c">Copy</button></div><pre id="o-sp-c"></pre>
+      <div class="out-h"><h3>Pattern file (.git/info/sparse-checkout)</h3><button class="copy" data-c="o-sp-p">Copy</button></div><pre id="o-sp-p"></pre>
+      <div class="out-h"><h3>Check the result</h3><button class="copy" data-c="o-sp-v">Copy</button></div><pre id="o-sp-v"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 5. REPORT -->
+<section class="engine" id="e-report" role="tabpanel">
+  <h2>Diagnostic report trigger builder</h2>
+  <p class="spec">Node.js <code>process.report</code> API and <code>--report-*</code> flags. No dependencies.</p>
+  <p class="why">A diagnostic report captures the JavaScript and native stacks, heap statistics, libuv handles (open sockets, timers keeping the process alive), resource limits and loaded libraries. It is not a heap snapshot; that’s a separate tool, noted below.</p>
+  <div class="grid">
+    <form class="inputs" id="f-report" onsubmit="return false">
+      <div class="f"><label for="r-dir">Report directory</label><input type="text" id="r-dir" value="/var/lib/myapp/diagnostics"><small>Created with mode 0700. In containers, mount a volume here or reports vanish with the pod.</small></div>
+      <div class="f"><span class="lab">Write a report on</span>
+        <label class="cb"><input type="checkbox" id="r-fatal" checked><span>Fatal V8 errors (out of memory and similar)</span></label>
+        <label class="cb"><input type="checkbox" id="r-unc" checked><span>Uncaught exceptions (includes unhandled rejections in the default mode)</span></label>
+        <label class="cb"><input type="checkbox" id="r-sig" checked><span>A signal, on demand</span></label>
+      </div>
+      <div class="f"><label for="r-signal">Signal</label><select id="r-signal"><option>SIGUSR2</option><option>SIGQUIT</option><option>SIGPWR</option></select><small>SIGUSR1 is left out: Node reserves it for the inspector.</small></div>
+      <div class="f"><span class="lab">Output</span>
+        <label class="cb"><input type="checkbox" id="r-compact" checked><span>Compact single-line JSON (easier for log shippers)</span></label>
+        <label class="cb"><input type="checkbox" id="r-net" checked><span>Skip network host lookups (faster, avoids DNS stalls)</span></label>
+        <label class="cb"><input type="checkbox" id="r-env" checked><span>Leave out environment variables</span></label>
+      </div>
+    </form>
+    <div>
+      <ul class="checks" id="k-report"></ul>
+      <div class="out-h"><h3>diagnostics.ts</h3><button class="copy" data-c="o-r-ts">Copy</button></div><pre id="o-r-ts"></pre>
+      <div class="out-h"><h3>Flag-only equivalent</h3><button class="copy" data-c="o-r-cli">Copy</button></div><pre id="o-r-cli"></pre>
+      <div class="out-h"><h3>Reading a report (jq)</h3><button class="copy" data-c="o-r-jq">Copy</button></div><pre id="o-r-jq"></pre>
+    </div>
+  </div>
+</section>
+</div>
+
+<footer class="wrap">
+  <p class="verse">“And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work.”</p>
+  <p class="ref">2 Corinthians 9:8 (KJV)</p>
+  <p class="trust">A Finister Global Trust tool, built by Marque Treyvaughn Finister</p>
+  <ul>
+    <li>Billy Earl Bell Junior</li><li>Gretta Janeen Marshall</li><li>Vandre Lequan Pendergrass</li><li>Mar’Kayla Jataun Wheat-Finister</li><li>Alonzo James Coleman Junior</li>
+  </ul>
+  <p class="note">Generated configuration is a starting point. Test in staging before production.</p>
+</footer>
+
+<script>
+(function(){
+let document=window.document; // the runner hook below may point this at a record for one synchronous run
+const $=s=>document.querySelector(s);
+const setText=(id,t)=>{const el=document.getElementById(id); if(el) el.textContent=t;};
+const ok=t=>({l:'ok',t}), warn=t=>({l:'warn',t}), fail=t=>({l:'fail',t});
+function renderChecks(id,list){
+  const ul=document.getElementById(id); ul.innerHTML='';
+  list.forEach(c=>{const li=document.createElement('li'); li.className=c.l; li.textContent=c.t; ul.appendChild(li);});
+}
+const shq=s=>/^[\w.\/:@%+=,-]+$/.test(s)?s:"'"+s.replace(/'/g,"'\\''")+"'";
+
+/* ---------- 1. Clear-Site-Data ---------- */
+function genClear(){
+  const map=[['cookies','c-cookies'],['storage','c-storage'],['cache','c-cache'],['executionContexts','c-exec'],['prefetchCache','c-prefetch'],['prerenderCache','c-prerender']];
+  const wild=$('#c-all').checked;
+  const picked=map.filter(([,id])=>document.getElementById(id).checked).map(([n])=>n);
+  const dirs=wild?['*']:picked;
+  const k=[];
+  const outs=['o-clear-h','o-clear-ex','o-clear-fa','o-clear-ng','o-clear-v'];
+  if(!dirs.length){
+    k.push(fail('Pick at least one directive. An empty header does nothing, and quietly falling back to "*" would wipe far more than you asked for.'));
+    renderChecks('k-clear',k); outs.forEach(o=>setText(o,'')); return;
+  }
+  const value=dirs.map(d=>'"'+d+'"').join(', ');
+  const path=($('#c-path').value.trim()||'/logout').replace(/'/g,'');
+  const cookie=($('#c-cookie').value.trim()||'sid').replace(/[^\w.-]/g,'');
+  const has=d=>wild||dirs.includes(d);
+
+  k.push(warn('Browser-side only. Revoke the session on the server too, or a copied token keeps working after “logout”.'));
+  k.push(ok('Browsers honor this header only on HTTPS responses (secure contexts).'));
+  if(wild) k.push(warn('"*" also covers any directive the spec adds later. Listing directives explicitly keeps the blast radius predictable.'));
+  if(wild && picked.length) k.push(warn('"*" is selected, so the individual directives are ignored.'));
+  if(has('cookies')) k.push($('#c-subs').checked
+    ? fail('"cookies" clears cookies for the whole registrable domain, so logging out of one subdomain also logs users out of the sibling apps. Drop "cookies" and expire the session cookie by name instead (res.clearCookie), or accept the shared logout.')
+    : ok('"cookies" also clears HTTP authentication credentials for the domain.'));
+  if(has('storage')) k.push($('#c-sw').checked
+    ? fail('"storage" unregisters service workers and empties the Cache API, which removes your offline shell. Leave "storage" out and clear user data with explicit IndexedDB/localStorage deletes.')
+    : ok('"storage" also unregisters service workers on the origin.'));
+  if(has('cache')) k.push(warn('"cache" can be slow on large caches in some browsers, delaying the logout response. Measure it.'));
+  if(has('executionContexts')) k.push(warn('"executionContexts" support is inconsistent across browsers. Treat it as best effort, not a guarantee other tabs reload.'));
+  if(!wild&&(has('prefetchCache')||has('prerenderCache'))) k.push(warn('prefetchCache and prerenderCache are recognized by Chromium only; other browsers ignore them.'));
+  if($('#c-ngx').checked) k.push(warn('Nginx: any add_header inside a location replaces every add_header inherited from server{}. Re-declare your security headers in that block (the stanza shows where).'));
+  renderChecks('k-clear',k);
+
+  setText('o-clear-h','Clear-Site-Data: '+value);
+  setText('o-clear-ex',
+`// Express logout
+app.post('${path}', async (req, res) => {
+  await revokeSession(req);              // invalidate server-side first
+  res.set('Clear-Site-Data', '${value}');
+  res.clearCookie('${cookie}', { path: '/', httpOnly: true, secure: true, sameSite: 'lax' });
+  res.status(204).end();
+});`);
+  setText('o-clear-fa',
+`// Fastify logout
+fastify.post('${path}', async (request, reply) => {
+  await revokeSession(request);          // invalidate server-side first
+  reply.header('Clear-Site-Data', '${value}');
+  reply.clearCookie?.('${cookie}', { path: '/' }); // needs @fastify/cookie
+  return reply.code(204).send();
+});`);
+  setText('o-clear-ng',
+`# Nginx: pass logout to the app so it can revoke the session,
+# then attach the header on the way back.
+location = ${path} {
+${$('#c-ngx').checked?`    # add_header here REPLACES the ones from server{}. Re-declare them:
+    include /etc/nginx/snippets/security-headers.conf;
+`:''}    add_header Clear-Site-Data '${value}' always;
+    proxy_pass http://app_upstream;
+}`);
+  setText('o-clear-v',
+`1. DevTools > Network: trigger logout and confirm the response shows
+   Clear-Site-Data: ${value}
+2. DevTools > Application:${has('cookies')?'\n   - Cookies for the site are gone (check sibling subdomains too).':''}${has('storage')?'\n   - Local/Session Storage, IndexedDB, Cache Storage are empty.\n   - Service Workers panel lists no registration.':''}${has('cache')?'\n   - Reload with the network throttled: assets come from the network, not disk cache.':''}
+3. Replay the old session cookie with curl against an authenticated
+   endpoint. It must return 401. If it doesn't, server-side revocation is missing.`);
+}
+
+/* ---------- 2. TFO ---------- */
+const norm=s=>s.replace(/[\s-]/g,'').toLowerCase();
+const validKey=k=>/^[0-9a-f]{32}$/.test(k)&&!/^0+$/.test(k);
+const fmt=k=>k.match(/.{8}/g).join('-');
+function randKey(){const b=new Uint8Array(16); crypto.getRandomValues(b); return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
+function block(title,text){
+  const id='tfo-'+Math.random().toString(36).slice(2,8);
+  return `<div class="out-h"><h3>${title}</h3><button class="copy" data-c="${id}">Copy</button></div><pre id="${id}"></pre>`+`<template data-for="${id}">${text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</template>`;
+}
+function genTfo(){
+  const a=norm($('#t-active').value), nRaw=$('#t-next').value.trim(), n=norm(nRaw);
+  const mode=$('#t-mode').value, hosts=Math.max(1,parseInt($('#t-hosts').value)||1);
+  const file=$('#t-file').value.trim()||'/etc/sysctl.d/60-tcp-fastopen.conf';
+  const k=[]; const out=document.getElementById('o-tfo');
+  if(!validKey(a)) k.push(fail('Current key must be exactly 32 hex characters (128 bits) and not all zeros. Non-hex characters are rejected, not stripped.'));
+  if(nRaw&&!validKey(n)) k.push(fail('Next key must be exactly 32 hex characters and not all zeros.'));
+  if(nRaw&&a===n) k.push(fail('Current and next keys are identical; rotation would change nothing.'));
+  if(k.some(c=>c.l==='fail')){renderChecks('k-tfo',k); out.innerHTML=''; return;}
+
+  k.push(ok('A rejected TFO cookie is not a dropped connection: the client falls back to a normal handshake and pays one extra round trip.'));
+  if(hosts>1) k.push(warn(`All ${hosts} hosts behind the VIP must carry the same keys at each phase. Finish a phase everywhere before starting the next.`));
+  if(nRaw) k.push(ok('Two-key form (primary,backup) needs Linux 5.2 or newer. Check uname -r on every host first.'));
+  k.push(warn('These keys are secrets. The drop-in is created mode 0600; most sysctl.d files are world-readable by default.'));
+  k.push(warn('Keys are per network namespace. Containers with their own netns need the setting applied inside that namespace.'));
+  k.push(warn('The sysctl alone doesn’t enable TFO on a listener. The server socket needs TCP_FASTOPEN (for Nginx: listen 443 ssl fastopen=256;).'));
+  if(mode==='3') k.push(ok('Mode 3 also lets this host send TFO as a client. Mode 2 is enough for a pure ingress tier.'));
+  renderChecks('k-tfo',k);
+
+  const writeCmd=(val,label)=>`# ${label}
+sudo install -m 600 -o root -g root /dev/null ${shq(file)}
+sudo tee ${shq(file)} >/dev/null <<'EOF'
+net.ipv4.tcp_fastopen = ${mode}
+net.ipv4.tcp_fastopen_key = ${val}
+EOF
+sudo sysctl -p ${shq(file)}`;
+  const verify=`# Confirm the live key (root only) and watch the counters
+sudo sysctl net.ipv4.tcp_fastopen_key
+nstat -az TcpExtTCPFastOpenPassive TcpExtTCPFastOpenPassiveFail TcpExtTCPFastOpenCookieReqd
+# PassiveFail climbing after a phase means a host is out of step.`;
+  let html='';
+  if(!nRaw){
+    html+=block('Steady state: every host',writeCmd(fmt(a),'Single active key'));
+  }else{
+    html+=block('Phase 1: add the next key as backup',writeCmd(`${fmt(a)},${fmt(n)}`,'Still signing with the current key; now accepting the next one'));
+    html+=block('Phase 2: promote the next key',writeCmd(`${fmt(n)},${fmt(a)}`,'Signing with the next key; old cookies still accepted'));
+    html+=block('Phase 3: retire the old key',writeCmd(fmt(n),'Run once client caches have turned over (a day is a common choice)'));
+  }
+  html+=block('Verify on each host',verify);
+  out.innerHTML=html;
+  out.querySelectorAll('template').forEach(t=>{document.getElementById(t.dataset.for).textContent=t.content.textContent||t.innerHTML.replace(/&lt;/g,'<').replace(/&amp;/g,'&'); t.remove();});
+}
+
+/* ---------- 3. Slot ---------- */
+function genSlot(){
+  const g=id=>parseFloat(document.getElementById(id).value);
+  const total=g('s-total'), free=g('s-free'), rate=g('s-rate'), hrs=g('s-hours'), ceil=g('s-ceil'), mwal=g('s-mwal');
+  const k=[]; const ids=['o-slot-v','o-slot-a','o-slot-m'];
+  if(![total,free,rate,hrs,ceil,mwal].every(Number.isFinite)||total<=0||rate<=0||hrs<=0||free<0){
+    k.push(fail('Fill every field with a positive number.')); renderChecks('k-slot',k); ids.forEach(i=>setText(i,'')); return;}
+  if(free>total){k.push(fail('Free space can’t exceed the volume size.')); renderChecks('k-slot',k); ids.forEach(i=>setText(i,'')); return;}
+  const used=total-free, budget=total*ceil/100-used, demand=rate*hrs;
+  if(budget<=0){
+    k.push(fail(`The volume is already at ${(used/total*100).toFixed(1)}% used, past your ${ceil}% ceiling. Free space or grow the volume before relying on any slot limit.`));
+    renderChecks('k-slot',k); ids.forEach(i=>setText(i,'')); return;}
+  const rec=Math.min(demand,budget), recMB=Math.floor(rec*1024), cover=rec/rate;
+  if(demand>budget){
+    k.push(warn(`Disk can hold only ${budget.toFixed(1)} GB of extra WAL, about ${cover.toFixed(1)} h at peak, short of the ${hrs} h you asked for. A consumer down longer than that loses its slot and needs a fresh snapshot (Debezium: full resync). Grow the volume or accept that.`));
+  }else{
+    k.push(ok(`Covers the full ${hrs} h outage at peak and stays ${(budget-demand).toFixed(1)} GB under your ${ceil}% ceiling.`));
+  }
+  if(rec<mwal) k.push(warn(`The cap (${rec.toFixed(1)} GB) is below max_wal_size (${mwal} GB), so a slot barely outlives normal WAL recycling. Lagging consumers will be invalidated almost immediately.`));
+  k.push(ok('The limit applies per slot, but every slot draws on the same disk. The worst lagging slot sets the real usage.'));
+  k.push(warn('Free space must be measured on the volume that holds pg_wal, which may differ from the data directory.'));
+  k.push(ok('PostgreSQL 18 adds idle_replication_slot_timeout, which invalidates slots abandoned by time instead of size. It complements this setting.'));
+  renderChecks('k-slot',k);
+
+  setText('o-slot-v',`max_slot_wal_keep_size = ${recMB}MB`);
+  setText('o-slot-a',
+`-- Reload is enough; no restart needed
+ALTER SYSTEM SET max_slot_wal_keep_size = '${recMB}MB';
+SELECT pg_reload_conf();
+SHOW max_slot_wal_keep_size;`);
+  setText('o-slot-m',
+`SELECT slot_name, slot_type, active, wal_status,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained,
+       pg_size_pretty(safe_wal_size) AS left_before_invalidation
+FROM pg_replication_slots
+ORDER BY restart_lsn NULLS LAST;
+
+-- wal_status:
+--   reserved    within max_wal_size, healthy
+--   extended    past max_wal_size, still held by the slot (normal during lag)
+--   unreserved  past max_slot_wal_keep_size; WAL goes at the next checkpoint
+--   lost        slot invalidated; drop and recreate, consumer must resnapshot
+-- Alert when safe_wal_size drops below ${Math.floor(recMB*0.25)}MB (25% of the cap).`);
+  setText('o-slot-r',
+`-- Run during your busiest hour. Samples 5 minutes, scales to an hour.
+SELECT pg_current_wal_lsn() AS start_lsn \\gset
+SELECT pg_sleep(300);
+SELECT pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), :'start_lsn') * 12) AS wal_per_hour;`);
+}
+
+/* ---------- 4. Sparse ---------- */
+function genSparse(){
+  const url=$('#g-url').value.trim(), dir=$('#g-dir').value.trim()||'workspace', br=$('#g-branch').value.trim();
+  const k=[]; const outs=['o-sp-c','o-sp-p','o-sp-v'];
+  const raw=$('#g-ex').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!url){k.push(fail('Enter a repository URL.'));}
+  const clean=[]; const seen=new Set();
+  raw.forEach(r=>{
+    const p=r.replace(/^\.?\/+/,'').replace(/\/+$/,'');
+    if(!p) return;
+    if(p.split('/').some(seg=>seg==='..'||seg==='.')){k.push(fail(`“${r}” contains . or .. segments. Use a path relative to the repo root.`));return;}
+    if(p==='.git'||p.startsWith('.git/')){k.push(fail(`“${r}” points inside .git, which sparse checkout never manages.`));return;}
+    if(seen.has(p)){k.push(warn(`“${p}” is listed twice; kept once.`));return;}
+    seen.add(p); clean.push(p);
+  });
+  if(!clean.length&&!k.some(c=>c.l==='fail')) k.push(fail('List at least one directory to leave out.'));
+  if(k.some(c=>c.l==='fail')){renderChecks('k-sparse',k); outs.forEach(o=>setText(o,'')); return;}
+  clean.forEach(p=>{const parent=clean.find(q=>q!==p&&p.startsWith(q+'/')); if(parent) k.push(warn(`“${p}” is already excluded by “${parent}”; the line is harmless but redundant.`));});
+  const esc=p=>p.replace(/([*?[\]\\])/g,'\\$1');
+  if(clean.some(p=>/[*?[\]\\]/.test(p))) k.push(ok('Glob characters in your paths were escaped so they match literally.'));
+  k.push(ok('Blobs under excluded folders aren’t downloaded, but commits and trees for the whole repo still are. The clone is smaller, not empty of history.'));
+  k.push(warn('Commands that read excluded content (git grep, git log -p, blame, diffs touching those paths) fetch those blobs on demand from the remote.'));
+  k.push(warn('Git’s docs discourage non-cone mode for large pattern sets because matching gets slow. A short negation list like this is fine.'));
+  k.push(warn('Builds or tests that reference an excluded folder will fail. Check your scripts before rolling this out to a team.'));
+  renderChecks('k-sparse',k);
+
+  const patterns=['/*',...clean.map(p=>'!/'+esc(p)+'/')].join('\n');
+  setText('o-sp-c',
+`# 1. Blobless clone; --sparse checks out only top-level files at first
+git clone --filter=blob:none --sparse${br?' --branch '+shq(br):''} ${shq(url)} ${shq(dir)}
+cd ${shq(dir)}
+
+# 2. Switch to non-cone mode: take everything, minus the listed folders
+git sparse-checkout set --no-cone --stdin <<'EOF'
+${patterns}
+EOF`);
+  setText('o-sp-p',patterns);
+  setText('o-sp-v',
+`git sparse-checkout list                 # patterns in effect
+${clean.map(p=>`test -e ${shq(p)} && echo "still present: ${p}" || echo "excluded: ${p}"`).join('\n')}
+git ls-files -t | grep -c '^S'           # files skipped in the working tree
+git count-objects -vH                    # size of what was actually downloaded
+
+# Undo: bring everything back
+# git sparse-checkout disable`);
+}
+
+/* ---------- 5. Report ---------- */
+function genReport(){
+  const dir=$('#r-dir').value.trim()||'./diagnostics';
+  const fatal=$('#r-fatal').checked, unc=$('#r-unc').checked, sig=$('#r-sig').checked, signal=$('#r-signal').value;
+  const compact=$('#r-compact').checked, net=$('#r-net').checked, env=$('#r-env').checked;
+  const k=[];
+  if(!fatal&&!unc&&!sig) k.push(warn('No automatic triggers selected. Only captureReportNow() will write reports.'));
+  k.push(ok('Each automatic report gets a unique name (report.DATE.TIME.PID.SEQ.json). Setting process.report.filename would make every report overwrite the last one, so it stays unset.'));
+  k.push(env?ok('Environment variables are excluded on Node versions that support it. Older versions ignore the option, so still treat the directory as sensitive.')
+            :fail('Reports include every environment variable and the full command line, which usually means database URLs and API keys. Turn on “Leave out environment variables” or lock the directory down hard.'));
+  if(unc) k.push(warn('If your code installs its own process.on("uncaughtException") handler, the automatic report may not fire. Call captureReportNow() inside that handler and test it in staging.'));
+  if(sig) k.push(warn(`Signal-triggered reports aren’t available on Windows. In Kubernetes: kubectl exec <pod> -- kill -${signal.replace('SIG','')} 1`));
+  k.push(ok('Need the heap itself? Add --heapsnapshot-near-heap-limit=2 for out-of-memory cases. Heap snapshots are large and pause the process.'));
+  renderChecks('k-report',k);
+
+  const D=JSON.stringify(dir);
+  setText('o-r-ts',
+`// diagnostics.ts: native Node.js diagnostic reports, no dependencies
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+type Report = NodeJS.ProcessReport & { excludeNetwork?: boolean; excludeEnv?: boolean };
+
+export function initializeDiagnosticReporter(dir: string = ${D}) {
+  const target = path.resolve(dir);
+  mkdirSync(target, { recursive: true, mode: 0o700 }); // Node won't create it for you
+  const report = process.report as Report;
+
+  report.directory = target;
+  // filename stays unset: each report gets a unique default name
+${fatal?'  report.reportOnFatalError = true;\n':''}${unc?'  report.reportOnUncaughtException = true;\n':''}${sig?`  report.reportOnSignal = true;\n  report.signal = '${signal}';\n`:''}${compact?'  report.compact = true;\n':''}${net?"  if ('excludeNetwork' in report) report.excludeNetwork = true;\n":''}${env?"  if ('excludeEnv' in report) report.excludeEnv = true;\n":''}
+  return {
+    /** Write a report now, e.g. from a stalled health check. Returns the file path. */
+    captureReportNow(reason = 'manual'): string {
+      const safe = reason.replace(/[^a-z0-9_-]/gi, '_').slice(0, 40);
+      // writeReport resolves the name against report.directory: pass a bare name
+      const name = report.writeReport(\`manual-\${safe}-\${Date.now()}.json\`);
+      return path.join(target, name);
+    },
+  };
+}
+
+// At startup:
+// const diag = initializeDiagnosticReporter();
+// process.on('uncaughtException', (err) => { diag.captureReportNow('uncaught'); throw err; });`);
+
+  const flags=[`--report-directory=${shq(dir)}`];
+  if(fatal) flags.push('--report-on-fatalerror');
+  if(unc) flags.push('--report-uncaught-exception');
+  if(sig){flags.push('--report-on-signal'); flags.push('--report-signal='+signal);}
+  if(compact) flags.push('--report-compact');
+  if(net) flags.push('--report-exclude-network');
+  if(env) flags.push('--report-exclude-env');
+  setText('o-r-cli',
+`# Same behavior without code changes (newer flags are rejected by older Node: check node --help)
+mkdir -p ${shq(dir)} && chmod 700 ${shq(dir)}
+node \\
+  ${flags.join(' \\\n  ')} \\
+  dist/server.js
+${sig?`
+# Capture on demand:
+kill -${signal.replace('SIG','')} "$(pgrep -f dist/server.js)"`:''}`);
+  setText('o-r-jq',
+`R=$(ls -t ${shq(dir)}/*.json | head -1)
+
+jq '.header | {event, trigger, nodejsVersion, filename}' "$R"   # why it was written
+jq '.javascriptStack.message, .javascriptStack.stack[0:8]' "$R" # where JS was
+jq '.javascriptHeap | {totalMemory, usedMemory, memoryLimit}' "$R"
+# What keeps the event loop alive (lingering sockets, timers):
+jq '[.libuv[] | select(.is_active and .is_referenced)] | group_by(.type)
+    | map({type: .[0].type, count: length})' "$R"
+jq '.nativeStack[0:10][] | .symbol' "$R"                        # native frames
+jq '.userLimits' "$R"                                           # ulimits (open files etc.)`);
+}
+
+/* ---------- wiring ---------- */
+const engines={clear:genClear,tfo:genTfo,slot:genSlot,sparse:genSparse,report:genReport};
+/* runner hook: run one engine against a plain record of input values instead of the page's boxes */
+window.FinisterEngine12=Object.freeze({run(name,values){
+  const fn=Object.prototype.hasOwnProperty.call(engines,name)?engines[name]:null;
+  if(!fn) throw new Error('unknown engine '+name);
+  const out={};
+  const el=id=>{
+    if(Object.prototype.hasOwnProperty.call(values,id)){const v=values[id]; return typeof v==='boolean'?{checked:v,value:'on'}:{checked:false,value:String(v)};}
+    const rec=out[id]=out[id]||{};
+    return {set textContent(v){rec.textContent=String(v);}, set innerHTML(v){rec.innerHTML=String(v); rec.items=[];},
+      appendChild(c){(rec.items=rec.items||[]).push({level:String(c.className),text:String(c.textContent)}); return c;}, querySelectorAll(){return [];}};
+  };
+  const vdoc={getElementById:el, querySelector:s=>el(String(s).replace(/^#/,'')), createElement:()=>({className:'',textContent:''})};
+  const prev=document; document=vdoc;
+  try{fn();}finally{document=prev;}
+  return out;
+}});
+function show(t){
+  if(!engines[t]) t='clear';
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  document.querySelectorAll('section.engine').forEach(s=>s.classList.toggle('on',s.id==='e-'+t));
+  engines[t]();
+}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.t); try{history.replaceState(null,'','#'+b.dataset.t);}catch(e){}}));
+[['f-clear',genClear],['f-tfo',genTfo],['f-slot',genSlot],['f-sparse',genSparse],['f-report',genReport]].forEach(([f,fn])=>{
+  const el=document.getElementById(f); el.addEventListener('input',fn); el.addEventListener('change',fn);
+});
+document.querySelectorAll('[data-gen]').forEach(b=>b.addEventListener('click',()=>{document.getElementById(b.dataset.gen).value=fmt(randKey()); genTfo();}));
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('.copy'); if(!b) return;
+  const t=document.getElementById(b.dataset.c).textContent;
+  try{await navigator.clipboard.writeText(t);}catch(err){
+    const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
+    try{document.execCommand('copy');}catch(_){} ta.remove();
+  }
+  const o=b.textContent; b.textContent='Copied'; setTimeout(()=>b.textContent=o,1200);
+});
+$('#t-active').value=fmt(randKey());
+Object.values(engines).forEach(fn=>fn());
+show((location.hash||'').slice(1));
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 12,
+ "setName": "Field Day",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-12-field-day-rr83x7/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set12-y11bzm.clear-site-data",
+   "name": "Clear-Site-Data header synthesizer",
+   "version": "1.0.0",
+   "set": 12,
+   "setName": "Field Day",
+   "description": "Builds a logout Clear-Site-Data header from the chosen directives, with Express, Fastify and Nginx snippets, DevTools verification steps and warnings about what each directive wipes.",
+   "specs": [
+    "W3C Clear Site Data (Working Draft)",
+    "Express res.set / res.clearCookie",
+    "Fastify reply.header with @fastify/cookie",
+    "Nginx add_header inheritance"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "cookies": {
+      "type": "boolean",
+      "default": true,
+      "description": "Include the \"cookies\" directive. Omitted or null uses the page's starting value."
+     },
+     "storage": {
+      "type": "boolean",
+      "default": true,
+      "description": "Include the \"storage\" directive. Omitted or null uses the page's starting value."
+     },
+     "cache": {
+      "type": "boolean",
+      "default": false,
+      "description": "Include the \"cache\" directive. Omitted or null uses the page's starting value."
+     },
+     "executionContexts": {
+      "type": "boolean",
+      "default": false,
+      "description": "Include the \"executionContexts\" directive. Omitted or null uses the page's starting value."
+     },
+     "prefetchCache": {
+      "type": "boolean",
+      "default": false,
+      "description": "Include the \"prefetchCache\" directive. Omitted or null uses the page's starting value."
+     },
+     "prerenderCache": {
+      "type": "boolean",
+      "default": false,
+      "description": "Include the \"prerenderCache\" directive. Omitted or null uses the page's starting value."
+     },
+     "wildcard": {
+      "type": "boolean",
+      "default": false,
+      "description": "Use \"*\" (the individual directives are then ignored). Omitted or null uses the page's starting value."
+     },
+     "serviceWorkerOffline": {
+      "type": "boolean",
+      "default": false,
+      "description": "The app depends on a service worker for offline use. Omitted or null uses the page's starting value."
+     },
+     "siblingSubdomains": {
+      "type": "boolean",
+      "default": false,
+      "description": "Other apps live on sibling subdomains. Omitted or null uses the page's starting value."
+     },
+     "nginxSetsSecurityHeaders": {
+      "type": "boolean",
+      "default": true,
+      "description": "Nginx server{} already sets security headers with add_header. Omitted or null uses the page's starting value."
+     },
+     "logoutPath": {
+      "type": "string",
+      "default": "/api/auth/logout",
+      "description": "Logout path (single quotes are dropped). Line breaks are removed, as a text box removes them; an empty box takes the page's fallback. Omitted or null uses the page's starting value."
+     },
+     "sessionCookie": {
+      "type": "string",
+      "default": "sid",
+      "description": "Session cookie name (characters other than letters, digits, _, . and - are dropped). Line breaks are removed, as a text box removes them; an empty box takes the page's fallback. Omitted or null uses the page's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "checks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "ok",
+          "warn",
+          "fail"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "header": {
+      "type": "string"
+     },
+     "express": {
+      "type": "string"
+     },
+     "fastify": {
+      "type": "string"
+     },
+     "nginx": {
+      "type": "string"
+     },
+     "verify": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "checks",
+     "header",
+     "express",
+     "fastify",
+     "nginx",
+     "verify"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "cookies": true,
+     "storage": true,
+     "cache": true,
+     "siblingSubdomains": true,
+     "logoutPath": "/logout",
+     "sessionCookie": "session"
+    },
+    "output": {
+     "ok": true,
+     "checks": [
+      {
+       "level": "warn",
+       "text": "Browser-side only. Revoke the session on the server too, or a copied token keeps working after “logout”."
+      },
+      {
+       "level": "ok",
+       "text": "Browsers honor this header only on HTTPS responses (secure contexts)."
+      },
+      {
+       "level": "fail",
+       "text": "\"cookies\" clears cookies for the whole registrable domain, so logging out of one subdomain also logs users out of the sibling apps. Drop \"cookies\" and expire the session cookie by name instead (res.clearCookie), or accept the shared logout."
+      },
+      {
+       "level": "ok",
+       "text": "\"storage\" also unregisters service workers on the origin."
+      },
+      {
+       "level": "warn",
+       "text": "\"cache\" can be slow on large caches in some browsers, delaying the logout response. Measure it."
+      },
+      {
+       "level": "warn",
+       "text": "Nginx: any add_header inside a location replaces every add_header inherited from server{}. Re-declare your security headers in that block (the stanza shows where)."
+      }
+     ],
+     "header": "Clear-Site-Data: \"cookies\", \"storage\", \"cache\"",
+     "express": "// Express logout\napp.post('/logout', async (req, res) => {\n  await revokeSession(req);              // invalidate server-side first\n  res.set('Clear-Site-Data', '\"cookies\", \"storage\", \"cache\"');\n  res.clearCookie('session', { path: '/', httpOnly: true, secure: true, sameSite: 'lax' });\n  res.status(204).end();\n});",
+     "fastify": "// Fastify logout\nfastify.post('/logout', async (request, reply) => {\n  await revokeSession(request);          // invalidate server-side first\n  reply.header('Clear-Site-Data', '\"cookies\", \"storage\", \"cache\"');\n  reply.clearCookie?.('session', { path: '/' }); // needs @fastify/cookie\n  return reply.code(204).send();\n});",
+     "nginx": "# Nginx: pass logout to the app so it can revoke the session,\n# then attach the header on the way back.\nlocation = /logout {\n    # add_header here REPLACES the ones from server{}. Re-declare them:\n    include /etc/nginx/snippets/security-headers.conf;\n    add_header Clear-Site-Data '\"cookies\", \"storage\", \"cache\"' always;\n    proxy_pass http://app_upstream;\n}",
+     "verify": "1. DevTools > Network: trigger logout and confirm the response shows\n   Clear-Site-Data: \"cookies\", \"storage\", \"cache\"\n2. DevTools > Application:\n   - Cookies for the site are gone (check sibling subdomains too).\n   - Local/Session Storage, IndexedDB, Cache Storage are empty.\n   - Service Workers panel lists no registration.\n   - Reload with the network throttled: assets come from the network, not disk cache.\n3. Replay the old session cookie with curl against an authenticated\n   endpoint. It must return 401. If it doesn't, server-side revocation is missing."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set12-y11bzm.tfo-key-rotation",
+   "name": "TCP Fast Open key rotation planner",
+   "version": "1.0.0",
+   "set": 12,
+   "setName": "Field Day",
+   "description": "Turns a current and optional next 128-bit TCP Fast Open key into sysctl drop-in commands for steady state or a three-phase cluster rotation, plus verification commands and checks.",
+   "specs": [
+    "RFC 7413 TCP Fast Open",
+    "Linux net.ipv4.tcp_fastopen and net.ipv4.tcp_fastopen_key (primary,backup form needs Linux 5.2+)",
+    "sysctl.d drop-in files",
+    "nstat TcpExt counters"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "currentKey": {
+      "type": "string",
+      "description": "Key signing today: 32 hex characters, dashes and spaces optional, not all zeros. Required (the page fills it with a random key; here you give it). Line breaks are removed, as a text box removes them."
+     },
+     "nextKey": {
+      "type": "string",
+      "default": "",
+      "description": "Next key, same format; empty for steady state. Line breaks are removed, as a text box removes them; an empty box takes the page's fallback. Omitted or null uses the page's starting value."
+     },
+     "mode": {
+      "enum": [
+       2,
+       3
+      ],
+      "default": 2,
+      "description": "net.ipv4.tcp_fastopen mode: 2 server only, 3 server and client. Omitted or null uses 2."
+     },
+     "hosts": {
+      "type": "number",
+      "default": 4,
+      "description": "Hosts sharing the VIP. Goes into the page's number box as JavaScript writes the number; the page reads it with parseInt(…) || 1, at least 1. Omitted or null uses 4."
+     },
+     "dropInFile": {
+      "type": "string",
+      "default": "/etc/sysctl.d/60-tcp-fastopen.conf",
+      "description": "Path of the sysctl drop-in file. Line breaks are removed, as a text box removes them; an empty box takes the page's fallback. Omitted or null uses the page's starting value."
+     }
+    },
+    "required": [
+     "currentKey"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "checks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "ok",
+          "warn",
+          "fail"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "title",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "checks",
+     "blocks"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "currentKey": "00112233-44556677-8899aabb-ccddeeff",
+     "nextKey": "f0e1d2c3b4a5968778695a4b3c2d1e0f",
+     "mode": 2,
+     "hosts": 3
+    },
+    "output": {
+     "ok": true,
+     "checks": [
+      {
+       "level": "ok",
+       "text": "A rejected TFO cookie is not a dropped connection: the client falls back to a normal handshake and pays one extra round trip."
+      },
+      {
+       "level": "warn",
+       "text": "All 3 hosts behind the VIP must carry the same keys at each phase. Finish a phase everywhere before starting the next."
+      },
+      {
+       "level": "ok",
+       "text": "Two-key form (primary,backup) needs Linux 5.2 or newer. Check uname -r on every host first."
+      },
+      {
+       "level": "warn",
+       "text": "These keys are secrets. The drop-in is created mode 0600; most sysctl.d files are world-readable by default."
+      },
+      {
+       "level": "warn",
+       "text": "Keys are per network namespace. Containers with their own netns need the setting applied inside that namespace."
+      },
+      {
+       "level": "warn",
+       "text": "The sysctl alone doesn’t enable TFO on a listener. The server socket needs TCP_FASTOPEN (for Nginx: listen 443 ssl fastopen=256;)."
+      }
+     ],
+     "blocks": [
+      {
+       "title": "Phase 1: add the next key as backup",
+       "text": "# Still signing with the current key; now accepting the next one\nsudo install -m 600 -o root -g root /dev/null /etc/sysctl.d/60-tcp-fastopen.conf\nsudo tee /etc/sysctl.d/60-tcp-fastopen.conf >/dev/null <<'EOF'\nnet.ipv4.tcp_fastopen = 2\nnet.ipv4.tcp_fastopen_key = 00112233-44556677-8899aabb-ccddeeff,f0e1d2c3-b4a59687-78695a4b-3c2d1e0f\nEOF\nsudo sysctl -p /etc/sysctl.d/60-tcp-fastopen.conf"
+      },
+      {
+       "title": "Phase 2: promote the next key",
+       "text": "# Signing with the next key; old cookies still accepted\nsudo install -m 600 -o root -g root /dev/null /etc/sysctl.d/60-tcp-fastopen.conf\nsudo tee /etc/sysctl.d/60-tcp-fastopen.conf >/dev/null <<'EOF'\nnet.ipv4.tcp_fastopen = 2\nnet.ipv4.tcp_fastopen_key = f0e1d2c3-b4a59687-78695a4b-3c2d1e0f,00112233-44556677-8899aabb-ccddeeff\nEOF\nsudo sysctl -p /etc/sysctl.d/60-tcp-fastopen.conf"
+      },
+      {
+       "title": "Phase 3: retire the old key",
+       "text": "# Run once client caches have turned over (a day is a common choice)\nsudo install -m 600 -o root -g root /dev/null /etc/sysctl.d/60-tcp-fastopen.conf\nsudo tee /etc/sysctl.d/60-tcp-fastopen.conf >/dev/null <<'EOF'\nnet.ipv4.tcp_fastopen = 2\nnet.ipv4.tcp_fastopen_key = f0e1d2c3-b4a59687-78695a4b-3c2d1e0f\nEOF\nsudo sysctl -p /etc/sysctl.d/60-tcp-fastopen.conf"
+      },
+      {
+       "title": "Verify on each host",
+       "text": "# Confirm the live key (root only) and watch the counters\nsudo sysctl net.ipv4.tcp_fastopen_key\nnstat -az TcpExtTCPFastOpenPassive TcpExtTCPFastOpenPassiveFail TcpExtTCPFastOpenCookieReqd\n# PassiveFail climbing after a phase means a host is out of step."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set12-y11bzm.slot-wal-limit",
+   "name": "Replication slot WAL limit sizer",
+   "version": "1.0.0",
+   "set": 12,
+   "setName": "Field Day",
+   "description": "Sizes PostgreSQL max_slot_wal_keep_size as the smaller of peak WAL rate times outage hours and the space left under a disk-fill ceiling on the pg_wal volume, with apply, monitoring and measurement SQL.",
+   "specs": [
+    "PostgreSQL 13+ max_slot_wal_keep_size",
+    "PostgreSQL pg_replication_slots (wal_status, safe_wal_size)",
+    "PostgreSQL ALTER SYSTEM and pg_reload_conf()",
+    "psql \\gset"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "volumeSizeGb": {
+      "type": "number",
+      "default": 500,
+      "description": "pg_wal volume size in GB. Goes into the page's number box as JavaScript writes the number; the page reads it with parseFloat. Omitted or null uses the page's starting value."
+     },
+     "freeGb": {
+      "type": "number",
+      "default": 220,
+      "description": "Free space on that volume now, in GB. Goes into the page's number box as JavaScript writes the number; the page reads it with parseFloat. Omitted or null uses the page's starting value."
+     },
+     "peakWalGbPerHour": {
+      "type": "number",
+      "default": 12,
+      "description": "Peak WAL rate in GB per hour. Goes into the page's number box as JavaScript writes the number; the page reads it with parseFloat. Omitted or null uses the page's starting value."
+     },
+     "outageHours": {
+      "type": "number",
+      "default": 8,
+      "description": "Consumer outage to survive, in hours. Goes into the page's number box as JavaScript writes the number; the page reads it with parseFloat. Omitted or null uses the page's starting value."
+     },
+     "fillCeilingPercent": {
+      "type": "number",
+      "default": 85,
+      "description": "Never fill the volume past this percentage (the box's 50 to 98 range is not enforced on typed values). Goes into the page's number box as JavaScript writes the number; the page reads it with parseFloat. Omitted or null uses the page's starting value."
+     },
+     "maxWalSizeGb": {
+      "type": "number",
+      "default": 4,
+      "description": "max_wal_size in GB. Goes into the page's number box as JavaScript writes the number; the page reads it with parseFloat. Omitted or null uses the page's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "checks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "ok",
+          "warn",
+          "fail"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "recommendedMb": {
+      "type": "integer"
+     },
+     "setting": {
+      "type": "string"
+     },
+     "apply": {
+      "type": "string"
+     },
+     "monitor": {
+      "type": "string"
+     },
+     "measure": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "checks",
+     "recommendedMb",
+     "setting",
+     "apply",
+     "monitor",
+     "measure"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "volumeSizeGb": 200,
+     "freeGb": 120,
+     "peakWalGbPerHour": 9,
+     "outageHours": 12,
+     "fillCeilingPercent": 80,
+     "maxWalSizeGb": 2
+    },
+    "output": {
+     "ok": true,
+     "checks": [
+      {
+       "level": "warn",
+       "text": "Disk can hold only 80.0 GB of extra WAL, about 8.9 h at peak, short of the 12 h you asked for. A consumer down longer than that loses its slot and needs a fresh snapshot (Debezium: full resync). Grow the volume or accept that."
+      },
+      {
+       "level": "ok",
+       "text": "The limit applies per slot, but every slot draws on the same disk. The worst lagging slot sets the real usage."
+      },
+      {
+       "level": "warn",
+       "text": "Free space must be measured on the volume that holds pg_wal, which may differ from the data directory."
+      },
+      {
+       "level": "ok",
+       "text": "PostgreSQL 18 adds idle_replication_slot_timeout, which invalidates slots abandoned by time instead of size. It complements this setting."
+      }
+     ],
+     "recommendedMb": 81920,
+     "setting": "max_slot_wal_keep_size = 81920MB",
+     "apply": "-- Reload is enough; no restart needed\nALTER SYSTEM SET max_slot_wal_keep_size = '81920MB';\nSELECT pg_reload_conf();\nSHOW max_slot_wal_keep_size;",
+     "monitor": "SELECT slot_name, slot_type, active, wal_status,\n       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained,\n       pg_size_pretty(safe_wal_size) AS left_before_invalidation\nFROM pg_replication_slots\nORDER BY restart_lsn NULLS LAST;\n\n-- wal_status:\n--   reserved    within max_wal_size, healthy\n--   extended    past max_wal_size, still held by the slot (normal during lag)\n--   unreserved  past max_slot_wal_keep_size; WAL goes at the next checkpoint\n--   lost        slot invalidated; drop and recreate, consumer must resnapshot\n-- Alert when safe_wal_size drops below 20480MB (25% of the cap).",
+     "measure": "-- Run during your busiest hour. Samples 5 minutes, scales to an hour.\nSELECT pg_current_wal_lsn() AS start_lsn \\gset\nSELECT pg_sleep(300);\nSELECT pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), :'start_lsn') * 12) AS wal_per_hour;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set12-y11bzm.sparse-exclusions",
+   "name": "Sparse checkout exclusion builder",
+   "version": "1.0.0",
+   "set": 12,
+   "setName": "Field Day",
+   "description": "Builds a blobless partial clone plus a non-cone sparse-checkout pattern file that takes the whole repository except the listed directories, with commands to check the result.",
+   "specs": [
+    "Git non-cone sparse-checkout patterns (git sparse-checkout set --no-cone --stdin)",
+    "Git partial clone --filter=blob:none (Git 2.37+ recommended)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "repositoryUrl": {
+      "type": "string",
+      "default": "https://github.com/acme/monorepo.git",
+      "description": "Repository URL. Line breaks are removed, as a text box removes them; an empty box takes the page's fallback. Omitted or null uses the page's starting value."
+     },
+     "localFolder": {
+      "type": "string",
+      "default": "monorepo",
+      "description": "Local folder. Line breaks are removed, as a text box removes them; an empty box takes the page's fallback. Omitted or null uses the page's starting value."
+     },
+     "branch": {
+      "type": "string",
+      "default": "",
+      "description": "Branch; empty uses the default branch. Line breaks are removed, as a text box removes them; an empty box takes the page's fallback. Omitted or null uses the page's starting value."
+     },
+     "excludeDirectories": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "default": [
+       "tests/fixtures/videos",
+       "docs/assets/large-binaries",
+       "design/source-files"
+      ],
+      "description": "Directories to leave out, one per item; the items are joined with line feeds into the page's text area, so an item holding line breaks becomes several lines. Omitted or null uses the page's starting list."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "checks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "ok",
+          "warn",
+          "fail"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "cloneScript": {
+      "type": "string"
+     },
+     "patternFile": {
+      "type": "string"
+     },
+     "verifyScript": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "checks",
+     "cloneScript",
+     "patternFile",
+     "verifyScript"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "repositoryUrl": "https://github.com/acme/platform.git",
+     "localFolder": "platform",
+     "branch": "main",
+     "excludeDirectories": [
+      "assets/video",
+      "./assets/video/",
+      "ml/models",
+      "ml/models/checkpoints"
+     ]
+    },
+    "output": {
+     "ok": true,
+     "checks": [
+      {
+       "level": "warn",
+       "text": "“assets/video” is listed twice; kept once."
+      },
+      {
+       "level": "warn",
+       "text": "“ml/models/checkpoints” is already excluded by “ml/models”; the line is harmless but redundant."
+      },
+      {
+       "level": "ok",
+       "text": "Blobs under excluded folders aren’t downloaded, but commits and trees for the whole repo still are. The clone is smaller, not empty of history."
+      },
+      {
+       "level": "warn",
+       "text": "Commands that read excluded content (git grep, git log -p, blame, diffs touching those paths) fetch those blobs on demand from the remote."
+      },
+      {
+       "level": "warn",
+       "text": "Git’s docs discourage non-cone mode for large pattern sets because matching gets slow. A short negation list like this is fine."
+      },
+      {
+       "level": "warn",
+       "text": "Builds or tests that reference an excluded folder will fail. Check your scripts before rolling this out to a team."
+      }
+     ],
+     "cloneScript": "# 1. Blobless clone; --sparse checks out only top-level files at first\ngit clone --filter=blob:none --sparse --branch main https://github.com/acme/platform.git platform\ncd platform\n\n# 2. Switch to non-cone mode: take everything, minus the listed folders\ngit sparse-checkout set --no-cone --stdin <<'EOF'\n/*\n!/assets/video/\n!/ml/models/\n!/ml/models/checkpoints/\nEOF",
+     "patternFile": "/*\n!/assets/video/\n!/ml/models/\n!/ml/models/checkpoints/",
+     "verifyScript": "git sparse-checkout list                 # patterns in effect\ntest -e assets/video && echo \"still present: assets/video\" || echo \"excluded: assets/video\"\ntest -e ml/models && echo \"still present: ml/models\" || echo \"excluded: ml/models\"\ntest -e ml/models/checkpoints && echo \"still present: ml/models/checkpoints\" || echo \"excluded: ml/models/checkpoints\"\ngit ls-files -t | grep -c '^S'           # files skipped in the working tree\ngit count-objects -vH                    # size of what was actually downloaded\n\n# Undo: bring everything back\n# git sparse-checkout disable"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set12-y11bzm.node-diagnostic-report",
+   "name": "Diagnostic report trigger builder",
+   "version": "1.0.0",
+   "set": 12,
+   "setName": "Field Day",
+   "description": "Builds a dependency-free diagnostics.ts that configures Node.js process.report for the chosen triggers, the equivalent --report-* command line, and jq commands for reading a report.",
+   "specs": [
+    "Node.js process.report API",
+    "Node.js --report-* command-line flags",
+    "jq"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "reportDirectory": {
+      "type": "string",
+      "default": "/var/lib/myapp/diagnostics",
+      "description": "Report directory. Line breaks are removed, as a text box removes them; an empty box takes the page's fallback. Omitted or null uses the page's starting value."
+     },
+     "onFatalError": {
+      "type": "boolean",
+      "default": true,
+      "description": "Write a report on fatal V8 errors. Omitted or null uses the page's starting value."
+     },
+     "onUncaughtException": {
+      "type": "boolean",
+      "default": true,
+      "description": "Write a report on uncaught exceptions. Omitted or null uses the page's starting value."
+     },
+     "onSignal": {
+      "type": "boolean",
+      "default": true,
+      "description": "Write a report on a signal. Omitted or null uses the page's starting value."
+     },
+     "signal": {
+      "enum": [
+       "SIGUSR2",
+       "SIGQUIT",
+       "SIGPWR"
+      ],
+      "default": "SIGUSR2",
+      "description": "Signal that triggers a report. Omitted or null uses SIGUSR2."
+     },
+     "compact": {
+      "type": "boolean",
+      "default": true,
+      "description": "Compact single-line JSON. Omitted or null uses the page's starting value."
+     },
+     "excludeNetwork": {
+      "type": "boolean",
+      "default": true,
+      "description": "Skip network host lookups. Omitted or null uses the page's starting value."
+     },
+     "excludeEnv": {
+      "type": "boolean",
+      "default": true,
+      "description": "Leave out environment variables. Omitted or null uses the page's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "checks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "ok",
+          "warn",
+          "fail"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "diagnosticsTs": {
+      "type": "string"
+     },
+     "flags": {
+      "type": "string"
+     },
+     "jq": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "checks",
+     "diagnosticsTs",
+     "flags",
+     "jq"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "reportDirectory": "/srv/api/reports",
+     "onFatalError": true,
+     "onUncaughtException": false,
+     "onSignal": true,
+     "signal": "SIGQUIT",
+     "compact": false,
+     "excludeEnv": true
+    },
+    "output": {
+     "ok": true,
+     "checks": [
+      {
+       "level": "ok",
+       "text": "Each automatic report gets a unique name (report.DATE.TIME.PID.SEQ.json). Setting process.report.filename would make every report overwrite the last one, so it stays unset."
+      },
+      {
+       "level": "ok",
+       "text": "Environment variables are excluded on Node versions that support it. Older versions ignore the option, so still treat the directory as sensitive."
+      },
+      {
+       "level": "warn",
+       "text": "Signal-triggered reports aren’t available on Windows. In Kubernetes: kubectl exec <pod> -- kill -QUIT 1"
+      },
+      {
+       "level": "ok",
+       "text": "Need the heap itself? Add --heapsnapshot-near-heap-limit=2 for out-of-memory cases. Heap snapshots are large and pause the process."
+      }
+     ],
+     "diagnosticsTs": "// diagnostics.ts: native Node.js diagnostic reports, no dependencies\nimport { mkdirSync } from 'node:fs';\nimport path from 'node:path';\n\ntype Report = NodeJS.ProcessReport & { excludeNetwork?: boolean; excludeEnv?: boolean };\n\nexport function initializeDiagnosticReporter(dir: string = \"/srv/api/reports\") {\n  const target = path.resolve(dir);\n  mkdirSync(target, { recursive: true, mode: 0o700 }); // Node won't create it for you\n  const report = process.report as Report;\n\n  report.directory = target;\n  // filename stays unset: each report gets a unique default name\n  report.reportOnFatalError = true;\n  report.reportOnSignal = true;\n  report.signal = 'SIGQUIT';\n  if ('excludeNetwork' in report) report.excludeNetwork = true;\n  if ('excludeEnv' in report) report.excludeEnv = true;\n\n  return {\n    /** Write a report now, e.g. from a stalled health check. Returns the file path. */\n    captureReportNow(reason = 'manual'): string {\n      const safe = reason.replace(/[^a-z0-9_-]/gi, '_').slice(0, 40);\n      // writeReport resolves the name against report.directory: pass a bare name\n      const name = report.writeReport(`manual-${safe}-${Date.now()}.json`);\n      return path.join(target, name);\n    },\n  };\n}\n\n// At startup:\n// const diag = initializeDiagnosticReporter();\n// process.on('uncaughtException', (err) => { diag.captureReportNow('uncaught'); throw err; });",
+     "flags": "# Same behavior without code changes (newer flags are rejected by older Node: check node --help)\nmkdir -p /srv/api/reports && chmod 700 /srv/api/reports\nnode \\\n  --report-directory=/srv/api/reports \\\n  --report-on-fatalerror \\\n  --report-on-signal \\\n  --report-signal=SIGQUIT \\\n  --report-exclude-network \\\n  --report-exclude-env \\\n  dist/server.js\n\n# Capture on demand:\nkill -QUIT \"$(pgrep -f dist/server.js)\"",
+     "jq": "R=$(ls -t /srv/api/reports/*.json | head -1)\n\njq '.header | {event, trigger, nodejsVersion, filename}' \"$R\"   # why it was written\njq '.javascriptStack.message, .javascriptStack.stack[0:8]' \"$R\" # where JS was\njq '.javascriptHeap | {totalMemory, usedMemory, memoryLimit}' \"$R\"\n# What keeps the event loop alive (lingering sockets, timers):\njq '[.libuv[] | select(.is_active and .is_referenced)] | group_by(.type)\n    | map({type: .[0].type, count: length})' \"$R\"\njq '.nativeStack[0:10][] | .symbol' \"$R\"                        # native frames\njq '.userLimits' \"$R\"                                           # ulimits (open files etc.)"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: (e && e.list) || [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  // Field Day (Set 12): each engine (genClear, genTfo, genSlot, genSparse, genReport) reads its boxes from the page
+  // and writes a list of checks plus code blocks with textContent (the TCP Fast Open engine writes its blocks as
+  // HTML with the text kept in <template> tags). window.FinisterEngine12.run(name, values) runs the same engine
+  // against a plain record of box values and returns what it wrote. Each tool sets every box the engine reads:
+  // a checkbox to true or false, a text box to its text with line breaks removed (as a text box removes them),
+  // the text area to its lines joined with line feeds, a number box to the text JavaScript writes for the number,
+  // and a list box to one of its options. Omitted or null fields take the page's starting values.
+  var EN = root.FinisterEngine12;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Field Day engines did not load.');
+  function flag(i, k, d) { return i[k] === undefined || i[k] === null ? d : typed(i, k, 'boolean'); }
+  function text(i, k, d) { return i[k] === undefined || i[k] === null ? d : typed(i, k, 'string').replace(/[\r\n]/g, ''); }
+  function box(i, k, d) {
+    if (i[k] === undefined || i[k] === null) return String(d);
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return String(v);
+  }
+  function run(name, values) {
+    try { return EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+  }
+  function txt(R, id) { var r = R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.'); return r.textContent; }
+  function checks(R, id) { var r = R[id]; if (!r || !Array.isArray(r.items)) throw E('E_ENGINE', 'The engine returned no checks.'); return r.items.map(function (c) { return { level: c.level, text: c.text }; }); }
+  // When the engine stops on a failed check it clears its outputs; the failed checks become the errors.
+  function stopped(list) {
+    var e = E('E_INPUT', 'The engine rejected the input.');
+    e.list = list.filter(function (c) { return c.level === 'fail'; }).map(function (c) { return { code: 'E_INPUT', message: c.text }; });
+    if (!e.list.length) e.list = [{ code: 'E_INPUT', message: 'The engine rejected the input.' }];
+    return e;
+  }
+
+  reg('fgt.set12-y11bzm.clear-site-data', function (i) {
+    var v = {
+      'c-cookies': flag(i, 'cookies', true), 'c-storage': flag(i, 'storage', true), 'c-cache': flag(i, 'cache', false),
+      'c-exec': flag(i, 'executionContexts', false), 'c-prefetch': flag(i, 'prefetchCache', false), 'c-prerender': flag(i, 'prerenderCache', false),
+      'c-all': flag(i, 'wildcard', false), 'c-sw': flag(i, 'serviceWorkerOffline', false), 'c-subs': flag(i, 'siblingSubdomains', false),
+      'c-ngx': flag(i, 'nginxSetsSecurityHeaders', true), 'c-path': text(i, 'logoutPath', '/api/auth/logout'), 'c-cookie': text(i, 'sessionCookie', 'sid')
+    };
+    var R = run('clear', v), k = checks(R, 'k-clear'), h = txt(R, 'o-clear-h');
+    if (!h) throw stopped(k);
+    return { checks: k, header: h, express: txt(R, 'o-clear-ex'), fastify: txt(R, 'o-clear-fa'), nginx: txt(R, 'o-clear-ng'), verify: txt(R, 'o-clear-v') };
+  });
+
+  reg('fgt.set12-y11bzm.tfo-key-rotation', function (i) {
+    if (i.currentKey === undefined || i.currentKey === null) throw E('E_MISSING', 'Missing required field "currentKey".');
+    var v = {
+      't-active': text(i, 'currentKey', ''), 't-next': text(i, 'nextKey', ''),
+      't-mode': String(oneOf(i, 'mode', [2, 3], 2)), 't-hosts': box(i, 'hosts', 4),
+      't-file': text(i, 'dropInFile', '/etc/sysctl.d/60-tcp-fastopen.conf')
+    };
+    var R = run('tfo', v), k = checks(R, 'k-tfo'), html = (R['o-tfo'] && R['o-tfo'].innerHTML) || '';
+    if (!html) throw stopped(k);
+    var blocks = [], re = /<h3>([\s\S]*?)<\/h3>[\s\S]*?<template data-for="[^"]*">([\s\S]*?)<\/template>/g, m;
+    while ((m = re.exec(html))) blocks.push({ title: m[1], text: m[2].replace(/&lt;/g, '<').replace(/&amp;/g, '&') });
+    if (!blocks.length) throw E('E_ENGINE', 'Unexpected page output.');
+    return { checks: k, blocks: blocks };
+  });
+
+  reg('fgt.set12-y11bzm.slot-wal-limit', function (i) {
+    var v = {
+      's-total': box(i, 'volumeSizeGb', 500), 's-free': box(i, 'freeGb', 220), 's-rate': box(i, 'peakWalGbPerHour', 12),
+      's-hours': box(i, 'outageHours', 8), 's-ceil': box(i, 'fillCeilingPercent', 85), 's-mwal': box(i, 'maxWalSizeGb', 4)
+    };
+    var R = run('slot', v), k = checks(R, 'k-slot'), val = txt(R, 'o-slot-v');
+    if (!val) throw stopped(k);
+    var mb = /^max_slot_wal_keep_size = (-?\d+)MB$/.exec(val);
+    if (!mb) throw E('E_ENGINE', 'Unexpected page output.');
+    return { checks: k, recommendedMb: Number(mb[1]), setting: val, apply: txt(R, 'o-slot-a'), monitor: txt(R, 'o-slot-m'), measure: txt(R, 'o-slot-r') };
+  });
+
+  reg('fgt.set12-y11bzm.sparse-exclusions', function (i) {
+    var ex = i.excludeDirectories === undefined || i.excludeDirectories === null
+      ? ['tests/fixtures/videos', 'docs/assets/large-binaries', 'design/source-files'] : typed(i, 'excludeDirectories', 'array');
+    ex.forEach(function (s) { if (typeof s !== 'string') throw E('E_TYPE', 'Field "excludeDirectories" must be an array of strings.'); });
+    var v = {
+      'g-url': text(i, 'repositoryUrl', 'https://github.com/acme/monorepo.git'), 'g-dir': text(i, 'localFolder', 'monorepo'),
+      'g-branch': text(i, 'branch', ''), 'g-ex': ex.join('\n').replace(/\r\n?/g, '\n')
+    };
+    var R = run('sparse', v), k = checks(R, 'k-sparse'), c = txt(R, 'o-sp-c');
+    if (!c) throw stopped(k);
+    return { checks: k, cloneScript: c, patternFile: txt(R, 'o-sp-p'), verifyScript: txt(R, 'o-sp-v') };
+  });
+
+  reg('fgt.set12-y11bzm.node-diagnostic-report', function (i) {
+    var v = {
+      'r-dir': text(i, 'reportDirectory', '/var/lib/myapp/diagnostics'), 'r-fatal': flag(i, 'onFatalError', true),
+      'r-unc': flag(i, 'onUncaughtException', true), 'r-sig': flag(i, 'onSignal', true),
+      'r-signal': oneOf(i, 'signal', ['SIGUSR2', 'SIGQUIT', 'SIGPWR'], 'SIGUSR2'),
+      'r-compact': flag(i, 'compact', true), 'r-net': flag(i, 'excludeNetwork', true), 'r-env': flag(i, 'excludeEnv', true)
+    };
+    var R = run('report', v);
+    return { checks: checks(R, 'k-report'), diagnosticsTs: txt(R, 'o-r-ts'), flags: txt(R, 'o-r-cli'), jq: txt(R, 'o-r-jq') };
+  });
+
+})();
+</script>
+</body>
+</html>
+
+</body></html>

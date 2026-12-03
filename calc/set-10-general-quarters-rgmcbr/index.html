@@ -1,0 +1,1924 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>General Quarters — Dev Utility Engines, Set 10 · runner copy</title>
+<meta name="description" content="Five client-side developer utility engines: OIDC discovery validator, TIME_WAIT port exhaustion tuner, Postgres HugePages sizer, git format-patch pipeline, and an abortable Node.js timeout guard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://finister.app/#general-quarters",
+      "name": "General Quarters — Dev Utility Engines, Set 10",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (browser)",
+      "creator": { "@id": "https://finister.app/#marque-finister" },
+      "publisher": { "@id": "https://finister.app/#finister-global-trust" },
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  --paper:#E8ECEC; --surface:#F7F8F8; --ink:#16212B; --muted:#52606B; --rule:#C2CACE;
+  --red:#B3122C; --yellow:#E3B300; --blue:#1D4A94; --white:#FFFFFF; --ok:#2C6A3D;
+  --code-bg:#18232D; --code-ink:#D9E1E5; --code-dim:#8FA0AB;
+  --field:#FFFFFF;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#10181F; --surface:#18222B; --ink:#E1E6E8; --muted:#9AA7AF; --rule:#2B3843;
+    --red:#E25A6E; --yellow:#F0C632; --blue:#7EA4EA; --white:#F2F4F5; --ok:#6CC28A;
+    --code-bg:#0B1217; --code-ink:#D9E1E5; --code-dim:#7D8E99; --field:#0F171D;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#10181F; --surface:#18222B; --ink:#E1E6E8; --muted:#9AA7AF; --rule:#2B3843;
+  --red:#E25A6E; --yellow:#F0C632; --blue:#7EA4EA; --white:#F2F4F5; --ok:#6CC28A;
+  --code-bg:#0B1217; --code-ink:#D9E1E5; --code-dim:#7D8E99; --field:#0F171D;
+  color-scheme: dark;
+}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.55 Barlow,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+
+/* masthead */
+header.mast{padding:36px 0 0}
+.mast-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 24px;align-items:end}
+.hull{font:800 clamp(88px,16vw,168px)/.78 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:-.02em;color:transparent;-webkit-text-stroke:2px var(--ink);grid-row:span 2}
+h1{font:800 clamp(34px,5.4vw,58px)/.95 "Barlow Condensed","Arial Narrow",sans-serif;margin:0;letter-spacing:.005em}
+.lede{margin:0;color:var(--muted);max-width:60ch}
+
+/* halyard: the flag hoist doubles as navigation */
+.hoist{position:relative;margin:34px 0 0;padding:18px 0 0}
+.hoist::before{content:"";position:absolute;left:0;right:0;top:9px;height:2px;background:var(--ink);opacity:.55}
+.flags{display:flex;gap:12px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+.flag-btn{appearance:none;border:0;background:none;color:var(--ink);cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;font:inherit;position:relative;text-align:left}
+.flag-btn::before{content:"";position:absolute;left:14px;top:-9px;width:2px;height:9px;background:var(--ink);opacity:.55}
+.flag-btn svg{width:64px;height:43px;display:block;box-shadow:0 0 0 1px var(--rule);transform-origin:top left;transition:transform .25s ease}
+.flag-btn .name{font:600 15px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;max-width:12ch}
+.flag-btn .name small{display:block;font:500 12px/1.3 Barlow,sans-serif;color:var(--muted)}
+.flag-btn[aria-selected="true"] svg{transform:scale(1.18);box-shadow:0 0 0 2px var(--ink)}
+.flag-btn[aria-selected="true"] .name{color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+@media (prefers-reduced-motion:reduce){.flag-btn svg{transition:none}}
+
+/* panels */
+main{padding:34px 0 60px}
+.panel[hidden]{display:none}
+.panel-head{display:flex;gap:18px;align-items:flex-start;border-top:3px solid var(--ink);padding-top:18px;margin-bottom:22px}
+.panel-head svg{width:52px;height:35px;flex:none;box-shadow:0 0 0 1px var(--rule)}
+.panel-head h2{font:700 30px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 4px}
+.panel-head p{margin:0;color:var(--muted);max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.inputs{background:var(--surface);border:1px solid var(--rule);padding:18px;align-self:start}
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+.hint{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:3px}
+input[type=text],input[type=number],select,textarea{width:100%;font:400 15px/1.4 Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:3px;padding:8px 10px}
+textarea{font:400 13px/1.5 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;min-height:280px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check{display:flex;gap:9px;align-items:flex-start;font-weight:500;font-size:14px;margin-bottom:9px}
+.check input{margin-top:3px;width:16px;height:16px;accent-color:var(--blue)}
+.summary{font:700 21px/1.25 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule);margin-bottom:18px}
+.stat{background:var(--surface);padding:10px 12px;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.stat b{display:block;font:700 24px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
+.stat span{font-size:13px;color:var(--muted)}
+ul.findings{list-style:none;margin:0 0 22px;padding:0;border-top:1px solid var(--rule)}
+ul.findings li{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:9px 0;border-bottom:1px solid var(--rule);font-size:15px;overflow-wrap:anywhere}
+.sev{font:700 13px/1.6 "Barlow Condensed","Arial Narrow",sans-serif;padding:0 6px;border-radius:2px;text-align:center;align-self:start}
+.fail .sev{background:var(--red);color:#fff}
+.warn .sev{background:var(--yellow);color:#16212B}
+.ok .sev{background:var(--ok);color:#fff}
+.note .sev{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--rule)}
+.block{margin-bottom:20px}
+.block-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.block-head h3{font:700 18px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;margin:0}
+.copy{appearance:none;border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:600 13px/1 Barlow,sans-serif;padding:7px 12px;border-radius:3px;cursor:pointer}
+.copy:hover{border-color:var(--ink)}
+pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:14px 16px;overflow-x:auto;font:400 13px/1.6 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;border-radius:3px;max-width:100%}
+details.fixes{margin-top:26px;border:1px solid var(--rule);background:var(--surface);padding:0 16px}
+details.fixes summary{cursor:pointer;font:700 17px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;padding:13px 0}
+details.fixes ul{margin:0 0 14px;padding-left:20px}
+details.fixes li{margin-bottom:7px;font-size:15px}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.88em}
+
+footer{border-top:3px solid var(--ink);padding:26px 0 40px;color:var(--muted);font-size:14px}
+footer .verse{font:500 italic 19px/1.45 Barlow,sans-serif;color:var(--ink);max-width:62ch;margin:0 0 6px}
+footer .ref{margin:0 0 18px}
+footer .crew{margin:0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:3px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="flag-o" viewBox="0 0 30 20"><rect width="30" height="20" fill="#E3B300"/><path d="M0 0H30V20Z" fill="#C8102E"/></symbol>
+    <symbol id="flag-t" viewBox="0 0 30 20"><rect width="10" height="20" fill="#C8102E"/><rect x="10" width="10" height="20" fill="#FFFFFF"/><rect x="20" width="10" height="20" fill="#1D4A94"/></symbol>
+    <symbol id="flag-h" viewBox="0 0 30 20"><rect width="15" height="20" fill="#FFFFFF"/><rect x="15" width="15" height="20" fill="#C8102E"/></symbol>
+    <symbol id="flag-g" viewBox="0 0 30 20"><rect width="30" height="20" fill="#E3B300"/><rect x="5" width="5" height="20" fill="#1D4A94"/><rect x="15" width="5" height="20" fill="#1D4A94"/><rect x="25" width="5" height="20" fill="#1D4A94"/></symbol>
+    <symbol id="flag-p" viewBox="0 0 30 20"><rect width="30" height="20" fill="#1D4A94"/><rect x="10" y="6.67" width="10" height="6.67" fill="#FFFFFF"/></symbol>
+  </defs>
+</svg>
+
+<header class="mast">
+  <div class="wrap">
+    <div class="mast-grid">
+      <div class="hull" aria-hidden="true">10</div>
+      <h1>General Quarters</h1>
+      <p class="lede">Dev Utility Engines, Set 10. Five engines that run entirely in your browser: paste a config or enter your numbers, get an audit and copy-ready output. Nothing leaves this page.</p>
+    </div>
+    <nav class="hoist" aria-label="Engines">
+      <ul class="flags" role="tablist">
+        <li><button class="flag-btn" role="tab" id="tab-oidc" aria-controls="oidc" data-view="oidc"><svg aria-hidden="true"><use href="#flag-o"/></svg><span class="name">OIDC discovery<small>Metadata validator</small></span></button></li>
+        <li><button class="flag-btn" role="tab" id="tab-timewait" aria-controls="timewait" data-view="timewait"><svg aria-hidden="true"><use href="#flag-t"/></svg><span class="name">TIME_WAIT ports<small>Exhaustion tuner</small></span></button></li>
+        <li><button class="flag-btn" role="tab" id="tab-hugepages" aria-controls="hugepages" data-view="hugepages"><svg aria-hidden="true"><use href="#flag-h"/></svg><span class="name">Postgres HugePages<small>shared_buffers sizer</small></span></button></li>
+        <li><button class="flag-btn" role="tab" id="tab-patch" aria-controls="patch" data-view="patch"><svg aria-hidden="true"><use href="#flag-g"/></svg><span class="name">Git patch exchange<small>format-patch and am</small></span></button></li>
+        <li><button class="flag-btn" role="tab" id="tab-timeout" aria-controls="timeout" data-view="timeout"><svg aria-hidden="true"><use href="#flag-p"/></svg><span class="name">Promise timeouts<small>Abortable guard</small></span></button></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============ OIDC ============ -->
+<section class="panel" id="oidc" role="tabpanel" aria-labelledby="tab-oidc">
+  <div class="panel-head"><svg aria-hidden="true"><use href="#flag-o"/></svg><div>
+    <h2>OIDC discovery metadata validator</h2>
+    <p>Paste the JSON your <code>/.well-known/openid-configuration</code> serves. The audit checks required claims, issuer-to-URL derivation, signing algorithms, and PKCE, and never fills in values you didn’t publish.</p>
+  </div></div>
+  <div class="grid">
+    <div class="inputs">
+      <div class="field"><label for="o-mode">Standard</label>
+        <select id="o-mode"><option value="oidc">OpenID Connect Discovery 1.0</option><option value="rfc8414">OAuth 2.0 AS Metadata (RFC 8414)</option></select></div>
+      <div class="field"><label for="o-disc">Discovery URL you serve it from<span class="hint">Optional. Compared against the URL clients derive from <code>issuer</code>.</span></label>
+        <input type="text" id="o-disc" spellcheck="false" value="https://auth.example.com/realms/finister/.well-known/openid-configuration"></div>
+      <div class="field"><label for="o-json">Metadata JSON</label>
+        <textarea id="o-json" spellcheck="false">{
+  "issuer": "https://auth.example.com/realms/finister/",
+  "authorization_endpoint": "https://auth.example.com/realms/finister/protocol/openid-connect/auth",
+  "token_endpoint": "https://auth.example.com/realms/finister/protocol/openid-connect/token",
+  "jwks_uri": "http://auth.example.com/realms/finister/protocol/openid-connect/certs",
+  "response_types_supported": ["code", "id_token", "id_token token"],
+  "subject_types_supported": ["public"],
+  "id_token_signing_alg_values_supported": ["ES256"],
+  "code_challenge_methods_supported": ["plain", "S256"]
+}</textarea></div>
+    </div>
+    <div>
+      <p class="summary" id="o-sum" aria-live="polite"></p>
+      <ul class="findings" id="o-find"></ul>
+      <div class="block"><div class="block-head"><h3>Normalized metadata</h3><button class="copy" data-copy="o-out">Copy</button></div><pre id="o-out"></pre></div>
+      <div class="block"><div class="block-head"><h3>Live endpoint check (bash, curl, jq)</h3><button class="copy" data-copy="o-test">Copy</button></div><pre id="o-test"></pre></div>
+    </div>
+  </div>
+  <details class="fixes"><summary>Corrections made to the original spec</summary><ul>
+    <li>OIDC Discovery 1.0 and RFC 8414 are separate documents with different required claims and different well-known paths. The engine now validates against whichever you pick.</li>
+    <li>The spec’s code stripped the trailing slash from <code>issuer</code>. That silently breaks validation, because the issuer must match the token’s <code>iss</code> claim byte for byte. The engine flags the slash but never rewrites it.</li>
+    <li>The spec filled missing endpoints with Keycloak-style defaults and added <code>token</code> to response types. A validator that invents values hides the exact gaps it exists to find, so missing claims are now reported as failures.</li>
+    <li>Added the rule spec-compliant clients actually trip on: <code>id_token_signing_alg_values_supported</code> must include RS256.</li>
+  </ul></details>
+</section>
+
+<!-- ============ TIME_WAIT ============ -->
+<section class="panel" id="timewait" role="tabpanel" aria-labelledby="tab-timewait" hidden>
+  <div class="panel-head"><svg aria-hidden="true"><use href="#flag-t"/></svg><div>
+    <h2>TIME_WAIT port exhaustion tuner</h2>
+    <p>Works out how many ephemeral ports your outbound connection rate really needs, per destination, with and without <code>tcp_tw_reuse</code>, and changes only the settings the numbers call for.</p>
+  </div></div>
+  <div class="grid">
+    <div class="inputs">
+      <div class="row2">
+        <div class="field"><label for="t-rate">New outbound conns/s</label><input type="number" id="t-rate" min="1" value="2000"></div>
+        <div class="field"><label for="t-dest">Upstream IP:port pairs</label><input type="number" id="t-dest" min="1" value="4"></div>
+      </div>
+      <div class="field"><label for="t-life">Average connection lifetime (ms)</label><input type="number" id="t-life" min="0" value="80"></div>
+      <div class="row2">
+        <div class="field"><label for="t-lo">Port range low</label><input type="number" id="t-lo" min="1" max="65535" value="32768"></div>
+        <div class="field"><label for="t-hi">Port range high</label><input type="number" id="t-hi" min="1" max="65535" value="60999"></div>
+      </div>
+      <div class="field"><label for="t-reuse">Current tcp_tw_reuse</label>
+        <select id="t-reuse"><option value="2" selected>2 (loopback only, modern default)</option><option value="1">1 (all outbound)</option><option value="0">0 (off)</option></select></div>
+      <div class="field"><label for="t-listen">Ports your services listen on<span class="hint">Comma separated. Any inside the new range get reserved.</span></label><input type="text" id="t-listen" value="5432, 6379, 8080, 9090, 9100"></div>
+    </div>
+    <div>
+      <p class="summary" id="t-sum" aria-live="polite"></p>
+      <div class="stats" id="t-stats"></div>
+      <ul class="findings" id="t-find"></ul>
+      <div class="block"><div class="block-head"><h3>/etc/sysctl.d/99-tcp-timewait.conf</h3><button class="copy" data-copy="t-conf">Copy</button></div><pre id="t-conf"></pre></div>
+      <div class="block"><div class="block-head"><h3>Apply without reboot</h3><button class="copy" data-copy="t-run">Copy</button></div><pre id="t-run"></pre></div>
+      <div class="block"><div class="block-head"><h3>Inspect TIME_WAIT pressure</h3><button class="copy" data-copy="t-diag">Copy</button></div><pre id="t-diag"></pre></div>
+    </div>
+  </div>
+  <details class="fixes"><summary>Corrections made to the original spec</summary><ul>
+    <li>The spec took a request rate as input and then ignored it. The engine now does the math: Linux holds TIME_WAIT for a fixed 60 seconds, and a local port can be reused toward a different destination, so exhaustion is a per-destination budget.</li>
+    <li>Widening the range down to 1024 collides with real services (5432, 6379, 8080, 9090). The engine widens only as far as needed and writes <code>ip_local_reserved_ports</code> for anything you listen on.</li>
+    <li><code>tcp_max_tw_buckets</code> doesn’t relieve exhaustion; when the cap is hit the kernel destroys TIME_WAIT sockets early and logs overflows. It’s left at the default.</li>
+    <li><code>tcp_tw_reuse</code> only affects connections this host opens. It needs timestamps on both ends, and the reuse happens about one second after the last timestamp. Connection pooling with keep-alive remains the real fix.</li>
+  </ul></details>
+</section>
+
+<!-- ============ HUGEPAGES ============ -->
+<section class="panel" id="hugepages" role="tabpanel" aria-labelledby="tab-hugepages" hidden>
+  <div class="panel-head"><svg aria-hidden="true"><use href="#flag-h"/></svg><div>
+    <h2>Postgres shared_buffers and HugePages sizer</h2>
+    <p>Estimates <code>vm.nr_hugepages</code> for your <code>shared_buffers</code>, then hands you the command that gives the exact number on PostgreSQL 15 and newer.</p>
+  </div></div>
+  <div class="grid">
+    <div class="inputs">
+      <div class="row2">
+        <div class="field"><label for="h-ram">Server RAM (GB)</label><input type="number" id="h-ram" min="1" value="128"></div>
+        <div class="field"><label for="h-pct">shared_buffers (% of RAM)</label><input type="number" id="h-pct" min="1" max="90" value="25"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="h-page">Huge page size</label><select id="h-page"><option value="2048">2 MB (x86_64 default)</option><option value="1048576">1 GB</option></select></div>
+        <div class="field"><label for="h-ver">PostgreSQL major</label><select id="h-ver"><option>13</option><option>14</option><option>15</option><option>16</option><option selected>17</option><option>18</option></select></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="h-cush">Overhead cushion (%)<span class="hint">Covers locks, proc array, etc.</span></label><input type="number" id="h-cush" min="0" max="50" value="10"></div>
+        <div class="field"><label for="h-mode">huge_pages</label><select id="h-mode"><option value="on">on (fail if unavailable)</option><option value="try">try (fall back silently)</option></select></div>
+      </div>
+    </div>
+    <div>
+      <p class="summary" id="h-sum" aria-live="polite"></p>
+      <div class="stats" id="h-stats"></div>
+      <ul class="findings" id="h-find"></ul>
+      <div class="block"><div class="block-head"><h3 id="h-kern-title">Kernel reservation</h3><button class="copy" data-copy="h-kern">Copy</button></div><pre id="h-kern"></pre></div>
+      <div class="block"><div class="block-head"><h3>postgresql.conf</h3><button class="copy" data-copy="h-pg">Copy</button></div><pre id="h-pg"></pre></div>
+      <div class="block"><div class="block-head"><h3>Measure, reserve, verify</h3><button class="copy" data-copy="h-ver-out">Copy</button></div><pre id="h-ver-out"></pre></div>
+    </div>
+  </div>
+  <details class="fixes"><summary>Corrections made to the original spec</summary><ul>
+    <li>A flat 10% cushion is a guess. PostgreSQL 15+ reports the exact figure through <code>postgres -C shared_memory_size_in_huge_pages</code>; the engine uses the estimate only as a starting point.</li>
+    <li>Group permissions (<code>vm.hugetlb_shm_group</code>) apply to System V shared memory. PostgreSQL maps its main segment with <code>mmap</code>, so it doesn’t need that setting.</li>
+    <li>Reserved huge pages are taken from RAM the OS could otherwise use for page cache and backend memory. The engine shows what’s left so you don’t starve the OS.</li>
+    <li>1 GB pages usually have to be reserved on the kernel command line at boot; runtime allocation often fails once memory fragments.</li>
+  </ul></details>
+</section>
+
+<!-- ============ GIT PATCH ============ -->
+<section class="panel" id="patch" role="tabpanel" aria-labelledby="tab-patch" hidden>
+  <div class="panel-head"><svg aria-hidden="true"><use href="#flag-g"/></svg><div>
+    <h2>Git patch exchange pipeline</h2>
+    <p>Builds the <code>format-patch</code> export, a dry run in a throwaway worktree, and the <code>am</code> apply sequence for moving commits where you can’t push.</p>
+  </div></div>
+  <div class="grid">
+    <div class="inputs">
+      <div class="field"><label for="g-range">Commit range<span class="hint">e.g. <code>origin/main..feature</code>, <code>HEAD~3..HEAD</code>, or <code>-3</code></span></label><input type="text" id="g-range" spellcheck="false" value="origin/main..feature/oidc-fix"></div>
+      <div class="field"><label for="g-out">Output file or folder</label><input type="text" id="g-out" spellcheck="false" value="oidc-fix.mbox"></div>
+      <div class="field"><label for="g-target">Target branch for the dry run</label><input type="text" id="g-target" spellcheck="false" value="main"></div>
+      <label class="check"><input type="checkbox" id="g-single" checked>Single mbox file (otherwise one numbered file per commit)</label>
+      <label class="check"><input type="checkbox" id="g-3way" checked>Fall back to a 3-way merge when context drifts</label>
+      <label class="check"><input type="checkbox" id="g-base">Record the base commit (<code>--base=auto</code>)</label>
+      <label class="check"><input type="checkbox" id="g-cover">Add a cover letter</label>
+      <label class="check"><input type="checkbox" id="g-signoff">Add the applier’s Signed-off-by</label>
+    </div>
+    <div>
+      <p class="summary" id="g-sum" aria-live="polite"></p>
+      <ul class="findings" id="g-find"></ul>
+      <div class="block"><div class="block-head"><h3>1. Export</h3><button class="copy" data-copy="g-exp">Copy</button></div><pre id="g-exp"></pre></div>
+      <div class="block"><div class="block-head"><h3>2. Dry run in a throwaway worktree</h3><button class="copy" data-copy="g-dry">Copy</button></div><pre id="g-dry"></pre></div>
+      <div class="block"><div class="block-head"><h3>3. Apply on the target</h3><button class="copy" data-copy="g-apply">Copy</button></div><pre id="g-apply"></pre></div>
+    </div>
+  </div>
+  <details class="fixes"><summary>Corrections made to the original spec</summary><ul>
+    <li><code>format-patch</code> does not carry GPG signatures. It preserves the author, author date, and message; the committer, commit date, and hashes change on the receiving side, so signed history has to be re-signed there.</li>
+    <li><code>git apply --check</code> on a multi-commit series checks diffs against the current tree only, so later patches that depend on earlier ones can give false failures. A dry run of <code>git am</code> in a disposable worktree tests the real sequence.</li>
+    <li><code>--signoff</code> adds the applier’s sign-off, which is a statement about provenance. It’s now opt-in rather than a default.</li>
+    <li>Merge commits are skipped by <code>format-patch</code>; the engine warns so a merge-heavy range doesn’t arrive half empty.</li>
+  </ul></details>
+</section>
+
+<!-- ============ TIMEOUT ============ -->
+<section class="panel" id="timeout" role="tabpanel" aria-labelledby="tab-timeout" hidden>
+  <div class="panel-head"><svg aria-hidden="true"><use href="#flag-p"/></svg><div>
+    <h2>Abortable promise timeout guard</h2>
+    <p>Generates a zero-dependency TypeScript module that times out an operation and actually cancels the work behind it, with a test file to prove it.</p>
+  </div></div>
+  <div class="grid">
+    <div class="inputs">
+      <div class="row2">
+        <div class="field"><label for="p-ms">Timeout (ms)</label><input type="number" id="p-ms" min="1" value="5000"></div>
+        <div class="field"><label for="p-name">Operation name</label><input type="text" id="p-name" value="UpstreamFetch"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="p-parent" checked>Accept a caller’s AbortSignal too (request shutdown, client disconnect)</label>
+      <label class="check"><input type="checkbox" id="p-test" checked>Include a node:test file</label>
+    </div>
+    <div>
+      <p class="summary" id="p-sum" aria-live="polite"></p>
+      <ul class="findings" id="p-find"></ul>
+      <div class="block"><div class="block-head"><h3>with-timeout.ts</h3><button class="copy" data-copy="p-code">Copy</button></div><pre id="p-code"></pre></div>
+      <div class="block" id="p-test-block"><div class="block-head"><h3>with-timeout.test.ts</h3><button class="copy" data-copy="p-tst">Copy</button></div><pre id="p-tst"></pre></div>
+    </div>
+  </div>
+  <details class="fixes"><summary>Corrections made to the original spec</summary><ul>
+    <li><code>Promise.race</code> attaches handlers to every input, so a loser that rejects later does not raise <code>unhandledRejection</code>. The real cost is that the loser keeps running and holds sockets, which is what abort fixes.</li>
+    <li>Abort only cancels work that receives the signal. If the task ignores <code>signal</code>, the timeout still fires but nothing stops, so the generated docs say so plainly.</li>
+    <li>The timeout now aborts with the timeout error as the reason, so downstream code can tell a timeout from a caller cancel.</li>
+    <li>Renamed from “Unhighlighted” to a name that says what it does.</li>
+  </ul></details>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="verse">“And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work.”</p>
+    <p class="ref">2 Corinthians 9:8</p>
+    <p class="crew">Built by Marque Treyvaughn Finister for Finister Global Trust, with Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar’Kayla Jataun Wheat-Finister, and Alonzo James Coleman Junior. A veteran-owned business.</p>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+let IO = null;   // set only while window.FinisterEngine10.run is running an engine against a plain record
+const $ = s => IO ? IO.q(s) : document.querySelector(s);
+const LABEL = {fail:'Fail', warn:'Warn', ok:'Pass', note:'Note'};
+const num = (sel, d) => { const v = parseFloat($(sel).value); return Number.isFinite(v) ? v : d; };
+const int = (sel, d) => { const v = parseInt($(sel).value, 10); return Number.isFinite(v) ? v : d; };
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const shq = s => /^[\w@%+=:,.\/-]+$/.test(s) ? s : "'" + String(s).replace(/'/g, "'\\''") + "'";
+function setCode(id, t){ $('#'+id).textContent = t; }
+function setFindings(id, list){
+  const ul = $('#'+id); ul.innerHTML = '';
+  if (IO){ ul.list = list.map(([sev, msg]) => [sev, LABEL[sev], msg]); return; }
+  list.forEach(([sev, msg]) => {
+    const li = document.createElement('li'); li.className = sev;
+    const b = document.createElement('span'); b.className = 'sev'; b.textContent = LABEL[sev];
+    const m = document.createElement('span'); m.textContent = msg;
+    li.append(b, m); ul.append(li);
+  });
+}
+function setStats(id, items){
+  const el = $('#'+id); el.innerHTML = '';
+  if (IO){ el.list = items.map(([v, l]) => [String(v), String(l)]); return; }
+  items.forEach(([v, l]) => {
+    const d = document.createElement('div'); d.className = 'stat';
+    const b = document.createElement('b'); b.textContent = v;
+    const s = document.createElement('span'); s.textContent = l;
+    d.append(b, s); el.append(d);
+  });
+}
+function tally(F){
+  const f = F.filter(x => x[0]==='fail').length, w = F.filter(x => x[0]==='warn').length;
+  if (!f && !w) return 'Clean: nothing to fix.';
+  const p = [];
+  if (f) p.push(f + (f===1 ? ' failure' : ' failures'));
+  if (w) p.push(w + (w===1 ? ' warning' : ' warnings'));
+  return p.join(' and ') + ' to address.';
+}
+
+/* ---------- 1. OIDC ---------- */
+function checkUrl(name, v, F){
+  if (typeof v !== 'string'){ F.push(['fail', name + ' must be a string URL.']); return null; }
+  let u; try { u = new URL(v); } catch(e){ F.push(['fail', name + ' is not an absolute URL: ' + v]); return null; }
+  const local = ['localhost','127.0.0.1','[::1]'].includes(u.hostname);
+  if (u.protocol !== 'https:'){
+    if (u.protocol === 'http:' && local) F.push(['warn', name + ' uses http on localhost. Fine for local testing, never for production.']);
+    else F.push(['fail', name + ' must use https (found ' + u.protocol.replace(':','') + ').']);
+  }
+  return u;
+}
+function runOidc(){
+  const F = []; const isO = $('#o-mode').value === 'oidc'; const disc = $('#o-disc').value.trim();
+  let doc;
+  try { doc = JSON.parse($('#o-json').value); }
+  catch(e){ F.push(['fail', 'The metadata isn’t valid JSON: ' + e.message]); setFindings('o-find', F); setCode('o-out',''); setCode('o-test',''); $('#o-sum').textContent = 'Fix the JSON to run the audit.'; return; }
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)){ F.push(['fail','The top level must be a JSON object.']); setFindings('o-find', F); setCode('o-out',''); setCode('o-test',''); $('#o-sum').textContent = 'Fix the JSON to run the audit.'; return; }
+
+  const req = isO
+    ? ['issuer','authorization_endpoint','token_endpoint','jwks_uri','response_types_supported','subject_types_supported','id_token_signing_alg_values_supported']
+    : ['issuer','authorization_endpoint','token_endpoint','response_types_supported'];
+  const rtRaw = Array.isArray(doc.response_types_supported) ? doc.response_types_supported : [];
+  const implicitOnly = rtRaw.length > 0 && rtRaw.every(t => !String(t).split(/\s+/).includes('code'));
+  req.forEach(k => {
+    if (doc[k] === undefined || doc[k] === null || doc[k] === ''){
+      if (k === 'token_endpoint' && implicitOnly) F.push(['note','token_endpoint is absent. That’s allowed only because every advertised response type is implicit.']);
+      else F.push(['fail','Required claim ' + k + ' is missing.']);
+    }
+  });
+
+  let iu = null, expected = '';
+  if (typeof doc.issuer === 'string' && doc.issuer){
+    iu = checkUrl('issuer', doc.issuer, F);
+    if (iu){
+      if (doc.issuer.includes('?') || doc.issuer.includes('#')) F.push(['fail','issuer must not contain a query string or fragment.']);
+      if (doc.issuer.endsWith('/')) F.push(['warn','issuer ends in “/”. That’s legal, but the iss claim in every token and every client’s configured issuer must use this exact string, slash included. Pick one form and use it everywhere.']);
+      const trimmed = doc.issuer.replace(/\/+$/, '');
+      if (isO) expected = trimmed + '/.well-known/openid-configuration';
+      else expected = iu.origin + '/.well-known/oauth-authorization-server' + iu.pathname.replace(/\/+$/, '');
+    }
+  }
+  if (disc && expected){
+    if (disc === expected) F.push(['ok','Discovery URL matches the location clients derive from issuer.']);
+    else F.push(['fail','Discovery URL doesn’t match issuer. Clients configured with this issuer will fetch ' + expected]);
+  } else if (expected) F.push(['note','Clients configured with this issuer will fetch ' + expected]);
+
+  ['authorization_endpoint','token_endpoint','jwks_uri','userinfo_endpoint','registration_endpoint','end_session_endpoint','revocation_endpoint','introspection_endpoint','device_authorization_endpoint','pushed_authorization_request_endpoint']
+    .forEach(k => { if (doc[k] !== undefined && doc[k] !== null && doc[k] !== '') checkUrl(k, doc[k], F); });
+
+  const arr = k => {
+    if (doc[k] === undefined) return null;
+    if (!Array.isArray(doc[k]) || !doc[k].every(x => typeof x === 'string')){ F.push(['fail', k + ' must be a JSON array of strings.']); return null; }
+    if (!doc[k].length) F.push(['fail', k + ' is an empty array.']);
+    return doc[k];
+  };
+  const rts = arr('response_types_supported');
+  if (rts){
+    const imp = rts.filter(t => t.split(/\s+/).includes('token'));
+    if (imp.length) F.push(['warn','Implicit response types advertised (' + imp.join(', ') + '). RFC 9700, the OAuth 2.0 Security BCP, says clients shouldn’t use them. Remove them unless a legacy client depends on them.']);
+    if (!rts.includes('code')) F.push(['warn','code isn’t advertised. Authorization code with PKCE is the flow current client SDKs expect.']);
+  }
+  const sts = arr('subject_types_supported');
+  if (sts){ const bad = sts.filter(s => s !== 'public' && s !== 'pairwise'); if (bad.length) F.push(['fail','subject_types_supported allows only public and pairwise (found ' + bad.join(', ') + ').']); }
+  const algs = arr('id_token_signing_alg_values_supported');
+  if (algs){
+    if (isO && !algs.includes('RS256')) F.push(['fail','id_token_signing_alg_values_supported must include RS256 (OIDC Discovery 1.0, section 3). Providers that list only ES256 break spec-compliant clients.']);
+    if (algs.includes('none')) F.push(['warn','“none” is advertised. It’s only permitted when no ID token is returned from the authorization endpoint.']);
+  }
+  if (!isO && doc.jwks_uri === undefined) F.push(['note','jwks_uri is optional under RFC 8414 but required in practice if you issue signed JWT access tokens.']);
+  const ccm = arr('code_challenge_methods_supported');
+  if (!ccm) F.push(['warn','code_challenge_methods_supported is absent, so clients can’t discover PKCE. Advertise ["S256"].']);
+  else if (!ccm.includes('S256')) F.push(['warn','PKCE is advertised without S256. “plain” gives no protection if the challenge leaks.']);
+  else if (ccm.includes('plain')) F.push(['note','“plain” is advertised next to S256. Consider dropping it.']);
+  const sc = arr('scopes_supported');
+  if (isO && sc && !sc.includes('openid')) F.push(['warn','scopes_supported is present but omits openid, which every OpenID provider must support.']);
+  if (doc.grant_types_supported === undefined) F.push(['note','grant_types_supported is absent, so clients assume ["authorization_code", "implicit"].']);
+  if (isO && doc.userinfo_endpoint === undefined) F.push(['note','userinfo_endpoint is recommended but not published.']);
+  if (!F.some(f => f[0] === 'fail')) F.unshift(['ok','All required claims are present and well-formed.']);
+
+  const out = {}; req.forEach(k => { if (k in doc) out[k] = doc[k]; }); Object.keys(doc).forEach(k => { if (!(k in out)) out[k] = doc[k]; });
+  const missing = req.filter(k => doc[k] === undefined || doc[k] === null || doc[k] === '');
+  let outText = JSON.stringify(out, null, 2);
+  if (missing.length) outText = '// Still missing (add real values; nothing was invented): ' + missing.join(', ') + '\n' + outText;
+  setCode('o-out', outText);
+
+  const iss = typeof doc.issuer === 'string' ? doc.issuer : 'https://YOUR-ISSUER';
+  const target = disc || expected || 'https://YOUR-ISSUER/.well-known/openid-configuration';
+  setCode('o-test', [
+    '#!/usr/bin/env bash',
+    '# Live check of the published metadata. Needs curl and jq.',
+    'set -u',
+    'ISSUER=' + shq(iss),
+    'DISCOVERY=' + shq(target),
+    'META=$(mktemp)',
+    'fail=0',
+    'headers=$(curl -fsS -D - -o "$META" "$DISCOVERY") || { echo "FAIL could not fetch $DISCOVERY"; exit 1; }',
+    'printf \'%s\' "$headers" | grep -qi \'^content-type: *application/json\' \\',
+    '  && echo "OK   content-type is application/json" \\',
+    '  || { echo "FAIL content-type is not application/json"; fail=1; }',
+    'jq -e --arg iss "$ISSUER" \'.issuer == $iss\' "$META" >/dev/null \\',
+    '  && echo "OK   issuer matches byte for byte" \\',
+    '  || { echo "FAIL served issuer is: $(jq -r .issuer "$META")"; fail=1; }',
+    'JWKS=$(jq -r \'.jwks_uri // empty\' "$META")',
+    'if [ -n "$JWKS" ]; then',
+    '  curl -fsS "$JWKS" | jq -e \'(.keys | length) > 0 and all(.keys[]; has("kid") and has("kty"))\' >/dev/null \\',
+    '    && echo "OK   JWKS has keys, each with kid and kty" \\',
+    '    || { echo "FAIL JWKS is unreachable, empty, or keys lack kid/kty"; fail=1; }',
+    'fi',
+    'rm -f "$META"',
+    'exit $fail'
+  ].join('\n'));
+  setFindings('o-find', F);
+  $('#o-sum').textContent = tally(F);
+}
+
+/* ---------- 2. TIME_WAIT ---------- */
+function parsePorts(s){ return [...new Set(s.split(/[\s,]+/).map(x => parseInt(x,10)).filter(n => n > 0 && n < 65536))].sort((a,b)=>a-b); }
+function runTw(){
+  const F = [];
+  const rate = Math.max(0, num('#t-rate', 2000)), dests = Math.max(1, int('#t-dest', 1)), life = Math.max(0, num('#t-life', 80));
+  const lo = int('#t-lo', 32768), hi = int('#t-hi', 60999), reuse = $('#t-reuse').value, listen = parsePorts($('#t-listen').value);
+  if (lo < 1 || hi > 65535 || lo >= hi){
+    F.push(['fail','The port range must satisfy 1 ≤ low < high ≤ 65535.']); setFindings('t-find', F); setStats('t-stats', []);
+    ['t-conf','t-run','t-diag'].forEach(id => setCode(id,'')); $('#t-sum').textContent = 'Fix the port range to run the math.'; return;
+  }
+  const range = hi - lo + 1, perDest = rate / dests, active = perDest * life / 1000;
+  const needNo = Math.ceil(active + perDest * 60), needReuse = Math.ceil(active + perDest * 1);
+  const BUDGET = 0.7;
+  const reuseOn = reuse === '1';
+  let wantReuse = reuseOn;
+  if (!reuseOn && needNo > range * BUDGET) wantReuse = true;
+  const need = wantReuse ? needReuse : needNo;
+  let newLo = lo, newHi = hi, exhausted = false;
+  if (need > range * BUDGET){
+    newHi = 65535;
+    const cands = [Math.min(lo, 32768), 16384, 10240, 1024].filter(c => c <= lo);
+    const pick = cands.find(c => (65535 - c + 1) * BUDGET >= need);
+    if (pick === undefined){ newLo = 1024; exhausted = true; } else newLo = pick;
+  }
+  const newRange = newHi - newLo + 1;
+  const rangeChanged = newLo !== lo || newHi !== hi;
+  const reserved = listen.filter(p => p >= newLo && p <= newHi);
+
+  setStats('t-stats', [
+    [fmt(perDest) + '/s', 'per destination'],
+    [fmt(needNo), 'ports needed, reuse off'],
+    [fmt(needReuse), 'ports needed, reuse on'],
+    [fmt(range), 'ports in current range'],
+    [Math.round((reuseOn ? needReuse : needNo) / range * 100) + '%', 'current utilization']
+  ]);
+
+  const nowNeed = reuseOn ? needReuse : needNo;
+  if (nowNeed <= range * BUDGET) F.push(['ok','The current range covers this load with headroom (' + Math.round(nowNeed/range*100) + '% used per destination). No change needed.']);
+  else if (nowNeed <= range) F.push(['warn','The current range is ' + Math.round(nowNeed/range*100) + '% used per destination. Bursts will hit EADDRNOTAVAIL.']);
+  else F.push(['fail','Each destination needs ' + fmt(nowNeed) + ' ports but the range holds ' + fmt(range) + '. Connects are failing with EADDRNOTAVAIL now or will at this rate.']);
+  if (wantReuse && !reuseOn) F.push(['warn','Enabling tcp_tw_reuse = 1 lets outbound connects take over a TIME_WAIT port about one second after its last timestamp, cutting demand from ' + fmt(needNo) + ' to ' + fmt(needReuse) + ' ports per destination.']);
+  if (rangeChanged && !exhausted) F.push(['warn','Widening the range to ' + newLo + '–' + newHi + ' (' + fmt(newRange) + ' ports).']);
+  if (exhausted) F.push(['fail','Even 1024–65535 can’t cover ' + fmt(need) + ' ports per destination. Pool connections with keep-alive, add upstream IPs, or add source IPs to the client.']);
+  if (newLo < lo && !listen.length) F.push(['warn','The lower bound moved down. List the ports your services listen on so they can be reserved, or a listener may fail to bind after a restart.']);
+  if (reserved.length) F.push(['note','Reserving ' + reserved.join(', ') + ' so outbound connects never take them.']);
+  if (reuse === '2' && !wantReuse) F.push(['note','tcp_tw_reuse = 2 only covers loopback. That’s enough here.']);
+  F.push(['note','TIME_WAIT is a fixed 60 seconds on Linux; tcp_fin_timeout controls FIN_WAIT_2, not TIME_WAIT. tcp_tw_recycle was removed in kernel 4.12. Don’t look for it.']);
+  F.push(['note','Whichever side closes first holds TIME_WAIT. Keep-alive pooling avoids the problem entirely, and should come before any sysctl.']);
+
+  const lines = ['# /etc/sysctl.d/99-tcp-timewait.conf','# Workload: ' + fmt(rate) + ' new outbound conns/s across ' + dests + ' upstream(s), ~' + life + ' ms each'];
+  const run = [];
+  if (wantReuse && !reuseOn){
+    lines.push('', '# Reuse TIME_WAIT ports for outbound connects; needs timestamps on both ends.','net.ipv4.tcp_timestamps = 1','net.ipv4.tcp_tw_reuse = 1');
+    run.push('sudo sysctl -w net.ipv4.tcp_timestamps=1','sudo sysctl -w net.ipv4.tcp_tw_reuse=1');
+  }
+  if (reserved.length){
+    lines.push('', '# Keep listeners out of the ephemeral pool (set before widening).','net.ipv4.ip_local_reserved_ports = ' + reserved.join(','));
+    run.push('sudo sysctl -w net.ipv4.ip_local_reserved_ports=' + reserved.join(','));
+  }
+  if (rangeChanged){
+    lines.push('', '# ' + fmt(newRange) + ' ephemeral ports.','net.ipv4.ip_local_port_range = ' + newLo + ' ' + newHi);
+    run.push('sudo sysctl -w "net.ipv4.ip_local_port_range=' + newLo + ' ' + newHi + '"');
+  }
+  if (lines.length === 2) lines.push('', '# No changes needed for this workload.');
+  setCode('t-conf', lines.join('\n'));
+  setCode('t-run', run.length ? ['# Save the file above first, then apply now:', ...run, '', '# Or load every file in /etc/sysctl.d:', 'sudo sysctl --system'].join('\n') : '# Nothing to apply.');
+  setCode('t-diag', [
+    '# Totals by state',
+    'ss -s',
+    '',
+    '# TIME_WAIT sockets per destination, busiest first',
+    "ss -Htan state time-wait | awk '{print $4}' | sort | uniq -c | sort -rn | head",
+    '',
+    '# Reuse and early-kill counters (TWRecycled counts tw_reuse hits)',
+    'nstat -az TcpExtTW TcpExtTWRecycled TcpExtTWKilled',
+    '',
+    '# Current settings',
+    'sysctl net.ipv4.ip_local_port_range net.ipv4.ip_local_reserved_ports net.ipv4.tcp_tw_reuse net.ipv4.tcp_timestamps'
+  ].join('\n'));
+  setFindings('t-find', F);
+  $('#t-sum').textContent = tally(F);
+}
+
+/* ---------- 3. HugePages ---------- */
+function runHp(){
+  const F = [];
+  const ram = Math.max(1, num('#h-ram', 128)), pct = Math.min(90, Math.max(1, num('#h-pct', 25)));
+  const pageKB = parseInt($('#h-page').value, 10), ver = parseInt($('#h-ver').value, 10);
+  const cush = Math.min(50, Math.max(0, num('#h-cush', 10))), mode = $('#h-mode').value;
+  const gb1 = pageKB === 1048576;
+  const sbMB = Math.floor(ram * 1024 * pct / 100);
+  const walMB = Math.min(16, Math.max(0.0625, sbMB / 32));
+  const estMB = (sbMB + walMB) * (1 + cush / 100);
+  const pages = Math.ceil(estMB * 1024 / pageKB);
+  const resGB = pages * pageKB / 1048576;
+  const leftGB = ram - resGB;
+
+  setStats('h-stats', [
+    [(sbMB >= 1024 && sbMB % 1024 === 0 ? (sbMB/1024) + ' GB' : fmt(sbMB) + ' MB'), 'shared_buffers'],
+    [fmt(pages), 'huge pages (' + (gb1 ? '1 GB' : '2 MB') + ')'],
+    [resGB.toFixed(1) + ' GB', 'locked out of general use'],
+    [leftGB.toFixed(1) + ' GB', 'left for OS and backends']
+  ]);
+
+  if (pct > 40) F.push(['warn','shared_buffers above 40% of RAM rarely helps PostgreSQL, which also relies on the OS page cache. 25% is the usual starting point.']);
+  if (leftGB < Math.max(4, ram * 0.25)) F.push(['fail','Only ' + leftGB.toFixed(1) + ' GB remains outside huge pages. work_mem, maintenance_work_mem, and the page cache will starve.']);
+  if (sbMB < 4096) F.push(['note','With shared_buffers under ~4 GB, the TLB savings are small. HugePages pay off most on large buffer pools.']);
+  if (ver >= 15) F.push(['ok','PostgreSQL ' + ver + ' can report the exact page count. Run the measurement step and use its number instead of this estimate.']);
+  else F.push(['warn','PostgreSQL ' + ver + ' can’t report shared_memory_size_in_huge_pages (added in 15). Treat this estimate as a starting point and check HugePages_Rsvd after startup.']);
+  if (gb1 && ver < 14) F.push(['fail','huge_page_size (needed to choose 1 GB pages) arrived in PostgreSQL 14.']);
+  if (gb1) F.push(['note','1 GB pages are reserved on the kernel command line at boot. Runtime allocation often fails once memory fragments.']);
+  if (mode === 'on') F.push(['note','huge_pages = on refuses to start if the pages aren’t there. That’s the safe choice in production because a silent fallback hides the misconfiguration.']);
+  else F.push(['warn','huge_pages = try falls back to 4 KB pages without failing. Check the status after every restart.']);
+  F.push(['note','Set transparent huge pages to madvise or never. THP doesn’t back Postgres shared memory, and khugepaged compaction can add latency spikes to backends.']);
+
+  if (gb1){
+    $('#h-kern-title').textContent = 'Kernel reservation (boot parameters)';
+    setCode('h-kern', [
+      '# /etc/default/grub: append to GRUB_CMDLINE_LINUX, then regenerate and reboot',
+      'default_hugepagesz=1G hugepagesz=1G hugepages=' + pages + ' transparent_hugepage=madvise',
+      '',
+      '# Debian/Ubuntu: sudo update-grub',
+      '# RHEL/Fedora:   sudo grub2-mkconfig -o /boot/grub2/grub.cfg'
+    ].join('\n'));
+  } else {
+    $('#h-kern-title').textContent = 'Kernel reservation (/etc/sysctl.d/99-hugepages.conf)';
+    setCode('h-kern', [
+      '# /etc/sysctl.d/99-hugepages.conf',
+      '# ' + fmt(pages) + ' x 2 MB pages = ' + resGB.toFixed(2) + ' GB for shared_buffers ' + fmt(sbMB) + ' MB + ' + cush + '% cushion',
+      'vm.nr_hugepages = ' + pages,
+      '',
+      '# Transparent huge pages (not persistent; use a systemd unit or tuned profile to keep it):',
+      '# echo madvise | sudo tee /sys/kernel/mm/transparent_hugepage/enabled'
+    ].join('\n'));
+  }
+  const pg = ['# postgresql.conf', "shared_buffers = '" + sbMB + "MB'", 'huge_pages = ' + mode];
+  if (ver >= 14) pg.push(gb1 ? "huge_page_size = '1GB'" : 'huge_page_size = 0            # 0 = kernel default (2 MB here)');
+  setCode('h-pg', pg.join('\n'));
+  const v = [];
+  if (ver >= 15){
+    v.push('# 1. Exact page count. Run with the server stopped; it reads your config.',
+      'sudo -u postgres "$PGBIN/postgres" -D "$PGDATA" -C shared_memory_size_in_huge_pages',
+      '# Debian/Ubuntu layouts also need: -c config_file=/etc/postgresql/' + ver + '/main/postgresql.conf',
+      '# Use that number for vm.nr_hugepages if it differs from ' + pages + '.', '');
+  }
+  v.push('# ' + (ver >= 15 ? '2' : '1') + '. Reserve and confirm the kernel got them all.');
+  if (!gb1) v.push('sudo sysctl -w vm.nr_hugepages=' + pages);
+  v.push("grep -E 'HugePages_(Total|Free|Rsvd)|Hugepagesize' /proc/meminfo",
+    '# HugePages_Total must equal ' + pages + '. If it’s lower, memory is fragmented: reserve at boot or reboot.', '',
+    '# ' + (ver >= 15 ? '3' : '2') + '. Restart PostgreSQL, then check.',
+    "grep -E 'HugePages_(Free|Rsvd)' /proc/meminfo     # Free drops / Rsvd rises once Postgres maps the segment");
+  if (ver >= 17) v.push("psql -Atc 'SHOW huge_pages_status;'               # expect: on");
+  setCode('h-ver-out', v.join('\n'));
+  setFindings('h-find', F);
+  $('#h-sum').textContent = tally(F);
+}
+
+/* ---------- 4. Git patch ---------- */
+function runGit(){
+  const F = [];
+  const range = $('#g-range').value.trim(), out = $('#g-out').value.trim() || 'changes.mbox', target = $('#g-target').value.trim() || 'main';
+  const single = $('#g-single').checked, three = $('#g-3way').checked, base = $('#g-base').checked, cover = $('#g-cover').checked, sign = $('#g-signoff').checked;
+  if (!range){ F.push(['fail','Enter a commit range.']); }
+  else if (range.includes('...')) F.push(['warn','“...” is a symmetric difference and pulls in commits from both sides. Use “..” (base..tip) for a patch series.']);
+  else if (/^-\d+$/.test(range)) F.push(['ok','Exports the last ' + range.slice(1) + ' commits on the current branch.']);
+  else if (!range.includes('..')) F.push(['note','A single ref like “' + range + '” exports every commit on HEAD that isn’t in ' + range + '. Write ' + range + '..HEAD to make that explicit.']);
+  else F.push(['ok','Exports commits reachable from ' + range.split('..')[1] + ' but not from ' + range.split('..')[0] + '.']);
+  if (/\s/.test(range)) F.push(['fail','The range contains whitespace.']);
+  F.push(['note','Merge commits in the range are skipped by format-patch. Linearize first if the range contains merges.']);
+  F.push(['note','The patches carry author, author date, and message. GPG signatures, committer, and hashes don’t survive; re-sign on the receiving side if you need signed history.']);
+  if (base) F.push(['note','--base=auto needs an upstream for the branch (git branch -u origin/main) or it errors.']);
+  if (cover) F.push(['note','git am stops on the cover letter because it has no diff. Run git am --skip once to step past it.']);
+  if (sign) F.push(['note','--signoff adds the applier’s Signed-off-by, certifying the DCO on their behalf. Only use it when that’s true.']);
+
+  const qOut = shq(out);
+  const fpFlags = [cover ? '--cover-letter' : '', base ? '--base=auto' : ''].filter(Boolean).join(' ');
+  const exp = single
+    ? ['# One mbox file containing every commit in the range', 'git format-patch --stdout ' + (fpFlags ? fpFlags + ' ' : '') + range + ' > ' + qOut, '', '# Count what you exported', "grep -c '^From [0-9a-f]\\{40\\} ' " + qOut]
+    : ['# One numbered .patch file per commit', 'mkdir -p ' + qOut, 'git format-patch ' + (fpFlags ? fpFlags + ' ' : '') + '-o ' + qOut + ' ' + range, 'ls ' + qOut];
+  setCode('g-exp', exp.join('\n'));
+
+  const amFlags = ['--3way'].filter(() => three).concat(sign ? ['--signoff'] : []).join(' ');
+  const amCmd = 'git am' + (amFlags ? ' ' + amFlags : '');
+  const src = single ? ' "$PWD"/' + qOut : ' "$PWD"/' + qOut + '/*.patch';
+  setCode('g-dry', [
+    '# Replays the real series on a disposable checkout of ' + target + '. Your working tree is untouched.',
+    'git worktree add --detach ../am-dryrun ' + shq(target),
+    'git -C ../am-dryrun ' + amCmd.slice(4) + src + ' \\',
+    '  && echo "Series applies cleanly" \\',
+    '  || { echo "Series conflicts. Inspect ../am-dryrun"; git -C ../am-dryrun am --show-current-patch=diff | head -40; }',
+    'git -C ../am-dryrun log --oneline -n 10',
+    '',
+    '# Clean up',
+    'git -C ../am-dryrun am --abort 2>/dev/null; git worktree remove --force ../am-dryrun'
+  ].join('\n'));
+
+  setCode('g-apply', [
+    '# On the receiving repository, from a clean tree on ' + target + ':',
+    'git switch ' + shq(target),
+    amCmd + (single ? ' < ' + qOut : ' ' + qOut + '/*.patch'),
+    '',
+    '# If a patch conflicts:',
+    '#   fix the files, then   git add <files> && git am --continue',
+    '#   drop this one patch   git am --skip',
+    '#   give up entirely      git am --abort',
+    '',
+    '# Confirm authorship survived',
+    "git log --format='%h %an <%ae> %ad%n    %s' -n 10"
+  ].join('\n'));
+  setFindings('g-find', F);
+  $('#g-sum').textContent = range ? tally(F) : 'Enter a commit range to build the pipeline.';
+}
+
+/* ---------- 5. Promise timeout ---------- */
+function runTimeout(){
+  const F = [];
+  const ms = Math.max(1, int('#p-ms', 5000));
+  const raw = $('#p-name').value.trim() || 'AsyncOperation';
+  const name = JSON.stringify(raw);
+  const parent = $('#p-parent').checked, withTest = $('#p-test').checked;
+  if (ms < 100) F.push(['warn','Timeouts under 100 ms tend to fire during normal GC pauses and event-loop jitter.']);
+  if (ms > 120000) F.push(['warn','Timeouts over two minutes usually outlive the client waiting on them. Consider a shorter budget plus retries.']);
+  F.push(['ok','Uses AbortController and clearTimeout only. Runs on Node 16+, Deno, Bun, and browsers.']);
+  F.push(['note','Cancellation only reaches work that receives the signal. Pass it to fetch, undici, pg’s query cancel, streams, and timers/promises; code that ignores it keeps running.']);
+  if (parent) F.push(['note','Caller cancellation is forwarded, and callers can tell the two apart: a timeout rejects with OperationTimeoutError, a caller abort rejects with the caller’s reason.']);
+
+  const L = [];
+  L.push('// with-timeout.ts: abortable timeout guard. Zero dependencies.');
+  L.push('// Promise.race alone settles the race but leaves the losing task running.');
+  L.push('// This aborts the task’s signal on timeout so its sockets and timers are released.'.replace('’', "'"));
+  L.push('');
+  L.push('export class OperationTimeoutError extends Error {');
+  L.push('  readonly operation: string;');
+  L.push('  readonly timeoutMs: number;');
+  L.push('  constructor(operation: string, timeoutMs: number) {');
+  L.push('    super(`${operation} timed out after ${timeoutMs}ms`);');
+  L.push("    this.name = 'OperationTimeoutError';");
+  L.push('    this.operation = operation;');
+  L.push('    this.timeoutMs = timeoutMs;');
+  L.push('  }');
+  L.push('}');
+  L.push('');
+  L.push('export interface WithTimeoutOptions {');
+  L.push('  timeoutMs?: number;');
+  L.push('  operation?: string;');
+  if (parent) L.push('  /** Upstream cancellation, e.g. the incoming request\'s signal. */', '  signal?: AbortSignal;');
+  L.push('}');
+  L.push('');
+  L.push('/**');
+  L.push(' * Runs task with a deadline. The task MUST pass `signal` to its I/O');
+  L.push(' * (fetch, DB driver, stream) or the work cannot actually be cancelled.');
+  L.push(' */');
+  L.push('export async function withTimeout<T>(');
+  L.push('  task: (signal: AbortSignal) => Promise<T>,');
+  L.push('  { timeoutMs = ' + ms + ', operation = ' + name + (parent ? ', signal: parent' : '') + ' }: WithTimeoutOptions = {},');
+  L.push('): Promise<T> {');
+  if (parent) L.push('  if (parent?.aborted) throw parent.reason;', '');
+  L.push('  const controller = new AbortController();');
+  L.push('  const timer = setTimeout(');
+  L.push('    () => controller.abort(new OperationTimeoutError(operation, timeoutMs)),');
+  L.push('    timeoutMs,');
+  L.push('  );');
+  if (parent) {
+    L.push('  const forward = () => controller.abort(parent!.reason);');
+    L.push("  parent?.addEventListener('abort', forward, { once: true });");
+  }
+  L.push('');
+  L.push('  // Settles only when the controller aborts; it wins the race on timeout');
+  L.push('  // even if the task never looks at its signal.');
+  L.push('  const aborted = new Promise<never>((_, reject) => {');
+  L.push("    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });");
+  L.push('  });');
+  L.push('');
+  L.push('  try {');
+  L.push('    return await Promise.race([task(controller.signal), aborted]);');
+  L.push('  } finally {');
+  L.push('    clearTimeout(timer);');
+  if (parent) L.push("    parent?.removeEventListener('abort', forward);");
+  L.push('  }');
+  L.push('}');
+  L.push('');
+  L.push('// Usage:');
+  L.push('// const data = await withTimeout(async (signal) => {');
+  L.push("//   const res = await fetch('https://api.example.com/data', { signal });");
+  L.push('//   if (!res.ok) throw new Error(`HTTP ${res.status}`);');
+  L.push('//   return res.json();');
+  L.push('// }' + (parent ? ', { signal: req.signal });' : ');'));
+  L.push('//');
+  L.push('// try { ... } catch (err) {');
+  L.push('//   if (err instanceof OperationTimeoutError) { /* 504, retry with backoff */ }');
+  L.push('// }');
+  setCode('p-code', L.join('\n'));
+
+  $('#p-test-block').hidden = !withTest;
+  if (withTest){
+    const T = [
+      "// with-timeout.test.ts: run with  node --test  (or tsx --test on Node < 22.6)",
+      "import { test } from 'node:test';",
+      "import assert from 'node:assert/strict';",
+      "import { setTimeout as sleep } from 'node:timers/promises';",
+      "import { withTimeout, OperationTimeoutError } from './with-timeout.ts';",
+      '',
+      "test('resolves when the task finishes in time', async () => {",
+      "  const v = await withTimeout(async () => 'ok', { timeoutMs: 50 });",
+      "  assert.equal(v, 'ok');",
+      '});',
+      '',
+      "test('times out and aborts the losing task', async () => {",
+      '  let seen: AbortSignal | undefined;',
+      '  await assert.rejects(',
+      '    withTimeout((signal) => { seen = signal; return sleep(1_000, null, { signal }); }, { timeoutMs: 20 }),',
+      '    OperationTimeoutError,',
+      '  );',
+      '  assert.equal(seen?.aborted, true);',
+      '  assert.ok(seen?.reason instanceof OperationTimeoutError);',
+      '});',
+      '',
+      "test('wins the race even if the task ignores its signal', async () => {",
+      '  const start = Date.now();',
+      '  await assert.rejects(withTimeout(() => new Promise(() => {}), { timeoutMs: 20 }), OperationTimeoutError);',
+      '  assert.ok(Date.now() - start < 500);',
+      '});'
+    ];
+    if (parent) T.push('',
+      "test('forwards caller cancellation with the caller\\'s reason', async () => {",
+      '  const ac = new AbortController();',
+      "  const p = withTimeout((signal) => sleep(1_000, null, { signal }), { timeoutMs: 5_000, signal: ac.signal });",
+      "  ac.abort(new Error('client went away'));",
+      "  await assert.rejects(p, /client went away/);",
+      '});');
+    setCode('p-tst', T.join('\n'));
+  }
+  setFindings('p-find', F);
+  $('#p-sum').textContent = 'Module ready: ' + raw + ', ' + fmt(ms) + ' ms deadline.';
+}
+
+/* ---- engine hook for the link-ready tools: runs one engine against a plain record of input values ---- */
+window.FinisterEngine10 = Object.freeze({ run(name, values){
+  const fn = { oidc: runOidc, timewait: runTw, hugepages: runHp, patch: runGit, timeout: runTimeout }[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { q(sel){
+    const id = String(sel).replace(/^#/, '');
+    if (Object.prototype.hasOwnProperty.call(values, id)){ const v = values[id]; return typeof v === 'boolean' ? { checked: v, value: 'on' } : { value: String(v) }; }
+    return out[id] = out[id] || {};
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+/* ---------- wiring ---------- */
+const runners = { oidc: runOidc, timewait: runTw, hugepages: runHp, patch: runGit, timeout: runTimeout };
+const scopes = { oidc: '#oidc', timewait: '#timewait', hugepages: '#hugepages', patch: '#patch', timeout: '#timeout' };
+Object.entries(scopes).forEach(([k, sel]) => {
+  const root = $(sel);
+  root.querySelectorAll('.inputs input, .inputs select, .inputs textarea').forEach(el => {
+    el.addEventListener('input', runners[k]); el.addEventListener('change', runners[k]);
+  });
+  runners[k]();
+});
+
+const tabs = [...document.querySelectorAll('.flag-btn')];
+function show(view){
+  if (!runners[view]) view = 'oidc';
+  tabs.forEach(t => {
+    const on = t.dataset.view === view;
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.dataset.view).hidden = !on;
+  });
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => show(t.dataset.view));
+  t.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    show(n.dataset.view); n.focus(); e.preventDefault();
+  });
+});
+show((location.hash || '').replace('#', ''));
+window.addEventListener('hashchange', () => show(location.hash.replace('#', '')));
+
+const toast = $('#toast'); let tt;
+function flash(msg){ toast.textContent = msg; toast.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('show'), 1600); }
+document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+  const text = document.getElementById(b.dataset.copy).textContent;
+  try { await navigator.clipboard.writeText(text); flash('Copied'); }
+  catch(e){
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.append(ta); ta.select();
+    try { document.execCommand('copy'); flash('Copied'); } catch(_){ flash('Select the text and copy it manually'); }
+    ta.remove();
+  }
+}));
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 10,
+ "setName": "General Quarters",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-10-general-quarters-rgmcbr/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set10-2lcjc5.oidc-discovery-validator",
+   "name": "OIDC discovery metadata validator",
+   "version": "1.0.0",
+   "set": 10,
+   "setName": "General Quarters",
+   "description": "Audits an OpenID Connect Discovery 1.0 or RFC 8414 metadata document for required claims, https URLs, issuer-to-discovery-URL derivation, signing algorithms, implicit response types and PKCE methods, and returns the findings, the metadata re-ordered with required claims first, and a bash script that checks the live endpoint with curl and jq.",
+   "specs": [
+    "OpenID Connect Discovery 1.0",
+    "RFC 8414 OAuth 2.0 Authorization Server Metadata",
+    "RFC 9700 OAuth 2.0 Security Best Current Practice",
+    "RFC 7636 PKCE",
+    "curl",
+    "jq"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "standard": {
+      "enum": [
+       "oidc",
+       "rfc8414"
+      ],
+      "default": "oidc",
+      "description": "oidc for OpenID Connect Discovery 1.0, rfc8414 for OAuth 2.0 Authorization Server Metadata."
+     },
+     "discoveryUrl": {
+      "type": "string",
+      "default": "https://auth.example.com/realms/finister/.well-known/openid-configuration",
+      "description": "The URL you serve the document from (empty skips the comparison). Omitted or null uses the page's starting text; line breaks are removed, as a text box removes them."
+     },
+     "metadata": {
+      "type": [
+       "string",
+       "object",
+       "array"
+      ],
+      "description": "The metadata document: JSON text as pasted into the page (CR LF and CR become LF, as in a text area), or a JSON value, which goes in as JSON.stringify(value, null, 2). Omitted or null uses the page's sample document."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "summary": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "description": "The page's findings list, in order: severity (fail, warn, ok, note), the badge the page shows for it, and the message.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "severity": {
+         "enum": [
+          "fail",
+          "warn",
+          "ok",
+          "note"
+         ]
+        },
+        "label": {
+         "enum": [
+          "Fail",
+          "Warn",
+          "Pass",
+          "Note"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "severity",
+        "label",
+        "message"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "normalizedMetadata": {
+      "type": "string",
+      "description": "Empty when the text is not a JSON object."
+     },
+     "liveCheckScript": {
+      "type": "string",
+      "description": "Empty when the text is not a JSON object."
+     }
+    },
+    "required": [
+     "ok",
+     "summary",
+     "findings",
+     "normalizedMetadata",
+     "liveCheckScript"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "standard": "oidc",
+     "discoveryUrl": "https://auth.example.com/.well-known/openid-configuration",
+     "metadata": {
+      "issuer": "https://auth.example.com",
+      "authorization_endpoint": "https://auth.example.com/authorize",
+      "token_endpoint": "https://auth.example.com/token",
+      "jwks_uri": "https://auth.example.com/jwks.json",
+      "response_types_supported": [
+       "code"
+      ],
+      "subject_types_supported": [
+       "public"
+      ],
+      "id_token_signing_alg_values_supported": [
+       "RS256",
+       "ES256"
+      ],
+      "code_challenge_methods_supported": [
+       "S256"
+      ]
+     }
+    },
+    "output": {
+     "ok": true,
+     "summary": "Clean: nothing to fix.",
+     "findings": [
+      {
+       "severity": "ok",
+       "label": "Pass",
+       "message": "All required claims are present and well-formed."
+      },
+      {
+       "severity": "ok",
+       "label": "Pass",
+       "message": "Discovery URL matches the location clients derive from issuer."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "grant_types_supported is absent, so clients assume [\"authorization_code\", \"implicit\"]."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "userinfo_endpoint is recommended but not published."
+      }
+     ],
+     "normalizedMetadata": "{\n  \"issuer\": \"https://auth.example.com\",\n  \"authorization_endpoint\": \"https://auth.example.com/authorize\",\n  \"token_endpoint\": \"https://auth.example.com/token\",\n  \"jwks_uri\": \"https://auth.example.com/jwks.json\",\n  \"response_types_supported\": [\n    \"code\"\n  ],\n  \"subject_types_supported\": [\n    \"public\"\n  ],\n  \"id_token_signing_alg_values_supported\": [\n    \"RS256\",\n    \"ES256\"\n  ],\n  \"code_challenge_methods_supported\": [\n    \"S256\"\n  ]\n}",
+     "liveCheckScript": "#!/usr/bin/env bash\n# Live check of the published metadata. Needs curl and jq.\nset -u\nISSUER=https://auth.example.com\nDISCOVERY=https://auth.example.com/.well-known/openid-configuration\nMETA=$(mktemp)\nfail=0\nheaders=$(curl -fsS -D - -o \"$META\" \"$DISCOVERY\") || { echo \"FAIL could not fetch $DISCOVERY\"; exit 1; }\nprintf '%s' \"$headers\" | grep -qi '^content-type: *application/json' \\\n  && echo \"OK   content-type is application/json\" \\\n  || { echo \"FAIL content-type is not application/json\"; fail=1; }\njq -e --arg iss \"$ISSUER\" '.issuer == $iss' \"$META\" >/dev/null \\\n  && echo \"OK   issuer matches byte for byte\" \\\n  || { echo \"FAIL served issuer is: $(jq -r .issuer \"$META\")\"; fail=1; }\nJWKS=$(jq -r '.jwks_uri // empty' \"$META\")\nif [ -n \"$JWKS\" ]; then\n  curl -fsS \"$JWKS\" | jq -e '(.keys | length) > 0 and all(.keys[]; has(\"kid\") and has(\"kty\"))' >/dev/null \\\n    && echo \"OK   JWKS has keys, each with kid and kty\" \\\n    || { echo \"FAIL JWKS is unreachable, empty, or keys lack kid/kty\"; fail=1; }\nfi\nrm -f \"$META\"\nexit $fail"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set10-2lcjc5.timewait-port-tuner",
+   "name": "TIME_WAIT port exhaustion tuner",
+   "version": "1.0.0",
+   "set": 10,
+   "setName": "General Quarters",
+   "description": "Works out the ephemeral ports each upstream IP:port needs at an outbound connection rate (connections in flight plus 60 seconds of TIME_WAIT, or one second with tcp_tw_reuse), turns on tcp_tw_reuse or widens net.ipv4.ip_local_port_range only when the need passes 70% of the range, reserves listening ports that fall inside it, and returns the figures, findings, a sysctl.d file, apply commands and ss/nstat checks.",
+   "specs": [
+    "Linux net.ipv4 sysctls (ip_local_port_range, ip_local_reserved_ports, tcp_tw_reuse, tcp_timestamps)",
+    "sysctl.d",
+    "iproute2 ss",
+    "nstat"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "connectionsPerSecond": {
+      "type": "number",
+      "default": 2000,
+      "description": "New outbound connections per second (the page uses at least 0). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back as it does typed text."
+     },
+     "upstreamDestinations": {
+      "type": "number",
+      "default": 4,
+      "description": "Upstream IP:port pairs (whole number, at least 1). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back as it does typed text."
+     },
+     "connectionLifetimeMs": {
+      "type": "number",
+      "default": 80,
+      "description": "Average connection lifetime in ms (at least 0). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back as it does typed text."
+     },
+     "portRangeLow": {
+      "type": "number",
+      "default": 32768,
+      "description": "Current port range low (whole number). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back as it does typed text."
+     },
+     "portRangeHigh": {
+      "type": "number",
+      "default": 60999,
+      "description": "Current port range high (whole number). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back as it does typed text."
+     },
+     "tcpTwReuse": {
+      "type": "integer",
+      "enum": [
+       0,
+       1,
+       2
+      ],
+      "default": 2,
+      "description": "Current net.ipv4.tcp_tw_reuse."
+     },
+     "listenPorts": {
+      "type": "string",
+      "default": "5432, 6379, 8080, 9090, 9100",
+      "description": "Ports your services listen on, separated by commas or spaces. Omitted or null uses the page's starting text; line breaks are removed, as a text box removes them."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "summary": {
+      "type": "string"
+     },
+     "stats": {
+      "type": "array",
+      "description": "The page's figures, in order, each as its value and label as the page writes them.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "value",
+        "label"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "findings": {
+      "type": "array",
+      "description": "The page's findings list, in order: severity (fail, warn, ok, note), the badge the page shows for it, and the message.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "severity": {
+         "enum": [
+          "fail",
+          "warn",
+          "ok",
+          "note"
+         ]
+        },
+        "label": {
+         "enum": [
+          "Fail",
+          "Warn",
+          "Pass",
+          "Note"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "severity",
+        "label",
+        "message"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "sysctlConf": {
+      "type": "string"
+     },
+     "applyCommands": {
+      "type": "string"
+     },
+     "diagnostics": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "summary",
+     "stats",
+     "findings",
+     "sysctlConf",
+     "applyCommands",
+     "diagnostics"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "connectionsPerSecond": 3000,
+     "upstreamDestinations": 2,
+     "connectionLifetimeMs": 120,
+     "portRangeLow": 32768,
+     "portRangeHigh": 60999,
+     "tcpTwReuse": 2,
+     "listenPorts": "5432, 6379, 8080"
+    },
+    "output": {
+     "ok": true,
+     "summary": "1 failure and 1 warning to address.",
+     "stats": [
+      {
+       "value": "1,500/s",
+       "label": "per destination"
+      },
+      {
+       "value": "90,180",
+       "label": "ports needed, reuse off"
+      },
+      {
+       "value": "1,680",
+       "label": "ports needed, reuse on"
+      },
+      {
+       "value": "28,232",
+       "label": "ports in current range"
+      },
+      {
+       "value": "319%",
+       "label": "current utilization"
+      }
+     ],
+     "findings": [
+      {
+       "severity": "fail",
+       "label": "Fail",
+       "message": "Each destination needs 90,180 ports but the range holds 28,232. Connects are failing with EADDRNOTAVAIL now or will at this rate."
+      },
+      {
+       "severity": "warn",
+       "label": "Warn",
+       "message": "Enabling tcp_tw_reuse = 1 lets outbound connects take over a TIME_WAIT port about one second after its last timestamp, cutting demand from 90,180 to 1,680 ports per destination."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "TIME_WAIT is a fixed 60 seconds on Linux; tcp_fin_timeout controls FIN_WAIT_2, not TIME_WAIT. tcp_tw_recycle was removed in kernel 4.12. Don’t look for it."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "Whichever side closes first holds TIME_WAIT. Keep-alive pooling avoids the problem entirely, and should come before any sysctl."
+      }
+     ],
+     "sysctlConf": "# /etc/sysctl.d/99-tcp-timewait.conf\n# Workload: 3,000 new outbound conns/s across 2 upstream(s), ~120 ms each\n\n# Reuse TIME_WAIT ports for outbound connects; needs timestamps on both ends.\nnet.ipv4.tcp_timestamps = 1\nnet.ipv4.tcp_tw_reuse = 1",
+     "applyCommands": "# Save the file above first, then apply now:\nsudo sysctl -w net.ipv4.tcp_timestamps=1\nsudo sysctl -w net.ipv4.tcp_tw_reuse=1\n\n# Or load every file in /etc/sysctl.d:\nsudo sysctl --system",
+     "diagnostics": "# Totals by state\nss -s\n\n# TIME_WAIT sockets per destination, busiest first\nss -Htan state time-wait | awk '{print $4}' | sort | uniq -c | sort -rn | head\n\n# Reuse and early-kill counters (TWRecycled counts tw_reuse hits)\nnstat -az TcpExtTW TcpExtTWRecycled TcpExtTWKilled\n\n# Current settings\nsysctl net.ipv4.ip_local_port_range net.ipv4.ip_local_reserved_ports net.ipv4.tcp_tw_reuse net.ipv4.tcp_timestamps"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set10-2lcjc5.postgres-hugepages-sizer",
+   "name": "Postgres shared_buffers and HugePages sizer",
+   "version": "1.0.0",
+   "set": 10,
+   "setName": "General Quarters",
+   "description": "Works out shared_buffers as a share of RAM, adds the automatic wal_buffers size and an overhead cushion, divides by the huge page size to estimate vm.nr_hugepages, and returns the figures, findings, the kernel reservation (sysctl.d or boot parameters), postgresql.conf lines and the steps to measure the exact count with shared_memory_size_in_huge_pages on PostgreSQL 15 and newer.",
+   "specs": [
+    "PostgreSQL 13 to 18 (shared_buffers, wal_buffers, huge_pages, huge_page_size, shared_memory_size_in_huge_pages, huge_pages_status)",
+    "Linux HugeTLB (vm.nr_hugepages, /proc/meminfo, hugepagesz boot parameters)",
+    "GRUB"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ramGb": {
+      "type": "number",
+      "default": 128,
+      "description": "Server RAM in GB (the page uses at least 1). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back as it does typed text."
+     },
+     "sharedBuffersPercent": {
+      "type": "number",
+      "default": 25,
+      "description": "shared_buffers as a percent of RAM (the page keeps it between 1 and 90). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back as it does typed text."
+     },
+     "hugePageSize": {
+      "enum": [
+       "2MB",
+       "1GB"
+      ],
+      "default": "2MB",
+      "description": "Huge page size."
+     },
+     "postgresMajor": {
+      "type": "integer",
+      "enum": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18
+      ],
+      "default": 17,
+      "description": "PostgreSQL major version."
+     },
+     "cushionPercent": {
+      "type": "number",
+      "default": 10,
+      "description": "Overhead cushion in percent (the page keeps it between 0 and 50). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back as it does typed text."
+     },
+     "hugePagesMode": {
+      "enum": [
+       "on",
+       "try"
+      ],
+      "default": "on",
+      "description": "huge_pages setting."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "summary": {
+      "type": "string"
+     },
+     "stats": {
+      "type": "array",
+      "description": "The page's figures, in order, each as its value and label as the page writes them.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "value",
+        "label"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "findings": {
+      "type": "array",
+      "description": "The page's findings list, in order: severity (fail, warn, ok, note), the badge the page shows for it, and the message.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "severity": {
+         "enum": [
+          "fail",
+          "warn",
+          "ok",
+          "note"
+         ]
+        },
+        "label": {
+         "enum": [
+          "Fail",
+          "Warn",
+          "Pass",
+          "Note"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "severity",
+        "label",
+        "message"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "kernelReservationTitle": {
+      "type": "string"
+     },
+     "kernelReservation": {
+      "type": "string"
+     },
+     "postgresqlConf": {
+      "type": "string"
+     },
+     "verifySteps": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "summary",
+     "stats",
+     "findings",
+     "kernelReservationTitle",
+     "kernelReservation",
+     "postgresqlConf",
+     "verifySteps"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "ramGb": 64,
+     "sharedBuffersPercent": 25,
+     "hugePageSize": "2MB",
+     "postgresMajor": 17,
+     "cushionPercent": 10,
+     "hugePagesMode": "on"
+    },
+    "output": {
+     "ok": true,
+     "summary": "Clean: nothing to fix.",
+     "stats": [
+      {
+       "value": "16 GB",
+       "label": "shared_buffers"
+      },
+      {
+       "value": "9,020",
+       "label": "huge pages (2 MB)"
+      },
+      {
+       "value": "17.6 GB",
+       "label": "locked out of general use"
+      },
+      {
+       "value": "46.4 GB",
+       "label": "left for OS and backends"
+      }
+     ],
+     "findings": [
+      {
+       "severity": "ok",
+       "label": "Pass",
+       "message": "PostgreSQL 17 can report the exact page count. Run the measurement step and use its number instead of this estimate."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "huge_pages = on refuses to start if the pages aren’t there. That’s the safe choice in production because a silent fallback hides the misconfiguration."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "Set transparent huge pages to madvise or never. THP doesn’t back Postgres shared memory, and khugepaged compaction can add latency spikes to backends."
+      }
+     ],
+     "kernelReservationTitle": "Kernel reservation (/etc/sysctl.d/99-hugepages.conf)",
+     "kernelReservation": "# /etc/sysctl.d/99-hugepages.conf\n# 9,020 x 2 MB pages = 17.62 GB for shared_buffers 16,384 MB + 10% cushion\nvm.nr_hugepages = 9020\n\n# Transparent huge pages (not persistent; use a systemd unit or tuned profile to keep it):\n# echo madvise | sudo tee /sys/kernel/mm/transparent_hugepage/enabled",
+     "postgresqlConf": "# postgresql.conf\nshared_buffers = '16384MB'\nhuge_pages = on\nhuge_page_size = 0            # 0 = kernel default (2 MB here)",
+     "verifySteps": "# 1. Exact page count. Run with the server stopped; it reads your config.\nsudo -u postgres \"$PGBIN/postgres\" -D \"$PGDATA\" -C shared_memory_size_in_huge_pages\n# Debian/Ubuntu layouts also need: -c config_file=/etc/postgresql/17/main/postgresql.conf\n# Use that number for vm.nr_hugepages if it differs from 9020.\n\n# 2. Reserve and confirm the kernel got them all.\nsudo sysctl -w vm.nr_hugepages=9020\ngrep -E 'HugePages_(Total|Free|Rsvd)|Hugepagesize' /proc/meminfo\n# HugePages_Total must equal 9020. If it’s lower, memory is fragmented: reserve at boot or reboot.\n\n# 3. Restart PostgreSQL, then check.\ngrep -E 'HugePages_(Free|Rsvd)' /proc/meminfo     # Free drops / Rsvd rises once Postgres maps the segment\npsql -Atc 'SHOW huge_pages_status;'               # expect: on"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set10-2lcjc5.git-patch-pipeline",
+   "name": "Git patch exchange pipeline",
+   "version": "1.0.0",
+   "set": 10,
+   "setName": "General Quarters",
+   "description": "Checks a commit range and builds the git format-patch export (one mbox or numbered files), a git am dry run in a throwaway worktree and the git am apply sequence on the target branch, with the chosen 3-way, base, cover-letter and sign-off options.",
+   "specs": [
+    "git format-patch",
+    "git am",
+    "git worktree",
+    "POSIX shell quoting"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "range": {
+      "type": "string",
+      "default": "origin/main..feature/oidc-fix",
+      "description": "Commit range, such as origin/main..feature, HEAD~3..HEAD or -3 (trimmed; empty is reported as a failure). Omitted or null uses the page's starting text; line breaks are removed, as a text box removes them."
+     },
+     "outputPath": {
+      "type": "string",
+      "default": "oidc-fix.mbox",
+      "description": "Output file or folder (trimmed; empty uses changes.mbox). Omitted or null uses the page's starting text; line breaks are removed, as a text box removes them."
+     },
+     "targetBranch": {
+      "type": "string",
+      "default": "main",
+      "description": "Target branch for the dry run and apply (trimmed; empty uses main). Omitted or null uses the page's starting text; line breaks are removed, as a text box removes them."
+     },
+     "singleMbox": {
+      "type": "boolean",
+      "default": true,
+      "description": "One mbox file; false writes one numbered file per commit. Omitted or null uses the page's starting state."
+     },
+     "threeWay": {
+      "type": "boolean",
+      "default": true,
+      "description": "Pass --3way to git am. Omitted or null uses the page's starting state."
+     },
+     "recordBase": {
+      "type": "boolean",
+      "default": false,
+      "description": "Pass --base=auto to format-patch. Omitted or null uses the page's starting state."
+     },
+     "coverLetter": {
+      "type": "boolean",
+      "default": false,
+      "description": "Pass --cover-letter to format-patch. Omitted or null uses the page's starting state."
+     },
+     "signoff": {
+      "type": "boolean",
+      "default": false,
+      "description": "Pass --signoff to git am. Omitted or null uses the page's starting state."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "summary": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "description": "The page's findings list, in order: severity (fail, warn, ok, note), the badge the page shows for it, and the message.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "severity": {
+         "enum": [
+          "fail",
+          "warn",
+          "ok",
+          "note"
+         ]
+        },
+        "label": {
+         "enum": [
+          "Fail",
+          "Warn",
+          "Pass",
+          "Note"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "severity",
+        "label",
+        "message"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "exportCommands": {
+      "type": "string"
+     },
+     "dryRunCommands": {
+      "type": "string"
+     },
+     "applyCommands": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "summary",
+     "findings",
+     "exportCommands",
+     "dryRunCommands",
+     "applyCommands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "range": "origin/main..feature/login-retry",
+     "outputPath": "login-retry.mbox",
+     "targetBranch": "release/2.4",
+     "singleMbox": true,
+     "threeWay": true,
+     "recordBase": false,
+     "coverLetter": true,
+     "signoff": false
+    },
+    "output": {
+     "ok": true,
+     "summary": "Clean: nothing to fix.",
+     "findings": [
+      {
+       "severity": "ok",
+       "label": "Pass",
+       "message": "Exports commits reachable from feature/login-retry but not from origin/main."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "Merge commits in the range are skipped by format-patch. Linearize first if the range contains merges."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "The patches carry author, author date, and message. GPG signatures, committer, and hashes don’t survive; re-sign on the receiving side if you need signed history."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "git am stops on the cover letter because it has no diff. Run git am --skip once to step past it."
+      }
+     ],
+     "exportCommands": "# One mbox file containing every commit in the range\ngit format-patch --stdout --cover-letter origin/main..feature/login-retry > login-retry.mbox\n\n# Count what you exported\ngrep -c '^From [0-9a-f]\\{40\\} ' login-retry.mbox",
+     "dryRunCommands": "# Replays the real series on a disposable checkout of release/2.4. Your working tree is untouched.\ngit worktree add --detach ../am-dryrun release/2.4\ngit -C ../am-dryrun am --3way \"$PWD\"/login-retry.mbox \\\n  && echo \"Series applies cleanly\" \\\n  || { echo \"Series conflicts. Inspect ../am-dryrun\"; git -C ../am-dryrun am --show-current-patch=diff | head -40; }\ngit -C ../am-dryrun log --oneline -n 10\n\n# Clean up\ngit -C ../am-dryrun am --abort 2>/dev/null; git worktree remove --force ../am-dryrun",
+     "applyCommands": "# On the receiving repository, from a clean tree on release/2.4:\ngit switch release/2.4\ngit am --3way < login-retry.mbox\n\n# If a patch conflicts:\n#   fix the files, then   git add <files> && git am --continue\n#   drop this one patch   git am --skip\n#   give up entirely      git am --abort\n\n# Confirm authorship survived\ngit log --format='%h %an <%ae> %ad%n    %s' -n 10"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set10-2lcjc5.promise-timeout-guard",
+   "name": "Abortable promise timeout guard",
+   "version": "1.0.0",
+   "set": 10,
+   "setName": "General Quarters",
+   "description": "Generates a zero-dependency TypeScript withTimeout module that aborts the task's AbortSignal with an OperationTimeoutError after the given deadline, optionally forwarding a caller's signal, plus an optional node:test file, and returns the module, the test file and the page's findings.",
+   "specs": [
+    "TypeScript",
+    "WHATWG DOM AbortController and AbortSignal",
+    "Node.js node:test, node:assert/strict and node:timers/promises"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "timeoutMs": {
+      "type": "number",
+      "default": 5000,
+      "description": "Timeout in ms (the page reads it with parseInt and uses at least 1). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back as it does typed text."
+     },
+     "operationName": {
+      "type": "string",
+      "default": "UpstreamFetch",
+      "description": "Operation name (trimmed; empty uses AsyncOperation). Omitted or null uses the page's starting text; line breaks are removed, as a text box removes them."
+     },
+     "forwardCallerSignal": {
+      "type": "boolean",
+      "default": true,
+      "description": "Accept a caller's AbortSignal too. Omitted or null uses the page's starting state."
+     },
+     "includeTest": {
+      "type": "boolean",
+      "default": true,
+      "description": "Include the node:test file. Omitted or null uses the page's starting state."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "summary": {
+      "type": "string"
+     },
+     "findings": {
+      "type": "array",
+      "description": "The page's findings list, in order: severity (fail, warn, ok, note), the badge the page shows for it, and the message.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "severity": {
+         "enum": [
+          "fail",
+          "warn",
+          "ok",
+          "note"
+         ]
+        },
+        "label": {
+         "enum": [
+          "Fail",
+          "Warn",
+          "Pass",
+          "Note"
+         ]
+        },
+        "message": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "severity",
+        "label",
+        "message"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "module": {
+      "type": "string"
+     },
+     "testFileShown": {
+      "type": "boolean"
+     },
+     "testFile": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The test file, or null when it is not included (the page hides its block)."
+     }
+    },
+    "required": [
+     "ok",
+     "summary",
+     "findings",
+     "module",
+     "testFileShown",
+     "testFile"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "timeoutMs": 3000,
+     "operationName": "InventoryLookup",
+     "forwardCallerSignal": true,
+     "includeTest": false
+    },
+    "output": {
+     "ok": true,
+     "summary": "Module ready: InventoryLookup, 3,000 ms deadline.",
+     "findings": [
+      {
+       "severity": "ok",
+       "label": "Pass",
+       "message": "Uses AbortController and clearTimeout only. Runs on Node 16+, Deno, Bun, and browsers."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "Cancellation only reaches work that receives the signal. Pass it to fetch, undici, pg’s query cancel, streams, and timers/promises; code that ignores it keeps running."
+      },
+      {
+       "severity": "note",
+       "label": "Note",
+       "message": "Caller cancellation is forwarded, and callers can tell the two apart: a timeout rejects with OperationTimeoutError, a caller abort rejects with the caller’s reason."
+      }
+     ],
+     "module": "// with-timeout.ts: abortable timeout guard. Zero dependencies.\n// Promise.race alone settles the race but leaves the losing task running.\n// This aborts the task's signal on timeout so its sockets and timers are released.\n\nexport class OperationTimeoutError extends Error {\n  readonly operation: string;\n  readonly timeoutMs: number;\n  constructor(operation: string, timeoutMs: number) {\n    super(`${operation} timed out after ${timeoutMs}ms`);\n    this.name = 'OperationTimeoutError';\n    this.operation = operation;\n    this.timeoutMs = timeoutMs;\n  }\n}\n\nexport interface WithTimeoutOptions {\n  timeoutMs?: number;\n  operation?: string;\n  /** Upstream cancellation, e.g. the incoming request's signal. */\n  signal?: AbortSignal;\n}\n\n/**\n * Runs task with a deadline. The task MUST pass `signal` to its I/O\n * (fetch, DB driver, stream) or the work cannot actually be cancelled.\n */\nexport async function withTimeout<T>(\n  task: (signal: AbortSignal) => Promise<T>,\n  { timeoutMs = 3000, operation = \"InventoryLookup\", signal: parent }: WithTimeoutOptions = {},\n): Promise<T> {\n  if (parent?.aborted) throw parent.reason;\n\n  const controller = new AbortController();\n  const timer = setTimeout(\n    () => controller.abort(new OperationTimeoutError(operation, timeoutMs)),\n    timeoutMs,\n  );\n  const forward = () => controller.abort(parent!.reason);\n  parent?.addEventListener('abort', forward, { once: true });\n\n  // Settles only when the controller aborts; it wins the race on timeout\n  // even if the task never looks at its signal.\n  const aborted = new Promise<never>((_, reject) => {\n    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });\n  });\n\n  try {\n    return await Promise.race([task(controller.signal), aborted]);\n  } finally {\n    clearTimeout(timer);\n    parent?.removeEventListener('abort', forward);\n  }\n}\n\n// Usage:\n// const data = await withTimeout(async (signal) => {\n//   const res = await fetch('https://api.example.com/data', { signal });\n//   if (!res.ok) throw new Error(`HTTP ${res.status}`);\n//   return res.json();\n// }, { signal: req.signal });\n//\n// try { ... } catch (err) {\n//   if (err instanceof OperationTimeoutError) { /* 504, retry with backoff */ }\n// }",
+     "testFileShown": false,
+     "testFile": null
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function known(i, keys) { Object.keys(i).forEach(function (k) { if (keys.indexOf(k) < 0) throw E('E_INPUT', 'Unknown field "' + k + '".'); }); }
+  // Set 10 "General Quarters": each engine (runOidc, runTw, runHp, runGit, runTimeout) reads its boxes through the page's
+  // $() helper, number boxes with parseFloat or parseInt (a non-number as the page's fallback), and writes its summary,
+  // findings, figures and code blocks. window.FinisterEngine10.run(name, values) runs the same engine against a plain
+  // record: each number box gets the text JavaScript writes for the number, each text box its text with line breaks
+  // removed (as a text box removes them), the text area its text with CR LF and CR turned into LF (as a text area does),
+  // each select one of its option values and each check box true or false. Figures use Math.round(n).toLocaleString('en-US').
+  var EN = root.FinisterEngine10;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Set 10 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return String(v);
+  }
+  function text(i, k, d) { if (i[k] === undefined || i[k] === null) return d; return typed(i, k, 'string').replace(/[\r\n]/g, ''); }
+  function flag(i, k, d) { if (i[k] === undefined || i[k] === null) return d; return typed(i, k, 'boolean'); }
+  function run(name, values) { try { return EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); } }
+  function code(R, id) { var r = R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.'); return r.textContent; }
+  function findings(R, id) { var r = R[id]; if (!r || !Array.isArray(r.list)) throw E('E_ENGINE', 'The engine returned no findings.');
+    return r.list.map(function (f) { return { severity: f[0], label: f[1], message: f[2] }; }); }
+  function stats(R, id) { var r = R[id]; if (!r || !Array.isArray(r.list)) throw E('E_ENGINE', 'The engine returned no figures.');
+    return r.list.map(function (s) { return { value: s[0], label: s[1] }; }); }
+
+  var OIDC_JSON = '{\n  "issuer": "https://auth.example.com/realms/finister/",\n  "authorization_endpoint": "https://auth.example.com/realms/finister/protocol/openid-connect/auth",\n  "token_endpoint": "https://auth.example.com/realms/finister/protocol/openid-connect/token",\n  "jwks_uri": "http://auth.example.com/realms/finister/protocol/openid-connect/certs",\n  "response_types_supported": ["code", "id_token", "id_token token"],\n  "subject_types_supported": ["public"],\n  "id_token_signing_alg_values_supported": ["ES256"],\n  "code_challenge_methods_supported": ["plain", "S256"]\n}';
+
+  reg('fgt.set10-2lcjc5.oidc-discovery-validator', function (i) {
+    known(i, ['standard', 'discoveryUrl', 'metadata']);
+    var mode = oneOf(i, 'standard', ['oidc', 'rfc8414'], 'oidc');
+    var disc = text(i, 'discoveryUrl', 'https://auth.example.com/realms/finister/.well-known/openid-configuration');
+    var md = i.metadata, json;
+    if (md === undefined || md === null) json = OIDC_JSON;
+    else if (typeof md === 'string') json = md.replace(/\r\n?/g, '\n');
+    else if (typeof md === 'object') json = JSON.stringify(md, null, 2);
+    else throw E('E_TYPE', 'Field "metadata" must be a string of JSON or a JSON object.');
+    var R = run('oidc', { 'o-mode': mode, 'o-disc': disc, 'o-json': json });
+    return { summary: code(R, 'o-sum'), findings: findings(R, 'o-find'), normalizedMetadata: code(R, 'o-out'), liveCheckScript: code(R, 'o-test') };
+  });
+
+  reg('fgt.set10-2lcjc5.timewait-port-tuner', function (i) {
+    known(i, ['connectionsPerSecond', 'upstreamDestinations', 'connectionLifetimeMs', 'portRangeLow', 'portRangeHigh', 'tcpTwReuse', 'listenPorts']);
+    var reuse = oneOf(i, 'tcpTwReuse', [0, 1, 2], 2);
+    var R = run('timewait', { 't-rate': box(i, 'connectionsPerSecond', '2000'), 't-dest': box(i, 'upstreamDestinations', '4'), 't-life': box(i, 'connectionLifetimeMs', '80'),
+      't-lo': box(i, 'portRangeLow', '32768'), 't-hi': box(i, 'portRangeHigh', '60999'), 't-reuse': String(reuse), 't-listen': text(i, 'listenPorts', '5432, 6379, 8080, 9090, 9100') });
+    return { summary: code(R, 't-sum'), stats: stats(R, 't-stats'), findings: findings(R, 't-find'),
+      sysctlConf: code(R, 't-conf'), applyCommands: code(R, 't-run'), diagnostics: code(R, 't-diag') };
+  });
+
+  reg('fgt.set10-2lcjc5.postgres-hugepages-sizer', function (i) {
+    known(i, ['ramGb', 'sharedBuffersPercent', 'hugePageSize', 'postgresMajor', 'cushionPercent', 'hugePagesMode']);
+    var size = oneOf(i, 'hugePageSize', ['2MB', '1GB'], '2MB'), ver = oneOf(i, 'postgresMajor', [13, 14, 15, 16, 17, 18], 17), mode = oneOf(i, 'hugePagesMode', ['on', 'try'], 'on');
+    var R = run('hugepages', { 'h-ram': box(i, 'ramGb', '128'), 'h-pct': box(i, 'sharedBuffersPercent', '25'), 'h-page': size === '1GB' ? '1048576' : '2048',
+      'h-ver': String(ver), 'h-cush': box(i, 'cushionPercent', '10'), 'h-mode': mode });
+    return { summary: code(R, 'h-sum'), stats: stats(R, 'h-stats'), findings: findings(R, 'h-find'), kernelReservationTitle: code(R, 'h-kern-title'),
+      kernelReservation: code(R, 'h-kern'), postgresqlConf: code(R, 'h-pg'), verifySteps: code(R, 'h-ver-out') };
+  });
+
+  reg('fgt.set10-2lcjc5.git-patch-pipeline', function (i) {
+    known(i, ['range', 'outputPath', 'targetBranch', 'singleMbox', 'threeWay', 'recordBase', 'coverLetter', 'signoff']);
+    var R = run('patch', { 'g-range': text(i, 'range', 'origin/main..feature/oidc-fix'), 'g-out': text(i, 'outputPath', 'oidc-fix.mbox'), 'g-target': text(i, 'targetBranch', 'main'),
+      'g-single': flag(i, 'singleMbox', true), 'g-3way': flag(i, 'threeWay', true), 'g-base': flag(i, 'recordBase', false), 'g-cover': flag(i, 'coverLetter', false), 'g-signoff': flag(i, 'signoff', false) });
+    return { summary: code(R, 'g-sum'), findings: findings(R, 'g-find'), exportCommands: code(R, 'g-exp'), dryRunCommands: code(R, 'g-dry'), applyCommands: code(R, 'g-apply') };
+  });
+
+  reg('fgt.set10-2lcjc5.promise-timeout-guard', function (i) {
+    known(i, ['timeoutMs', 'operationName', 'forwardCallerSignal', 'includeTest']);
+    var R = run('timeout', { 'p-ms': box(i, 'timeoutMs', '5000'), 'p-name': text(i, 'operationName', 'UpstreamFetch'),
+      'p-parent': flag(i, 'forwardCallerSignal', true), 'p-test': flag(i, 'includeTest', true) });
+    var shown = !(R['p-test-block'] && R['p-test-block'].hidden);
+    return { summary: code(R, 'p-sum'), findings: findings(R, 'p-find'), module: code(R, 'p-code'), testFileShown: shown, testFile: shown ? code(R, 'p-tst') : null };
+  });
+
+})();
+</script>
+</body>
+</html>
+
+</body></html>
