@@ -77,6 +77,9 @@ function dom() {
   const lib = require('linkedom');
   const { HTMLOptionElement: Opt, HTMLSelectElement: Sel, HTMLInputElement: Inp, HTMLTextAreaElement: Area } = lib.parseHTML('<p></p>');
   const V = Symbol('value');
+  // A browser's classList is read by index (classList[0], Array.prototype.filter.call(classList, ...)); linkedom's is a Set.
+  const TL = Object.getPrototypeOf(lib.parseHTML('<p class="a"></p>').document.querySelector('p').classList);
+  for (let i = 0; i < 64; i++) if (!(i in TL)) Object.defineProperty(TL, i, { configurable: true, get() { return i < this.size ? [...this][i] : undefined; } });
   Object.defineProperty(Area.prototype, 'defaultValue', { configurable: true, get() { return this.textContent.replace(/^\r?\n/, ''); }, set(v) { this.textContent = String(v); } });
   Object.defineProperty(Area.prototype, 'value', { configurable: true, get() { return V in this ? this[V] : this.defaultValue; }, set(v) { this[V] = v == null ? '' : String(v); } });
   Object.defineProperty(Inp.prototype, 'defaultValue', { configurable: true, get() { return this.getAttribute('value') ?? ''; }, set(v) { this.setAttribute('value', String(v)); } });
@@ -123,7 +126,13 @@ function makeWindow(extra, markup) {
   }
   class TextEncoderX { get encoding() { return 'utf-8'; } encode(s = '') { return new inner.Uint8Array(new TextEncoder().encode(s)); } encodeInto(s, u) { return new TextEncoder().encodeInto(s, u); } }
   let doc, dwin = null;
-  if (typeof markup === 'string') { dwin = dom().parseHTML(markup); doc = dwin.document; }
+  if (typeof markup === 'string') {
+    dwin = dom().parseHTML(markup); doc = dwin.document;
+    // linkedom has no document.implementation; pages build a detached document with it to read back HTML they wrote.
+    if (!doc.implementation) Object.defineProperty(doc, 'implementation', { configurable: true, value: {
+      createHTMLDocument(title) { const d = dom().parseHTML('<!doctype html><html><head><title></title></head><body></body></html>').document; if (title !== undefined) d.title = String(title); return d; },
+      hasFeature: () => true } });
+  }
   else { doc = stub(); doc.readyState = 'loading'; }
   const g = {
     console: { log() {}, info() {}, warn() {}, error() {}, debug() {}, table() {}, group() {}, groupEnd() {}, time() {}, timeEnd() {} },
@@ -135,6 +144,7 @@ function makeWindow(extra, markup) {
     requestAnimationFrame: () => 0, cancelAnimationFrame: () => {}, requestIdleCallback: () => 0,
     performance: { now: () => performance.now(), mark() {}, measure() {} },
     CompressionStream: globalThis.CompressionStream, DecompressionStream: globalThis.DecompressionStream,
+    EventTarget: globalThis.EventTarget, AbortController: globalThis.AbortController, AbortSignal: globalThis.AbortSignal,
     Blob: globalThis.Blob, Response: globalThis.Response, ReadableStream: globalThis.ReadableStream,
     document: doc, localStorage: new MemoryStorage(), sessionStorage: new MemoryStorage(),
     navigator: { userAgent: 'Finister runner', language: 'en-US', languages: ['en-US'], clipboard: stub(), hardwareConcurrency: 1 },
@@ -150,7 +160,7 @@ function makeWindow(extra, markup) {
     innerWidth: 1024, innerHeight: 768, devicePixelRatio: 1,
     fetch: undefined, XMLHttpRequest: undefined, WebSocket: undefined, Worker: undefined,
   };
-  if (dwin) for (const k of ['HTMLElement', 'Element', 'Node', 'Event', 'CustomEvent', 'DocumentFragment', 'Text', 'HTMLTemplateElement', 'NodeFilter']) if (dwin[k]) g[k] = dwin[k];
+  if (dwin) for (const k of ['HTMLElement', 'Element', 'Node', 'Event', 'CustomEvent', 'EventTarget', 'DocumentFragment', 'Text', 'HTMLTemplateElement', 'NodeFilter']) if (dwin[k]) g[k] = dwin[k];
   Object.assign(ctx, g, extra || {});
   vm.runInContext('globalThis.window = globalThis; globalThis.self = globalThis; globalThis.top = globalThis; globalThis.parent = globalThis;', ctx);
   return ctx;
