@@ -1,0 +1,2463 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dev Utility Engines: Set 2 · runner copy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E8EDF0; --surface:#F8FAFB; --surface-2:#EDF2F5; --ink:#16232E; --muted:#4F606C; --line:#C3CFD7;
+  --accent:#0B6785; --accent-ink:#FFFFFF; --ok:#1B7447; --warn:#85560A; --err:#B02A21; --info:#35607A;
+  --code-bg:#10222F; --code-ink:#DDEAF1;
+  --font-body:'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-head:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1922; --surface:#13232E; --surface-2:#1A2E3B; --ink:#E4EDF3; --muted:#9DB0BC; --line:#28404F;
+    --accent:#56BBDA; --accent-ink:#06222C; --ok:#4CC38A; --warn:#E0B04F; --err:#FF8A80; --info:#7FB2CF;
+    --code-bg:#081219; --code-ink:#DDEAF1; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D1922; --surface:#13232E; --surface-2:#1A2E3B; --ink:#E4EDF3; --muted:#9DB0BC; --line:#28404F;
+  --accent:#56BBDA; --accent-ink:#06222C; --ok:#4CC38A; --warn:#E0B04F; --err:#FF8A80; --info:#7FB2CF;
+  --code-bg:#081219; --code-ink:#DDEAF1; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--font-body);-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.shell{max-width:1240px;margin:0 auto;padding:20px 16px 56px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+h1{font:700 clamp(28px,4.4vw,44px)/1.04 var(--font-head);letter-spacing:-.025em;margin:0 0 6px}
+.top p{margin:0;color:var(--muted);max-width:60ch}
+h2{font:700 clamp(22px,3vw,30px)/1.1 var(--font-head);letter-spacing:-.02em;margin:0 0 6px}
+h3{font:600 17px/1.3 var(--font-head);margin:22px 0 8px}
+.layout{display:grid;grid-template-columns:272px minmax(0,1fr);gap:28px;align-items:start}
+.rail{position:sticky;top:16px}
+.tabs{display:flex;flex-direction:column;gap:6px}
+.tab{all:unset;box-sizing:border-box;cursor:pointer;display:block;padding:10px 12px 11px 14px;border-radius:8px;border-left:4px solid transparent;background:transparent}
+.tab:hover{background:var(--surface-2)}
+.tab[aria-selected="true"]{background:var(--surface);border-left-color:var(--accent);box-shadow:0 0 0 1px var(--line)}
+.tab:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,pre:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tab b{display:block;font:600 16px/1.25 var(--font-head)}
+.tab span{display:block;color:var(--muted);font-size:13.5px;line-height:1.4;margin-top:2px}
+.panel-head{margin-bottom:16px}
+.panel-head p{margin:0;color:var(--muted);max-width:70ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field>label,.field>.lbl{font-weight:600;font-size:14px}
+.hint{color:var(--muted);font-size:13px;line-height:1.4}
+input[type=text],input[type=number],input[type=url],select,textarea{
+  font:inherit;font-size:15px;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{font:400 13px/1.5 var(--font-mono);min-height:170px;resize:vertical;white-space:pre;overflow:auto}
+.checks{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:14.5px}
+.check input{margin-top:4px;accent-color:var(--accent)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{font:600 14px/1.2 var(--font-body);padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.small{padding:5px 10px;font-size:13px}
+.results{margin-top:18px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:3px 11px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);font-size:13.5px;font-weight:500}
+.chip.err{color:var(--err);border-color:var(--err)} .chip.warn{color:var(--warn);border-color:var(--warn)} .chip.ok{color:var(--ok);border-color:var(--ok)}
+.findings{list-style:none;margin:0;padding:0}
+.finding{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:14.5px}
+.finding:first-child{border-top:0}
+.sev{font-weight:700;text-align:center}
+.sev-error{color:var(--err)} .sev-warn{color:var(--warn)} .sev-info{color:var(--info)}
+.finding .where{color:var(--muted);font-size:13px}
+.clean{color:var(--ok);font-weight:600;margin:6px 0}
+figure.code{margin:0 0 16px}
+figure.code figcaption{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;font-weight:600;font-size:14px}
+figure.code pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:14px;border-radius:8px;overflow:auto;max-height:520px;font:400 13px/1.55 var(--font-mono);tab-size:2}
+.code-note{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+.scroll{overflow-x:auto;max-width:100%}
+table.data{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
+table.data th,table.data td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+table.data th{font-weight:600;color:var(--muted);font-size:13px;white-space:nowrap}
+table.data td.mono,.mono{font-family:var(--font-mono);font-size:12.5px;word-break:break-all}
+tr.rec td{background:var(--surface-2)} tr.rec td:first-child{box-shadow:inset 4px 0 0 var(--accent)}
+.badge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:600}
+.mapwrap{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:16px}
+.mapwrap svg{display:block;width:100%;height:auto}
+.mapkey{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);padding:4px 8px 2px}
+.node-org{fill:var(--accent);stroke:var(--accent)} .node-org-t{fill:var(--accent-ink)}
+.node-person{fill:var(--surface);stroke:var(--accent);stroke-width:1.5} .node-other{fill:var(--surface-2);stroke:var(--muted)}
+.node-t{fill:var(--ink);font:500 12.5px var(--font-body)}
+.edge2{stroke:var(--accent);stroke-width:1.6;fill:none} .edge1{stroke:var(--muted);stroke-width:1.4;stroke-dasharray:5 4;fill:none}
+.ah2{fill:var(--accent)} .ah1{fill:var(--muted)}
+.elabel{font:500 11px var(--font-body);fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;text-anchor:middle}
+details{margin:0 0 16px} summary{cursor:pointer;font-weight:600;padding:4px 0}
+ul.notes{margin:6px 0 0;padding-left:20px} ul.notes li{margin:4px 0;font-size:14.5px}
+footer{margin-top:36px;color:var(--muted);font-size:13.5px}
+@media (max-width:899px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:16px}
+  .rail{position:static;margin:0 -16px;padding:0 16px;overflow-x:auto}
+  .tabs{flex-direction:row;gap:8px;padding-bottom:6px}
+  .tab{flex:0 0 220px;border-left:0;border-bottom:4px solid transparent;border-radius:8px;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+  .tab[aria-selected="true"]{border-left-color:transparent;border-bottom-color:var(--accent)}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <div>
+      <h1>Dev Utility Engines</h1>
+      <p>Five stateless tools. Paste input, get a checked, copy-ready result. Everything runs in your browser and nothing is sent anywhere.</p>
+    </div>
+    <button type="button" class="btn" id="theme-btn" aria-label="Change colour theme">Theme: auto</button>
+  </header>
+
+  <div class="layout">
+    <nav class="rail" aria-label="Engines">
+      <div class="tabs" role="tablist" aria-label="Utility engines">
+        <button class="tab" role="tab" id="tab-jsonld" aria-controls="panel-jsonld" aria-selected="true"><b>JSON-LD graph builder</b><span>Merge entities into one linked @graph and check both directions of every link.</span></button>
+        <button class="tab" role="tab" id="tab-cherrypick" aria-controls="panel-cherrypick" aria-selected="false" tabindex="-1"><b>Cherry-pick preview</b><span>See if a commit is already in a branch and preview conflicts without touching your checkout.</span></button>
+        <button class="tab" role="tab" id="tab-redis" aria-controls="panel-redis" aria-selected="false" tabindex="-1"><b>Redis batching</b><span>Compare one-by-one, pipeline, MULTI/EXEC and Lua with latency math.</span></button>
+        <button class="tab" role="tab" id="tab-systemd" aria-controls="panel-systemd" aria-selected="false" tabindex="-1"><b>Systemd env file linter</b><span>Fix EnvironmentFile syntax that works in Bash but not in systemd.</span></button>
+        <button class="tab" role="tab" id="tab-postgres" aria-controls="panel-postgres" aria-selected="false" tabindex="-1"><b>Postgres role timeouts</b><span>Per-role statement and idle-transaction limits with audit and rollback SQL.</span></button>
+      </div>
+    </nav>
+
+    <main>
+      <!-- 1. JSON-LD -->
+      <section class="panel" role="tabpanel" id="panel-jsonld" aria-labelledby="tab-jsonld">
+        <div class="panel-head">
+          <h2>JSON-LD graph builder</h2>
+          <p>Paste one or more JSON-LD blocks. They are merged into a single <span class="mono">@graph</span>, embedded entities get their own <span class="mono">@id</span>, and links are completed in both directions.</p>
+        </div>
+        <div class="card">
+          <div class="field">
+            <label for="ld-input">JSON-LD (objects, arrays, or several blocks; script tags are fine)</label>
+            <textarea id="ld-input" spellcheck="false" style="min-height:260px"></textarea>
+          </div>
+          <div class="grid" style="margin-top:14px">
+            <div class="field"><label for="ld-base">Base domain</label><input type="url" id="ld-base" value="https://finister.app" autocomplete="off" inputmode="url"><span class="hint">Used to build and resolve <span class="mono">@id</span> values.</span></div>
+            <div class="field"><label for="ld-founder">Link back from a founder</label>
+              <select id="ld-founder"><option value="affiliation">affiliation</option><option value="memberOf">memberOf</option><option value="worksFor">worksFor</option><option value="none">Do not add</option></select>
+              <span class="hint">Added on the Person when an Organization lists them as <span class="mono">founder</span>. memberOf also lists the founder under member.</span></div>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="ld-hoist" checked> Give embedded entities their own @id and move them into the graph</label>
+            <label class="check"><input type="checkbox" id="ld-recip" checked> Complete reciprocal links (founder, member, memberOf)</label>
+            <label class="check"><input type="checkbox" id="ld-strip" checked> Remove properties schema.org does not define (such as founderOf)</label>
+            <label class="check"><input type="checkbox" id="ld-wrap" checked> Wrap the output in a script tag</label>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn" data-example="jsonld">Load example</button>
+            <button type="button" class="btn" data-clear="jsonld">Clear</button>
+          </div>
+        </div>
+        <div class="results" id="out-jsonld" aria-live="polite"></div>
+      </section>
+
+      <!-- 2. Cherry-pick -->
+      <section class="panel" role="tabpanel" id="panel-cherrypick" aria-labelledby="tab-cherrypick" hidden>
+        <div class="panel-head">
+          <h2>Cherry-pick preview</h2>
+          <p>Generates a read-only script that checks whether the commit is already in the target branch under another hash, lists who else changed the same files, and simulates the pick without touching your working tree.</p>
+        </div>
+        <div class="card">
+          <div class="grid">
+            <div class="field"><label for="gc-hash">Commit hash</label><input type="text" id="gc-hash" autocomplete="off" spellcheck="false" placeholder="3f9a2c1d"><span class="hint">7 to 40 hex characters.</span></div>
+            <div class="field"><label for="gc-branch">Destination branch</label><input type="text" id="gc-branch" autocomplete="off" spellcheck="false" placeholder="release/2.4"></div>
+          </div>
+          <div class="field" style="margin-top:14px">
+            <label for="gc-diff">Diff of the commit (optional)</label>
+            <textarea id="gc-diff" spellcheck="false" placeholder="Output of: git show &lt;hash&gt;"></textarea>
+            <span class="hint">Adds file-level checks and a change summary. Run <span class="mono">git show &lt;hash&gt;</span> or <span class="mono">git format-patch -1 --stdout &lt;hash&gt;</span>.</span>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn" data-example="cherrypick">Load example</button>
+            <button type="button" class="btn" data-clear="cherrypick">Clear</button>
+          </div>
+        </div>
+        <div class="results" id="out-cherrypick" aria-live="polite"></div>
+      </section>
+
+      <!-- 3. Redis -->
+      <section class="panel" role="tabpanel" id="panel-redis" aria-labelledby="tab-redis" hidden>
+        <div class="panel-head">
+          <h2>Redis batching</h2>
+          <p>Estimates round trips, total time, and server blocking for sending many commands, then picks pipeline, MULTI/EXEC, or Lua based on what you need.</p>
+        </div>
+        <div class="card">
+          <div class="grid">
+            <div class="field"><label for="rd-n">Total commands</label><input type="number" id="rd-n" min="1" step="1" value="10000"></div>
+            <div class="field"><label for="rd-rtt">Round-trip time (ms)</label><input type="number" id="rd-rtt" min="0" step="0.1" value="1.5"><span class="hint">From <span class="mono">redis-cli --latency</span> on the app host.</span></div>
+            <div class="field"><label for="rd-payload">Request size per command (bytes)</label><input type="number" id="rd-payload" min="0" step="1" value="64"><span class="hint">Key plus value plus arguments.</span></div>
+            <div class="field"><label for="rd-reply">Reply size per command (bytes)</label><input type="number" id="rd-reply" min="0" step="1" value="5"></div>
+            <div class="field"><label for="rd-bw">Bandwidth (Mbps)</label><input type="number" id="rd-bw" min="1" step="1" value="1000"></div>
+            <div class="field"><label for="rd-us">Server time per command (µs)</label><input type="number" id="rd-us" min="0" step="0.5" value="2"><span class="hint">A simple SET is typically a few microseconds. Measure heavier commands.</span></div>
+            <div class="field"><label for="rd-batch">Batch size (blank for automatic)</label><input type="number" id="rd-batch" min="1" step="1" placeholder="auto"></div>
+            <div class="field"><label for="rd-block">Longest acceptable server block (ms)</label><input type="number" id="rd-block" min="0.1" step="0.1" value="5"><span class="hint">While MULTI/EXEC or a script runs, other clients wait.</span></div>
+            <div class="field"><label for="rd-atomic">Atomicity needed</label>
+              <select id="rd-atomic"><option value="none">None</option><option value="batch">Each batch applies as a unit</option><option value="all">All commands as one unit</option></select></div>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="rd-cond"> Each write depends on a value that has to be read first</label>
+            <label class="check"><input type="checkbox" id="rd-cluster"> Redis Cluster</label>
+          </div>
+          <div class="actions"><button type="button" class="btn" data-example="redis">Reset to example</button></div>
+        </div>
+        <div class="results" id="out-redis" aria-live="polite"></div>
+      </section>
+
+      <!-- 4. Systemd -->
+      <section class="panel" role="tabpanel" id="panel-systemd" aria-labelledby="tab-systemd" hidden>
+        <div class="panel-head">
+          <h2>Systemd env file linter</h2>
+          <p>Checks a file used with <span class="mono">EnvironmentFile=</span> against how systemd actually parses it, fixes what is safe to fix, and shows the value each variable ends up with.</p>
+        </div>
+        <div class="card">
+          <div class="field">
+            <label for="sd-input">Environment file contents</label>
+            <textarea id="sd-input" spellcheck="false" style="min-height:240px"></textarea>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="sd-comments" checked> Move trailing comments onto their own line</label>
+            <label class="check"><input type="checkbox" id="sd-export" checked> Remove the Bash <span class="mono">export</span> keyword</label>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn" data-example="systemd">Load example</button>
+            <button type="button" class="btn" data-clear="systemd">Clear</button>
+          </div>
+        </div>
+        <div class="results" id="out-systemd" aria-live="polite"></div>
+      </section>
+
+      <!-- 5. Postgres -->
+      <section class="panel" role="tabpanel" id="panel-postgres" aria-labelledby="tab-postgres" hidden>
+        <div class="panel-head">
+          <h2>Postgres role timeouts</h2>
+          <p>Generates idempotent <span class="mono">ALTER ROLE ... SET</span> statements so web roles cannot hold connections open, while batch and migration roles stay untouched.</p>
+        </div>
+        <div class="card">
+          <div class="grid">
+            <div class="field"><label for="pg-role">Role name</label><input type="text" id="pg-role" autocomplete="off" spellcheck="false" value="web_anon"><span class="hint">Quoted exactly as typed.</span></div>
+            <div class="field"><label for="pg-stmt">Statement timeout (seconds)</label><input type="number" id="pg-stmt" min="0" step="any" value="5"></div>
+            <div class="field"><label for="pg-idle">Idle in transaction timeout (seconds)</label><input type="number" id="pg-idle" min="0" step="any" value="15"></div>
+            <div class="field"><label for="pg-lock">Lock timeout (seconds, optional)</label><input type="number" id="pg-lock" min="0" step="any" placeholder="skip"></div>
+            <div class="field"><label for="pg-idlesess">Idle session timeout (seconds, optional)</label><input type="number" id="pg-idlesess" min="0" step="any" placeholder="skip"><span class="hint">PostgreSQL 14 or newer.</span></div>
+            <div class="field"><label for="pg-tx">Transaction timeout (seconds, optional)</label><input type="number" id="pg-tx" min="0" step="any" placeholder="skip"><span class="hint">PostgreSQL 17 or newer.</span></div>
+            <div class="field"><label for="pg-db">Limit to one database (optional)</label><input type="text" id="pg-db" autocomplete="off" spellcheck="false" placeholder="all databases"></div>
+            <div class="field"><label for="pg-login">Login role, if the app switches roles (optional)</label><input type="text" id="pg-login" autocomplete="off" spellcheck="false" placeholder="authenticator"><span class="hint">Needed when the app logs in as one role and then runs SET ROLE.</span></div>
+            <div class="field"><label for="pg-exempt">Roles that must not time out (comma separated)</label><input type="text" id="pg-exempt" autocomplete="off" spellcheck="false" placeholder="batch_worker, migrator"></div>
+            <div class="field"><label for="pg-ver">PostgreSQL major version</label>
+              <select id="pg-ver"><option>13</option><option>14</option><option>15</option><option>16</option><option selected>17</option><option>18</option></select></div>
+          </div>
+          <div class="actions"><button type="button" class="btn" data-example="postgres">Load example</button></div>
+        </div>
+        <div class="results" id="out-postgres" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <footer>Finister Global Trust · Dev Utility Engines, Set 2. Generated scripts and SQL are starting points: read them before running them on anything you care about.</footer>
+</div>
+<div class="sr" id="live" aria-live="polite"></div>
+
+<script>
+// ==ENGINES-START==
+'use strict';
+/* ---------- shared helpers ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+const fmtMs = ms => {
+  if (!isFinite(ms)) return 'n/a';
+  if (ms < 0.01) return '< 0.01 ms';
+  if (ms < 1) return ms.toFixed(2) + ' ms';
+  if (ms < 1000) return (ms < 10 ? ms.toFixed(1) : String(Math.round(ms))) + ' ms';
+  const s = ms / 1000;
+  if (s < 60) return s.toFixed(s < 10 ? 2 : 1) + ' s';
+  const m = Math.floor(s / 60);
+  return m + ' min ' + Math.round(s - m * 60) + ' s';
+};
+const fmtBytes = b => {
+  if (b < 1024) return Math.round(b) + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KiB';
+  if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MiB';
+  return (b / 1073741824).toFixed(2) + ' GiB';
+};
+const fmtInt = n => Math.round(n).toLocaleString('en-US');
+
+/* ================= 1. JSON-LD graph ================= */
+const HOISTABLE = new Set(['Person', 'Organization', 'Corporation', 'NGO', 'LocalBusiness', 'EducationalOrganization', 'GovernmentOrganization', 'OnlineBusiness', 'Brand', 'WebSite', 'WebPage', 'Article', 'BlogPosting', 'NewsArticle', 'Product', 'Place', 'Event', 'SoftwareApplication', 'WebApplication', 'MobileApplication', 'Service']);
+const ORG_TYPES = new Set(['Organization', 'Corporation', 'NGO', 'LocalBusiness', 'EducationalOrganization', 'GovernmentOrganization', 'OnlineBusiness']);
+const MULTI_PROPS = new Set(['sameAs', 'member', 'founder', 'employee', 'knowsAbout', 'alumniOf', 'memberOf', 'affiliation', 'worksFor', 'subOrganization', 'contactPoint']);
+const UNSUPPORTED_PROPS = { founderOf: 'is not a property defined by schema.org (check it in the Schema Markup Validator). Use "founder" on the Organization and "affiliation" or "memberOf" on the Person.' };
+const stripType = t => String(t).replace(/^(https?:\/\/schema\.org\/|schema:)/, '');
+const typesOf = n => [].concat(n['@type'] || []).map(stripType);
+const kindOf = types => types.some(t => ORG_TYPES.has(t)) ? 'org' : types.includes('Person') ? 'person' : (types[0] || 'thing');
+const isHoistable = n => typesOf(n).some(t => HOISTABLE.has(t));
+const isRefOnly = v => !!v && typeof v === 'object' && !Array.isArray(v) && typeof v['@id'] === 'string' && Object.keys(v).length === 1;
+const asArray = v => v === undefined ? [] : Array.isArray(v) ? v : [v];
+const nameOf = n => { let v = n.name; if (Array.isArray(v)) v = v[0]; if (v && typeof v === 'object') v = v['@value']; return typeof v === 'string' ? v.trim() : ''; };
+const slugify = s => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+function splitJsonValues(text) {
+  const vals = []; const n = text.length; let i = 0; let block = 0;
+  while (i < n) {
+    while (i < n && /[\s,]/.test(text[i])) i++;
+    if (i >= n) break;
+    const ch = text[i];
+    if (ch !== '{' && ch !== '[') throw new Error('unexpected character "' + ch + '" at position ' + i + '; expected "{" or "["');
+    let depth = 0, inStr = false, escaped = false, j = i;
+    for (; j < n; j++) {
+      const c = text[j];
+      if (inStr) { if (escaped) escaped = false; else if (c === '\\') escaped = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true;
+      else if (c === '{' || c === '[') depth++;
+      else if (c === '}' || c === ']') { depth--; if (depth === 0) { j++; break; } }
+    }
+    if (depth !== 0) throw new Error('the JSON ends before every bracket is closed');
+    block++;
+    try { vals.push(JSON.parse(text.slice(i, j))); }
+    catch (e) { throw new Error('block ' + block + ': ' + e.message); }
+    i = j;
+  }
+  return vals;
+}
+
+function consolidateJsonLdGraph(input, baseUrl, opts = {}) {
+  const o = { hoist: true, reciprocal: true, founderBackRef: 'affiliation', memberBackRef: 'memberOf', removeUnsupported: true, ...opts };
+  const issues = [];
+  const add = (level, msg) => { if (!issues.some(i => i.level === level && i.msg === msg)) issues.push({ level, msg }); };
+  const result = extra => Object.assign({ ok: false, unifiedJsonLd: '', scriptTag: '', nodes: [], edges: [], nodeCount: 0, issues, warnings: issues.filter(i => i.level !== 'info').map(i => i.msg) }, extra);
+  const fail = msg => { add('error', msg); return result({}); };
+
+  let origin;
+  try {
+    const u = new URL(String(baseUrl || '').trim());
+    if (!/^https?:$/.test(u.protocol)) throw new Error('protocol');
+    origin = u.origin;
+  } catch (e) { return fail('Base domain must be a full URL such as https://example.com.'); }
+
+  const cleaned = String(input || '').replace(/<\/?script[^>]*>/gi, '').trim();
+  if (!cleaned) return fail('Paste at least one JSON-LD object.');
+  let values;
+  try { values = splitJsonValues(cleaned); } catch (e) { return fail('Could not parse the JSON: ' + e.message + '.'); }
+
+  const checkContext = ctx => {
+    const list = asArray(ctx);
+    const foreign = list.filter(c => !(typeof c === 'string' && /^https?:\/\/schema\.org\/?$/.test(c)));
+    if (foreign.length) add('warn', 'Found an @context other than schema.org. The merged graph uses only https://schema.org, so terms from other vocabularies may stop resolving.');
+    if (list.some(c => typeof c === 'string' && c.startsWith('http://schema.org'))) add('info', 'Changed the @context from http://schema.org to https://schema.org.');
+  };
+
+  const topNodes = [];
+  const ingest = val => {
+    if (Array.isArray(val)) { val.forEach(ingest); return; }
+    if (val === null || typeof val !== 'object') { add('warn', 'Ignored a value that is not an object.'); return; }
+    if (val['@context'] !== undefined) checkContext(val['@context']);
+    if (val['@graph'] !== undefined) {
+      const { '@graph': g, '@context': _c, ...rest } = val;
+      asArray(g).forEach(ingest);
+      if (Object.keys(rest).length) ingest(rest);
+      return;
+    }
+    topNodes.push(val);
+  };
+  values.forEach(ingest);
+
+  const store = new Map();
+  let anon = 0;
+  const label = n => nameOf(n) || n['@id'];
+
+  const normalizeId = id => {
+    if (id.startsWith('_:')) { add('warn', 'Blank node id ' + id + ' cannot be linked from other pages. Replace it with a full URL.'); return id; }
+    const relative = !/^[a-z][a-z0-9+.-]*:/i.test(id);
+    try {
+      const u = new URL(id, origin + '/');
+      if (relative) add('info', 'Resolved relative @id "' + id + '" to ' + u.href + '.');
+      return u.href;
+    } catch (e) { add('error', 'Invalid @id "' + id + '". It must be an absolute URL.'); return id; }
+  };
+
+  const assignId = node => {
+    if (typeof node['@id'] === 'string' && node['@id'].trim()) return normalizeId(node['@id'].trim());
+    const types = typesOf(node); const t = types[0] || 'Thing'; const nm = nameOf(node);
+    let slug = nm ? slugify(nm) : '';
+    if (!slug) slug = (slugify(t) || 'thing') + '-' + (++anon);
+    let id = origin + '/#' + slug;
+    const ex = store.get(id);
+    if (ex && kindOf(typesOf(ex)) !== kindOf(types)) id = origin + '/#' + slug + '-' + (slugify(t) || 'thing');
+    return id;
+  };
+
+  const transform = v => {
+    if (Array.isArray(v)) return v.map(transform);
+    if (v && typeof v === 'object') {
+      if (isRefOnly(v)) return { '@id': normalizeId(v['@id']) };
+      if (o.hoist && isHoistable(v)) return { '@id': processNode(v) };
+      const out = {};
+      for (const k of Object.keys(v)) out[k] = k === '@id' && typeof v[k] === 'string' ? normalizeId(v[k]) : (k.startsWith('@') ? v[k] : transform(v[k]));
+      return out;
+    }
+    return v;
+  };
+
+  const mergeInto = (id, node) => {
+    const cur = store.get(id);
+    if (!cur) { store.set(id, node); return; }
+    add('info', 'Merged duplicate entries for ' + (label(cur) || id) + ' (' + id + ').');
+    for (const k of Object.keys(node)) {
+      if (k === '@id') continue;
+      if (k === '@type') { cur['@type'] = [...new Set([...typesOf(cur), ...typesOf(node)])]; if (cur['@type'].length === 1) cur['@type'] = cur['@type'][0]; continue; }
+      if (!(k in cur)) { cur[k] = node[k]; continue; }
+      if (JSON.stringify(cur[k]) === JSON.stringify(node[k])) continue;
+      const a = asArray(cur[k]), b = asArray(node[k]);
+      const allRefs = [...a, ...b].every(x => x && typeof x === 'object' && x['@id'] !== undefined);
+      if (allRefs || MULTI_PROPS.has(k)) {
+        const seen = new Set(); const u = [];
+        for (const x of [...a, ...b]) { const key = JSON.stringify(x); if (!seen.has(key)) { seen.add(key); u.push(x); } }
+        cur[k] = u.length === 1 ? u[0] : u;
+      } else add('warn', 'Two entries for ' + (label(cur) || id) + ' disagree on "' + k + '". Kept the first value.');
+    }
+  };
+
+  function processNode(raw) {
+    const node = { ...raw }; delete node['@context'];
+    const id = assignId(node);
+    node['@id'] = id;
+    for (const k of Object.keys(node)) if (!k.startsWith('@')) node[k] = transform(node[k]);
+    mergeInto(id, node);
+    return id;
+  }
+
+  for (const raw of topNodes) {
+    if (!typesOf(raw).length) { add('error', 'An object without "@type" was skipped' + (nameOf(raw) ? ' (' + nameOf(raw) + ')' : '') + '.'); continue; }
+    processNode(raw);
+  }
+  if (!store.size) return fail('No entities found. Each entity needs an "@type".');
+
+  const hasRef = (node, prop, id) => asArray(node[prop]).some(v => v && v['@id'] === id);
+  const addRef = (node, prop, id) => { const ref = { '@id': id }; node[prop] = node[prop] === undefined ? ref : [...asArray(node[prop]), ref]; };
+  const refsOf = (node, prop) => asArray(node[prop]).filter(v => v && typeof v['@id'] === 'string').map(v => v['@id']);
+
+  // unsupported properties
+  for (const [id, node] of store) {
+    for (const [prop, why] of Object.entries(UNSUPPORTED_PROPS)) {
+      if (!(prop in node)) continue;
+      if (prop === 'founderOf') {
+        for (const t of refsOf(node, prop)) {
+          const org = store.get(t);
+          if (org && !hasRef(org, 'founder', id)) { addRef(org, 'founder', id); add('info', 'Added "founder" on ' + label(org) + ' from the founderOf on ' + label(node) + '.'); }
+        }
+      }
+      if (o.removeUnsupported) { delete node[prop]; add('warn', 'Removed "' + prop + '" from ' + label(node) + ': it ' + why); }
+      else add('warn', '"' + prop + '" on ' + label(node) + ' ' + why);
+    }
+  }
+
+  // reciprocal links
+  for (const [id, node] of store) {
+    for (const t of refsOf(node, 'founder')) {
+      const p = store.get(t);
+      if (!p) continue;
+      const k = kindOf(typesOf(p));
+      if (k !== 'person' && k !== 'org') add('warn', '"founder" on ' + label(node) + ' points to ' + label(p) + ', which is not a Person or Organization.');
+      if (o.reciprocal && o.founderBackRef !== 'none' && !hasRef(p, o.founderBackRef, id)) { addRef(p, o.founderBackRef, id); add('info', 'Added "' + o.founderBackRef + '" on ' + label(p) + ' to match founder on ' + label(node) + '.'); }
+    }
+    if (o.reciprocal && o.memberBackRef !== 'none') {
+      for (const t of refsOf(node, 'member')) {
+        const p = store.get(t);
+        if (p && !hasRef(p, o.memberBackRef, id)) { addRef(p, o.memberBackRef, id); add('info', 'Added "' + o.memberBackRef + '" on ' + label(p) + ' to match member on ' + label(node) + '.'); }
+      }
+    }
+  }
+  if (o.reciprocal) {
+    for (const [id, node] of store) {
+      for (const t of refsOf(node, 'memberOf')) {
+        const org = store.get(t);
+        if (org && !hasRef(org, 'member', id)) { addRef(org, 'member', id); add('info', 'Added "member" on ' + label(org) + ' to match memberOf on ' + label(node) + '.'); }
+      }
+    }
+  }
+
+  // organisation hierarchy loops
+  const parents = new Map();
+  const link = (c, p) => { if (!parents.has(c)) parents.set(c, new Set()); parents.get(c).add(p); };
+  for (const [id, node] of store) { refsOf(node, 'parentOrganization').forEach(t => link(id, t)); refsOf(node, 'subOrganization').forEach(t => link(t, id)); }
+  const color = new Map();
+  const dfs = (id, path) => {
+    color.set(id, 1);
+    for (const p of parents.get(id) || []) {
+      if (color.get(p) === 1) { const loop = [...path.slice(path.indexOf(p)), p].map(x => store.get(x) ? label(store.get(x)) : x); add('error', 'Organization hierarchy loops back on itself: ' + loop.join(' → ') + '.'); }
+      else if (!color.get(p)) dfs(p, [...path, p]);
+    }
+    color.set(id, 2);
+  };
+  for (const id of parents.keys()) if (!color.get(id)) dfs(id, [id]);
+
+  // required and recommended fields
+  for (const [id, node] of store) {
+    const types = typesOf(node); const k = kindOf(types); const who = nameOf(node) || id;
+    const isArticle = types.some(t => /Article|Posting/.test(t));
+    if (!nameOf(node) && !isArticle) add('error', who + ' (' + types[0] + '): missing required "name".');
+    if (types.includes('WebSite') && !node.url) add('error', who + ' (WebSite): missing required "url".');
+    if (k === 'org') { if (!node.url) add('info', who + ': an Organization should have a "url".'); if (!node.logo) add('info', who + ': add a "logo" for richer search results.'); }
+    if (k === 'person' && !node.url && !node.sameAs) add('info', who + ': a Person is easier to verify with a "url" or "sameAs".');
+  }
+
+  // references and edges
+  const edges = [];
+  const walkRefs = (v, cb) => {
+    if (Array.isArray(v)) v.forEach(x => walkRefs(x, cb));
+    else if (v && typeof v === 'object') {
+      if (isRefOnly(v)) cb(v['@id']);
+      else for (const [k, x] of Object.entries(v)) if (!k.startsWith('@')) walkRefs(x, cb);
+    }
+  };
+  for (const [id, node] of store) {
+    for (const [prop, v] of Object.entries(node)) {
+      if (prop.startsWith('@')) continue;
+      walkRefs(v, to => {
+        if (store.has(to)) { if (!edges.some(e => e.from === id && e.to === to && e.prop === prop)) edges.push({ from: id, to, prop }); }
+        else if (to.startsWith(origin + '/')) add('warn', '"' + prop + '" on ' + label(node) + ' points to ' + to + ', but nothing in the graph defines that @id.');
+        else add('info', '"' + prop + '" on ' + label(node) + ' references an external entity: ' + to + '.');
+      });
+    }
+  }
+
+  // probable duplicates
+  const byName = new Map();
+  for (const [id, node] of store) { const key = kindOf(typesOf(node)) + '|' + slugify(nameOf(node)); if (!slugify(nameOf(node))) continue; if (!byName.has(key)) byName.set(key, []); byName.get(key).push(id); }
+  for (const ids of byName.values()) if (ids.length > 1) add('warn', 'These entities share a name and type and are probably duplicates: ' + ids.join(', ') + '.');
+
+  // output
+  const rank = n => { const k = kindOf(typesOf(n)); return k === 'org' ? 0 : k === 'person' ? 1 : 2; };
+  const orderKeys = n => { const { '@type': t, '@id': i, name, url, ...rest } = n; const out = { '@type': t, '@id': i }; if (name !== undefined) out.name = name; if (url !== undefined) out.url = url; return Object.assign(out, rest); };
+  const nodes = [...store.values()].map((n, idx) => ({ n, idx })).sort((a, b) => rank(a.n) - rank(b.n) || a.idx - b.idx).map(x => orderKeys(x.n));
+  const unifiedJsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': nodes }, null, 2);
+  const scriptTag = '<script type="application/ld+json">\n' + unifiedJsonLd.replace(/</g, '\\u003c') + '\n<\/script>';
+  const summary = nodes.map(n => ({ id: n['@id'], name: nameOf(n) || n['@id'], types: typesOf(n), kind: kindOf(typesOf(n)) }));
+  return result({ ok: true, unifiedJsonLd, scriptTag, nodes: summary, edges, nodeCount: nodes.length });
+}
+
+/* ================= 2. Git cherry-pick ================= */
+function validateBranchName(b) {
+  if (!b) return 'Enter the destination branch.';
+  if (/[\x00-\x20\x7f~^:?*\[\\]/.test(b)) return 'Branch names cannot contain spaces or any of ~ ^ : ? * [ \\.';
+  if (b.startsWith('-')) return 'Branch names cannot start with "-".';
+  if (b === '@' || b.includes('@{') || b.includes('..') || b.includes('//')) return 'That is not a valid branch name.';
+  if (b.startsWith('/') || b.endsWith('/') || b.endsWith('.')) return 'Branch names cannot start or end with "/" or end with ".".';
+  if (b.split('/').some(p => p.startsWith('.') || p.endsWith('.lock'))) return 'Path parts of a branch name cannot start with "." or end with ".lock".';
+  return '';
+}
+
+function parseDiff(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  const files = []; const warnings = [];
+  let cur = null, h = null;
+  const unq = s => { s = s.trim(); if (s.length > 1 && s[0] === '"' && s[s.length - 1] === '"') { try { return JSON.parse(s); } catch (e) { return s.slice(1, -1); } } return s; };
+  const strip = p => p.replace(/^[ab]\//, '');
+  const flush = () => {
+    if (!h) return;
+    let r = null;
+    for (const ev of h.events) {
+      if (r && ev.pos <= r.hi + 1) {
+        if (ev.type === 'del') { r.del++; r.hi = Math.max(r.hi, ev.pos); } else { r.ins++; r.lo = Math.min(r.lo, ev.pos); r.hi = Math.max(r.hi, ev.pos - 1); }
+      } else {
+        if (r) cur.ranges.push(r);
+        r = ev.type === 'del' ? { lo: ev.pos, hi: ev.pos, del: 1, ins: 0 } : { lo: ev.pos, hi: ev.pos - 1, del: 0, ins: 1 };
+      }
+    }
+    if (r) cur.ranges.push(r);
+    h = null;
+  };
+  for (const line of lines) {
+    if (h && (h.remOld > 0 || h.remNew > 0)) {
+      const c = line[0];
+      if (c === '\\') continue;
+      if (c === '-') { h.events.push({ pos: h.oldLn, type: 'del' }); h.oldLn++; h.remOld--; cur.del++; continue; }
+      if (c === '+') { h.events.push({ pos: h.oldLn, type: 'ins' }); h.remNew--; cur.add++; continue; }
+      h.oldLn++; h.remOld--; h.remNew--; continue;
+    }
+    flush();
+    if (line.startsWith('diff --git ')) {
+      const rest = line.slice(11);
+      const m = /^"?a\/(.*?)"? "?b\/(.*?)"?$/.exec(rest);
+      cur = { oldPath: m ? m[1] : rest, newPath: m ? m[2] : rest, status: 'modified', binary: false, add: 0, del: 0, hunks: 0, ranges: [], modeChange: null, similarity: null };
+      files.push(cur); continue;
+    }
+    if (line.startsWith('diff --cc ') || line.startsWith('diff --combined ')) { warnings.push('This looks like a combined diff from a merge commit. Cherry-picking a merge needs "-m <parent>"; this tool does not analyse them.'); cur = null; continue; }
+    if (!cur) continue;
+    let m;
+    if (line.startsWith('@@')) {
+      m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
+      if (!m) { warnings.push('Skipped a hunk header it could not read: ' + line.slice(0, 60)); continue; }
+      const oldStart = +m[1]; const oldLen = m[2] === undefined ? 1 : +m[2]; const newLen = m[4] === undefined ? 1 : +m[4];
+      h = { remOld: oldLen, remNew: newLen, oldLn: oldLen === 0 ? oldStart + 1 : oldStart, events: [] };
+      cur.hunks++; continue;
+    }
+    if (line.startsWith('new file mode')) cur.status = 'added';
+    else if (line.startsWith('deleted file mode')) cur.status = 'deleted';
+    else if ((m = /^old mode (\d+)/.exec(line))) cur.modeChange = (m[1]);
+    else if ((m = /^new mode (\d+)/.exec(line))) cur.modeChange = (cur.modeChange || '?') + ' → ' + m[1];
+    else if (line.startsWith('rename from ')) { cur.status = 'renamed'; cur.oldPath = unq(line.slice(12)); }
+    else if (line.startsWith('rename to ')) cur.newPath = unq(line.slice(10));
+    else if (line.startsWith('copy from ')) { cur.status = 'copied'; cur.oldPath = unq(line.slice(10)); }
+    else if (line.startsWith('copy to ')) cur.newPath = unq(line.slice(8));
+    else if ((m = /^similarity index (\d+)%/.exec(line))) cur.similarity = +m[1];
+    else if (/^Binary files .* differ$/.test(line) || line.startsWith('GIT binary patch')) cur.binary = true;
+    else if (line.startsWith('--- ')) { const p = unq(line.slice(4)); if (p !== '/dev/null') cur.oldPath = strip(p); }
+    else if (line.startsWith('+++ ')) { const p = unq(line.slice(4)); if (p !== '/dev/null') cur.newPath = strip(p); }
+  }
+  flush();
+  const totals = files.reduce((t, f) => ({ files: t.files + 1, hunks: t.hunks + f.hunks, add: t.add + f.add, del: t.del + f.del }), { files: 0, hunks: 0, add: 0, del: 0 });
+  return { files, totals, warnings };
+}
+
+const rangeLabel = r => r.del > 0 ? ('L' + r.lo + (r.hi > r.lo ? '–' + r.hi : '') + ' (−' + r.del + (r.ins ? ' +' + r.ins : '') + ')') : ('insert before L' + r.lo + ' (+' + r.ins + ')');
+
+function generateCherryPickPlan(opts) {
+  const errors = []; const warnings = [];
+  const hash = String(opts.commitHash || '').trim();
+  const branch = String(opts.targetBranch || '').trim();
+  const diffText = String(opts.diffText || '');
+  if (!hash) errors.push('Enter the commit hash.');
+  else if (!/^[0-9a-f]{7,40}$/i.test(hash)) errors.push('The commit hash must be 7 to 40 hex characters.');
+  const bErr = validateBranchName(branch);
+  if (bErr) errors.push(bErr);
+
+  let analysis = null;
+  if (diffText.trim()) {
+    analysis = parseDiff(diffText);
+    if (!analysis.files.length) warnings.push('No "diff --git" sections found in the pasted text, so file-level checks were skipped.');
+    else {
+      const reasons = [];
+      const t = analysis.totals;
+      const renames = analysis.files.filter(f => f.status === 'renamed' || f.status === 'copied').length;
+      const deletes = analysis.files.filter(f => f.status === 'deleted').length;
+      const bins = analysis.files.filter(f => f.binary).length;
+      if (t.files > 10) reasons.push(t.files + ' files changed'); else if (t.files > 3) reasons.push(t.files + ' files changed');
+      if (t.hunks > 15) reasons.push(t.hunks + ' separate hunks');
+      if (renames) reasons.push(renames + ' renamed or copied file' + (renames > 1 ? 's' : ''));
+      if (deletes) reasons.push(deletes + ' deleted file' + (deletes > 1 ? 's' : ''));
+      if (bins) reasons.push(bins + ' binary file' + (bins > 1 ? 's' : ''));
+      let level = 'Low';
+      if (t.files > 10 || t.hunks > 15 || bins || (renames && t.files > 3)) level = 'High';
+      else if (t.files > 3 || t.hunks > 6 || renames || deletes) level = 'Medium';
+      analysis.risk = { level, reasons };
+    }
+    analysis.warnings.forEach(w => warnings.push(w));
+  }
+  if (errors.length) return { ok: false, errors, warnings, analysis };
+
+  const paths = [];
+  if (analysis) for (const f of analysis.files) for (const p of [f.oldPath, f.newPath]) if (p && !paths.includes(p)) paths.push(p);
+  const pathArgs = paths.map(shq).join(' ');
+  const header = [
+    'set -euo pipefail',
+    '',
+    'COMMIT=' + shq(hash),
+    'BRANCH=' + shq(branch),
+    '',
+    '# Refresh the remote copy of the branch (does not touch your working tree).',
+    'git fetch --quiet origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" || echo "note: fetch failed, using local refs" >&2',
+    'TARGET="$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" || git rev-parse --verify "refs/heads/$BRANCH")"',
+    '',
+    'git rev-parse --verify --quiet "$COMMIT^{commit}" >/dev/null || { echo "error: $COMMIT is not a commit in this repository" >&2; exit 2; }',
+    'COMMIT="$(git rev-parse "$COMMIT^{commit}")"',
+    'NPARENTS="$(git rev-list --parents -n 1 "$COMMIT" | awk \'{print NF-1}\')"',
+    'if [ "$NPARENTS" -ne 1 ]; then echo "error: $COMMIT has $NPARENTS parents; cherry-pick a merge or root commit by hand (git cherry-pick -m 1 ...)" >&2; exit 2; fi'
+  ];
+  const preview = [
+    '#!/usr/bin/env bash',
+    '# Read-only preview: your working tree, index and branches are never modified.',
+    ...header,
+    '',
+    'echo "== 1. Is the commit already in $BRANCH? =="',
+    'if git merge-base --is-ancestor "$COMMIT" "$TARGET"; then echo "Yes: it is an ancestor of $BRANCH. Nothing to cherry-pick."; exit 0; fi',
+    '# "-" means a commit with the same patch-id is already in the target under a different hash.',
+    'git cherry -v "$TARGET" "$COMMIT" "$COMMIT^" | sed \'s/^- /already applied under another hash: /; s/^+ /not applied yet: /\'',
+    '',
+    'echo',
+    'echo "== 2. Commits on $BRANCH that touched the same files since this commit\'s parent =="',
+    'BASE="$(git merge-base "$COMMIT^" "$TARGET")"',
+    pathArgs ? 'git log --oneline --no-merges "$BASE..$TARGET" -- ' + pathArgs + '   # no output means nobody else touched them' : '# (paste the diff to list the files here)',
+    '',
+    'echo',
+    'echo "== 3. Simulated cherry-pick (needs git 2.40 or newer) =="',
+    'set +e',
+    'OUT="$(git merge-tree --write-tree --name-only --merge-base="$COMMIT^" "$TARGET" "$COMMIT" 2>&1)"',
+    'RC=$?',
+    'set -e',
+    'case "$RC" in',
+    '  0) echo "Clean: no conflicts expected." ;;',
+    '  1) echo "CONFLICTS expected. First line is the merged tree, then the conflicted files:"; echo "$OUT" ;;',
+    '  *) echo "git merge-tree failed (probably git older than 2.40). Use the worktree fallback instead."; echo "$OUT" ;;',
+    'esac'
+  ].join('\n');
+  const fallback = [
+    '#!/usr/bin/env bash',
+    '# Fallback for git older than 2.40: tries the pick in a throwaway worktree (needs git 2.5+).',
+    ...header,
+    '',
+    'WT="$(mktemp -d)"',
+    'cleanup() { git worktree remove --force "$WT" >/dev/null 2>&1 || rm -rf "$WT"; git worktree prune; }',
+    'trap cleanup EXIT',
+    'git worktree add --quiet --detach "$WT" "$TARGET"',
+    'if git -C "$WT" cherry-pick -n "$COMMIT"; then',
+    '  echo "Clean: no conflicts expected."',
+    'else',
+    '  echo "CONFLICTS in:"; git -C "$WT" diff --name-only --diff-filter=U',
+    'fi'
+  ].join('\n');
+  const apply = [
+    '# When the preview looks good:',
+    'git checkout ' + shq(branch),
+    'git pull --ff-only',
+    'git cherry-pick -x ' + shq(hash) + '   # -x records the original hash in the message',
+    '',
+    '# If it stops on conflicts: fix the files, git add them, then',
+    'git cherry-pick --continue',
+    '# or give up and return to where you were:',
+    'git cherry-pick --abort'
+  ].join('\n');
+  const recover = [
+    '# The preview scripts never touch your checkout, so there is nothing to roll back.',
+    '# If you ran "git cherry-pick -n" in your own checkout anyway:',
+    'git cherry-pick --abort 2>/dev/null || git reset --merge',
+    'git status --short   # confirm the tree is back to what you expect'
+  ].join('\n');
+  return { ok: true, errors, warnings, analysis, scripts: { preview, fallback, apply, recover } };
+}
+
+/* ================= 3. Redis batching ================= */
+function calculateRedisBatching(i) {
+  const errors = [];
+  const N = Math.floor(i.totalCommands);
+  if (!(N >= 1)) errors.push('Total commands must be 1 or more.');
+  if (!(i.rttMs >= 0)) errors.push('Round-trip time must be 0 or more.');
+  if (!(i.payloadBytes >= 0)) errors.push('Request size must be 0 or more.');
+  if (!(i.replyBytes >= 0)) errors.push('Reply size must be 0 or more.');
+  if (!(i.bandwidthMbps > 0)) errors.push('Bandwidth must be above 0.');
+  if (!(i.serverUs >= 0)) errors.push('Server time per command must be 0 or more.');
+  if (!(i.maxBlockMs > 0)) errors.push('Longest acceptable block must be above 0.');
+  if (errors.length) return { ok: false, errors };
+
+  const FRAME = 20; // assumed RESP framing bytes per command
+  const reqBytes = i.payloadBytes + FRAME;
+  const serverMs = i.serverUs / 1000;
+  const perCmd = serverMs + ((reqBytes + i.replyBytes) * 8) / (i.bandwidthMbps * 1000);
+  const row = b => { const batch = Math.min(Math.max(1, Math.floor(b)), N); const trips = Math.ceil(N / batch); return { batch, trips, timeMs: trips * i.rttMs + N * perCmd }; };
+
+  const userBatch = Number.isFinite(i.batchSize) && i.batchSize >= 1 ? Math.floor(i.batchSize) : null;
+  const autoBatch = Math.min(10000, Math.max(1, Math.floor(1048576 / reqBytes)));
+  const chosen = Math.min(userBatch || autoBatch, N);
+  const maxAtomic = serverMs > 0 ? Math.max(1, Math.floor(i.maxBlockMs / serverMs)) : Infinity;
+
+  const seq = Object.assign(row(1), { blockMs: serverMs, buffer: 'none' });
+  const pipeline = Object.assign(row(chosen), { blockMs: serverMs, buffer: fmtBytes(Math.min(chosen, N) * i.replyBytes) + ' of replies' });
+  const multiB = i.atomicity === 'all' ? N : Math.min(chosen, maxAtomic);
+  const multi = row(multiB); multi.blockMs = multi.batch * serverMs; multi.buffer = fmtBytes(multi.batch * (reqBytes + 9)) + ' queued, then ' + fmtBytes(multi.batch * i.replyBytes) + ' of replies';
+
+  let recommended, label, why;
+  if (i.conditional && i.atomicity === 'all') { recommended = 'multi'; label = 'One Lua script or Redis Function call'; why = 'Your writes depend on values, so MULTI/EXEC alone cannot express them. A single script call runs them as one unit; WATCH with MULTI/EXEC is the optimistic alternative but costs retries.'; }
+  else if (i.conditional) { recommended = 'pipeline'; label = 'Lua script (EVALSHA), pipelined'; why = 'Each script call reads and writes atomically on the server, and pipelining sends many calls per round trip. Calls are atomic individually, not as a group.'; }
+  else if (i.atomicity === 'all') { recommended = 'multi'; label = 'MULTI/EXEC, one transaction'; why = 'Everything runs as one unit.'; }
+  else if (i.atomicity === 'batch') { recommended = 'multi'; label = 'MULTI/EXEC per batch'; why = 'Each batch is atomic; batches are independent.'; }
+  else { recommended = 'pipeline'; label = 'PIPELINE'; why = 'No atomicity needed, so skip the server-side queueing and the long block that MULTI/EXEC causes.'; }
+  const rec = recommended === 'multi' ? multi : pipeline;
+
+  const notes = [];
+  if (multi.blockMs > i.maxBlockMs) notes.push({ level: 'warn', msg: 'A transaction or script of ' + fmtInt(multi.batch) + ' commands blocks every other client for about ' + fmtMs(multi.blockMs) + ', above your ' + fmtMs(i.maxBlockMs) + ' limit. ' + (i.atomicity === 'all' ? 'Split the work into smaller units if the data allows it.' : 'Lower the batch size.') });
+  if (userBatch && userBatch * reqBytes > 8 * 1048576) notes.push({ level: 'warn', msg: 'That batch size buffers about ' + fmtBytes(userBatch * reqBytes) + ' of requests in the client before sending. Smaller batches usually lose little speed.' });
+  if (pipeline.timeMs > 0 && seq.timeMs / pipeline.timeMs < 1.5) notes.push({ level: 'info', msg: 'The round-trip time is already low relative to command cost, so batching gains little here.' });
+  if (i.payloadBytes > 102400) notes.push({ level: 'info', msg: 'Large values: transfer time dominates, so batching saves less than the round-trip math suggests.' });
+  notes.push({ level: 'info', msg: 'MULTI/EXEC has no rollback. If one command fails at runtime, the others still run. Only a command rejected while queueing (for example a syntax error) cancels the whole transaction.' });
+  notes.push({ level: 'info', msg: 'ioredis multi() and redis-py pipeline() (default transaction=True) already send the queued commands in one batch, so MULTI does not cost extra round trips. What you pay for is server-side queueing and the blocking run at EXEC.' });
+  if (i.cluster) notes.push({ level: 'warn', msg: 'Redis Cluster: MULTI/EXEC and Lua need every key in the same hash slot (use {hash tags}). Most cluster clients split a plain pipeline per node, but check yours.' });
+  notes.push({ level: 'info', msg: 'These numbers come from a simple model (one connection, no client CPU, assumed ' + FRAME + ' bytes of protocol framing per command). Confirm on your own network with the benchmark below.' });
+
+  const B = rec.batch;
+  const ioPipe = ['// PIPELINE: not atomic, one round trip per batch', 'const BATCH = ' + B + ';', 'for (let i = 0; i < entries.length; i += BATCH) {', '  const pipeline = redis.pipeline();', '  for (const [key, val] of entries.slice(i, i + BATCH)) pipeline.set(key, val);', '  const results = await pipeline.exec(); // [[err, reply], ...]', '  const failed = results.filter(([err]) => err);', "  if (failed.length) throw new Error(failed.length + ' commands failed: ' + failed[0][0].message);", '}'].join('\n');
+  const ioMulti = ['// MULTI/EXEC: each batch is applied as a unit (no rollback on runtime errors)', 'const BATCH = ' + B + ';', 'for (let i = 0; i < entries.length; i += BATCH) {', '  const tx = redis.multi();', '  for (const [key, val] of entries.slice(i, i + BATCH)) tx.set(key, val);', '  const results = await tx.exec(); // null if a WATCHed key changed', "  if (results === null) throw new Error('Transaction aborted');", '  const failed = results.filter(([err]) => err);', "  if (failed.length) throw new Error(failed.length + ' commands failed: ' + failed[0][0].message);", '}'].join('\n');
+  const pyPipe = ['# PIPELINE: not atomic. transaction=False matters: the default is True (MULTI/EXEC).', 'BATCH = ' + B, 'for i in range(0, len(entries), BATCH):', '    pipe = r.pipeline(transaction=False)', '    for key, val in entries[i:i + BATCH]:', '        pipe.set(key, val)', '    results = pipe.execute(raise_on_error=False)', '    errors = [x for x in results if isinstance(x, Exception)]', '    if errors:', '        raise errors[0]'].join('\n');
+  const pyMulti = ['# MULTI/EXEC: each batch is applied as a unit (no rollback on runtime errors)', 'BATCH = ' + B, 'for i in range(0, len(entries), BATCH):', '    pipe = r.pipeline(transaction=True)', '    for key, val in entries[i:i + BATCH]:', '        pipe.set(key, val)', '    results = pipe.execute(raise_on_error=False)', '    errors = [x for x in results if isinstance(x, Exception)]', '    if errors:', '        raise errors[0]'].join('\n');
+  const luaLines = ["local cur = tonumber(redis.call('GET', KEYS[1]) or '0')", 'if cur + tonumber(ARGV[1]) > tonumber(ARGV[2]) then return 0 end', "redis.call('INCRBY', KEYS[1], ARGV[1])", 'return 1'];
+  const ioLua = ['// Lua: reads and writes run atomically on the server in one call', 'const script = [', ...luaLines.map(l => '  ' + JSON.stringify(l) + ','), "].join('\\n');", "redis.defineCommand('incrCapped', { numberOfKeys: 1, lua: script });", 'const ok = await redis.incrCapped(key, delta, cap); // 1 applied, 0 refused', '', '// To send many calls per round trip, queue them on a pipeline:', '// const p = redis.pipeline(); items.forEach(it => p.incrCapped(it.key, it.delta, it.cap)); await p.exec();'].join('\n');
+  const pyLua = ['# Lua: reads and writes run atomically on the server in one call', 'script = """', ...luaLines, '"""', 'incr_capped = r.register_script(script)', 'ok = incr_capped(keys=[key], args=[delta, cap])  # 1 applied, 0 refused', '', '# Many calls per round trip: pass client=pipe', '# pipe = r.pipeline(transaction=False); incr_capped(keys=[k], args=[d, c], client=pipe); pipe.execute()'].join('\n');
+  const snippets = i.conditional ? { node: ioLua, python: pyLua } : (recommended === 'multi' ? { node: ioMulti, python: pyMulti } : { node: ioPipe, python: pyPipe });
+  const benchmark = 'redis-benchmark -h HOST -p 6379 -t set -n ' + N + ' -d ' + Math.max(1, Math.round(i.payloadBytes)) + ' -P ' + B + ' -q   # compare with -P 1';
+  return { ok: true, errors, rows: { seq, pipeline, multi }, recommended, label, why, rec, notes, snippets, benchmark, speedup: seq.timeMs / Math.max(rec.timeMs, 1e-9), autoBatch, maxAtomic };
+}
+
+/* ================= 4. Systemd EnvironmentFile ================= */
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+function scanQuotes(s) {
+  let q = null;
+  for (let k = 0; k < s.length; k++) {
+    const c = s[k];
+    if (q === "'") { if (c === "'") q = null; continue; }
+    if (c === '\\') { if (k === s.length - 1) return { q, cont: true }; k++; continue; }
+    if (c === '"') q = q === '"' ? null : '"';
+    else if (c === "'" && q === null) q = "'";
+  }
+  return { q, cont: false };
+}
+function decodeEnvValue(raw) {
+  let q = null, out = '', protectedLen = 0, started = false, prevSpace = false, hasText = false, commentAt = -1;
+  for (let k = 0; k < raw.length; k++) {
+    const c = raw[k];
+    if (q === "'") { if (c === "'") q = null; else { out += c; protectedLen = out.length; } continue; }
+    if (c === '\\') {
+      const n = raw[k + 1]; if (n === undefined) break; k++;
+      if (n === '\n') continue;
+      started = true; out += n; protectedLen = out.length; hasText = true; prevSpace = false; continue;
+    }
+    if (c === '"') { q = q === '"' ? null : '"'; started = true; hasText = true; prevSpace = false; protectedLen = out.length; continue; }
+    if (c === "'" && q === null) { q = "'"; started = true; hasText = true; prevSpace = false; continue; }
+    if (q === '"') { out += c; protectedLen = out.length; hasText = true; continue; }
+    if (!started && /\s/.test(c)) continue;
+    if (c === '#' && prevSpace && hasText && commentAt < 0) commentAt = k;
+    started = true;
+    out += c;
+    if (/\s/.test(c)) prevSpace = true; else { prevSpace = false; hasText = true; }
+  }
+  const tail = out.slice(protectedLen).replace(/\s+$/, '');
+  return { value: out.slice(0, protectedLen) + tail, commentAt };
+}
+
+function lintSystemdEnvironmentFile(rawContent, opts = {}) {
+  const o = { moveInlineComments: true, stripExport: true, ...opts };
+  const violations = []; const effective = []; const out = []; const seen = new Map();
+  const v = (line, level, msg, fixed) => violations.push({ line, level, msg, fixed: !!fixed });
+  const src = String(rawContent || '');
+  if (/\r/.test(src)) v(0, 'info', 'Windows line endings found; converted to Unix line endings.', true);
+  const lines = src.replace(/\r\n?/g, '\n').split('\n');
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i]; const trimmed = line.trim(); const lineNo = i + 1;
+    if (trimmed === '') { out.push(''); i++; continue; }
+    if (trimmed[0] === '#' || trimmed[0] === ';') { out.push(trimmed); i++; continue; }
+    const eq = line.indexOf('=');
+    if (eq === -1) {
+      v(lineNo, 'error', 'No "=" on this line, so it sets nothing in systemd. Commented out.', true);
+      out.push('# ignored by systemd (no "="): ' + trimmed); i++; continue;
+    }
+    let valuePart = line.slice(eq + 1); let j = i; let unterminated = false;
+    for (;;) {
+      const st = scanQuotes(valuePart);
+      if (!st.q && !st.cont) break;
+      if (j + 1 >= lines.length) { unterminated = !!st.q; break; }
+      j++; valuePart += '\n' + lines[j];
+    }
+    if (unterminated) {
+      v(lineNo, 'error', 'Quote opened here is never closed before the end of the file. Left unchanged; add the closing quote.', false);
+      for (let k = i; k <= j; k++) out.push(lines[k]);
+      i = j + 1; continue;
+    }
+    let key = line.slice(0, eq).trim();
+    let changedKey = false;
+    if (/^export\s+/.test(key)) {
+      if (o.stripExport) { key = key.replace(/^export\s+/, ''); changedKey = true; v(lineNo, 'warn', '"export" is a Bash keyword. Systemd would read the name as "export ' + key + '" and skip it. Removed.', true); }
+      else v(lineNo, 'error', '"export" is a Bash keyword; systemd skips this line.', false);
+    }
+    if (!ENV_NAME.test(key)) {
+      v(lineNo, 'error', '"' + key + '" is not a valid variable name (letters, digits and underscore only, not starting with a digit). Systemd skips it. Commented out.', true);
+      for (let k = i; k <= j; k++) out.push((k === i ? '# ignored by systemd (invalid name): ' : '# ') + lines[k]);
+      i = j + 1; continue;
+    }
+    if (!changedKey && (/\s$/.test(line.slice(0, eq)) || /^[ \t]/.test(valuePart))) v(lineNo, 'info', 'Spaces around "=" are accepted by systemd (Bash would reject them). Normalised.', true);
+
+    let rawVal = valuePart;
+    const dec = decodeEnvValue(rawVal);
+    let movedComment = null;
+    if (dec.commentAt >= 0) {
+      if (o.moveInlineComments && rawVal.indexOf('\n') === -1) {
+        movedComment = rawVal.slice(dec.commentAt).replace(/^#\s*/, '').trim();
+        rawVal = rawVal.slice(0, dec.commentAt);
+        v(lineNo, 'warn', 'Systemd has no inline comments: " # ..." after a value becomes part of the value. Moved the comment to its own line.', true);
+      } else v(lineNo, 'warn', 'Text after " #" is part of the value in systemd, not a comment. Remove it or quote the value deliberately.', false);
+    }
+    let end = rawVal.length;
+    while (end > 0 && /\s/.test(rawVal[end - 1]) && rawVal[end - 2] !== '\\') end--;
+    rawVal = rawVal.slice(0, end).replace(/^[ \t]+/, '');
+    const final = decodeEnvValue(rawVal);
+
+    if (/\$\(|`/.test(rawVal)) v(lineNo, 'warn', 'Command substitution is not run by systemd; the text is passed through literally.', false);
+    else if (/\$(\{|[A-Za-z_0-9])/.test(rawVal)) v(lineNo, 'warn', 'Variable expansion does not happen in an EnvironmentFile; "$NAME" is passed through literally. Write the full value, or expand it in a shell wrapper in ExecStart.', false);
+    if (/\n/.test(rawVal)) v(lineNo, 'info', 'This value continues over several lines.', false);
+    if (seen.has(key)) v(lineNo, 'warn', key + ' is already set on line ' + seen.get(key) + '. The later value wins.', false);
+    seen.set(key, lineNo);
+
+    if (movedComment) out.push('# ' + movedComment);
+    out.push(key + '=' + rawVal);
+    effective.push({ line: lineNo, key, value: final.value });
+    i = j + 1;
+  }
+  while (out.length && out[out.length - 1] === '') out.pop();
+  const sanitizedContent = out.length ? out.join('\n') + '\n' : '';
+  const order = { error: 0, warn: 1, info: 2 };
+  violations.sort((a, b) => order[a.level] - order[b.level] || a.line - b.line);
+  return { sanitizedContent, violations, effective };
+}
+
+/* ================= 5. PostgreSQL role timeouts ================= */
+function generatePostgresTimeoutGuards(o) {
+  const errors = [], warnings = [], notes = [];
+  const bytes = s => new TextEncoder().encode(s).length;
+  const ident = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const lit = s => "'" + String(s).replace(/'/g, "''") + "'";
+  const role = String(o.roleName == null ? '' : o.roleName).trim();
+  const db = String(o.database == null ? '' : o.database).trim();
+  const login = String(o.loginRole == null ? '' : o.loginRole).trim();
+  const exempt = String(o.exemptRoles == null ? '' : o.exemptRoles).split(',').map(s => s.trim()).filter(Boolean);
+  const ver = Number(o.pgVersion) || 17;
+
+  const sec = (val, name, optional) => {
+    if (val === undefined || val === null || String(val).trim() === '') { if (!optional) errors.push(name + ' is required.'); return null; }
+    const n = Number(val);
+    if (!isFinite(n) || n < 0) { errors.push(name + ' must be 0 or a positive number of seconds.'); return null; }
+    if (n > 0 && n < 0.001) { errors.push(name + ' must be at least 0.001 seconds (0 would disable it).'); return null; }
+    if (n * 1000 > 2147483647) { errors.push(name + ' is above the maximum PostgreSQL accepts (about 24.8 days).'); return null; }
+    return n;
+  };
+  if (!role) errors.push('Enter a role name.');
+  else if (bytes(role) > 63) errors.push('Role names are limited to 63 bytes.');
+  else if (role.indexOf('\u0000') !== -1) errors.push('Role names cannot contain a null character.');
+  for (const r of [db, login, ...exempt]) if (r && bytes(r) > 63) errors.push('"' + r.slice(0, 20) + '…" is longer than the 63-byte limit for names.');
+  const stmt = sec(o.statementTimeoutSec, 'Statement timeout', false);
+  const idle = sec(o.idleInTransactionTimeoutSec, 'Idle in transaction timeout', false);
+  const lock = sec(o.lockTimeoutSec, 'Lock timeout', true);
+  const idleSess = sec(o.idleSessionTimeoutSec, 'Idle session timeout', true);
+  const tx = sec(o.transactionTimeoutSec, 'Transaction timeout', true);
+  if (idleSess !== null && ver < 14) errors.push('idle_session_timeout needs PostgreSQL 14 or newer.');
+  if (tx !== null && ver < 17) errors.push('transaction_timeout needs PostgreSQL 17 or newer.');
+  if (errors.length) return { ok: false, errors, warnings, notes };
+
+  if (/^pg_/.test(role)) warnings.push('Roles starting with "pg_" are reserved by PostgreSQL.');
+  if (role === 'postgres') warnings.push('Do not put short timeouts on the postgres superuser; maintenance and migrations will break.');
+  if (/[A-Z]/.test(role)) notes.push('The name is quoted exactly as typed. If the role was created without quotes, PostgreSQL stored it in lower case, so type it in lower case.');
+  if (stmt === 0) warnings.push('A statement timeout of 0 disables the limit.');
+  else if (stmt < 0.5) warnings.push('A statement timeout under half a second will cancel ordinary queries under load.');
+  if (idle === 0) warnings.push('An idle-in-transaction timeout of 0 disables the limit.');
+  else if (idle < 1) warnings.push('An idle-in-transaction timeout under a second will kill sessions that pause briefly between statements.');
+  if (stmt !== null && idle !== null && stmt > 0 && idle > 0 && idle < stmt) notes.push('The idle limit is shorter than the statement limit. That is fine (they measure different things) but check that your app never waits on another service while a transaction is open.');
+
+  const fmt = s => s === 0 ? '0' : (Number.isInteger(s) ? "'" + s + "s'" : "'" + Math.round(s * 1000) + "ms'");
+  const scope = db ? ' IN DATABASE ' + ident(db) : '';
+  const setLines = r => {
+    const L = ['ALTER ROLE ' + ident(r) + scope + ' SET statement_timeout = ' + fmt(stmt) + ';', 'ALTER ROLE ' + ident(r) + scope + ' SET idle_in_transaction_session_timeout = ' + fmt(idle) + ';'];
+    if (lock !== null) L.push('ALTER ROLE ' + ident(r) + scope + ' SET lock_timeout = ' + fmt(lock) + ';');
+    if (idleSess !== null) L.push('ALTER ROLE ' + ident(r) + scope + ' SET idle_session_timeout = ' + fmt(idleSess) + ';');
+    if (tx !== null) L.push('ALTER ROLE ' + ident(r) + scope + ' SET transaction_timeout = ' + fmt(tx) + ';');
+    return L;
+  };
+  const guc = ['statement_timeout', 'idle_in_transaction_session_timeout'];
+  if (lock !== null) guc.push('lock_timeout'); if (idleSess !== null) guc.push('idle_session_timeout'); if (tx !== null) guc.push('transaction_timeout');
+
+  const ddl = ['-- Run as a superuser, or a role that is allowed to alter these roles.', '-- Safe to run repeatedly: each statement replaces the previous value.', 'BEGIN;', '', '-- Limits for ' + role + (db ? ' in ' + db : ''), ...setLines(role)];
+  if (login && login !== role) ddl.push('', '-- ' + login + ' is the login role. Role settings apply at login, not on SET ROLE, so set them here too.', ...setLines(login));
+  if (exempt.length) { ddl.push('', '-- Explicitly unlimited roles (overrides any database-wide default)'); for (const r of exempt) ddl.push('ALTER ROLE ' + ident(r) + scope + ' SET statement_timeout = 0;'); }
+  ddl.push('', 'COMMIT;');
+
+  const watched = [role]; if (login && login !== role) watched.push(login);
+  const audit = ['-- Settings stored for the roles above, plus any that apply to all roles.', 'SELECT COALESCE(r.rolname, \'(all roles)\')    AS role,', '       COALESCE(d.datname, \'(all databases)\') AS database,', '       s.setconfig', 'FROM pg_db_role_setting s', 'LEFT JOIN pg_roles    r ON r.oid = s.setrole', 'LEFT JOIN pg_database d ON d.oid = s.setdatabase', 'WHERE s.setrole = 0', '   OR r.rolname IN (' + watched.map(lit).join(', ') + ')', 'ORDER BY 1, 2;'].join('\n');
+
+  const sessionUser = login || role;
+  const verify = ['-- Run in a NEW session logged in as ' + sessionUser + ' (existing sessions keep their old values).', 'SELECT current_user,', '       current_setting(\'statement_timeout\') AS statement_timeout,', '       current_setting(\'idle_in_transaction_session_timeout\') AS idle_in_transaction_session_timeout;'];
+  if (stmt > 0) verify.push('', '-- Expect: ERROR: canceling statement due to statement timeout', 'SELECT pg_sleep(' + (stmt + 1) + ');');
+  verify.push('', '-- Before enabling: sessions that would be affected today.', 'SELECT pid, usename, application_name, state,', '       now() - xact_start AS transaction_age,', '       now() - state_change AS in_state_for,', '       left(query, 80) AS last_query', 'FROM pg_stat_activity', 'WHERE usename = ' + lit(sessionUser) + " AND state LIKE 'idle in transaction%'", 'ORDER BY state_change;');
+  if (stmt > 0) verify.push('', 'SELECT pid, now() - query_start AS runtime, left(query, 100) AS query', 'FROM pg_stat_activity', 'WHERE usename = ' + lit(sessionUser) + " AND state = 'active'", "  AND now() - query_start > interval '" + stmt + " seconds'", 'ORDER BY runtime DESC;');
+
+  const rollback = ['BEGIN;'];
+  for (const r of watched) for (const g of guc) rollback.push('ALTER ROLE ' + ident(r) + scope + ' RESET ' + g + ';');
+  for (const r of exempt) rollback.push('ALTER ROLE ' + ident(r) + scope + ' RESET statement_timeout;');
+  rollback.push('COMMIT;');
+
+  notes.push('Role settings are read when a session starts. Existing connections keep their old values; recycle pooled connections (for example PgBouncer RECONNECT, or wait for max lifetime).');
+  notes.push('They are not applied by SET ROLE or SET SESSION AUTHORIZATION. If your app logs in as one role and switches to another, set the limits on the login role, or confirm your framework re-applies them (PostgREST documents doing this for the roles it impersonates).');
+  notes.push('statement_timeout applies to each statement on its own. A transaction of many short statements is not limited by it' + (ver >= 17 ? '; transaction_timeout (PostgreSQL 17+) limits the whole transaction.' : '.'));
+  notes.push('When idle_in_transaction_session_timeout fires, the server closes the connection. Make sure your pool discards it and your app retries.');
+  notes.push('Keep migration, backup and batch roles out of this. A 5 second limit will cancel an index build or pg_dump.');
+  return { ok: true, errors, warnings, notes, ddlSql: ddl.join('\n'), auditQuery: audit, verifySql: verify.join('\n'), rollbackSql: rollback.join('\n') };
+}
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine2 = Object.freeze({ run(name, ...args) {
+  const fn = { jsonld: consolidateJsonLdGraph, cherrypick: generateCherryPickPlan, redis: calculateRedisBatching, systemd: lintSystemdEnvironmentFile, postgres: generatePostgresTimeoutGuards }[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  return fn(...args);
+} });
+// ==ENGINES-END==
+
+/* ================= UI ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const val = id => $('#' + id).value;
+const chk = id => $('#' + id).checked;
+const num = id => { const v = $('#' + id).value.trim(); return v === '' ? NaN : Number(v); };
+const copyStores = {};
+
+function codeBlock(panel, title, text, note) {
+  const store = copyStores[panel] || (copyStores[panel] = []);
+  const idx = store.push(text) - 1;
+  return '<figure class="code"><figcaption><span>' + esc(title) + '</span><button type="button" class="btn small" data-copy="' + panel + ':' + idx + '">Copy</button></figcaption><pre tabindex="0"><code>' + esc(text) + '</code></pre>' + (note ? '<p class="code-note">' + note + '</p>' : '') + '</figure>';
+}
+const SEV = { error: ['✕', 'Error'], warn: ['▲', 'Warning'], info: ['●', 'Note'] };
+function findingsList(items) {
+  if (!items.length) return '';
+  const order = { error: 0, warn: 1, info: 2 };
+  const sorted = items.map((x, n) => [x, n]).sort((a, b) => order[a[0].level] - order[b[0].level] || a[1] - b[1]).map(x => x[0]);
+  return '<ul class="findings">' + sorted.map(f => '<li class="finding"><span class="sev sev-' + f.level + '" role="img" aria-label="' + SEV[f.level][1] + '">' + SEV[f.level][0] + '</span><span>' + (f.line ? '<span class="where">Line ' + f.line + ': </span>' : '') + esc(f.msg) + (f.fixed ? ' <span class="where">(fixed in the output)</span>' : '') + '</span></li>').join('') + '</ul>';
+}
+const chip = (text, cls) => '<span class="chip' + (cls ? ' ' + cls : '') + '">' + esc(text) + '</span>';
+const count = (items, lvl) => items.filter(i => i.level === lvl).length;
+
+/* ---- JSON-LD graph svg ---- */
+function graphSvg(nodes, edges) {
+  const W = 680, H = 400, n = nodes.length;
+  if (!n) return '';
+  const deg = new Map(nodes.map(x => [x.id, 0]));
+  edges.forEach(e => { deg.set(e.from, deg.get(e.from) + 1); deg.set(e.to, deg.get(e.to) + 1); });
+  const sorted = [...nodes].sort((a, b) => deg.get(b.id) - deg.get(a.id));
+  const pos = new Map(); const cx = W / 2, cy = H / 2;
+  pos.set(sorted[0].id, [cx, cy]);
+  const ring = sorted.slice(1);
+  ring.forEach((nd, i) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / ring.length; pos.set(nd.id, [cx + (W / 2 - 120) * Math.cos(a), cy + (H / 2 - 46) * Math.sin(a)]); });
+  const box = new Map();
+  nodes.forEach(nd => { const t = nd.name.length > 24 ? nd.name.slice(0, 23) + '…' : nd.name; box.set(nd.id, { t, hw: Math.max(40, t.length * 3.7 + 14), hh: 16 }); });
+  const clip = (id, tx, ty) => { const c = pos.get(id), b = box.get(id); const dx = tx - c[0], dy = ty - c[1]; if (!dx && !dy) return c; const t = Math.min(dx ? (b.hw + 3) / Math.abs(dx) : Infinity, dy ? (b.hh + 3) / Math.abs(dy) : Infinity); return [c[0] + dx * t, c[1] + dy * t]; };
+  const has = (a, b) => edges.some(e => e.from === a && e.to === b);
+  let lines = '', labels = '';
+  edges.forEach(e => {
+    const p1 = pos.get(e.from), p2 = pos.get(e.to);
+    if (!p1 || !p2 || e.from === e.to) return;
+    const two = has(e.to, e.from);
+    const dx = p2[0] - p1[0], dy = p2[1] - p1[1], len = Math.hypot(dx, dy) || 1;
+    const off = two ? (e.from < e.to ? 7 : -7) : 0;
+    const ox = (-dy / len) * off, oy = (dx / len) * off;
+    const a = clip(e.from, p2[0] + ox, p2[1] + oy), b = clip(e.to, p1[0] + ox, p1[1] + oy);
+    lines += '<line class="' + (two ? 'edge2' : 'edge1') + '" x1="' + (a[0] + ox).toFixed(1) + '" y1="' + (a[1] + oy).toFixed(1) + '" x2="' + (b[0] + ox).toFixed(1) + '" y2="' + (b[1] + oy).toFixed(1) + '" marker-end="url(#' + (two ? 'ah2' : 'ah1') + ')"/>';
+    labels += '<text class="elabel" x="' + ((a[0] + b[0]) / 2 + ox).toFixed(1) + '" y="' + ((a[1] + b[1]) / 2 + oy + 3).toFixed(1) + '">' + esc(e.prop) + '</text>';
+  });
+  let shapes = '';
+  nodes.forEach(nd => {
+    const [x, y] = pos.get(nd.id), b = box.get(nd.id);
+    const cls = nd.kind === 'org' ? 'node-org' : nd.kind === 'person' ? 'node-person' : 'node-other';
+    shapes += '<rect class="' + cls + '" x="' + (x - b.hw).toFixed(1) + '" y="' + (y - b.hh) + '" width="' + (b.hw * 2).toFixed(1) + '" height="' + b.hh * 2 + '" rx="' + (nd.kind === 'org' ? 6 : 16) + '"/><text class="node-t' + (nd.kind === 'org' ? ' node-org-t' : '') + '" x="' + x.toFixed(1) + '" y="' + (y + 4.5) + '" text-anchor="middle">' + esc(b.t) + '</text>';
+  });
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Link map of ' + n + ' entities and ' + edges.length + ' links"><defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah2" d="M0 0L10 5L0 10z"/></marker><marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah1" d="M0 0L10 5L0 10z"/></marker></defs>' + lines + shapes + labels + '</svg>';
+}
+
+/* ---- renderers ---- */
+function renderJsonLd() {
+  copyStores.jsonld = [];
+  const r = consolidateJsonLdGraph(val('ld-input'), val('ld-base'), { hoist: chk('ld-hoist'), reciprocal: chk('ld-recip'), removeUnsupported: chk('ld-strip'), founderBackRef: val('ld-founder') });
+  const e = count(r.issues, 'error'), w = count(r.issues, 'warn');
+  let html = '<div class="chips">' + (r.ok ? chip(r.nodeCount + ' entities') + chip(r.edges.length + ' links') : '') + chip(e + (e === 1 ? ' error' : ' errors'), e ? 'err' : 'ok') + chip(w + (w === 1 ? ' warning' : ' warnings'), w ? 'warn' : 'ok') + '</div>';
+  if (r.ok) {
+    const bi = r.edges.filter(x => r.edges.some(y => y.from === x.to && y.to === x.from)).length;
+    html += '<h3>Link map</h3><div class="mapwrap">' + graphSvg(r.nodes, r.edges) + '<div class="mapkey"><span>Solid: linked in both directions</span><span>Dashed: one direction only</span></div></div>';
+    if (r.edges.length && bi < r.edges.length) html += '<p class="hint">' + (r.edges.length - bi) + ' of ' + r.edges.length + ' links run one way. That is normal for properties such as sameAs; turn on reciprocal links to complete founder and member pairs.</p>';
+    html += codeBlock('jsonld', chk('ld-wrap') ? 'Unified graph in a script tag' : 'Unified graph (JSON-LD)', chk('ld-wrap') ? r.scriptTag : r.unifiedJsonLd, 'Test the result in the <a href="https://validator.schema.org/" target="_blank" rel="noopener">Schema Markup Validator</a> before publishing.');
+  }
+  html += '<h3>Findings</h3>' + (r.issues.length ? findingsList(r.issues) : '<p class="clean">No problems found.</p>');
+  if (r.ok && r.edges.length) html += '<details><summary>All links (' + r.edges.length + ')</summary><div class="scroll"><table class="data"><thead><tr><th>From</th><th>Property</th><th>To</th></tr></thead><tbody>' + r.edges.map(x => { const nm = id => (r.nodes.find(n => n.id === id) || { name: id }).name; return '<tr><td>' + esc(nm(x.from)) + '</td><td class="mono">' + esc(x.prop) + '</td><td>' + esc(nm(x.to)) + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
+  $('#out-jsonld').innerHTML = html;
+}
+
+function renderCherry() {
+  copyStores.cherrypick = [];
+  const out = $('#out-cherrypick');
+  if (!val('gc-hash').trim() && !val('gc-branch').trim() && !val('gc-diff').trim()) { out.innerHTML = '<p class="hint">Enter a commit hash and branch, or load the example.</p>'; return; }
+  const p = generateCherryPickPlan({ commitHash: val('gc-hash'), targetBranch: val('gc-branch'), diffText: val('gc-diff') });
+  let html = '';
+  const items = [...p.errors.map(m => ({ level: 'error', msg: m })), ...p.warnings.map(m => ({ level: 'warn', msg: m }))];
+  const a = p.analysis;
+  if (a && a.files.length) {
+    const t = a.totals;
+    html += '<div class="chips">' + chip(t.files + (t.files === 1 ? ' file' : ' files')) + chip(t.hunks + (t.hunks === 1 ? ' hunk' : ' hunks')) + chip('+' + t.add + ' −' + t.del + ' lines') + chip('Change size: ' + a.risk.level, a.risk.level === 'High' ? 'err' : a.risk.level === 'Medium' ? 'warn' : 'ok') + '</div>';
+    html += '<p class="hint">Change size describes the shape of the diff' + (a.risk.reasons.length ? ' (' + esc(a.risk.reasons.join(', ')) + ')' : '') + '. It is not a conflict prediction; the simulation in the script is.</p>';
+    html += '<h3>What the commit touches</h3><div class="scroll"><table class="data"><thead><tr><th>File</th><th>Change</th><th>Lines</th><th>Original lines touched</th></tr></thead><tbody>' + a.files.map(f => {
+      const nm = f.status === 'renamed' || f.status === 'copied' ? f.oldPath + ' → ' + f.newPath : f.newPath;
+      const st = f.status + (f.similarity != null ? ' (' + f.similarity + '%)' : '') + (f.binary ? ', binary' : '') + (f.modeChange ? ', mode ' + f.modeChange : '');
+      const rg = f.status === 'added' ? 'new file' : f.binary ? 'binary' : (f.ranges.map(rangeLabel).join('; ') || 'none');
+      return '<tr><td class="mono">' + esc(nm) + '</td><td>' + esc(st) + '</td><td>+' + f.add + ' −' + f.del + '</td><td class="mono">' + esc(rg) + '</td></tr>';
+    }).join('') + '</tbody></table></div><p class="hint">Git needs about three unchanged lines around each change to match, so edits near these ranges on the target branch can conflict too.</p>';
+  }
+  if (items.length) html += '<h3>Findings</h3>' + findingsList(items);
+  if (p.ok) {
+    html += '<h3>Scripts</h3>' + codeBlock('cherrypick', 'Preview script (read-only)', p.scripts.preview, 'Save as preview.sh and run it from inside the repository: <span class="mono">bash preview.sh</span>.')
+      + codeBlock('cherrypick', 'Fallback for git older than 2.40', p.scripts.fallback)
+      + codeBlock('cherrypick', 'Apply it for real', p.scripts.apply)
+      + codeBlock('cherrypick', 'Recovery', p.scripts.recover, 'The recovery line uses <span class="mono">reset --merge</span>, which keeps uncommitted edits in files the pick did not touch. <span class="mono">reset --hard</span> would discard them.');
+  }
+  out.innerHTML = html;
+}
+
+function readRedis() {
+  return { totalCommands: num('rd-n'), rttMs: num('rd-rtt'), payloadBytes: num('rd-payload'), replyBytes: num('rd-reply'), bandwidthMbps: num('rd-bw'), serverUs: num('rd-us'), batchSize: num('rd-batch'), maxBlockMs: num('rd-block'), atomicity: val('rd-atomic'), conditional: chk('rd-cond'), cluster: chk('rd-cluster') };
+}
+function renderRedis() {
+  copyStores.redis = [];
+  const r = calculateRedisBatching(readRedis());
+  if (!r.ok) { $('#out-redis').innerHTML = '<h3>Check the inputs</h3>' + findingsList(r.errors.map(m => ({ level: 'error', msg: m }))); return; }
+  const rows = [['seq', 'One command at a time', r.rows.seq], ['pipeline', r.recommended === 'pipeline' && r.label !== 'PIPELINE' ? 'Pipeline (' + r.label + ')' : 'Pipeline', r.rows.pipeline], ['multi', 'MULTI/EXEC', r.rows.multi]];
+  let html = '<div class="chips">' + chip(fmtMs(r.rows.seq.timeMs) + ' → ' + fmtMs(r.rec.timeMs)) + chip(r.speedup.toFixed(r.speedup < 10 ? 1 : 0) + '× faster') + chip(fmtInt(r.rec.trips) + ' round trips instead of ' + fmtInt(r.rows.seq.trips)) + '</div>';
+  html += '<h3>Recommended: ' + esc(r.label) + '</h3><p>' + esc(r.why) + ' Batch size ' + fmtInt(r.rec.batch) + (readRedis().batchSize >= 1 ? ' (yours)' : ' (automatic: about 1 MiB of requests per batch, at most 10,000 commands)') + '.</p>';
+  html += '<div class="scroll"><table class="data"><thead><tr><th>Approach</th><th>Batch</th><th>Round trips</th><th>Estimated time</th><th>Other clients wait up to</th><th>Server-side buffering</th></tr></thead><tbody>' + rows.map(([k, name, x]) => '<tr' + (k === r.recommended ? ' class="rec"' : '') + '><td>' + esc(name) + (k === r.recommended ? '<span class="badge">Recommended</span>' : '') + '</td><td>' + fmtInt(x.batch) + '</td><td>' + fmtInt(x.trips) + '</td><td>' + fmtMs(x.timeMs) + '</td><td>' + (k === 'multi' ? fmtMs(x.blockMs) + ' per transaction' : fmtMs(x.blockMs) + ' per command') + '</td><td>' + esc(x.buffer) + '</td></tr>').join('') + '</tbody></table></div>';
+  html += '<h3>Code</h3>' + codeBlock('redis', 'Node.js (ioredis)', r.snippets.node) + codeBlock('redis', 'Python (redis-py)', r.snippets.python) + codeBlock('redis', 'Measure it on your network', r.benchmark, 'Replace HOST. Run once with <span class="mono">-P 1</span> and once with your batch size.');
+  html += '<h3>Things to know</h3>' + findingsList(r.notes);
+  $('#out-redis').innerHTML = html;
+}
+
+function renderSystemd() {
+  copyStores.systemd = [];
+  const out = $('#out-systemd');
+  if (!val('sd-input').trim()) { out.innerHTML = '<p class="hint">Paste a file or load the example.</p>'; return; }
+  const r = lintSystemdEnvironmentFile(val('sd-input'), { moveInlineComments: chk('sd-comments'), stripExport: chk('sd-export') });
+  const e = count(r.violations, 'error'), w = count(r.violations, 'warn');
+  let html = '<div class="chips">' + chip(r.effective.length + (r.effective.length === 1 ? ' variable' : ' variables')) + chip(e + (e === 1 ? ' error' : ' errors'), e ? 'err' : 'ok') + chip(w + (w === 1 ? ' warning' : ' warnings'), w ? 'warn' : 'ok') + '</div>';
+  html += codeBlock('systemd', 'Systemd-ready file', r.sanitizedContent, 'Quotes are kept as written, because systemd removes them itself and a quoted value keeps its spaces.');
+  html += '<h3>Findings</h3>' + (r.violations.length ? findingsList(r.violations) : '<p class="clean">No problems found.</p>');
+  if (r.effective.length) html += '<h3>What systemd will set</h3><div class="scroll"><table class="data"><thead><tr><th>Line</th><th>Variable</th><th>Value after parsing</th></tr></thead><tbody>' + r.effective.map(x => '<tr><td>' + x.line + '</td><td class="mono">' + esc(x.key) + '</td><td class="mono">' + (x.value === '' ? '<span class="hint">(empty)</span>' : esc(x.value).replace(/\n/g, '↵<br>')) + '</td></tr>').join('') + '</tbody></table></div><p class="hint">Approximate preview. Confirm with the commands below.</p>';
+  html += '<h3>Verify on the server</h3>' + codeBlock('systemd', 'Commands', ['# What the unit will actually receive', 'systemctl show myapp.service -p EnvironmentFiles -p Environment', '', '# Run env under the same file (as root)', 'systemd-run --pty -p EnvironmentFile=/etc/default/myapp /usr/bin/env | sort', '', '# Parse warnings show up in the journal', 'journalctl -u myapp.service -b --no-pager | grep -i environment'].join('\n'), 'Status 203/EXEC means systemd could not execute the ExecStart program (wrong path, missing file, or no execute permission). A badly formed environment file normally produces a journal warning, not 203.');
+  out.innerHTML = html;
+}
+
+function renderPostgres() {
+  copyStores.postgres = [];
+  const r = generatePostgresTimeoutGuards({ roleName: val('pg-role'), statementTimeoutSec: val('pg-stmt'), idleInTransactionTimeoutSec: val('pg-idle'), lockTimeoutSec: val('pg-lock'), idleSessionTimeoutSec: val('pg-idlesess'), transactionTimeoutSec: val('pg-tx'), database: val('pg-db'), loginRole: val('pg-login'), exemptRoles: val('pg-exempt'), pgVersion: val('pg-ver') });
+  if (!r.ok) { $('#out-postgres').innerHTML = '<h3>Check the inputs</h3>' + findingsList(r.errors.map(m => ({ level: 'error', msg: m }))); return; }
+  let html = '';
+  const items = [...r.warnings.map(m => ({ level: 'warn', msg: m }))];
+  if (items.length) html += findingsList(items);
+  html += '<h3>1. Apply</h3>' + codeBlock('postgres', 'Timeout statements', r.ddlSql)
+    + '<h3>2. Check</h3>' + codeBlock('postgres', 'Audit stored settings', r.auditQuery) + codeBlock('postgres', 'Verify and find affected sessions', r.verifySql)
+    + '<h3>3. Undo</h3>' + codeBlock('postgres', 'Rollback', r.rollbackSql)
+    + '<h3>Things to know</h3>' + findingsList(r.notes.map(m => ({ level: 'info', msg: m })));
+  $('#out-postgres').innerHTML = html;
+}
+
+/* ---- examples ---- */
+const EXAMPLES = {
+  jsonld: () => {
+    $('#ld-base').value = 'https://finister.app';
+    $('#ld-input').value = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'Person', '@id': 'https://finister.app/#marque-finister', name: 'Marque Treyvaughn Finister', url: 'https://finister.app/about', founderOf: { '@id': 'https://finister.app/#finister-global-trust' } },
+        { '@type': 'Organization', '@id': 'https://finister.app/#finister-global-trust', name: 'Finister Global Trust', url: 'https://finister.app', founder: { '@id': 'https://finister.app/#marque-finister' },
+          member: [{ '@type': 'Person', name: 'Billy Earl Bell Junior' }, { '@type': 'Person', name: 'Gretta Janeen Marshall' }, { '@type': 'Person', name: 'Vandre Lequan Pendergrass' }, { '@type': 'Person', name: "Mar'Kayla Jataun Wheat-Finister" }, { '@type': 'Person', name: 'Alonzo James Coleman Junior' }] }
+      ]
+    }, null, 2);
+  },
+  cherrypick: () => {
+    $('#gc-hash').value = '3f9a2c1d5e7b';
+    $('#gc-branch').value = 'release/2.4';
+    $('#gc-diff').value = [
+      'diff --git a/src/billing/invoice.ts b/src/billing/invoice.ts',
+      'index 4b1c2d3..9e8f7a6 100644',
+      '--- a/src/billing/invoice.ts',
+      '+++ b/src/billing/invoice.ts',
+      '@@ -10,6 +10,8 @@ export function buildInvoice(order: Order) {',
+      '   const lines = order.items.map(toLine);',
+      '   const currency = order.currency;',
+      '   const discount = order.discount ?? 0;',
+      '-  const total = lines.reduce((s, l) => s + l.amount, 0) - discount;',
+      '+  const subtotal = lines.reduce((s, l) => s + l.amount, 0) - discount;',
+      '+  const tax = computeTax(subtotal, order.region);',
+      '+  const total = subtotal + tax;',
+      '   return { lines, total, currency };',
+      ' }',
+      '@@ -30,4 +32,5 @@ export function formatTotal(total: number) {',
+      '   const n = Math.round(total * 100) / 100;',
+      '   return n.toFixed(2);',
+      '+  // TODO: locale-aware formatting',
+      ' }',
+      ' ',
+      'diff --git a/src/billing/tax.ts b/src/billing/tax.ts',
+      'new file mode 100644',
+      'index 0000000..a1b2c3d',
+      '--- /dev/null',
+      '+++ b/src/billing/tax.ts',
+      '@@ -0,0 +1,4 @@',
+      '+export function computeTax(amount: number, region: string): number {',
+      '+  const rate = RATES[region] ?? 0;',
+      '+  return Math.round(amount * rate * 100) / 100;',
+      '+}',
+      'diff --git a/docs/billing.md b/docs/invoicing.md',
+      'similarity index 88%',
+      'rename from docs/billing.md',
+      'rename to docs/invoicing.md',
+      'index 7c6d5e4..2f1a0b9 100644',
+      '--- a/docs/billing.md',
+      '+++ b/docs/invoicing.md',
+      '@@ -3,3 +3,4 @@',
+      ' Invoices are generated when an order closes.',
+      '+Tax is added per region.',
+      ' ',
+      ' See the API reference for details.'
+    ].join('\n');
+  },
+  redis: () => { Object.entries({ 'rd-n': 10000, 'rd-rtt': 1.5, 'rd-payload': 64, 'rd-reply': 5, 'rd-bw': 1000, 'rd-us': 2, 'rd-batch': '', 'rd-block': 5 }).forEach(([k, v]) => { $('#' + k).value = v; }); $('#rd-atomic').value = 'none'; $('#rd-cond').checked = false; $('#rd-cluster').checked = false; },
+  systemd: () => {
+    $('#sd-input').value = ['# /etc/default/myapp', 'export NODE_ENV=production', 'PORT = 8080', 'DATABASE_URL="postgres://app_user@db.example.com:5432/app_db"   # primary database', 'PATH=$PATH:/opt/myapp/bin', "LOG_DIR='/var/log/my app'", 'GREETING="hello', 'world"', 'BROKEN-NAME=1', 'NO_EQUALS_HERE', 'APP_URL=https://example.com/#/home', 'PORT=9090', 'UNCLOSED="oops'].join('\n');
+  },
+  postgres: () => { Object.entries({ 'pg-role': 'web_anon', 'pg-stmt': 5, 'pg-idle': 15, 'pg-lock': 3, 'pg-idlesess': '', 'pg-tx': '', 'pg-db': '', 'pg-login': 'authenticator', 'pg-exempt': 'batch_worker' }).forEach(([k, v]) => { $('#' + k).value = v; }); $('#pg-ver').value = '17'; }
+};
+const CLEARS = { jsonld: ['ld-input'], cherrypick: ['gc-hash', 'gc-branch', 'gc-diff'], systemd: ['sd-input'] };
+const RENDER = { jsonld: renderJsonLd, cherrypick: renderCherry, redis: renderRedis, systemd: renderSystemd, postgres: renderPostgres };
+
+/* ---- wiring ---- */
+const debounce = (fn, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
+Object.keys(RENDER).forEach(name => {
+  const panel = $('#panel-' + name);
+  const run = debounce(() => { try { RENDER[name](); } catch (err) { $('#out-' + name).innerHTML = '<p class="finding"><span class="sev sev-error">✕</span><span>Something went wrong while processing this input: ' + esc(err && err.message || err) + '</span></p>'; } }, 140);
+  panel.addEventListener('input', run);
+  panel.addEventListener('change', run);
+});
+document.addEventListener('click', e => {
+  const ex = e.target.closest('[data-example]');
+  if (ex) { const n = ex.dataset.example; EXAMPLES[n](); RENDER[n](); return; }
+  const cl = e.target.closest('[data-clear]');
+  if (cl) { const n = cl.dataset.clear; CLEARS[n].forEach(id => { $('#' + id).value = ''; }); RENDER[n](); return; }
+  const cp = e.target.closest('[data-copy]');
+  if (cp) copyText(cp);
+});
+async function copyText(btn) {
+  const [panel, idx] = btn.dataset.copy.split(':');
+  const text = (copyStores[panel] || [])[+idx];
+  if (text === undefined) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    try { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch (e2) { ok = false; }
+  }
+  const old = btn.textContent;
+  if (!ok) { const pre = btn.closest('figure').querySelector('pre'); const rg = document.createRange(); rg.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); }
+  btn.textContent = ok ? 'Copied' : 'Selected: press Ctrl/Cmd+C';
+  $('#live').textContent = ok ? 'Copied to clipboard' : 'Text selected. Press Control or Command C to copy.';
+  setTimeout(() => { btn.textContent = old; }, 1800);
+}
+
+/* tabs */
+const TAB_NAMES = Object.keys(RENDER);
+function selectTab(name, focus) {
+  TAB_NAMES.forEach(n => {
+    const sel = n === name;
+    const t = $('#tab-' + n); t.setAttribute('aria-selected', sel); t.tabIndex = sel ? 0 : -1;
+    $('#panel-' + n).hidden = !sel;
+    if (sel && focus) t.focus();
+  });
+  try { history.replaceState(null, '', '#' + name); } catch (e) { /* sandboxed */ }
+}
+$$('.tab').forEach(t => {
+  t.addEventListener('click', () => selectTab(t.id.slice(4)));
+  t.addEventListener('keydown', e => {
+    const i = TAB_NAMES.indexOf(t.id.slice(4)); let j = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (i + 1) % TAB_NAMES.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = (i - 1 + TAB_NAMES.length) % TAB_NAMES.length;
+    else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = TAB_NAMES.length - 1;
+    if (j >= 0) { e.preventDefault(); selectTab(TAB_NAMES[j], true); }
+  });
+});
+
+/* theme */
+const THEMES = ['auto', 'light', 'dark'];
+let themeIdx = 0;
+try { const s = localStorage.getItem('deu-theme'); if (THEMES.includes(s)) themeIdx = THEMES.indexOf(s); } catch (e) { /* storage unavailable */ }
+function applyTheme() {
+  const t = THEMES[themeIdx];
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+  $('#theme-btn').textContent = 'Theme: ' + t;
+}
+$('#theme-btn').addEventListener('click', () => { themeIdx = (themeIdx + 1) % THEMES.length; applyTheme(); try { localStorage.setItem('deu-theme', THEMES[themeIdx]); } catch (e) { /* storage unavailable */ } });
+applyTheme();
+
+/* start */
+['jsonld', 'cherrypick', 'redis', 'systemd', 'postgres'].forEach(n => { EXAMPLES[n](); });
+Object.values(RENDER).forEach(fn => fn());
+const startTab = (location.hash || '').slice(1);
+if (TAB_NAMES.includes(startTab)) selectTab(startTab);
+</script>
+
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 2,
+ "setName": "Dev Utility Engines Set 2",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-2-dev-utility-engines-set-2-qwhyzs/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set2-e6yirf.jsonld-graph",
+   "name": "JSON-LD graph builder",
+   "version": "1.0.0",
+   "set": 2,
+   "setName": "Dev Utility Engines Set 2",
+   "description": "Merges pasted schema.org JSON-LD objects into one @graph with absolute @id values, adds missing reciprocal founder and member links, removes properties schema.org does not define, and lists the links and any problems found.",
+   "specs": [
+    "JSON-LD 1.1",
+    "schema.org vocabulary (Person, Organization, founder, member, memberOf, affiliation)",
+    "WHATWG URL"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "jsonld": {
+      "type": "string",
+      "description": "JSON-LD text: objects, arrays, an @graph, or several blocks one after another; script tags are removed. CRLF and CR become LF, as in the page's text area."
+     },
+     "baseUrl": {
+      "type": "string",
+      "default": "https://finister.app",
+      "description": "Base domain (a full http or https URL) used to build and resolve @id values. Line breaks are removed, as in a text box."
+     },
+     "hoist": {
+      "type": "boolean",
+      "default": true,
+      "description": "Give embedded entities their own @id and move them into the graph."
+     },
+     "reciprocal": {
+      "type": "boolean",
+      "default": true,
+      "description": "Complete reciprocal links (founder, member, memberOf)."
+     },
+     "removeUnsupported": {
+      "type": "boolean",
+      "default": true,
+      "description": "Remove properties schema.org does not define (such as founderOf)."
+     },
+     "founderBackRef": {
+      "enum": [
+       "affiliation",
+       "memberOf",
+       "worksFor",
+       "none"
+      ],
+      "default": "affiliation",
+      "description": "Property added on a founder to point back to the organization, or none."
+     }
+    },
+    "required": [
+     "jsonld"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "unifiedJsonLd": {
+      "type": "string",
+      "description": "The merged graph as pretty-printed JSON."
+     },
+     "scriptTag": {
+      "type": "string",
+      "description": "The same graph in a script type=\"application/ld+json\" tag, with \u003c escaped."
+     },
+     "nodeCount": {
+      "type": "integer"
+     },
+     "nodes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "types": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "kind": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "name",
+        "types",
+        "kind"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "edges": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "from": {
+         "type": "string"
+        },
+        "to": {
+         "type": "string"
+        },
+        "prop": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "from",
+        "to",
+        "prop"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "error",
+          "warn",
+          "info"
+         ]
+        },
+        "msg": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "msg"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The messages of every issue that is not a note."
+     }
+    },
+    "required": [
+     "ok",
+     "unifiedJsonLd",
+     "scriptTag",
+     "nodeCount",
+     "nodes",
+     "edges",
+     "issues",
+     "warnings"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "jsonld": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Organization\",\n  \"name\": \"Example Co\",\n  \"url\": \"https://example.com\",\n  \"founder\": {\n    \"@type\": \"Person\",\n    \"name\": \"Alex Example\"\n  }\n}",
+     "baseUrl": "https://example.com"
+    },
+    "output": {
+     "ok": true,
+     "unifiedJsonLd": "{\n  \"@context\": \"https://schema.org\",\n  \"@graph\": [\n    {\n      \"@type\": \"Organization\",\n      \"@id\": \"https://example.com/#example-co\",\n      \"name\": \"Example Co\",\n      \"url\": \"https://example.com\",\n      \"founder\": {\n        \"@id\": \"https://example.com/#alex-example\"\n      }\n    },\n    {\n      \"@type\": \"Person\",\n      \"@id\": \"https://example.com/#alex-example\",\n      \"name\": \"Alex Example\",\n      \"affiliation\": {\n        \"@id\": \"https://example.com/#example-co\"\n      }\n    }\n  ]\n}",
+     "scriptTag": "\u003cscript type=\"application/ld+json\">\n{\n  \"@context\": \"https://schema.org\",\n  \"@graph\": [\n    {\n      \"@type\": \"Organization\",\n      \"@id\": \"https://example.com/#example-co\",\n      \"name\": \"Example Co\",\n      \"url\": \"https://example.com\",\n      \"founder\": {\n        \"@id\": \"https://example.com/#alex-example\"\n      }\n    },\n    {\n      \"@type\": \"Person\",\n      \"@id\": \"https://example.com/#alex-example\",\n      \"name\": \"Alex Example\",\n      \"affiliation\": {\n        \"@id\": \"https://example.com/#example-co\"\n      }\n    }\n  ]\n}\n\u003c/script>",
+     "nodeCount": 2,
+     "nodes": [
+      {
+       "id": "https://example.com/#example-co",
+       "name": "Example Co",
+       "types": [
+        "Organization"
+       ],
+       "kind": "org"
+      },
+      {
+       "id": "https://example.com/#alex-example",
+       "name": "Alex Example",
+       "types": [
+        "Person"
+       ],
+       "kind": "person"
+      }
+     ],
+     "edges": [
+      {
+       "from": "https://example.com/#alex-example",
+       "to": "https://example.com/#example-co",
+       "prop": "affiliation"
+      },
+      {
+       "from": "https://example.com/#example-co",
+       "to": "https://example.com/#alex-example",
+       "prop": "founder"
+      }
+     ],
+     "issues": [
+      {
+       "level": "info",
+       "msg": "Added \"affiliation\" on Alex Example to match founder on Example Co."
+      },
+      {
+       "level": "info",
+       "msg": "Alex Example: a Person is easier to verify with a \"url\" or \"sameAs\"."
+      },
+      {
+       "level": "info",
+       "msg": "Example Co: add a \"logo\" for richer search results."
+      }
+     ],
+     "warnings": []
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set2-e6yirf.cherry-pick-preview",
+   "name": "Cherry-pick preview",
+   "version": "1.0.0",
+   "set": 2,
+   "setName": "Dev Utility Engines Set 2",
+   "description": "Checks a commit hash and destination branch name, reads an optional git diff of the commit to list the files, hunks and original line ranges it touches with a change-size rating, and writes read-only preview, fallback, apply and recovery shell scripts for the cherry-pick.",
+   "specs": [
+    "git cherry-pick, cherry, merge-base, merge-tree --write-tree (git 2.40+), worktree",
+    "git check-ref-format branch name rules",
+    "git diff (unified diff) format",
+    "Bash"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "commitHash": {
+      "type": "string",
+      "description": "Commit hash, 7 to 40 hex characters. Line breaks are removed, as in a text box."
+     },
+     "targetBranch": {
+      "type": "string",
+      "description": "Destination branch. Line breaks are removed, as in a text box."
+     },
+     "diffText": {
+      "type": "string",
+      "default": "",
+      "description": "Optional output of git show \u003chash>. CRLF and CR become LF."
+     }
+    },
+    "required": [
+     "commitHash",
+     "targetBranch"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "analysis": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "null when no diff was given; otherwise files (path, status, lines added and removed, hunks, original line ranges), totals, warnings and, when files were found, risk {level, reasons}."
+     },
+     "scripts": {
+      "type": "object",
+      "properties": {
+       "preview": {
+        "type": "string"
+       },
+       "fallback": {
+        "type": "string"
+       },
+       "apply": {
+        "type": "string"
+       },
+       "recover": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "preview",
+       "fallback",
+       "apply",
+       "recover"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "ok",
+     "warnings",
+     "analysis",
+     "scripts"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "commitHash": "3f9a2c1d5e7b",
+     "targetBranch": "release/2.4",
+     "diffText": "diff --git a/src/app.js b/src/app.js\nindex 4b1c2d3..9e8f7a6 100644\n--- a/src/app.js\n+++ b/src/app.js\n@@ -1,3 +1,4 @@\n const a = 1;\n-const b = 2;\n+const b = 3;\n+const c = 4;\n module.exports = { a, b };"
+    },
+    "output": {
+     "ok": true,
+     "warnings": [],
+     "analysis": {
+      "files": [
+       {
+        "oldPath": "src/app.js",
+        "newPath": "src/app.js",
+        "status": "modified",
+        "binary": false,
+        "add": 2,
+        "del": 1,
+        "hunks": 1,
+        "ranges": [
+         {
+          "lo": 2,
+          "hi": 2,
+          "del": 1,
+          "ins": 2
+         }
+        ],
+        "modeChange": null,
+        "similarity": null
+       }
+      ],
+      "totals": {
+       "files": 1,
+       "hunks": 1,
+       "add": 2,
+       "del": 1
+      },
+      "warnings": [],
+      "risk": {
+       "level": "Low",
+       "reasons": []
+      }
+     },
+     "scripts": {
+      "preview": "#!/usr/bin/env bash\n# Read-only preview: your working tree, index and branches are never modified.\nset -euo pipefail\n\nCOMMIT='3f9a2c1d5e7b'\nBRANCH='release/2.4'\n\n# Refresh the remote copy of the branch (does not touch your working tree).\ngit fetch --quiet origin \"+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH\" || echo \"note: fetch failed, using local refs\" >&2\nTARGET=\"$(git rev-parse --verify --quiet \"refs/remotes/origin/$BRANCH\" || git rev-parse --verify \"refs/heads/$BRANCH\")\"\n\ngit rev-parse --verify --quiet \"$COMMIT^{commit}\" >/dev/null || { echo \"error: $COMMIT is not a commit in this repository\" >&2; exit 2; }\nCOMMIT=\"$(git rev-parse \"$COMMIT^{commit}\")\"\nNPARENTS=\"$(git rev-list --parents -n 1 \"$COMMIT\" | awk '{print NF-1}')\"\nif [ \"$NPARENTS\" -ne 1 ]; then echo \"error: $COMMIT has $NPARENTS parents; cherry-pick a merge or root commit by hand (git cherry-pick -m 1 ...)\" >&2; exit 2; fi\n\necho \"== 1. Is the commit already in $BRANCH? ==\"\nif git merge-base --is-ancestor \"$COMMIT\" \"$TARGET\"; then echo \"Yes: it is an ancestor of $BRANCH. Nothing to cherry-pick.\"; exit 0; fi\n# \"-\" means a commit with the same patch-id is already in the target under a different hash.\ngit cherry -v \"$TARGET\" \"$COMMIT\" \"$COMMIT^\" | sed 's/^- /already applied under another hash: /; s/^+ /not applied yet: /'\n\necho\necho \"== 2. Commits on $BRANCH that touched the same files since this commit's parent ==\"\nBASE=\"$(git merge-base \"$COMMIT^\" \"$TARGET\")\"\ngit log --oneline --no-merges \"$BASE..$TARGET\" -- 'src/app.js'   # no output means nobody else touched them\n\necho\necho \"== 3. Simulated cherry-pick (needs git 2.40 or newer) ==\"\nset +e\nOUT=\"$(git merge-tree --write-tree --name-only --merge-base=\"$COMMIT^\" \"$TARGET\" \"$COMMIT\" 2>&1)\"\nRC=$?\nset -e\ncase \"$RC\" in\n  0) echo \"Clean: no conflicts expected.\" ;;\n  1) echo \"CONFLICTS expected. First line is the merged tree, then the conflicted files:\"; echo \"$OUT\" ;;\n  *) echo \"git merge-tree failed (probably git older than 2.40). Use the worktree fallback instead.\"; echo \"$OUT\" ;;\nesac",
+      "fallback": "#!/usr/bin/env bash\n# Fallback for git older than 2.40: tries the pick in a throwaway worktree (needs git 2.5+).\nset -euo pipefail\n\nCOMMIT='3f9a2c1d5e7b'\nBRANCH='release/2.4'\n\n# Refresh the remote copy of the branch (does not touch your working tree).\ngit fetch --quiet origin \"+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH\" || echo \"note: fetch failed, using local refs\" >&2\nTARGET=\"$(git rev-parse --verify --quiet \"refs/remotes/origin/$BRANCH\" || git rev-parse --verify \"refs/heads/$BRANCH\")\"\n\ngit rev-parse --verify --quiet \"$COMMIT^{commit}\" >/dev/null || { echo \"error: $COMMIT is not a commit in this repository\" >&2; exit 2; }\nCOMMIT=\"$(git rev-parse \"$COMMIT^{commit}\")\"\nNPARENTS=\"$(git rev-list --parents -n 1 \"$COMMIT\" | awk '{print NF-1}')\"\nif [ \"$NPARENTS\" -ne 1 ]; then echo \"error: $COMMIT has $NPARENTS parents; cherry-pick a merge or root commit by hand (git cherry-pick -m 1 ...)\" >&2; exit 2; fi\n\nWT=\"$(mktemp -d)\"\ncleanup() { git worktree remove --force \"$WT\" >/dev/null 2>&1 || rm -rf \"$WT\"; git worktree prune; }\ntrap cleanup EXIT\ngit worktree add --quiet --detach \"$WT\" \"$TARGET\"\nif git -C \"$WT\" cherry-pick -n \"$COMMIT\"; then\n  echo \"Clean: no conflicts expected.\"\nelse\n  echo \"CONFLICTS in:\"; git -C \"$WT\" diff --name-only --diff-filter=U\nfi",
+      "apply": "# When the preview looks good:\ngit checkout 'release/2.4'\ngit pull --ff-only\ngit cherry-pick -x '3f9a2c1d5e7b'   # -x records the original hash in the message\n\n# If it stops on conflicts: fix the files, git add them, then\ngit cherry-pick --continue\n# or give up and return to where you were:\ngit cherry-pick --abort",
+      "recover": "# The preview scripts never touch your checkout, so there is nothing to roll back.\n# If you ran \"git cherry-pick -n\" in your own checkout anyway:\ngit cherry-pick --abort 2>/dev/null || git reset --merge\ngit status --short   # confirm the tree is back to what you expect"
+     }
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set2-e6yirf.redis-batching",
+   "name": "Redis batching",
+   "version": "1.0.0",
+   "set": 2,
+   "setName": "Dev Utility Engines Set 2",
+   "description": "Estimates the round trips, total time, server blocking and buffering for sending Redis commands one at a time, in a pipeline and in MULTI/EXEC batches, recommends an approach (pipeline, MULTI/EXEC or a Lua script) and writes matching ioredis and redis-py code and a redis-benchmark command.",
+   "specs": [
+    "Redis pipelining",
+    "Redis MULTI/EXEC transactions",
+    "Redis Lua scripting (EVAL/EVALSHA, Redis Functions)",
+    "Redis Cluster hash tags",
+    "ioredis",
+    "redis-py",
+    "redis-benchmark"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "totalCommands": {
+      "type": "number",
+      "default": 10000,
+      "description": "Total commands (rounded down; must come to 1 or more)."
+     },
+     "rttMs": {
+      "type": "number",
+      "default": 1.5,
+      "description": "Round-trip time in ms."
+     },
+     "payloadBytes": {
+      "type": "number",
+      "default": 64,
+      "description": "Request size per command in bytes."
+     },
+     "replyBytes": {
+      "type": "number",
+      "default": 5,
+      "description": "Reply size per command in bytes."
+     },
+     "bandwidthMbps": {
+      "type": "number",
+      "default": 1000,
+      "description": "Bandwidth in Mbps (above 0)."
+     },
+     "serverUs": {
+      "type": "number",
+      "default": 2,
+      "description": "Server time per command in microseconds."
+     },
+     "batchSize": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "default": null,
+      "description": "Batch size; omitted, null or below 1 means automatic (about 1 MiB of requests per batch, at most 10,000)."
+     },
+     "maxBlockMs": {
+      "type": "number",
+      "default": 5,
+      "description": "Longest acceptable server block in ms (above 0)."
+     },
+     "atomicity": {
+      "enum": [
+       "none",
+       "batch",
+       "all"
+      ],
+      "default": "none",
+      "description": "none, each batch as a unit, or all commands as one unit."
+     },
+     "conditional": {
+      "type": "boolean",
+      "default": false,
+      "description": "Each write depends on a value that has to be read first."
+     },
+     "cluster": {
+      "type": "boolean",
+      "default": false,
+      "description": "Redis Cluster."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "recommended": {
+      "enum": [
+       "pipeline",
+       "multi"
+      ]
+     },
+     "label": {
+      "type": "string"
+     },
+     "why": {
+      "type": "string"
+     },
+     "rows": {
+      "type": "object",
+      "properties": {
+       "seq": {
+        "type": "object",
+        "properties": {
+         "batch": {
+          "type": "integer"
+         },
+         "trips": {
+          "type": "integer"
+         },
+         "timeMs": {
+          "type": "number"
+         },
+         "blockMs": {
+          "type": "number"
+         },
+         "buffer": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "batch",
+         "trips",
+         "timeMs",
+         "blockMs",
+         "buffer"
+        ],
+        "additionalProperties": false
+       },
+       "pipeline": {
+        "type": "object",
+        "properties": {
+         "batch": {
+          "type": "integer"
+         },
+         "trips": {
+          "type": "integer"
+         },
+         "timeMs": {
+          "type": "number"
+         },
+         "blockMs": {
+          "type": "number"
+         },
+         "buffer": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "batch",
+         "trips",
+         "timeMs",
+         "blockMs",
+         "buffer"
+        ],
+        "additionalProperties": false
+       },
+       "multi": {
+        "type": "object",
+        "properties": {
+         "batch": {
+          "type": "integer"
+         },
+         "trips": {
+          "type": "integer"
+         },
+         "timeMs": {
+          "type": "number"
+         },
+         "blockMs": {
+          "type": "number"
+         },
+         "buffer": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "batch",
+         "trips",
+         "timeMs",
+         "blockMs",
+         "buffer"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "seq",
+       "pipeline",
+       "multi"
+      ],
+      "additionalProperties": false
+     },
+     "rec": {
+      "type": "object",
+      "properties": {
+       "batch": {
+        "type": "integer"
+       },
+       "trips": {
+        "type": "integer"
+       },
+       "timeMs": {
+        "type": "number"
+       },
+       "blockMs": {
+        "type": "number"
+       },
+       "buffer": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "batch",
+       "trips",
+       "timeMs",
+       "blockMs",
+       "buffer"
+      ],
+      "additionalProperties": false,
+      "description": "The recommended row."
+     },
+     "speedup": {
+      "type": "number"
+     },
+     "autoBatch": {
+      "type": "integer"
+     },
+     "maxAtomic": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "description": "Largest transaction that stays under the block limit; the string \"Infinity\" when server time is 0."
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "error",
+          "warn",
+          "info"
+         ]
+        },
+        "msg": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "msg"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "snippets": {
+      "type": "object",
+      "properties": {
+       "node": {
+        "type": "string"
+       },
+       "python": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "node",
+       "python"
+      ],
+      "additionalProperties": false
+     },
+     "benchmark": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "recommended",
+     "label",
+     "why",
+     "rows",
+     "rec",
+     "speedup",
+     "autoBatch",
+     "maxAtomic",
+     "notes",
+     "snippets",
+     "benchmark"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "totalCommands": 10000,
+     "rttMs": 1.5,
+     "payloadBytes": 64,
+     "atomicity": "none"
+    },
+    "output": {
+     "ok": true,
+     "recommended": "pipeline",
+     "label": "PIPELINE",
+     "why": "No atomicity needed, so skip the server-side queueing and the long block that MULTI/EXEC causes.",
+     "rows": {
+      "seq": {
+       "batch": 1,
+       "trips": 10000,
+       "timeMs": 15027.12,
+       "blockMs": 0.002,
+       "buffer": "none"
+      },
+      "pipeline": {
+       "batch": 10000,
+       "trips": 1,
+       "timeMs": 28.62,
+       "blockMs": 0.002,
+       "buffer": "48.8 KiB of replies"
+      },
+      "multi": {
+       "batch": 2500,
+       "trips": 4,
+       "timeMs": 33.120000000000005,
+       "blockMs": 5,
+       "buffer": "227.1 KiB queued, then 12.2 KiB of replies"
+      }
+     },
+     "rec": {
+      "batch": 10000,
+      "trips": 1,
+      "timeMs": 28.62,
+      "blockMs": 0.002,
+      "buffer": "48.8 KiB of replies"
+     },
+     "speedup": 525.0566037735849,
+     "autoBatch": 10000,
+     "maxAtomic": 2500,
+     "notes": [
+      {
+       "level": "info",
+       "msg": "MULTI/EXEC has no rollback. If one command fails at runtime, the others still run. Only a command rejected while queueing (for example a syntax error) cancels the whole transaction."
+      },
+      {
+       "level": "info",
+       "msg": "ioredis multi() and redis-py pipeline() (default transaction=True) already send the queued commands in one batch, so MULTI does not cost extra round trips. What you pay for is server-side queueing and the blocking run at EXEC."
+      },
+      {
+       "level": "info",
+       "msg": "These numbers come from a simple model (one connection, no client CPU, assumed 20 bytes of protocol framing per command). Confirm on your own network with the benchmark below."
+      }
+     ],
+     "snippets": {
+      "node": "// PIPELINE: not atomic, one round trip per batch\nconst BATCH = 10000;\nfor (let i = 0; i \u003c entries.length; i += BATCH) {\n  const pipeline = redis.pipeline();\n  for (const [key, val] of entries.slice(i, i + BATCH)) pipeline.set(key, val);\n  const results = await pipeline.exec(); // [[err, reply], ...]\n  const failed = results.filter(([err]) => err);\n  if (failed.length) throw new Error(failed.length + ' commands failed: ' + failed[0][0].message);\n}",
+      "python": "# PIPELINE: not atomic. transaction=False matters: the default is True (MULTI/EXEC).\nBATCH = 10000\nfor i in range(0, len(entries), BATCH):\n    pipe = r.pipeline(transaction=False)\n    for key, val in entries[i:i + BATCH]:\n        pipe.set(key, val)\n    results = pipe.execute(raise_on_error=False)\n    errors = [x for x in results if isinstance(x, Exception)]\n    if errors:\n        raise errors[0]"
+     },
+     "benchmark": "redis-benchmark -h HOST -p 6379 -t set -n 10000 -d 64 -P 10000 -q   # compare with -P 1"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set2-e6yirf.systemd-env-lint",
+   "name": "Systemd env file linter",
+   "version": "1.0.0",
+   "set": 2,
+   "setName": "Dev Utility Engines Set 2",
+   "description": "Lints a systemd EnvironmentFile, fixing Bash-only syntax (export, inline comments, spaces around =, invalid names, lines without =), flagging variable expansion, command substitution, duplicates and unclosed quotes, and returns the fixed file and the values systemd would set.",
+   "specs": [
+    "systemd.exec EnvironmentFile= syntax",
+    "Bash variable assignment (for comparison)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "content": {
+      "type": "string",
+      "description": "The environment file. CRLF and CR become LF, as in the page's text area."
+     },
+     "moveInlineComments": {
+      "type": "boolean",
+      "default": true,
+      "description": "Move trailing comments onto their own line."
+     },
+     "stripExport": {
+      "type": "boolean",
+      "default": true,
+      "description": "Remove the Bash export keyword."
+     }
+    },
+    "required": [
+     "content"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "sanitizedContent": {
+      "type": "string"
+     },
+     "violations": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "line": {
+         "type": "integer"
+        },
+        "level": {
+         "enum": [
+          "error",
+          "warn",
+          "info"
+         ]
+        },
+        "msg": {
+         "type": "string"
+        },
+        "fixed": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "line",
+        "level",
+        "msg",
+        "fixed"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "effective": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "line": {
+         "type": "integer"
+        },
+        "key": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "line",
+        "key",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "sanitizedContent",
+     "violations",
+     "effective"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "content": "export NODE_ENV=production\nPORT = 8080\nLOG_LEVEL=info   # verbose logging\nBASE=$HOME/app\n"
+    },
+    "output": {
+     "ok": true,
+     "sanitizedContent": "NODE_ENV=production\nPORT=8080\n# verbose logging\nLOG_LEVEL=info\nBASE=$HOME/app\n",
+     "violations": [
+      {
+       "line": 1,
+       "level": "warn",
+       "msg": "\"export\" is a Bash keyword. Systemd would read the name as \"export NODE_ENV\" and skip it. Removed.",
+       "fixed": true
+      },
+      {
+       "line": 3,
+       "level": "warn",
+       "msg": "Systemd has no inline comments: \" # ...\" after a value becomes part of the value. Moved the comment to its own line.",
+       "fixed": true
+      },
+      {
+       "line": 4,
+       "level": "warn",
+       "msg": "Variable expansion does not happen in an EnvironmentFile; \"$NAME\" is passed through literally. Write the full value, or expand it in a shell wrapper in ExecStart.",
+       "fixed": false
+      },
+      {
+       "line": 2,
+       "level": "info",
+       "msg": "Spaces around \"=\" are accepted by systemd (Bash would reject them). Normalised.",
+       "fixed": true
+      }
+     ],
+     "effective": [
+      {
+       "line": 1,
+       "key": "NODE_ENV",
+       "value": "production"
+      },
+      {
+       "line": 2,
+       "key": "PORT",
+       "value": "8080"
+      },
+      {
+       "line": 3,
+       "key": "LOG_LEVEL",
+       "value": "info"
+      },
+      {
+       "line": 4,
+       "key": "BASE",
+       "value": "$HOME/app"
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set2-e6yirf.postgres-role-timeouts",
+   "name": "Postgres role timeouts",
+   "version": "1.0.0",
+   "set": 2,
+   "setName": "Dev Utility Engines Set 2",
+   "description": "Writes ALTER ROLE statements that set per-role statement, idle-in-transaction and optional lock, idle-session and transaction timeouts, plus audit, verify and rollback SQL, after checking names and values against PostgreSQL limits.",
+   "specs": [
+    "PostgreSQL ALTER ROLE ... SET / RESET",
+    "PostgreSQL statement_timeout, idle_in_transaction_session_timeout, lock_timeout, idle_session_timeout (14+), transaction_timeout (17+)",
+    "PostgreSQL pg_db_role_setting, pg_stat_activity"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "roleName": {
+      "type": "string",
+      "default": "web_anon",
+      "description": "Role name, quoted exactly as typed."
+     },
+     "statementTimeoutSec": {
+      "type": "number",
+      "default": 5,
+      "description": "Statement timeout in seconds (0 disables)."
+     },
+     "idleInTransactionTimeoutSec": {
+      "type": "number",
+      "default": 15,
+      "description": "Idle in transaction timeout in seconds (0 disables)."
+     },
+     "lockTimeoutSec": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "default": null,
+      "description": "Optional lock timeout in seconds; omitted or null skips it."
+     },
+     "idleSessionTimeoutSec": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "default": null,
+      "description": "Optional idle session timeout in seconds (PostgreSQL 14+); omitted or null skips it."
+     },
+     "transactionTimeoutSec": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "default": null,
+      "description": "Optional transaction timeout in seconds (PostgreSQL 17+); omitted or null skips it."
+     },
+     "database": {
+      "type": "string",
+      "default": "",
+      "description": "Limit to one database; empty for all databases."
+     },
+     "loginRole": {
+      "type": "string",
+      "default": "",
+      "description": "Login role, if the app switches roles; empty for none."
+     },
+     "exemptRoles": {
+      "type": "string",
+      "default": "",
+      "description": "Comma-separated roles that must not time out."
+     },
+     "pgVersion": {
+      "enum": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18
+      ],
+      "default": 17,
+      "description": "PostgreSQL major version."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "ddlSql": {
+      "type": "string"
+     },
+     "auditQuery": {
+      "type": "string"
+     },
+     "verifySql": {
+      "type": "string"
+     },
+     "rollbackSql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "warnings",
+     "notes",
+     "ddlSql",
+     "auditQuery",
+     "verifySql",
+     "rollbackSql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "roleName": "web_anon",
+     "statementTimeoutSec": 5,
+     "idleInTransactionTimeoutSec": 15,
+     "lockTimeoutSec": 3,
+     "loginRole": "authenticator",
+     "exemptRoles": "batch_worker",
+     "pgVersion": 17
+    },
+    "output": {
+     "ok": true,
+     "warnings": [],
+     "notes": [
+      "Role settings are read when a session starts. Existing connections keep their old values; recycle pooled connections (for example PgBouncer RECONNECT, or wait for max lifetime).",
+      "They are not applied by SET ROLE or SET SESSION AUTHORIZATION. If your app logs in as one role and switches to another, set the limits on the login role, or confirm your framework re-applies them (PostgREST documents doing this for the roles it impersonates).",
+      "statement_timeout applies to each statement on its own. A transaction of many short statements is not limited by it; transaction_timeout (PostgreSQL 17+) limits the whole transaction.",
+      "When idle_in_transaction_session_timeout fires, the server closes the connection. Make sure your pool discards it and your app retries.",
+      "Keep migration, backup and batch roles out of this. A 5 second limit will cancel an index build or pg_dump."
+     ],
+     "ddlSql": "-- Run as a superuser, or a role that is allowed to alter these roles.\n-- Safe to run repeatedly: each statement replaces the previous value.\nBEGIN;\n\n-- Limits for web_anon\nALTER ROLE \"web_anon\" SET statement_timeout = '5s';\nALTER ROLE \"web_anon\" SET idle_in_transaction_session_timeout = '15s';\nALTER ROLE \"web_anon\" SET lock_timeout = '3s';\n\n-- authenticator is the login role. Role settings apply at login, not on SET ROLE, so set them here too.\nALTER ROLE \"authenticator\" SET statement_timeout = '5s';\nALTER ROLE \"authenticator\" SET idle_in_transaction_session_timeout = '15s';\nALTER ROLE \"authenticator\" SET lock_timeout = '3s';\n\n-- Explicitly unlimited roles (overrides any database-wide default)\nALTER ROLE \"batch_worker\" SET statement_timeout = 0;\n\nCOMMIT;",
+     "auditQuery": "-- Settings stored for the roles above, plus any that apply to all roles.\nSELECT COALESCE(r.rolname, '(all roles)')    AS role,\n       COALESCE(d.datname, '(all databases)') AS database,\n       s.setconfig\nFROM pg_db_role_setting s\nLEFT JOIN pg_roles    r ON r.oid = s.setrole\nLEFT JOIN pg_database d ON d.oid = s.setdatabase\nWHERE s.setrole = 0\n   OR r.rolname IN ('web_anon', 'authenticator')\nORDER BY 1, 2;",
+     "verifySql": "-- Run in a NEW session logged in as authenticator (existing sessions keep their old values).\nSELECT current_user,\n       current_setting('statement_timeout') AS statement_timeout,\n       current_setting('idle_in_transaction_session_timeout') AS idle_in_transaction_session_timeout;\n\n-- Expect: ERROR: canceling statement due to statement timeout\nSELECT pg_sleep(6);\n\n-- Before enabling: sessions that would be affected today.\nSELECT pid, usename, application_name, state,\n       now() - xact_start AS transaction_age,\n       now() - state_change AS in_state_for,\n       left(query, 80) AS last_query\nFROM pg_stat_activity\nWHERE usename = 'authenticator' AND state LIKE 'idle in transaction%'\nORDER BY state_change;\n\nSELECT pid, now() - query_start AS runtime, left(query, 100) AS query\nFROM pg_stat_activity\nWHERE usename = 'authenticator' AND state = 'active'\n  AND now() - query_start > interval '5 seconds'\nORDER BY runtime DESC;",
+     "rollbackSql": "BEGIN;\nALTER ROLE \"web_anon\" RESET statement_timeout;\nALTER ROLE \"web_anon\" RESET idle_in_transaction_session_timeout;\nALTER ROLE \"web_anon\" RESET lock_timeout;\nALTER ROLE \"authenticator\" RESET statement_timeout;\nALTER ROLE \"authenticator\" RESET idle_in_transaction_session_timeout;\nALTER ROLE \"authenticator\" RESET lock_timeout;\nALTER ROLE \"batch_worker\" RESET statement_timeout;\nCOMMIT;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: (e && e.list) ? e.list : [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null) throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    if (type === 'number' && !isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function only(o, keys) { Object.keys(o).forEach(function (k) { if (keys.indexOf(k) < 0) throw E('E_INPUT', 'Unknown field "' + k + '".'); }); }
+  function engineErrors(msgs) { var e = E('E_INPUT', msgs[0] || 'Invalid input.'); e.list = msgs.map(function (m) { return { code: 'E_INPUT', message: String(m) }; }); return e; }
+  // Dev Utility Engines Set 2: the page's engines are the pure functions consolidateJsonLdGraph, generateCherryPickPlan,
+  // calculateRedisBatching, lintSystemdEnvironmentFile and generatePostgresTimeoutGuards; the page's screen code reads its
+  // boxes and passes their text to them. window.FinisterEngine2.run(name, ...args) calls the same functions. Each tool
+  // passes its fields as the page would: a text box drops line breaks (CR and LF), a text area turns CRLF and CR into LF
+  // (as a browser text area's value does), a number box goes in as the number (Postgres boxes as the text JavaScript
+  // writes for it), a check box as true or false. When an engine reports a problem with the input, the tool returns
+  // {ok:false, errors} with each of the engine's messages.
+  var EN = root.FinisterEngine2;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Set 2 engines did not load.');
+  function line(s) { return String(s).replace(/[\r\n]/g, ''); }
+  function area(s) { return String(s).replace(/\r\n?/g, '\n'); }
+
+  reg('fgt.set2-e6yirf.jsonld-graph', function (i) {
+    only(i, ['jsonld', 'baseUrl', 'hoist', 'reciprocal', 'removeUnsupported', 'founderBackRef']);
+    var r = EN.run('jsonld', area(req(i, 'jsonld', 'string')), line(opt(i, 'baseUrl', 'string', 'https://finister.app')), {
+      hoist: opt(i, 'hoist', 'boolean', true), reciprocal: opt(i, 'reciprocal', 'boolean', true), removeUnsupported: opt(i, 'removeUnsupported', 'boolean', true),
+      founderBackRef: oneOf(i, 'founderBackRef', ['affiliation', 'memberOf', 'worksFor', 'none'], 'affiliation') });
+    if (!r.ok) throw engineErrors(r.issues.filter(function (x) { return x.level === 'error'; }).map(function (x) { return x.msg; }));
+    return { unifiedJsonLd: r.unifiedJsonLd, scriptTag: r.scriptTag, nodeCount: r.nodeCount, nodes: r.nodes, edges: r.edges, issues: r.issues, warnings: r.warnings };
+  });
+
+  reg('fgt.set2-e6yirf.cherry-pick-preview', function (i) {
+    only(i, ['commitHash', 'targetBranch', 'diffText']);
+    var p = EN.run('cherrypick', { commitHash: line(req(i, 'commitHash', 'string')), targetBranch: line(req(i, 'targetBranch', 'string')), diffText: area(opt(i, 'diffText', 'string', '')) });
+    if (!p.ok) throw engineErrors(p.errors);
+    return { warnings: p.warnings, analysis: p.analysis, scripts: p.scripts };
+  });
+
+  reg('fgt.set2-e6yirf.redis-batching', function (i) {
+    only(i, ['totalCommands', 'rttMs', 'payloadBytes', 'replyBytes', 'bandwidthMbps', 'serverUs', 'batchSize', 'maxBlockMs', 'atomicity', 'conditional', 'cluster']);
+    var r = EN.run('redis', { totalCommands: opt(i, 'totalCommands', 'number', 10000), rttMs: opt(i, 'rttMs', 'number', 1.5), payloadBytes: opt(i, 'payloadBytes', 'number', 64),
+      replyBytes: opt(i, 'replyBytes', 'number', 5), bandwidthMbps: opt(i, 'bandwidthMbps', 'number', 1000), serverUs: opt(i, 'serverUs', 'number', 2),
+      batchSize: opt(i, 'batchSize', 'number', NaN), maxBlockMs: opt(i, 'maxBlockMs', 'number', 5), atomicity: oneOf(i, 'atomicity', ['none', 'batch', 'all'], 'none'),
+      conditional: opt(i, 'conditional', 'boolean', false), cluster: opt(i, 'cluster', 'boolean', false) });
+    if (!r.ok) throw engineErrors(r.errors);
+    return { recommended: r.recommended, label: r.label, why: r.why, rows: r.rows, rec: r.rec, speedup: r.speedup, autoBatch: r.autoBatch, maxAtomic: r.maxAtomic,
+      notes: r.notes, snippets: r.snippets, benchmark: r.benchmark };
+  });
+
+  reg('fgt.set2-e6yirf.systemd-env-lint', function (i) {
+    only(i, ['content', 'moveInlineComments', 'stripExport']);
+    var r = EN.run('systemd', area(req(i, 'content', 'string')), { moveInlineComments: opt(i, 'moveInlineComments', 'boolean', true), stripExport: opt(i, 'stripExport', 'boolean', true) });
+    return { sanitizedContent: r.sanitizedContent, violations: r.violations, effective: r.effective };
+  });
+
+  reg('fgt.set2-e6yirf.postgres-role-timeouts', function (i) {
+    only(i, ['roleName', 'statementTimeoutSec', 'idleInTransactionTimeoutSec', 'lockTimeoutSec', 'idleSessionTimeoutSec', 'transactionTimeoutSec', 'database', 'loginRole', 'exemptRoles', 'pgVersion']);
+    function box(k, d) { var v = opt(i, k, 'number', d); return v === null ? '' : String(v); }
+    var r = EN.run('postgres', { roleName: line(opt(i, 'roleName', 'string', 'web_anon')), statementTimeoutSec: box('statementTimeoutSec', 5), idleInTransactionTimeoutSec: box('idleInTransactionTimeoutSec', 15),
+      lockTimeoutSec: box('lockTimeoutSec', null), idleSessionTimeoutSec: box('idleSessionTimeoutSec', null), transactionTimeoutSec: box('transactionTimeoutSec', null),
+      database: line(opt(i, 'database', 'string', '')), loginRole: line(opt(i, 'loginRole', 'string', '')), exemptRoles: line(opt(i, 'exemptRoles', 'string', '')),
+      pgVersion: String(oneOf(i, 'pgVersion', [13, 14, 15, 16, 17, 18], 17)) });
+    if (!r.ok) throw engineErrors(r.errors);
+    return { warnings: r.warnings, notes: r.notes, ddlSql: r.ddlSql, auditQuery: r.auditQuery, verifySql: r.verifySql, rollbackSql: r.rollbackSql };
+  });
+
+})();
+</script>
+</body>
+</html>
+
+</body></html>
