@@ -35,7 +35,8 @@
     if (!hsts) add('bad', 'No Strict-Transport-Security (HSTS)', 'Browsers may still try plain HTTP first, where a network attacker can step in. Send it over HTTPS, for example: max-age=31536000; includeSubDomains.');
     else {
       var age = +((hsts.match(/max-age\s*=\s*"?(\d+)/i) || [])[1] || 0);
-      if (age < 15552000) add('warn', 'HSTS is short (' + Math.round(age / 86400) + ' days)', 'Six months (15552000 seconds) or more is the usual minimum; a year is common.');
+      var days = Math.round(age / 86400);
+      if (age < 15552000) add('warn', 'HSTS is short (' + days + (days === 1 ? ' day)' : ' days)'), 'Six months (15552000 seconds) or more is the usual minimum; a year is common.');
       else add('good', 'HSTS is on', 'Browsers will only use HTTPS for ' + Math.round(age / 86400) + ' days after a visit.');
       if (!/includesubdomains/i.test(hsts)) add('info', 'HSTS does not cover subdomains', 'Add includeSubDomains once every subdomain serves HTTPS.');
     }
