@@ -1,0 +1,23 @@
+# Site security header (meta CSP)
+
+GitHub Pages can't send HTTP headers, so every page on the gh-pages branch carries its
+Content-Security-Policy and referrer policy as `<meta>` tags instead. This tool writes them.
+
+Run it on a checkout of the gh-pages branch after adding or changing pages, before pushing:
+
+```
+cd scripts/site-csp && npm install
+node csp-meta.mjs /path/to/gh-pages-checkout          # add or refresh the tags
+node csp-meta.mjs /path/to/gh-pages-checkout --check  # exit 1 if any page is missing them
+```
+
+- Each page's policy is built from what the page itself loads: hashes for its own inline
+  scripts, and the outside hosts it uses. Running it twice changes nothing.
+- Pages that already carry their own Content-Security-Policy are left alone.
+- `csp-report.js` (copy it to the site root) sends blocked loads to Finister Guard's
+  `/csp-report` collector, which keeps reports only for the owner's own sites.
+- A meta policy can't set frame-ancestors, report-uri/report-to or sandbox, and GitHub Pages
+  can't send HSTS subdomain coverage, X-Content-Type-Options or X-Frame-Options at all.
+
+Finister Guard checks the 12 newest pages from the sitemap each weekday and flags any
+that are missing the tags.
