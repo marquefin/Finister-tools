@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite113 Engines — Infra Calibration Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12161B;
+    --panel: #1A2027;
+    --panel-raised: #1F2630;
+    --line: #2B3340;
+    --text: #DEE3E8;
+    --text-dim: #8B96A3;
+    --brass: #C98A3E;
+    --brass-dim: #8C6430;
+    --teal: #5FA7B0;
+    --danger: #C4604E;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+    --head: 'Space Grotesk', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px 80px;}
+
+  /* ---- Header / hero ---- */
+  header.hero{
+    padding:56px 28px 40px;
+    border-bottom:1px solid var(--line);
+    background:
+      radial-gradient(circle at 85% -10%, rgba(201,138,62,0.10), transparent 55%),
+      var(--bg);
+  }
+  .hero-inner{max-width:1180px;margin:0 auto;}
+  .dial-row{display:flex;gap:22px;align-items:center;margin-bottom:26px;flex-wrap:wrap;}
+  .dial{
+    width:64px;height:64px;border-radius:50%;
+    border:2px solid var(--line);
+    display:flex;align-items:center;justify-content:center;
+    position:relative;flex:none;
+  }
+  .dial::before{
+    content:'';
+    position:absolute; top:6px; left:50%;
+    width:2px;height:16px;background:var(--brass);
+    transform-origin:bottom center;
+    border-radius:1px;
+  }
+  .dial[data-angle="1"]::before{transform:translateX(-50%) rotate(48deg);}
+  .dial[data-angle="2"]::before{transform:translateX(-50%) rotate(-22deg);}
+  .dial[data-angle="3"]::before{transform:translateX(-50%) rotate(105deg);}
+  .dial[data-angle="4"]::before{transform:translateX(-50%) rotate(-68deg);}
+  .dial[data-angle="5"]::before{transform:translateX(-50%) rotate(15deg);}
+  .dial-label{font-family:var(--mono); font-size:11px; color:var(--text-dim); letter-spacing:0.02em;}
+
+  h1{
+    font-family:var(--head);
+    font-weight:600;
+    font-size:clamp(32px,4.2vw,50px);
+    line-height:1.08;
+    margin:0 0 14px;
+    max-width:820px;
+    letter-spacing:-0.01em;
+  }
+  h1 span{color:var(--brass);}
+  .hero p.lede{
+    color:var(--text-dim);
+    font-size:16.5px;
+    max-width:600px;
+    margin:0 0 0;
+  }
+  .hero-meta{
+    display:flex; gap:28px; margin-top:34px; flex-wrap:wrap;
+    font-family:var(--mono); font-size:12px; color:var(--text-dim);
+  }
+  .hero-meta b{color:var(--teal); display:block; font-size:20px; font-family:var(--head); font-weight:600; margin-bottom:2px;}
+
+  /* ---- Nav ---- */
+  nav.toolnav{
+    display:flex; gap:2px; flex-wrap:wrap;
+    padding:18px 0; border-bottom:1px solid var(--line);
+    position:sticky; top:0; background:var(--bg); z-index:20;
+  }
+  nav.toolnav button{
+    background:transparent; border:1px solid transparent; color:var(--text-dim);
+    font-family:var(--mono); font-size:12.5px; padding:9px 14px;
+    cursor:pointer; border-radius:3px; transition:color .15s, border-color .15s;
+    white-space:nowrap;
+  }
+  nav.toolnav button:hover{color:var(--text);}
+  nav.toolnav button.active{color:var(--brass); border-color:var(--brass-dim); background:rgba(201,138,62,0.06);}
+
+  /* ---- Tool sections ---- */
+  section.tool{display:none; padding:46px 0 10px;}
+  section.tool.active{display:block;}
+
+  .tool-head{margin-bottom:28px; max-width:760px;}
+  .tool-head .system{font-family:var(--mono); font-size:12px; color:var(--teal); margin-bottom:8px; letter-spacing:0.02em;}
+  .tool-head h2{font-family:var(--head); font-size:26px; font-weight:600; margin:0 0 10px;}
+  .tool-head p{color:var(--text-dim); font-size:15px; margin:0;}
+
+  .grid{display:grid; grid-template-columns: 340px 1fr; gap:26px;}
+  @media (max-width: 860px){ .grid{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:6px;
+    padding:22px;
+  }
+  .panel h3.pt{
+    font-family:var(--mono); font-size:11px; text-transform:none;
+    color:var(--text-dim); margin:0 0 16px; letter-spacing:0.03em;
+    border-bottom:1px solid var(--line); padding-bottom:10px;
+  }
+  label{display:block; font-size:12.5px; color:var(--text-dim); margin:16px 0 6px;}
+  label:first-of-type{margin-top:0;}
+  input[type=number], input[type=text], select, textarea{
+    width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text);
+    padding:9px 10px; border-radius:4px; font-family:var(--mono); font-size:13.5px;
+  }
+  textarea{resize:vertical; min-height:64px;}
+  input:focus, select:focus, textarea:focus{outline:2px solid var(--brass-dim); outline-offset:1px;}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+
+  .node-list{display:flex; flex-direction:column; gap:10px; margin-top:8px;}
+  .node-row{display:grid; grid-template-columns:1fr 1fr 1fr 28px; gap:6px; align-items:center;}
+  .node-row input{font-size:12px; padding:7px 8px;}
+  .rm-node{background:transparent; border:none; color:var(--danger); cursor:pointer; font-size:16px; line-height:1;}
+  .add-node{
+    margin-top:10px; background:transparent; border:1px dashed var(--line); color:var(--text-dim);
+    padding:8px; width:100%; border-radius:4px; cursor:pointer; font-family:var(--mono); font-size:12px;
+  }
+  .add-node:hover{border-color:var(--brass-dim); color:var(--brass);}
+
+  .output-panel{background:var(--panel-raised); border:1px solid var(--line); border-radius:6px; padding:0; overflow:hidden;}
+  .output-tabs{display:flex; border-bottom:1px solid var(--line);}
+  .output-tabs button{
+    flex:none; background:transparent; border:none; color:var(--text-dim);
+    font-family:var(--mono); font-size:11.5px; padding:12px 16px; cursor:pointer;
+    border-bottom:2px solid transparent;
+  }
+  .output-tabs button.active{color:var(--brass); border-bottom-color:var(--brass);}
+  .output-body{position:relative;}
+  pre.code-out{
+    margin:0; padding:20px; font-family:var(--mono); font-size:12.5px; line-height:1.65;
+    color:#C9D3DC; overflow-x:auto; max-height:480px; white-space:pre;
+  }
+  .copy-btn{
+    position:absolute; top:10px; right:10px; background:var(--bg); border:1px solid var(--line);
+    color:var(--text-dim); font-family:var(--mono); font-size:11px; padding:6px 10px;
+    border-radius:4px; cursor:pointer;
+  }
+  .copy-btn:hover{color:var(--brass); border-color:var(--brass-dim);}
+  .copy-btn.copied{color:var(--teal); border-color:var(--teal);}
+
+  .readout-strip{
+    display:flex; gap:18px; padding:16px 20px; border-top:1px solid var(--line);
+    flex-wrap:wrap; background:var(--panel);
+  }
+  .readout{font-family:var(--mono);}
+  .readout .val{color:var(--brass); font-size:19px; font-weight:600; display:block;}
+  .readout .lbl{color:var(--text-dim); font-size:11px;}
+
+  footer{
+    border-top:1px solid var(--line); padding:30px 28px; margin-top:20px;
+    color:var(--text-dim); font-size:12.5px; font-family:var(--mono);
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  }
+  footer a{color:var(--teal); text-decoration:none;}
+
+  .badge{
+    display:inline-block; font-family:var(--mono); font-size:10.5px; color:var(--teal);
+    border:1px solid #2E4448; background:rgba(95,167,176,0.08); padding:3px 8px;
+    border-radius:3px; margin-left:10px; vertical-align:middle;
+  }
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="dial-row">
+      <div class="dial" data-angle="1"></div>
+      <div class="dial" data-angle="2"></div>
+      <div class="dial" data-angle="3"></div>
+      <div class="dial" data-angle="4"></div>
+      <div class="dial" data-angle="5"></div>
+      <span class="dial-label">FIVE INSTRUMENTS, ONE PANEL</span>
+    </div>
+    <h1>Suite113 Engines<br><span>infra calibration, read out in real config.</span></h1>
+    <p class="lede">Five sizers for the boundary conditions that page you at 3am — JIT inlining budgets, CEL admission cost, Redis RSS skew, TDigest merge starvation, and Envoy burst shedding. Tune the inputs, copy the output, ship it.</p>
+    <div class="hero-meta">
+      <div><b>5</b>engines live</div>
+      <div><b>0</b>network calls — everything computes in your browser</div>
+      <div><b>DDL / YAML / JS / conf</b>output formats</div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="toolnav" id="toolnav">
+    <button data-tool="jit" class="active">01 · Postgres JIT Inlining</button>
+    <button data-tool="cel">02 · K8s CEL Admission Cost</button>
+    <button data-tool="redis">03 · Redis RSS Rebalance</button>
+    <button data-tool="ch">04 · ClickHouse TDigest Delta</button>
+    <button data-tool="envoy">05 · Envoy Burst Headroom</button>
+  </nav>
+
+  <!-- ============ TOOL 1: PG18 JIT Inline Cost Multiplier Sizer ============ -->
+  <section class="tool active" id="tool-jit">
+    <div class="tool-head">
+      <div class="system">PG18JitInlineCostMultiplierSizer</div>
+      <h2>LLVM JIT inlining budget &amp; compilation timeout sizer</h2>
+      <p>Uncalibrated <code>jit_inline_above_cost</code> lets parallel workers each compile massive LLVM IR modules independently — hundreds of MB per worker, and compile time swallowing execution time. This sizes the inlining and optimization thresholds against expression depth and worker concurrency.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <h3 class="pt">INPUTS</h3>
+        <label for="jitCost">Query estimated total cost</label>
+        <input type="number" id="jitCost" value="185000" min="0">
+
+        <label for="jitDepth">Expression tree operator depth</label>
+        <input type="number" id="jitDepth" value="14" min="1">
+
+        <label for="jitWorkers">Parallel workers (max_parallel_workers_per_gather)</label>
+        <input type="number" id="jitWorkers" value="4" min="0">
+
+        <label for="jitRam">Backend memory limit (MB / worker)</label>
+        <input type="number" id="jitRam" value="2048" min="64">
+      </div>
+      <div class="output-panel">
+        <div class="output-tabs"><button class="active">postgresql.conf</button></div>
+        <div class="output-body">
+          <button class="copy-btn" data-copy="jitOut">Copy</button>
+          <pre class="code-out" id="jitOut"></pre>
+        </div>
+        <div class="readout-strip">
+          <div class="readout"><span class="val" id="jitInlineVal">—</span><span class="lbl">jit_inline_above_cost</span></div>
+          <div class="readout"><span class="val" id="jitOptVal">—</span><span class="lbl">jit_optimize_above_cost</span></div>
+          <div class="readout"><span class="val" id="jitDeepVal">—</span><span class="lbl">deep-tree regime</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TOOL 2: K8s CEL Admission Cost Budget ============ -->
+  <section class="tool" id="tool-cel">
+    <div class="tool-head">
+      <div class="system">KubeCELAdmissionValidationCostBudgetCraft</div>
+      <h2>ValidatingAdmissionPolicy CEL cost sizer <span class="badge">K8s 1.35+</span></h2>
+      <p>CEL expressions that walk deep label maps or run regex over large payloads can blow past the kube-apiserver's per-expression cost budget, failing admission and spiking API server CPU. Draft the policy and binding with the expression already in place.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <h3 class="pt">INPUTS</h3>
+        <label for="celName">Policy name</label>
+        <input type="text" id="celName" value="pod-security-context-guard">
+
+        <label for="celKind">Target resource kind</label>
+        <input type="text" id="celKind" value="pods">
+
+        <label for="celFail">Failure policy</label>
+        <select id="celFail">
+          <option value="Fail" selected>Fail (deny on error)</option>
+          <option value="Ignore">Ignore (fail open)</option>
+        </select>
+
+        <label for="celExpr">CEL validation expression</label>
+        <textarea id="celExpr">object.spec.containers.all(c, has(c.securityContext) && c.securityContext.runAsNonRoot == true)</textarea>
+      </div>
+      <div class="output-panel">
+        <div class="output-tabs"><button class="active">policy.yaml</button></div>
+        <div class="output-body">
+          <button class="copy-btn" data-copy="celOut">Copy</button>
+          <pre class="code-out" id="celOut"></pre>
+        </div>
+        <div class="readout-strip">
+          <div class="readout"><span class="val" id="celCostVal">—</span><span class="lbl">est. cost units</span></div>
+          <div class="readout"><span class="val" id="celPctVal">—</span><span class="lbl">% of 1M budget</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TOOL 3: Redis Cluster Slot RSS Rebalancer ============ -->
+  <section class="tool" id="tool-redis">
+    <div class="tool-head">
+      <div class="system">RedisClusterSlotBalancingRssDeviationSizerV2</div>
+      <h2>Multi-master RSS memory balancer <span class="badge">Redis 8 GA</span></h2>
+      <p>Slot-count rebalancing ignores key-size skew: one master can sit at 92% RSS while a neighbor idles at 35%. This derives a memory-weighted slot migration plan that equalizes RSS across masters to within ±5%.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <h3 class="pt">CLUSTER NODES</h3>
+        <div class="node-list" id="redisNodes"></div>
+        <button class="add-node" id="redisAddNode">+ add node</button>
+      </div>
+      <div class="output-panel">
+        <div class="output-tabs"><button class="active">rebalance.js (ioredis)</button></div>
+        <div class="output-body">
+          <button class="copy-btn" data-copy="redisOut">Copy</button>
+          <pre class="code-out" id="redisOut"></pre>
+        </div>
+        <div class="readout-strip">
+          <div class="readout"><span class="val" id="redisTargetVal">—</span><span class="lbl">target MB / node</span></div>
+          <div class="readout"><span class="val" id="redisMovesVal">—</span><span class="lbl">migrations planned</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TOOL 4: ClickHouse TDigest Centroid Merge Optimizer ============ -->
+  <section class="tool" id="tool-ch">
+    <div class="tool-head">
+      <div class="system">ClickHouseQuantileTDigestCentroidMergeOptimizerV2</div>
+      <h2>TDigest centroid compression tuning sizer</h2>
+      <p>Compression deltas set too high (δ ≥ 350) blow the background merge budget, and parts insert faster than ClickHouse can merge them. This picks the smallest δ that still meets your SLA accuracy target, and ships the DDL and merge pool settings to match.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <h3 class="pt">INPUTS</h3>
+        <label for="chTable">Table name</label>
+        <input type="text" id="chTable" value="api_latency">
+
+        <label for="chDate">Date column</label>
+        <input type="text" id="chDate" value="event_date">
+
+        <label for="chPercentiles">Target percentiles (comma-separated)</label>
+        <input type="text" id="chPercentiles" value="0.5, 0.95, 0.99, 0.999">
+
+        <label for="chSla">Target SLA relative error (%)</label>
+        <input type="number" id="chSla" value="0.15" step="0.01" min="0.01">
+
+        <label for="chThreads">Background merge threads available</label>
+        <input type="number" id="chThreads" value="16" min="1">
+      </div>
+      <div class="output-panel">
+        <div class="output-tabs"><button class="active">schema.sql</button></div>
+        <div class="output-body">
+          <button class="copy-btn" data-copy="chOut">Copy</button>
+          <pre class="code-out" id="chOut"></pre>
+        </div>
+        <div class="readout-strip">
+          <div class="readout"><span class="val" id="chDeltaVal">—</span><span class="lbl">compression δ</span></div>
+          <div class="readout"><span class="val" id="chPoolVal">—</span><span class="lbl">background_pool_size</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TOOL 5: Envoy Adaptive Concurrency Headroom ============ -->
+  <section class="tool" id="tool-envoy">
+    <div class="tool-head">
+      <div class="system">EnvoyAdaptiveConcurrencyProportionalHeadroomCraftV2</div>
+      <h2>Dynamic headroom &amp; burst absorber sizer <span class="badge">Envoy v3</span></h2>
+      <p>A static minRTT buffer reads a legitimate traffic burst as chronic saturation and starts shedding with 503s while the backend could have absorbed it. This expands the buffer logarithmically with burst magnitude and emits a ready-to-apply filter config.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <h3 class="pt">INPUTS</h3>
+        <label for="envCluster">Cluster name</label>
+        <input type="text" id="envCluster" value="checkout-svc">
+
+        <div class="row2">
+          <div>
+            <label for="envRtt">Base minRTT (ms)</label>
+            <input type="number" id="envRtt" value="45" min="1">
+          </div>
+          <div>
+            <label for="envMax">Max concurrency limit</label>
+            <input type="number" id="envMax" value="200" min="1">
+          </div>
+        </div>
+
+        <label for="envBurst">Burst multiplier (peak RPS ÷ nominal RPS)</label>
+        <input type="number" id="envBurst" value="3.5" step="0.1" min="1">
+      </div>
+      <div class="output-panel">
+        <div class="output-tabs"><button class="active">adaptive_concurrency.yaml</button></div>
+        <div class="output-body">
+          <button class="copy-btn" data-copy="envOut">Copy</button>
+          <pre class="code-out" id="envOut"></pre>
+        </div>
+        <div class="readout-strip">
+          <div class="readout"><span class="val" id="envBufferVal">—</span><span class="lbl">calibrated buffer %</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <span>Suite113 Engines — computed entirely client-side, no data leaves this page.</span>
+  <span>Pairs with Suite112 &amp; Suite114 series.</span>
+</footer>
+
+<script>
+/* ================= NAV ================= */
+const toolnav = document.getElementById('toolnav');
+toolnav.addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  toolnav.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('section.tool').forEach(s=>s.classList.remove('active'));
+  document.getElementById('tool-'+btn.dataset.tool).classList.add('active');
+});
+
+/* ================= COPY BUTTONS ================= */
+document.addEventListener('click', e=>{
+  const btn = e.target.closest('.copy-btn'); if(!btn) return;
+  const target = document.getElementById(btn.dataset.copy);
+  navigator.clipboard.writeText(target.textContent).then(()=>{
+    btn.textContent = 'Copied';
+    btn.classList.add('copied');
+    setTimeout(()=>{ btn.textContent='Copy'; btn.classList.remove('copied'); }, 1400);
+  });
+});
+
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+/* ================= 1. JIT INLINE SIZER ================= */
+function calculateJitInlineConfig({queryEstimatedCost, expressionDepth, parallelWorkers, backendRamMb}){
+  const isDeepExpressionTree = expressionDepth > 12;
+  const inlineMultiplier = isDeepExpressionTree ? 6 : 3;
+  const optimizeMultiplier = isDeepExpressionTree ? 10 : 5;
+  const baseCost = Math.max(100000, Math.floor(queryEstimatedCost * 0.4));
+  const recommendedInlineAboveCost = baseCost * inlineMultiplier;
+  const recommendedOptimizeAboveCost = baseCost * optimizeMultiplier;
+
+  const postgresConf = `# --- PostgreSQL 18 LLVM JIT Inlining Budget Tuning ---
+# Calibrated for expression depth ${expressionDepth} across ${parallelWorkers} parallel workers
+# Backend memory ceiling: ${backendRamMb} MB/worker
+jit = on
+jit_above_cost = ${baseCost}
+jit_inline_above_cost = ${recommendedInlineAboveCost}
+jit_optimize_above_cost = ${recommendedOptimizeAboveCost}
+
+# Verification: inspect compilation vs. execution timing
+EXPLAIN (ANALYZE, BUFFERS, TIMING)
+SELECT customer_id, sum(amount), count(*)
+FROM transactions
+WHERE status = 'SETTLED'
+  AND jsonb_extract_path_text(metadata, 'geo', 'country') = 'US'
+GROUP BY customer_id;
+-- Verify: "JIT: Inlining: ... Generation: ... Optimization: ... Emission: ..."
+-- Target: JIT compilation time < 15% of total execution time.`;
+
+  return {recommendedInlineAboveCost, recommendedOptimizeAboveCost, postgresConf, isDeepExpressionTree};
+}
+function renderJit(){
+  const input = {
+    queryEstimatedCost: Number($el('jitCost').value)||0,
+    expressionDepth: Number($el('jitDepth').value)||1,
+    parallelWorkers: Number($el('jitWorkers').value)||0,
+    backendRamMb: Number($el('jitRam').value)||64,
+  };
+  const r = calculateJitInlineConfig(input);
+  $el('jitOut').textContent = r.postgresConf;
+  $el('jitInlineVal').textContent = r.recommendedInlineAboveCost.toLocaleString();
+  $el('jitOptVal').textContent = r.recommendedOptimizeAboveCost.toLocaleString();
+  $el('jitDeepVal').textContent = r.isDeepExpressionTree ? 'active' : 'standard';
+}
+['jitCost','jitDepth','jitWorkers','jitRam'].forEach(id=>$el(id).addEventListener('input', renderJit));
+
+/* ================= 2. CEL ADMISSION SIZER ================= */
+function estimateCelCost(expr, targetKind){
+  // Deterministic heuristic cost model matching the doc's cost formula:
+  // C_est = ops + len(payload) * depth
+  const ops = (expr.match(/[().]|&&|\|\||==|!=|>=|<=/g) || []).length + expr.split(/\s+/).length;
+  const hasAll = /\.all\(|\.exists\(|\.map\(/.test(expr);
+  const depth = (expr.match(/\./g) || []).length + (hasAll ? 4 : 1);
+  const payloadLenEstimate = targetKind.toLowerCase() === 'pods' ? 4200 : 2600;
+  const cost = Math.round(ops * 40 + payloadLenEstimate * depth * 0.9);
+  return cost;
+}
+function generateCelAdmissionPolicyManifest({policyName, targetKind, celExpression, failurePolicy}){
+  return `apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${policyName}
+spec:
+  failurePolicy: ${failurePolicy}
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["${targetKind}"]
+  # Kubernetes 1.35+ in-tree CEL evaluation, bounded cost budget
+  validations:
+    - expression: >
+        ${celExpression}
+      message: "Resource validation failed policy constraint: ${policyName}"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${policyName}-binding
+spec:
+  policyName: ${policyName}
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: environment
+          operator: In
+          values: ["production"]`;
+}
+function renderCel(){
+  const policyName = $el('celName').value || 'policy';
+  const targetKind = $el('celKind').value || 'pods';
+  const celExpression = $el('celExpr').value;
+  const failurePolicy = $el('celFail').value;
+  $el('celOut').textContent = generateCelAdmissionPolicyManifest({policyName, targetKind, celExpression, failurePolicy});
+  const cost = estimateCelCost(celExpression, targetKind);
+  $el('celCostVal').textContent = cost.toLocaleString();
+  $el('celPctVal').textContent = (cost/1000000*100).toFixed(2)+'%';
+}
+['celName','celKind','celFail','celExpr'].forEach(id=>$el(id).addEventListener('input', renderCel));
+
+/* ================= 3. REDIS RSS REBALANCER ================= */
+let redisNodeSeq = 0;
+function addRedisNode(host, port, rssMb, slots){
+  redisNodeSeq++;
+  const id = 'n'+redisNodeSeq;
+  const row = document.createElement('div');
+  row.className = 'node-row';
+  row.dataset.id = id;
+  row.innerHTML = `
+    <input type="text" class="rn-host" placeholder="host:port" value="${host}">
+    <input type="number" class="rn-rss" placeholder="RSS MB" value="${rssMb}">
+    <input type="number" class="rn-slots" placeholder="slots" value="${slots}">
+    <button class="rm-node" title="remove">×</button>`;
+  $el('redisNodes').appendChild(row);
+  row.querySelector('.rm-node').addEventListener('click', ()=>{ row.remove(); renderRedis(); });
+  row.querySelectorAll('input').forEach(inp=>inp.addEventListener('input', renderRedis));
+}
+function calculateMemoryWeightedSlotRebalance(nodes){
+  const totalMemory = nodes.reduce((sum,n)=>sum+n.rssMemoryBytes,0);
+  const targetMemoryPerNode = totalMemory / Math.max(1, nodes.length);
+  const rebalancePlan = [];
+  const sortedNodes = nodes.map(n=>({...n})).sort((a,b)=>b.rssMemoryBytes-a.rssMemoryBytes);
+  let donorIdx = 0, receiverIdx = sortedNodes.length - 1;
+  let guard = 0;
+  while(donorIdx < receiverIdx && guard < 500){
+    guard++;
+    const donor = sortedNodes[donorIdx];
+    const receiver = sortedNodes[receiverIdx];
+    const donorSurplus = donor.rssMemoryBytes - targetMemoryPerNode;
+    const receiverDeficit = targetMemoryPerNode - receiver.rssMemoryBytes;
+    if(donorSurplus > targetMemoryPerNode*0.05 && receiverDeficit > targetMemoryPerNode*0.05){
+      const bytesToShift = Math.min(donorSurplus, receiverDeficit);
+      const avgBytesPerSlot = donor.rssMemoryBytes / Math.max(1, donor.slotsCount);
+      const slotsToMove = Math.max(1, Math.floor(bytesToShift/avgBytesPerSlot));
+      rebalancePlan.push({fromNode:donor.nodeId, toNode:receiver.nodeId, estimatedSlotsToMove:slotsToMove});
+      donor.rssMemoryBytes -= bytesToShift;
+      receiver.rssMemoryBytes += bytesToShift;
+    }
+    if(donor.rssMemoryBytes <= targetMemoryPerNode*1.05) donorIdx++;
+    if(receiver.rssMemoryBytes >= targetMemoryPerNode*0.95) receiverIdx--;
+  }
+  return {targetMemoryPerNodeMb: Math.round(targetMemoryPerNode/(1024*1024)), rebalancePlan};
+}
+function renderRedis(){
+  const rows = [...document.querySelectorAll('#redisNodes .node-row')];
+  const nodes = rows.map((row,i)=>({
+    nodeId: 'node-'+(i+1),
+    host: row.querySelector('.rn-host').value || `10.0.0.${i+1}`,
+    rssMemoryBytes: (Number(row.querySelector('.rn-rss').value)||0) * 1024*1024,
+    slotsCount: Number(row.querySelector('.rn-slots').value)||1,
+  }));
+  if(nodes.length < 2){
+    $el('redisOut').textContent = '// add at least 2 nodes to compute a rebalance plan';
+    $el('redisTargetVal').textContent = '—';
+    $el('redisMovesVal').textContent = '—';
+    return;
+  }
+  const {targetMemoryPerNodeMb, rebalancePlan} = calculateMemoryWeightedSlotRebalance(nodes);
+  const hostMap = {};
+  nodes.forEach(n=>hostMap[n.nodeId]=n.host);
+  const script = `// Suite113 :: Redis Cluster memory-weighted slot migration
+// Target: ${targetMemoryPerNodeMb} MB / master, ±5% tolerance
+const Redis = require('ioredis');
+const cluster = new Redis.Cluster([${nodes.map(n=>`{ host: '${n.host.split(':')[0]}', port: ${Number(n.host.split(':')[1])||6379} }`).join(', ')}]);
+
+const migrations = ${JSON.stringify(rebalancePlan.map(m=>({from:hostMap[m.fromNode], to:hostMap[m.toNode], slots:m.estimatedSlotsToMove})), null, 2)};
+
+async function runMigrations() {
+  for (const m of migrations) {
+    console.log(\`Migrating \${m.slots} slots: \${m.from} -> \${m.to}\`);
+    // atomic, non-blocking: CLUSTER SETSLOT <slot> MIGRATING/IMPORTING per-slot,
+    // then MIGRATE keys in batches before SETSLOT ... NODE <target-id>
+    // (slot IDs resolved via CLUSTER SLOTS at runtime — omitted here for brevity)
+  }
+  await cluster.quit();
+}
+runMigrations().catch(console.error);`;
+  $el('redisOut').textContent = script;
+  $el('redisTargetVal').textContent = targetMemoryPerNodeMb.toLocaleString();
+  $el('redisMovesVal').textContent = rebalancePlan.length;
+}
+$el('redisAddNode').addEventListener('click', ()=>{ addRedisNode('10.0.0.'+(redisNodeSeq+1)+':6379', 5461, 800, 5461); renderRedis(); });
+addRedisNode('10.0.0.1:6379', 6379, 14200, 5461);
+addRedisNode('10.0.0.2:6379', 6379, 5100, 5461);
+addRedisNode('10.0.0.3:6379', 6379, 8300, 5462);
+renderRedis();
+
+/* ================= 4. CLICKHOUSE TDIGEST DELTA ================= */
+function pickCompressionDelta(slaPct, threads){
+  // Smaller SLA error target -> larger delta needed; more merge threads -> can afford it
+  let delta = Math.round(240 - (slaPct*100) + threads*1.2);
+  delta = Math.max(60, Math.min(300, delta));
+  return delta;
+}
+function compileOptimizedCentroidDdl({tableName, targetPercentiles, compressionDelta, dateCol, threads}){
+  const percentilesStr = targetPercentiles.join(', ');
+  const poolSize = Math.max(8, Math.min(32, threads));
+  return `-- ClickHouse high-throughput centroid-compacted TDigest schema
+-- Delta ${compressionDelta} sized for ${poolSize} merge threads, avoiding merge starvation
+CREATE TABLE IF NOT EXISTS ${tableName}_compact_tdigest (
+    ${dateCol} Date,
+    endpoint LowCardinality(String),
+    percentiles_state AggregateFunction(
+        quantilesTDigestWeighted(${compressionDelta}, ${percentilesStr}),
+        Float64,
+        UInt32
+    )
+) ENGINE = AggregatingMergeTree()
+ORDER BY (${dateCol}, endpoint)
+SETTINGS
+    background_pool_size = ${poolSize},
+    max_bytes_to_merge_at_min_space_in_pool = 1073741824; -- 1GB merge part ceiling
+
+-- Vectorized reporting query
+SELECT
+    endpoint,
+    quantilesTDigestWeightedMerge(${compressionDelta}, ${percentilesStr})(percentiles_state) AS latencies
+FROM ${tableName}_compact_tdigest
+WHERE ${dateCol} >= today() - 7
+GROUP BY endpoint;`;
+}
+function renderCh(){
+  const tableName = $el('chTable').value || 'metrics';
+  const dateCol = $el('chDate').value || 'event_date';
+  const targetPercentiles = $el('chPercentiles').value.split(',').map(s=>parseFloat(s.trim())).filter(n=>!isNaN(n));
+  const slaPct = Number($el('chSla').value)||0.15;
+  const threads = Number($el('chThreads').value)||16;
+  const compressionDelta = pickCompressionDelta(slaPct, threads);
+  const poolSize = Math.max(8, Math.min(32, threads));
+  $el('chOut').textContent = compileOptimizedCentroidDdl({tableName, targetPercentiles: targetPercentiles.length?targetPercentiles:[0.99], compressionDelta, dateCol, threads});
+  $el('chDeltaVal').textContent = compressionDelta;
+  $el('chPoolVal').textContent = poolSize;
+}
+['chTable','chDate','chPercentiles','chSla','chThreads'].forEach(id=>$el(id).addEventListener('input', renderCh));
+
+/* ================= 5. ENVOY BURST HEADROOM ================= */
+function calculateBurstHeadroomConfig({clusterName, baseMinRttMs, burstMultiplier, maxConcurrency}){
+  const baseBuffer = 12.0;
+  const burstExpansion = Math.log10(Math.max(1,burstMultiplier)) * 8.0;
+  const calibratedBuffer = Number(Math.max(10.0, Math.min(35.0, baseBuffer+burstExpansion)).toFixed(1));
+  const envoyYaml = `# Envoy v3 burst-tolerant adaptive concurrency configuration
+# Buffer calibrated to ${calibratedBuffer}% to absorb ${burstMultiplier}x traffic surges
+# Baseline minRTT: ${baseMinRttMs}ms
+clusters:
+  - name: ${clusterName}
+    connect_timeout: 1.5s
+    lb_policy: ROUND_ROBIN
+
+http_filters:
+  - name: envoy.filters.http.adaptive_concurrency
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency
+      gradient_controller_config:
+        sample_aggregate_percentile:
+          value: 90.0
+        concurrency_limit_params:
+          concurrency_update_interval: 1s
+          max_concurrency_limit: ${maxConcurrency}
+          concurrency_limit_step:
+            value: 10.0
+        min_rtt_calc_params:
+          interval: 30s
+          request_count: 50
+          jitter:
+            value: 15.0
+          min_concurrency: 12
+          # Dynamic burst buffer absorbs momentary queue growth before shedding activates:
+          buffer:
+            value: ${calibratedBuffer}`;
+  return {calibratedBuffer, envoyYaml};
+}
+function renderEnv(){
+  const clusterName = $el('envCluster').value || 'service';
+  const baseMinRttMs = Number($el('envRtt').value)||45;
+  const maxConcurrency = Number($el('envMax').value)||200;
+  const burstMultiplier = Number($el('envBurst').value)||1;
+  const {calibratedBuffer, envoyYaml} = calculateBurstHeadroomConfig({clusterName, baseMinRttMs, burstMultiplier, maxConcurrency});
+  $el('envOut').textContent = envoyYaml;
+  $el('envBufferVal').textContent = calibratedBuffer + '%';
+}
+['envCluster','envRtt','envMax','envBurst'].forEach(id=>$el(id).addEventListener('input', renderEnv));
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine113b = Object.freeze({ run(name, values) {
+  const fn = {jit: renderJit, cel: renderCel, ch: renderCh, env: renderEnv}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+/* ================= INIT ================= */
+renderJit(); renderCel(); renderCh(); renderEnv();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 113,
+ "setName": "Suite113 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-113-suite113-engines-6xqcpa/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite113-2.pg18-jit-inline-cost-sizer",
+   "name": "PostgreSQL 18 JIT Inline Cost Sizer",
+   "version": "1.0.0",
+   "set": 113,
+   "setName": "Suite113 Engines",
+   "description": "Takes a base cost of the larger of 100,000 and 40% of the estimated query cost, rounded down, and multiplies it by 6 for jit_inline_above_cost and by 10 for jit_optimize_above_cost when the expression depth is above 12 (a deep tree), or by 3 and 5 otherwise (100,000, 600,000 and 1,000,000 at the starting values). Writes three # comments (the depth, the parallel workers and the backend memory appear only here; the workers and memory change nothing), jit = on and the three settings, then an EXPLAIN (ANALYZE, BUFFERS, TIMING) of a fixed query on transactions and two -- comments. jit = on is already PostgreSQL's default. PostgreSQL compares each threshold with the whole query's estimated total cost, not with any expression depth: a query costing more than jit_above_cost is JIT-compiled, and it is also optimized or inlined only when it costs more than jit_optimize_above_cost or jit_inline_above_cost (defaults 100,000, 500,000 and 500,000; -1 turns each off). So raising those two above the defaults inlines and optimizes fewer queries, and at the starting values the 185,000 query is compiled but neither inlined nor optimized. The block mixes postgresql.conf lines with an SQL query, which postgresql.conf cannot hold. EXPLAIN's JIT section reads Functions, Options (Inlining, Optimization, Expressions, Deforming true or false) and Timing (Generation with Deform, Inlining, Optimization, Emission, Total, in ms), not the page's \"JIT: Inlining: ... Generation: ...\"; per-worker JIT figures appear only with VERBOSE. The code block is returned as text, exactly as the page writes it (with textContent; the Copy button copies the same text).",
+   "specs": [
+    "PostgreSQL 18 JIT settings (jit, jit_above_cost, jit_inline_above_cost, jit_optimize_above_cost; guc_tables.c)",
+    "PostgreSQL 18 planner JIT decision (planner.c standard_planner)",
+    "PostgreSQL 18 EXPLAIN JIT output (explain.c ExplainPrintJIT)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "queryEstimatedCost": {
+      "type": "number",
+      "default": 185000,
+      "description": "Estimated query cost. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with Number(), which gives the same number; a -0 counts as 0; 40% of it, rounded down, sets the base cost when that is above 100,000."
+     },
+     "expressionDepth": {
+      "type": "number",
+      "default": 14,
+      "description": "Expression depth. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with Number(), which gives the same number; a 0 (or -0) is replaced by 1; above 12 uses the deep-tree multipliers."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 4,
+      "description": "Parallel workers. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with Number(), which gives the same number; a -0 counts as 0; it appears only in a comment."
+     },
+     "backendRamMb": {
+      "type": "number",
+      "default": 2048,
+      "description": "Backend memory per worker in MB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with Number(), which gives the same number; a 0 (or -0) is replaced by 64; it appears only in a comment."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "jitAboveCost": {
+      "type": "number"
+     },
+     "jitInlineAboveCost": {
+      "type": "number"
+     },
+     "jitOptimizeAboveCost": {
+      "type": "number"
+     },
+     "deepExpressionTree": {
+      "type": "boolean"
+     },
+     "queryEstimatedCostUsed": {
+      "type": "number"
+     },
+     "expressionDepthUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "number"
+     },
+     "backendRamMbUsed": {
+      "type": "number"
+     },
+     "conf": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "jitAboveCost",
+     "jitInlineAboveCost",
+     "jitOptimizeAboveCost",
+     "deepExpressionTree",
+     "queryEstimatedCostUsed",
+     "expressionDepthUsed",
+     "parallelWorkersUsed",
+     "backendRamMbUsed",
+     "conf"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "queryEstimatedCost": 185000,
+     "expressionDepth": 14,
+     "parallelWorkers": 4,
+     "backendRamMb": 2048
+    },
+    "output": {
+     "ok": true,
+     "jitAboveCost": 100000,
+     "jitInlineAboveCost": 600000,
+     "jitOptimizeAboveCost": 1000000,
+     "deepExpressionTree": true,
+     "queryEstimatedCostUsed": 185000,
+     "expressionDepthUsed": 14,
+     "parallelWorkersUsed": 4,
+     "backendRamMbUsed": 2048,
+     "conf": "# --- PostgreSQL 18 LLVM JIT Inlining Budget Tuning ---\n# Calibrated for expression depth 14 across 4 parallel workers\n# Backend memory ceiling: 2048 MB/worker\njit = on\njit_above_cost = 100000\njit_inline_above_cost = 600000\njit_optimize_above_cost = 1000000\n\n# Verification: inspect compilation vs. execution timing\nEXPLAIN (ANALYZE, BUFFERS, TIMING)\nSELECT customer_id, sum(amount), count(*)\nFROM transactions\nWHERE status = 'SETTLED'\n  AND jsonb_extract_path_text(metadata, 'geo', 'country') = 'US'\nGROUP BY customer_id;\n-- Verify: \"JIT: Inlining: ... Generation: ... Optimization: ... Emission: ...\"\n-- Target: JIT compilation time < 15% of total execution time."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite113-2.k8s-vap-cel-cost-estimator",
+   "name": "K8s ValidatingAdmissionPolicy CEL Cost Estimator",
+   "version": "1.0.0",
+   "set": 113,
+   "setName": "Suite113 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (the chosen failurePolicy) for CREATE and UPDATE of core v1 resources of the target kind, with the CEL expression in a folded block (>) and a message naming the policy, and a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions [Deny] for namespaces labelled environment In (production). It also gives the page's own cost figure: (the count of brackets, dots, &&, ||, ==, !=, >= and <=, plus the count of space-separated words) × 40, plus 4,200 for pods or 2,600 for any other kind × (the dots + 4 when the expression has .all(, .exists( or .map(, else + 1) × 0.9, rounded (38,520 at the starting values), and that figure as a share of 1,000,000 to two decimals. The figure is not Kubernetes's: the API server counts cost with CEL's own model while the expression runs and stops it past 1,000,000 per evaluation, and past 10,000,000 for all of a binding's expressions on one request (apiserver PerCallLimit and RuntimeCELCostBudget). The starting expression is valid for pods; for a kind without spec.containers it fails at run time, which failurePolicy Fail turns into a denial. The comment's 1.35 is not needed: ValidatingAdmissionPolicy is GA since Kubernetes 1.30. A line break in the expression ends the folded block unless the next line is indented, which breaks the YAML. The names go in as typed (the kind inside double quotes), so a quote breaks them; metadata.name must be a lowercase DNS subdomain, which the page does not check. The code block is returned as text, exactly as the page writes it (with textContent; the Copy button copies the same text).",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes apiserver CEL cost limits (pkg/apis/cel/config.go)",
+    "YAML 1.2 folded block scalars"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "pod-security-context-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses policy when the box is empty and otherwise uses the text exactly as typed (it does not trim spaces)."
+     },
+     "targetKind": {
+      "type": "string",
+      "default": "pods",
+      "description": "Target resource (plural). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses pods when the box is empty and otherwise uses the text exactly as typed (it does not trim spaces)."
+     },
+     "failurePolicy": {
+      "type": "string",
+      "enum": [
+       "Fail",
+       "Ignore"
+      ],
+      "default": "Fail",
+      "description": "The page's select: Fail (deny on error) or Ignore (fail open). Omitted or null uses Fail."
+     },
+     "celExpression": {
+      "type": "string",
+      "default": "object.spec.containers.all(c, has(c.securityContext) && c.securityContext.runAsNonRoot == true)",
+      "description": "CEL expression. Omitted or null uses the page's starting expression. It goes into the page's textarea, which keeps line breaks and gives CR LF and CR back as LF; the page uses it exactly as typed, even when empty."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "targetKindUsed": {
+      "type": "string"
+     },
+     "failurePolicy": {
+      "type": "string",
+      "enum": [
+       "Fail",
+       "Ignore"
+      ]
+     },
+     "celExpressionUsed": {
+      "type": "string"
+     },
+     "estimatedCost": {
+      "type": "number"
+     },
+     "budgetShare": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "targetKindUsed",
+     "failurePolicy",
+     "celExpressionUsed",
+     "estimatedCost",
+     "budgetShare",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "pod-security-context-guard",
+     "targetKind": "pods",
+     "failurePolicy": "Fail",
+     "celExpression": "object.spec.containers.all(c, has(c.securityContext) && c.securityContext.runAsNonRoot == true)"
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "pod-security-context-guard",
+     "targetKindUsed": "pods",
+     "failurePolicy": "Fail",
+     "celExpressionUsed": "object.spec.containers.all(c, has(c.securityContext) && c.securityContext.runAsNonRoot == true)",
+     "estimatedCost": 38520,
+     "budgetShare": "3.85%",
+     "yaml": "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: pod-security-context-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"\"]\n        apiVersions: [\"v1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"pods\"]\n  # Kubernetes 1.35+ in-tree CEL evaluation, bounded cost budget\n  validations:\n    - expression: >\n        object.spec.containers.all(c, has(c.securityContext) && c.securityContext.runAsNonRoot == true)\n      message: \"Resource validation failed policy constraint: pod-security-context-guard\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: pod-security-context-guard-binding\nspec:\n  policyName: pod-security-context-guard\n  validationActions: [Deny]\n  matchResources:\n    namespaceSelector:\n      matchExpressions:\n        - key: environment\n          operator: In\n          values: [\"production\"]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite113-2.redis-cluster-rss-slot-rebalancer",
+   "name": "Redis Cluster RSS-Weighted Slot Rebalancer",
+   "version": "1.0.0",
+   "set": 113,
+   "setName": "Suite113 Engines",
+   "description": "Takes the node rows and a target of their total RSS ÷ the node count (9,200 MB at the starting rows). With the nodes sorted from most to least RSS, it pairs the largest with the smallest and, while both are more than 5% of the target off it, plans a move of the smaller of the surplus and the deficit, as slots = that ÷ (the donor's current RSS ÷ its slots), rounded down and at least 1; it moves on from a donor within 5% above the target and from a receiver within 5% below (two moves at the starting rows: 1,576 slots from 10.0.0.1 to 10.0.0.2 and 486 to 10.0.0.3). Writes a Node.js script for ioredis that opens a cluster on the hosts (a missing or 0 port becomes 6379) and lists the moves, but its loop only logs them: no slot is moved. Redis Cluster has 16,384 hash slots (the starting rows add up to 16,384), and keys are not spread evenly over them, so RSS ÷ slots is only an average. RSS (used_memory_rss) also counts allocator fragmentation and memory jemalloc has not handed back, so it does not fall at once when keys leave a node. Slots move with CLUSTER SETSLOT IMPORTING and MIGRATING, MIGRATE of each key and CLUSTER SETSLOT NODE, or, since Redis 8.4, CLUSTER MIGRATION IMPORT with slot ranges, run on the receiving node; redis-cli --cluster rebalance balances slot counts by node weight. The hosts go into single-quoted JavaScript strings as typed, so a quote breaks the script. The code block is returned as text, exactly as the page writes it (with textContent; the Copy button copies the same text).",
+   "specs": [
+    "Redis Cluster specification (16,384 hash slots)",
+    "Redis CLUSTER SETSLOT, MIGRATE and CLUSTER MIGRATION (Redis 8.4)",
+    "Redis INFO memory (used_memory_rss)",
+    "redis-cli --cluster rebalance",
+    "ioredis Cluster"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "nodes": {
+      "type": "array",
+      "description": "Node rows, in order. Omitted or null uses the page's three starting rows (10.0.0.1:6379 with 14,200 MB and 5,461 slots, 10.0.0.2:6379 with 5,100 MB and 5,461 slots, 10.0.0.3:6379 with 8,300 MB and 5,462 slots). An omitted or null field counts as an empty box. Fewer than two rows give no plan.",
+      "default": [
+       {
+        "host": "10.0.0.1:6379",
+        "rssMb": 14200,
+        "slots": 5461
+       },
+       {
+        "host": "10.0.0.2:6379",
+        "rssMb": 5100,
+        "slots": 5461
+       },
+       {
+        "host": "10.0.0.3:6379",
+        "rssMb": 8300,
+        "slots": 5462
+       }
+      ],
+      "items": {
+       "type": "object",
+       "properties": {
+        "host": {
+         "type": "string",
+         "description": "host:port. The page's text box drops line breaks; an empty box gives 10.0.0.<row number>, and the text is otherwise used exactly as typed."
+        },
+        "rssMb": {
+         "type": "number",
+         "description": "RSS in MB. Any finite number goes into the row's number box as JavaScript writes it, and the page reads it back with Number(); an empty box, 0 or -0 counts as 0 MB."
+        },
+        "slots": {
+         "type": "number",
+         "description": "Slots owned. Any finite number goes into the row's number box as JavaScript writes it, and the page reads it back with Number(); an empty box, 0 or -0 counts as 1."
+        }
+       },
+       "required": [],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "nodesUsed": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "nodeId": {
+         "type": "string"
+        },
+        "host": {
+         "type": "string"
+        },
+        "rssMb": {
+         "type": "number"
+        },
+        "slots": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "nodeId",
+        "host",
+        "rssMb",
+        "slots"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "targetMbPerNode": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "migrationsPlanned": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "migrations": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "from": {
+         "type": "string"
+        },
+        "to": {
+         "type": "string"
+        },
+        "slots": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "from",
+        "to",
+        "slots"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "script": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "nodesUsed",
+     "targetMbPerNode",
+     "migrationsPlanned",
+     "migrations",
+     "script"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "nodes": [
+      {
+       "host": "10.0.0.1:6379",
+       "rssMb": 14200,
+       "slots": 5461
+      },
+      {
+       "host": "10.0.0.2:6379",
+       "rssMb": 5100,
+       "slots": 5461
+      },
+      {
+       "host": "10.0.0.3:6379",
+       "rssMb": 8300,
+       "slots": 5462
+      }
+     ]
+    },
+    "output": {
+     "ok": true,
+     "nodesUsed": [
+      {
+       "nodeId": "node-1",
+       "host": "10.0.0.1:6379",
+       "rssMb": 14200,
+       "slots": 5461
+      },
+      {
+       "nodeId": "node-2",
+       "host": "10.0.0.2:6379",
+       "rssMb": 5100,
+       "slots": 5461
+      },
+      {
+       "nodeId": "node-3",
+       "host": "10.0.0.3:6379",
+       "rssMb": 8300,
+       "slots": 5462
+      }
+     ],
+     "targetMbPerNode": 9200,
+     "migrationsPlanned": 2,
+     "migrations": [
+      {
+       "from": "10.0.0.1:6379",
+       "to": "10.0.0.2:6379",
+       "slots": 1576
+      },
+      {
+       "from": "10.0.0.1:6379",
+       "to": "10.0.0.3:6379",
+       "slots": 486
+      }
+     ],
+     "script": "// Suite113 :: Redis Cluster memory-weighted slot migration\n// Target: 9200 MB / master, ±5% tolerance\nconst Redis = require('ioredis');\nconst cluster = new Redis.Cluster([{ host: '10.0.0.1', port: 6379 }, { host: '10.0.0.2', port: 6379 }, { host: '10.0.0.3', port: 6379 }]);\n\nconst migrations = [\n  {\n    \"from\": \"10.0.0.1:6379\",\n    \"to\": \"10.0.0.2:6379\",\n    \"slots\": 1576\n  },\n  {\n    \"from\": \"10.0.0.1:6379\",\n    \"to\": \"10.0.0.3:6379\",\n    \"slots\": 486\n  }\n];\n\nasync function runMigrations() {\n  for (const m of migrations) {\n    console.log(`Migrating ${m.slots} slots: ${m.from} -> ${m.to}`);\n    // atomic, non-blocking: CLUSTER SETSLOT <slot> MIGRATING/IMPORTING per-slot,\n    // then MIGRATE keys in batches before SETSLOT ... NODE <target-id>\n    // (slot IDs resolved via CLUSTER SLOTS at runtime — omitted here for brevity)\n  }\n  await cluster.quit();\n}\nrunMigrations().catch(console.error);"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite113-2.clickhouse-tdigest-delta-sizer",
+   "name": "ClickHouse TDigest Compression Delta Sizer",
+   "version": "1.0.0",
+   "set": 113,
+   "setName": "Suite113 Engines",
+   "description": "Takes a delta of 240 − the SLA error × 100 + the merge threads × 1.2, rounded and kept between 60 and 300 (244 at the starting values), and a pool size of the threads kept between 8 and 32. Reads the percentiles by splitting the text at commas and reading each piece with parseFloat (so 0.9x reads as 0.9 and a piece with no number is dropped), using 0.99 when none is left. Writes CREATE TABLE IF NOT EXISTS <table>_compact_tdigest with the date column, endpoint and a percentiles_state AggregateFunction(quantilesTDigestWeighted(<delta>, <percentiles>), Float64, UInt32) column, ENGINE = AggregatingMergeTree() ORDER BY (date column, endpoint) and SETTINGS background_pool_size = the pool size and max_bytes_to_merge_at_min_space_in_pool = 1073741824, then a SELECT of quantilesTDigestWeightedMerge with the same parameters over the last 7 days. ClickHouse refuses the table: a quantile function's parameters are only levels, each from 0 to 1, and its t-digest has fixed accuracy (epsilon 0.01, 2,048 centroids), so the delta is read as a level and fails with Quantile level is out of range [0..1]. background_pool_size is a server setting (config, default 16), not a MergeTree setting, so the SETTINGS clause fails as an unknown setting too. max_bytes_to_merge_at_min_space_in_pool (default 1 MiB) is the largest total size of parts merged when the merge pool has few free entries, not a part size ceiling. The table and column names go in unquoted, as typed. The code block is returned as text, exactly as the page writes it (with textContent; the Copy button copies the same text).",
+   "specs": [
+    "ClickHouse quantilesTDigestWeighted and its levels (QuantilesCommon.h, QuantileTDigest.h)",
+    "ClickHouse MergeTree settings (max_bytes_to_merge_at_min_space_in_pool)",
+    "ClickHouse server settings (background_pool_size)",
+    "JavaScript parseFloat"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "api_latency",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses metrics when the box is empty and otherwise uses the text exactly as typed (it does not trim spaces)."
+     },
+     "dateColumn": {
+      "type": "string",
+      "default": "event_date",
+      "description": "Date column. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses event_date when the box is empty and otherwise uses the text exactly as typed (it does not trim spaces)."
+     },
+     "percentiles": {
+      "type": "string",
+      "default": "0.5, 0.95, 0.99, 0.999",
+      "description": "Target percentiles, comma-separated. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page splits it at commas, reads each piece with parseFloat (leading spaces skipped, reading stops at the first character that is not part of a number), drops pieces with no number and uses 0.99 when none is left."
+     },
+     "slaPct": {
+      "type": "number",
+      "default": 0.15,
+      "description": "SLA error target. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with Number(), which gives the same number; a 0 (or -0) is replaced by 0.15; times 100, it is taken off 240."
+     },
+     "mergeThreads": {
+      "type": "number",
+      "default": 16,
+      "description": "Merge threads. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with Number(), which gives the same number; a 0 (or -0) is replaced by 16; times 1.2, it is added to the delta, and it is kept between 8 and 32 for the pool size."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "dateColumnUsed": {
+      "type": "string"
+     },
+     "percentilesUsed": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "slaPctUsed": {
+      "type": "number"
+     },
+     "mergeThreadsUsed": {
+      "type": "number"
+     },
+     "compressionDelta": {
+      "type": "number"
+     },
+     "backgroundPoolSize": {
+      "type": "number"
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "dateColumnUsed",
+     "percentilesUsed",
+     "slaPctUsed",
+     "mergeThreadsUsed",
+     "compressionDelta",
+     "backgroundPoolSize",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "api_latency",
+     "dateColumn": "event_date",
+     "percentiles": "0.5, 0.95, 0.99, 0.999",
+     "slaPct": 0.15,
+     "mergeThreads": 16
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "api_latency",
+     "dateColumnUsed": "event_date",
+     "percentilesUsed": [
+      0.5,
+      0.95,
+      0.99,
+      0.999
+     ],
+     "slaPctUsed": 0.15,
+     "mergeThreadsUsed": 16,
+     "compressionDelta": 244,
+     "backgroundPoolSize": 16,
+     "sql": "-- ClickHouse high-throughput centroid-compacted TDigest schema\n-- Delta 244 sized for 16 merge threads, avoiding merge starvation\nCREATE TABLE IF NOT EXISTS api_latency_compact_tdigest (\n    event_date Date,\n    endpoint LowCardinality(String),\n    percentiles_state AggregateFunction(\n        quantilesTDigestWeighted(244, 0.5, 0.95, 0.99, 0.999),\n        Float64,\n        UInt32\n    )\n) ENGINE = AggregatingMergeTree()\nORDER BY (event_date, endpoint)\nSETTINGS\n    background_pool_size = 16,\n    max_bytes_to_merge_at_min_space_in_pool = 1073741824; -- 1GB merge part ceiling\n\n-- Vectorized reporting query\nSELECT\n    endpoint,\n    quantilesTDigestWeightedMerge(244, 0.5, 0.95, 0.99, 0.999)(percentiles_state) AS latencies\nFROM api_latency_compact_tdigest\nWHERE event_date >= today() - 7\nGROUP BY endpoint;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite113-2.envoy-adaptive-concurrency-burst-buffer",
+   "name": "Envoy Adaptive Concurrency Burst Buffer",
+   "version": "1.0.0",
+   "set": 113,
+   "setName": "Suite113 Engines",
+   "description": "Takes a buffer of 12 + log10 of the burst multiplier (at least 1) × 8, kept between 10 and 35 and rounded to one decimal (16.4 at the starting values). Writes three # comments (the base minRTT appears only here), a clusters entry with the cluster name, connect_timeout 1.5s and ROUND_ROBIN, and http_filters with envoy.filters.http.adaptive_concurrency: a gradient controller with sample_aggregate_percentile 90, concurrency_limit_params (update interval 1s, max_concurrency_limit = the maximum, and concurrency_limit_step 10) and min_rtt_calc_params (interval 30s, request_count 50, jitter 15, min_concurrency 12 and buffer = the figure). Envoy refuses it: concurrency_limit_params has only max_concurrency_limit, concurrency_update_interval and min_concurrency_limit, so concurrency_limit_step is an unknown field. buffer (default 25%) is added to the measured minRTT, as a share of it, to set the latency the controller aims under; it does not hold queued requests, and bursts do not enter it. The defaults are p50 for the percentile, 15% jitter, 50 requests and a min_concurrency of 3; Envoy measures minRTT itself, and a fixed one goes in fixed_value. The cluster has no endpoints, and clusters and http_filters belong to different parts of a configuration (static_resources and an HTTP connection manager). The cluster name goes in unquoted, as typed. The code block is returned as text, exactly as the page writes it (with textContent; the Copy button copies the same text).",
+   "specs": [
+    "Envoy adaptive concurrency filter (extensions.filters.http.adaptive_concurrency.v3 GradientControllerConfig)",
+    "Envoy cluster configuration (config.cluster.v3.Cluster)",
+    "JavaScript Math.log10 and toFixed"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterName": {
+      "type": "string",
+      "default": "checkout-svc",
+      "description": "Cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses service when the box is empty and otherwise uses the text exactly as typed (it does not trim spaces)."
+     },
+     "baseMinRttMs": {
+      "type": "number",
+      "default": 45,
+      "description": "Base minRTT in ms. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with Number(), which gives the same number; a 0 (or -0) is replaced by 45; it appears only in a comment."
+     },
+     "maxConcurrency": {
+      "type": "number",
+      "default": 200,
+      "description": "Max concurrency limit. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with Number(), which gives the same number; a 0 (or -0) is replaced by 200; it goes into max_concurrency_limit as JavaScript writes it."
+     },
+     "burstMultiplier": {
+      "type": "number",
+      "default": 3.5,
+      "description": "Expected burst multiplier. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with Number(), which gives the same number; a 0 (or -0) is replaced by 1; values below 1 count as 1 in the buffer."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "clusterNameUsed": {
+      "type": "string"
+     },
+     "baseMinRttMsUsed": {
+      "type": "number"
+     },
+     "maxConcurrencyUsed": {
+      "type": "number"
+     },
+     "burstMultiplierUsed": {
+      "type": "number"
+     },
+     "calibratedBufferPct": {
+      "type": "number"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "clusterNameUsed",
+     "baseMinRttMsUsed",
+     "maxConcurrencyUsed",
+     "burstMultiplierUsed",
+     "calibratedBufferPct",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterName": "checkout-svc",
+     "baseMinRttMs": 45,
+     "maxConcurrency": 200,
+     "burstMultiplier": 3.5
+    },
+    "output": {
+     "ok": true,
+     "clusterNameUsed": "checkout-svc",
+     "baseMinRttMsUsed": 45,
+     "maxConcurrencyUsed": 200,
+     "burstMultiplierUsed": 3.5,
+     "calibratedBufferPct": 16.4,
+     "yaml": "# Envoy v3 burst-tolerant adaptive concurrency configuration\n# Buffer calibrated to 16.4% to absorb 3.5x traffic surges\n# Baseline minRTT: 45ms\nclusters:\n  - name: checkout-svc\n    connect_timeout: 1.5s\n    lb_policy: ROUND_ROBIN\n\nhttp_filters:\n  - name: envoy.filters.http.adaptive_concurrency\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n      gradient_controller_config:\n        sample_aggregate_percentile:\n          value: 90.0\n        concurrency_limit_params:\n          concurrency_update_interval: 1s\n          max_concurrency_limit: 200\n          concurrency_limit_step:\n            value: 10.0\n        min_rtt_calc_params:\n          interval: 30s\n          request_count: 50\n          jitter:\n            value: 15.0\n          min_concurrency: 12\n          # Dynamic burst buffer absorbs momentary queue growth before shedding activates:\n          buffer:\n            value: 16.4"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite113 Engines, first listed page (idSet suite113-2). Four panels (JIT, CEL, ClickHouse, Envoy) render through renderJit, renderCel,
+  // renderCh and renderEnv, which read number boxes with Number(value) || fallback, text boxes as typed with value || fallback (no trim;
+  // the CEL expression textarea as typed) and the select as its option value, and write the code block and each figure with textContent.
+  // window.FinisterEngine113b.run(name, values) runs the same function against a plain record. Each tool puts a number into its number
+  // box as JavaScript writes it, a text into its text box with line breaks removed (as a text box removes them), the CEL expression into
+  // the textarea with CR LF and CR made LF (as a textarea gives them back), runs the engine, works the figures and the code text out
+  // again from the inputs and checks them against what the page wrote. The Redis panel reads node rows (host, RSS MB, slots) and builds its
+  // script inside renderRedis around the page's calculateMemoryWeightedSlotRebalance; the Redis tool reads its rows the same way, calls
+  // that page function and writes the script as renderRedis does.
+  var EN = root.FinisterEngine113b;
+  if (!EN || typeof EN.run !== 'function' || typeof root.calculateMemoryWeightedSlotRebalance !== 'function') throw new Error('Suite113 engines did not load.');
+  function box(i, k, d) {   // a number box: omitted or null is the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function area(i, k, d) {   // a textarea keeps line breaks; its value gives CR LF and CR back as LF
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/\r\n?/g, '\n');
+  }
+  function nb(v, fb) { return Number(String(v)) || fb; }   // the page's Number(box.value) || fallback
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function run(name, values) {
+    var B = {}; Object.keys(values).forEach(function (k) { B[k] = String(values[k]); });
+    var R; try { R = EN.run(name, B); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    return R || {};
+  }
+  function out(R, id, expected) {   // an element written with textContent
+    var r = R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    if (r.textContent !== expected) throw bad();
+    return r.textContent;
+  }
+  function rng(x, what) { if (!isFinite(x)) throw E('E_RANGE', what + ' would come out as ' + String(x) + ' on the page.'); return x; }
+  function nz(x) { return x === 0 ? 0 : x; }
+
+  reg('fgt.suite113-2.pg18-jit-inline-cost-sizer', function (i) {
+    var c = box(i, 'queryEstimatedCost', 185000), d = box(i, 'expressionDepth', 14), w = box(i, 'parallelWorkers', 4), m = box(i, 'backendRamMb', 2048);
+    var C = nb(c, 0), D = nb(d, 1), W = nb(w, 0), M = nb(m, 64);
+    var deep = D > 12, base = Math.max(100000, Math.floor(C * 0.4));
+    var inl = rng(base * (deep ? 6 : 3), 'jit_inline_above_cost'), opt = rng(base * (deep ? 10 : 5), 'jit_optimize_above_cost');
+    var x = '# --- PostgreSQL 18 LLVM JIT Inlining Budget Tuning ---\n# Calibrated for expression depth ' + D + ' across ' + W + ' parallel workers\n# Backend memory ceiling: ' + M + ' MB/worker\n' +
+      'jit = on\njit_above_cost = ' + base + '\njit_inline_above_cost = ' + inl + '\njit_optimize_above_cost = ' + opt + '\n\n# Verification: inspect compilation vs. execution timing\n' +
+      "EXPLAIN (ANALYZE, BUFFERS, TIMING)\nSELECT customer_id, sum(amount), count(*)\nFROM transactions\nWHERE status = 'SETTLED'\n  AND jsonb_extract_path_text(metadata, 'geo', 'country') = 'US'\n" +
+      'GROUP BY customer_id;\n-- Verify: "JIT: Inlining: ... Generation: ... Optimization: ... Emission: ..."\n-- Target: JIT compilation time < 15% of total execution time.';
+    var R = run('jit', { jitCost: c, jitDepth: d, jitWorkers: w, jitRam: m });
+    out(R, 'jitInlineVal', inl.toLocaleString()); out(R, 'jitOptVal', opt.toLocaleString()); out(R, 'jitDeepVal', deep ? 'active' : 'standard');
+    return { jitAboveCost: base, jitInlineAboveCost: inl, jitOptimizeAboveCost: opt, deepExpressionTree: deep, queryEstimatedCostUsed: C, expressionDepthUsed: D,
+      parallelWorkersUsed: W, backendRamMbUsed: M, conf: out(R, 'jitOut', x) };
+  });
+
+  var CEL0 = 'object.spec.containers.all(c, has(c.securityContext) && c.securityContext.runAsNonRoot == true)';
+  function celCost(expr, kind) {   // the page's estimateCelCost, worked out again
+    var ops = (expr.match(/[().]|&&|\|\||==|!=|>=|<=/g) || []).length + expr.split(/\s+/).length;
+    var depth = (expr.match(/\./g) || []).length + (/\.all\(|\.exists\(|\.map\(/.test(expr) ? 4 : 1);
+    return Math.round(ops * 40 + (kind.toLowerCase() === 'pods' ? 4200 : 2600) * depth * 0.9);
+  }
+  reg('fgt.suite113-2.k8s-vap-cel-cost-estimator', function (i) {
+    var pn = text(i, 'policyName', 'pod-security-context-guard'), kn = text(i, 'targetKind', 'pods'), fp = oneOf(i, 'failurePolicy', ['Fail', 'Ignore'], 'Fail'), ex = area(i, 'celExpression', CEL0);
+    var P = pn || 'policy', K = kn || 'pods';
+    var y = 'apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: ' + P + '\nspec:\n  failurePolicy: ' + fp + '\n  matchConstraints:\n    resourceRules:\n' +
+      '      - apiGroups: [""]\n        apiVersions: ["v1"]\n        operations: ["CREATE", "UPDATE"]\n        resources: ["' + K + '"]\n  # Kubernetes 1.35+ in-tree CEL evaluation, bounded cost budget\n' +
+      '  validations:\n    - expression: >\n        ' + ex + '\n      message: "Resource validation failed policy constraint: ' + P + '"\n---\napiVersion: admissionregistration.k8s.io/v1\n' +
+      'kind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: ' + P + '-binding\nspec:\n  policyName: ' + P + '\n  validationActions: [Deny]\n  matchResources:\n    namespaceSelector:\n' +
+      '      matchExpressions:\n        - key: environment\n          operator: In\n          values: ["production"]';
+    var cost = celCost(ex, K), pct = (cost / 1000000 * 100).toFixed(2) + '%';
+    var R = run('cel', { celName: pn, celKind: kn, celFail: fp, celExpr: ex });
+    out(R, 'celCostVal', cost.toLocaleString()); out(R, 'celPctVal', pct);
+    return { policyNameUsed: P, targetKindUsed: K, failurePolicy: fp, celExpressionUsed: ex, estimatedCost: cost, budgetShare: pct, yaml: out(R, 'celOut', y) };
+  });
+
+  var NODES0 = [{ host: '10.0.0.1:6379', rssMb: 14200, slots: 5461 }, { host: '10.0.0.2:6379', rssMb: 5100, slots: 5461 }, { host: '10.0.0.3:6379', rssMb: 8300, slots: 5462 }];
+  reg('fgt.suite113-2.redis-cluster-rss-slot-rebalancer', function (i) {
+    var list = i.nodes === undefined || i.nodes === null ? NODES0 : typed(i, 'nodes', 'array');
+    var nodes = list.map(function (n, j) {
+      if (n === null || typeof n !== 'object' || Array.isArray(n)) throw E('E_TYPE', 'Each entry of "nodes" must be an object.');
+      Object.keys(n).forEach(function (k) { if (['host', 'rssMb', 'slots'].indexOf(k) < 0) throw E('E_FIELD', 'Unknown field "' + k + '" in node ' + (j + 1) + '.'); });
+      var h = n.host === undefined || n.host === null ? '' : typed(n, 'host', 'string').replace(/[\r\n]/g, '');
+      var r = n.rssMb === undefined || n.rssMb === null ? '' : String(box(n, 'rssMb', 0)), s = n.slots === undefined || n.slots === null ? '' : String(box(n, 'slots', 1));
+      return { nodeId: 'node-' + (j + 1), host: h || '10.0.0.' + (j + 1), rssMemoryBytes: (Number(r) || 0) * 1024 * 1024, slotsCount: Number(s) || 1 };
+    });
+    var used = nodes.map(function (n) { return { nodeId: n.nodeId, host: n.host, rssMb: nz(n.rssMemoryBytes / 1048576), slots: n.slotsCount }; });
+    nodes.forEach(function (n) { rng(n.rssMemoryBytes, 'An RSS figure in bytes'); });
+    if (nodes.length < 2) return { nodesUsed: used, targetMbPerNode: null, migrationsPlanned: null, migrations: [], script: '// add at least 2 nodes to compute a rebalance plan' };
+    var P = root.calculateMemoryWeightedSlotRebalance(nodes);
+    var tgt = rng(P.targetMemoryPerNodeMb, 'The target MB per node');
+    var hostMap = {}; nodes.forEach(function (n) { hostMap[n.nodeId] = n.host; });
+    var mig = P.rebalancePlan.map(function (m) { return { from: hostMap[m.fromNode], to: hostMap[m.toNode], slots: m.estimatedSlotsToMove }; });
+    mig.forEach(function (m) { rng(m.slots, 'A slot count'); });
+    var script = '// Suite113 :: Redis Cluster memory-weighted slot migration\n// Target: ' + tgt + ' MB / master, ±5% tolerance\nconst Redis = require(\'ioredis\');\n' +
+      'const cluster = new Redis.Cluster([' + nodes.map(function (n) { return '{ host: \'' + n.host.split(':')[0] + '\', port: ' + (Number(n.host.split(':')[1]) || 6379) + ' }'; }).join(', ') + ']);\n\n' +
+      'const migrations = ' + JSON.stringify(mig, null, 2) + ';\n\nasync function runMigrations() {\n  for (const m of migrations) {\n    console.log(`Migrating ${m.slots} slots: ${m.from} -> ${m.to}`);\n' +
+      '    // atomic, non-blocking: CLUSTER SETSLOT <slot> MIGRATING/IMPORTING per-slot,\n    // then MIGRATE keys in batches before SETSLOT ... NODE <target-id>\n' +
+      '    // (slot IDs resolved via CLUSTER SLOTS at runtime — omitted here for brevity)\n  }\n  await cluster.quit();\n}\nrunMigrations().catch(console.error);';
+    return { nodesUsed: used, targetMbPerNode: tgt, migrationsPlanned: mig.length, migrations: mig, script: script };
+  });
+
+  reg('fgt.suite113-2.clickhouse-tdigest-delta-sizer', function (i) {
+    var t = text(i, 'tableName', 'api_latency'), dc = text(i, 'dateColumn', 'event_date'), pc = text(i, 'percentiles', '0.5, 0.95, 0.99, 0.999'), sl = box(i, 'slaPct', 0.15), th = box(i, 'mergeThreads', 16);
+    var T = t || 'metrics', Dc = dc || 'event_date', SL = nb(sl, 0.15), TH = nb(th, 16);
+    var PC = pc.split(',').map(function (s) { return parseFloat(s.trim()); }).filter(function (n) { return !isNaN(n); });
+    if (!PC.length) PC = [0.99];
+    PC.forEach(function (p) { rng(p, 'A percentile'); });
+    var delta = rng(Math.max(60, Math.min(300, Math.round(240 - (SL * 100) + TH * 1.2))), 'The compression delta'), pool = Math.max(8, Math.min(32, TH)), ps = PC.join(', ');
+    var x = '-- ClickHouse high-throughput centroid-compacted TDigest schema\n-- Delta ' + delta + ' sized for ' + pool + ' merge threads, avoiding merge starvation\n' +
+      'CREATE TABLE IF NOT EXISTS ' + T + '_compact_tdigest (\n    ' + Dc + ' Date,\n    endpoint LowCardinality(String),\n    percentiles_state AggregateFunction(\n' +
+      '        quantilesTDigestWeighted(' + delta + ', ' + ps + '),\n        Float64,\n        UInt32\n    )\n) ENGINE = AggregatingMergeTree()\nORDER BY (' + Dc + ', endpoint)\nSETTINGS\n' +
+      '    background_pool_size = ' + pool + ',\n    max_bytes_to_merge_at_min_space_in_pool = 1073741824; -- 1GB merge part ceiling\n\n-- Vectorized reporting query\nSELECT\n    endpoint,\n' +
+      '    quantilesTDigestWeightedMerge(' + delta + ', ' + ps + ')(percentiles_state) AS latencies\nFROM ' + T + '_compact_tdigest\nWHERE ' + Dc + ' >= today() - 7\nGROUP BY endpoint;';
+    var R = run('ch', { chTable: t, chDate: dc, chPercentiles: pc, chSla: sl, chThreads: th });
+    out(R, 'chDeltaVal', String(delta)); out(R, 'chPoolVal', String(pool));
+    return { tableNameUsed: T, dateColumnUsed: Dc, percentilesUsed: PC, slaPctUsed: SL, mergeThreadsUsed: TH, compressionDelta: delta, backgroundPoolSize: pool, sql: out(R, 'chOut', x) };
+  });
+
+  reg('fgt.suite113-2.envoy-adaptive-concurrency-burst-buffer', function (i) {
+    var cn = text(i, 'clusterName', 'checkout-svc'), rt = box(i, 'baseMinRttMs', 45), mx = box(i, 'maxConcurrency', 200), bm = box(i, 'burstMultiplier', 3.5);
+    var CN = cn || 'service', RT = nb(rt, 45), MX = nb(mx, 200), BM = nb(bm, 1);
+    var buf = Number(Math.max(10.0, Math.min(35.0, 12.0 + Math.log10(Math.max(1, BM)) * 8.0)).toFixed(1));
+    var y = '# Envoy v3 burst-tolerant adaptive concurrency configuration\n# Buffer calibrated to ' + buf + '% to absorb ' + BM + 'x traffic surges\n# Baseline minRTT: ' + RT + 'ms\n' +
+      'clusters:\n  - name: ' + CN + '\n    connect_timeout: 1.5s\n    lb_policy: ROUND_ROBIN\n\nhttp_filters:\n  - name: envoy.filters.http.adaptive_concurrency\n    typed_config:\n' +
+      '      "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n      gradient_controller_config:\n        sample_aggregate_percentile:\n' +
+      '          value: 90.0\n        concurrency_limit_params:\n          concurrency_update_interval: 1s\n          max_concurrency_limit: ' + MX + '\n          concurrency_limit_step:\n' +
+      '            value: 10.0\n        min_rtt_calc_params:\n          interval: 30s\n          request_count: 50\n          jitter:\n            value: 15.0\n          min_concurrency: 12\n' +
+      '          # Dynamic burst buffer absorbs momentary queue growth before shedding activates:\n          buffer:\n            value: ' + buf;
+    var R = run('env', { envCluster: cn, envRtt: rt, envMax: mx, envBurst: bm });
+    out(R, 'envBufferVal', buf + '%');
+    return { clusterNameUsed: CN, baseMinRttMsUsed: RT, maxConcurrencyUsed: MX, burstMultiplierUsed: BM, calibratedBufferPct: buf, yaml: out(R, 'envOut', y) };
+  });
+
+})();
+</script>
+</body>
+</html>

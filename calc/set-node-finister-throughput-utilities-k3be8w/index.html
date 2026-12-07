@@ -1,0 +1,2566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finister Throughput Utilities</title>
+<meta name="description" content="Five developer utility engines: Cache-Control stale windows, Linux BBR activation, Postgres WAL compression, Git sparse checkout, and Node.js event loop lag monitoring.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://finister.app/#throughput-utilities",
+      "name": "Finister Throughput Utilities",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (browser)",
+      "creator": { "@id": "https://finister.app/#marque-finister" },
+      "publisher": { "@id": "https://finister.app/#finister-global-trust" }
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  --bg:#EDF0F3; --surface:#FFFFFF; --ink:#14243A; --muted:#51607A; --line:#C9D1DC;
+  --brass:#8F6A1F; --brass-soft:#F4EAD3; --ok:#1F6E5C; --warn:#8F5600; --err:#A3322A;
+  --code-bg:#F4F6F9; --code-ink:#1B2B40;
+  --ok-bg:#E3F1EC; --warn-bg:#FBF0DC; --err-bg:#F8E3E1;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1724; --surface:#152234; --ink:#E4E9F0; --muted:#9AA8BC; --line:#2A3A52;
+    --brass:#D9AE55; --brass-soft:#2A2516; --ok:#5FC2A6; --warn:#E3A84E; --err:#EE7B70;
+    --code-bg:#0B1320; --code-ink:#D5DEEA;
+    --ok-bg:#12302A; --warn-bg:#33270F; --err-bg:#3A1A18;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1724; --surface:#152234; --ink:#E4E9F0; --muted:#9AA8BC; --line:#2A3A52;
+  --brass:#D9AE55; --brass-soft:#2A2516; --ok:#5FC2A6; --warn:#E3A84E; --err:#EE7B70;
+  --code-bg:#0B1320; --code-ink:#D5DEEA;
+  --ok-bg:#12302A; --warn-bg:#33270F; --err-bg:#3A1A18;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+header.top{padding:36px 0 0}
+.org{font-size:.9rem;color:var(--muted);margin:0 0 6px;font-weight:500}
+h1{font-size:clamp(1.9rem,4.6vw,3rem);line-height:1.08;margin:0;font-weight:700;letter-spacing:-.02em;max-width:18ch}
+.lede{color:var(--muted);max-width:62ch;margin:14px 0 0}
+
+/* The throughline: tabs as stations on a single brass line */
+nav.line{position:relative;margin:34px 0 0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+nav.line ol{list-style:none;margin:0;padding:0 0 4px;display:flex;gap:0;min-width:640px;position:relative}
+nav.line ol::before{content:"";position:absolute;left:12px;right:12px;top:11px;height:2px;background:var(--brass);opacity:.55}
+nav.line li{flex:1;min-width:0}
+nav.line button{all:unset;cursor:pointer;display:block;width:100%;padding:0 6px 10px 0;position:relative}
+nav.line button .dot{display:block;width:24px;height:24px;border-radius:50%;background:var(--bg);border:2px solid var(--brass);margin-bottom:10px;position:relative;z-index:1;transition:background .15s}
+nav.line button .t{display:block;font-weight:600;font-size:.95rem;line-height:1.25}
+nav.line button .s{display:block;font-size:.82rem;color:var(--muted);line-height:1.3;margin-top:2px}
+nav.line button[aria-selected="true"] .dot{background:var(--brass);box-shadow:0 0 0 4px var(--brass-soft)}
+nav.line button:focus-visible{outline:2px solid var(--brass);outline-offset:4px;border-radius:4px}
+
+main{padding:22px 0 40px}
+.engine{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px}
+.engine h2{margin:0;font-size:1.45rem;line-height:1.2;letter-spacing:-.01em}
+.engine .cls{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;color:var(--muted);margin:4px 0 0;word-break:break-all}
+.engine .what{max-width:70ch;margin:12px 0 0;color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;margin-top:22px}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{font-weight:600;margin-bottom:10px;padding:0}
+.field{margin:0 0 14px}
+.field label{display:block;font-size:.9rem;font-weight:500;margin-bottom:4px}
+.field .hint{font-size:.8rem;color:var(--muted);margin-top:3px;line-height:1.4}
+input[type=text],input[type=number],select,textarea{width:100%;font:inherit;font-size:.95rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+textarea{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.88rem;min-height:110px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--brass);outline-offset:1px;border-color:var(--brass)}
+.check{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;font-size:.92rem}
+.check input{margin-top:4px;accent-color:var(--brass);width:16px;height:16px;flex:none}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+.issues{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:8px}
+.issues li{padding:10px 12px;border-radius:6px;font-size:.9rem;line-height:1.45;border-left:3px solid}
+.issues .ok{background:var(--ok-bg);border-color:var(--ok)}
+.issues .warn{background:var(--warn-bg);border-color:var(--warn)}
+.issues .err{background:var(--err-bg);border-color:var(--err)}
+.issues b{font-weight:600}
+
+.stat{display:flex;flex-wrap:wrap;gap:10px 26px;margin:0 0 18px}
+.stat div{min-width:120px}
+.stat .v{font-size:1.5rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat .k{font-size:.82rem;color:var(--muted)}
+
+.timeline{margin:0 0 18px;display:grid;gap:12px}
+.tl-row .who{font-size:.85rem;font-weight:600;margin-bottom:4px}
+.tl-bar{display:flex;height:26px;border-radius:5px;overflow:hidden;border:1px solid var(--line);font-size:.75rem}
+.tl-bar span{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;padding:0 4px;min-width:2px}
+.tl-fresh{background:var(--ok);color:var(--surface)}
+.tl-swr{background:var(--brass);color:var(--surface)}
+.tl-sie{background:var(--warn-bg);color:var(--ink)}
+.tl-legend{font-size:.8rem;color:var(--muted);margin-top:4px}
+
+figure.code{margin:0 0 16px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--code-bg)}
+figure.code figcaption{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:.85rem;font-weight:600;background:var(--surface)}
+figure.code pre{margin:0;padding:14px;overflow-x:auto;font:400 .84rem/1.55 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;color:var(--code-ink);white-space:pre;tab-size:2}
+.copy{font:inherit;font-size:.8rem;font-weight:600;color:var(--brass);background:transparent;border:1px solid var(--brass);border-radius:5px;padding:4px 10px;cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+
+details.spec{margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
+details.spec summary{cursor:pointer;font-weight:600}
+details.spec summary:focus-visible{outline:2px solid var(--brass);outline-offset:3px;border-radius:3px}
+details.spec ul{margin:10px 0 0;padding-left:20px;max-width:75ch}
+details.spec li{margin-bottom:8px;font-size:.92rem}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.88em}
+
+footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:.9rem}
+footer .verse{font-style:italic;color:var(--ink);max-width:62ch;margin:0 0 6px}
+footer .ref{margin:0 0 18px}
+footer .members{margin:0}
+.theme-toggle{float:right;font:inherit;font-size:.85rem;color:var(--muted);background:none;border:1px solid var(--line);border-radius:5px;padding:4px 10px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<div class="wrap">
+  <header class="top">
+    <button class="theme-toggle" id="themeBtn" type="button">Switch theme</button>
+    <p class="org">Finister Global Trust</p>
+    <h1>Finister Throughput Utilities</h1>
+    <p class="lede">Five engines for the paths data travels: cache headers, TCP pacing, WAL volume, monorepo checkouts and event loop lag. Each one validates your inputs, flags conflicts and generates config you can paste.</p>
+    <nav class="line" aria-label="Engines">
+      <ol role="tablist">
+        <li><button role="tab" aria-selected="true" aria-controls="e1" id="t1"><span class="dot"></span><span class="t">Cache-Control</span><span class="s">Stale windows, RFC 5861</span></button></li>
+        <li><button role="tab" aria-selected="false" aria-controls="e2" id="t2" tabindex="-1"><span class="dot"></span><span class="t">TCP BBR</span><span class="s">Congestion control + fq</span></button></li>
+        <li><button role="tab" aria-selected="false" aria-controls="e3" id="t3" tabindex="-1"><span class="dot"></span><span class="t">WAL compression</span><span class="s">Postgres full-page images</span></button></li>
+        <li><button role="tab" aria-selected="false" aria-controls="e4" id="t4" tabindex="-1"><span class="dot"></span><span class="t">Sparse checkout</span><span class="s">Git cone mode</span></button></li>
+        <li><button role="tab" aria-selected="false" aria-controls="e5" id="t5" tabindex="-1"><span class="dot"></span><span class="t">Event loop lag</span><span class="s">Node.js perf_hooks</span></button></li>
+      </ol>
+    </nav>
+  </header>
+
+  <main>
+  <!-- ============ ENGINE 1 ============ -->
+  <section class="engine" id="e1" role="tabpanel" aria-labelledby="t1">
+    <h2>Cache-Control stale-window synthesizer</h2>
+    <p class="cls">HttpCacheControlStaleWhileRevalidateSynthesizer</p>
+    <p class="what">Builds a Cache-Control header with stale-while-revalidate and stale-if-error, checks it against RFC 5861 and RFC 9111, and shows how long browsers and shared caches will serve fresh, stale and fallback copies.</p>
+    <div class="grid">
+      <fieldset>
+        <legend>Inputs</legend>
+        <div class="field"><label for="c-vis">Cache visibility</label>
+          <select id="c-vis"><option value="public">public — CDNs and browsers may store it</option><option value="private">private — browser only</option></select></div>
+        <div class="row2">
+          <div class="field"><label for="c-maxage">max-age (s)</label><input id="c-maxage" type="number" min="0" step="1" value="60"></div>
+          <div class="field"><label for="c-smax">s-maxage (s)</label><input id="c-smax" type="number" min="0" step="1" value="300" placeholder="optional"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="c-swr">stale-while-revalidate (s)</label><input id="c-swr" type="number" min="0" step="1" value="600" placeholder="optional"></div>
+          <div class="field"><label for="c-sie">stale-if-error (s)</label><input id="c-sie" type="number" min="0" step="1" value="86400" placeholder="optional"></div>
+        </div>
+        <label class="check"><input id="c-mr" type="checkbox"> <span>Add must-revalidate</span></label>
+        <div class="field"><label for="c-path">Nginx location / Express mount path</label><input id="c-path" type="text" value="/api/"></div>
+      </fieldset>
+      <div aria-live="polite">
+        <ul class="issues" id="c-issues"></ul>
+        <div class="timeline" id="c-tl"></div>
+        <div id="c-out"></div>
+      </div>
+    </div>
+    <details class="spec"><summary>Corrections to the original spec</summary>
+      <ul>
+        <li><b>must-revalidate cancels the stale windows.</b> Under RFC 9111 §5.2.2.2 a cache may not serve a stale response once must-revalidate applies, so pairing it with stale-while-revalidate or stale-if-error disables them. The original code emitted that combination silently; this engine flags it.</li>
+        <li><b>The explanation used max-age for CDNs.</b> Shared caches use s-maxage when present, so the edge timeline is computed separately here.</li>
+        <li><b>Support is not universal.</b> RFC 5861 directives are extensions. Browser and CDN support differs by vendor and plan, so test the header against your actual CDN before relying on stale-if-error as an outage shield.</li>
+        <li><b>Nginx add_header inheritance.</b> An add_header inside a location block replaces every add_header inherited from outer blocks, and proxied responses can arrive with their own Cache-Control. The snippet accounts for both.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ============ ENGINE 2 ============ -->
+  <section class="engine" id="e2" role="tabpanel" aria-labelledby="t2" hidden>
+    <h2>Linux BBR activation tuner</h2>
+    <p class="cls">LinuxBbrCongestionControlActivationTuner</p>
+    <p class="what">Checks kernel compatibility, picks the right queuing discipline handling for your interface, and generates persistent sysctl and module config, live activation, verification and rollback commands.</p>
+    <div class="grid">
+      <fieldset>
+        <legend>Inputs</legend>
+        <div class="field"><label for="b-kernel">Kernel version</label><input id="b-kernel" type="text" value="6.8.0" autocomplete="off"><div class="hint">From <code>uname -r</code></div></div>
+        <div class="field"><label for="b-qdisc">Current root qdisc on the interface</label>
+          <select id="b-qdisc">
+            <option value="fq_codel">fq_codel (most distro defaults)</option>
+            <option value="pfifo_fast">pfifo_fast</option>
+            <option value="mq">mq (multi-queue NIC)</option>
+            <option value="fq">fq (already set)</option>
+            <option value="cake">cake (traffic shaping)</option>
+            <option value="noqueue">noqueue (veth, bridge, container iface)</option>
+          </select><div class="hint">From <code>tc qdisc show dev &lt;iface&gt;</code></div></div>
+        <div class="field"><label for="b-iface">Interface</label><input id="b-iface" type="text" value="eth0" autocomplete="off"></div>
+        <div class="field"><label for="b-env">Where it runs</label>
+          <select id="b-env"><option value="host">Bare metal or VM</option><option value="container">Container (own network namespace)</option></select></div>
+      </fieldset>
+      <div aria-live="polite">
+        <ul class="issues" id="b-issues"></ul>
+        <div id="b-out"></div>
+      </div>
+    </div>
+    <details class="spec"><summary>Corrections to the original spec</summary>
+      <ul>
+        <li><b>BBRv2 and BBRv3 are not in mainline Linux.</b> Mainline kernels ship BBR v1 as <code>tcp_bbr</code>. Newer versions exist only as out-of-tree Google patches, so “5.18+ for BBRv2/v3” is not a valid gate.</li>
+        <li><b>fq is no longer strictly required.</b> Since kernel 4.13, TCP can pace internally when the qdisc doesn’t. fq is still the recommended pairing because it paces more efficiently, but it is mandatory only on 4.9–4.12.</li>
+        <li><b>default_qdisc only affects newly created qdiscs.</b> Setting it with sysctl does not replace the qdisc already attached to a running interface. The original runtime steps left the old qdisc in place until reboot; this engine adds the <code>tc qdisc replace</code> step.</li>
+        <li><b>RFC 9438 specifies CUBIC, not BBR.</b> BBR has no published RFC; it is documented as an IETF draft. The table citation was misleading.</li>
+        <li><b>“Cuts throughput by over 50%” is a worst case, not a rule.</b> Gains from BBR depend on loss, RTT and buffer depth. On clean, low-latency links the difference can be small, so measure before and after.</li>
+        <li><b>Existing connections keep their old algorithm.</b> Only new sockets pick up BBR. <code>lsmod</code> only proves the module loaded; <code>ss -ti</code> shows which algorithm each connection actually uses.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ============ ENGINE 3 ============ -->
+  <section class="engine" id="e3" role="tabpanel" aria-labelledby="t3" hidden>
+    <h2>Postgres WAL compression sizer</h2>
+    <p class="cls">PostgresWalCompressionZstdThroughputSizer</p>
+    <p class="what">Chooses a wal_compression setting your server version and build actually accept, estimates savings from the share of WAL that is full-page images, and gives you the commands to measure that share and apply the change without a restart.</p>
+    <div class="grid">
+      <fieldset>
+        <legend>Inputs</legend>
+        <div class="field"><label for="w-ver">PostgreSQL major version</label>
+          <select id="w-ver"><option>9.4</option><option>9.5</option><option>9.6</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option selected>18</option></select></div>
+        <div class="field"><label for="w-build">Server built with</label>
+          <select id="w-build"><option value="both">lz4 and zstd</option><option value="lz4">lz4 only</option><option value="zstd">zstd only</option><option value="none">Neither, or not sure</option></select>
+          <div class="hint">Check with <code>pg_config --configure</code> for <code>--with-lz4</code> and <code>--with-zstd</code></div></div>
+        <div class="row2">
+          <div class="field"><label for="w-gb">WAL per day (GB)</label><input id="w-gb" type="number" min="0" step="0.1" value="200"></div>
+          <div class="field"><label for="w-fpi">Full-page image share (%)</label><input id="w-fpi" type="number" min="0" max="100" step="1" value="50"></div>
+        </div>
+        <label class="check"><input id="w-lat" type="checkbox"> <span>Latency-sensitive writes or tight CPU headroom (prefer lz4)</span></label>
+        <div class="field"><label for="w-red">FPI size reduction (%)</label><input id="w-red" type="number" min="0" max="95" step="1" placeholder="auto"><div class="hint" id="w-red-hint">Leave blank to use the planning assumption for the chosen algorithm.</div></div>
+      </fieldset>
+      <div aria-live="polite">
+        <ul class="issues" id="w-issues"></ul>
+        <div class="stat" id="w-stat"></div>
+        <div id="w-out"></div>
+      </div>
+    </div>
+    <details class="spec"><summary>Corrections to the original spec</summary>
+      <ul>
+        <li><b>lz4 and zstd arrived together in PostgreSQL 15.</b> Version 14 accepts only on/off. The original code assigned <code>lz4</code> to version 14, which the server rejects as an invalid value.</li>
+        <li><b>wal_compression compresses full-page images only.</b> Ordinary WAL records are untouched, so total savings equal the FPI share times the compression ratio. A blanket 40–60% cut of all WAL overstates the effect on workloads with few full-page writes; checkpoint frequency drives that share.</li>
+        <li><b>The build matters.</b> lz4 and zstd only work if the server binary was compiled with them, which the original logic didn’t check.</li>
+        <li><b>Savings figures are estimates.</b> The reduction percentages here are planning assumptions. Measure with <code>pg_waldump --stats</code> before and after to get your real number.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ============ ENGINE 4 ============ -->
+  <section class="engine" id="e4" role="tabpanel" aria-labelledby="t4" hidden>
+    <h2>Git sparse checkout builder</h2>
+    <p class="cls">GitSparseCheckoutConeModePatternBuilder</p>
+    <p class="what">Validates directory paths for cone mode, removes overlaps, and generates the right command sequence for your Git version, either for an existing clone or a fresh partial clone that skips downloading unused file contents.</p>
+    <div class="grid">
+      <fieldset>
+        <legend>Inputs</legend>
+        <div class="field"><label for="g-dirs">Directories, one per line</label><textarea id="g-dirs" spellcheck="false">apps/web
+packages/shared
+packages/ui/
+packages/ui/icons</textarea></div>
+        <div class="field"><label for="g-mode">Starting point</label>
+          <select id="g-mode"><option value="existing">Existing clone</option><option value="clone">Fresh partial clone</option></select></div>
+        <div class="field"><label for="g-url">Repository URL</label><input id="g-url" type="text" value="git@github.com:acme/monorepo.git" autocomplete="off"></div>
+        <div class="row2">
+          <div class="field"><label for="g-branch">Branch</label><input id="g-branch" type="text" value="main" autocomplete="off"></div>
+          <div class="field"><label for="g-ver">Git version</label><input id="g-ver" type="text" value="2.45" autocomplete="off"></div>
+        </div>
+        <label class="check"><input id="g-idx" type="checkbox" checked> <span>Enable sparse index (faster status and add)</span></label>
+      </fieldset>
+      <div aria-live="polite">
+        <ul class="issues" id="g-issues"></ul>
+        <div id="g-out"></div>
+      </div>
+    </div>
+    <details class="spec"><summary>Corrections to the original spec</summary>
+      <ul>
+        <li><b><code>git sparse-checkout init</code> is deprecated.</b> Since Git 2.35, <code>git sparse-checkout set --cone</code> does the setup in one step, and cone mode is the default from 2.37. This engine picks the form your version supports.</li>
+        <li><b>Root files are always included in cone mode.</b> Top-level files can’t be excluded with cone patterns, so “whether to include root configuration files” isn’t a real option. It’s shown as fixed behavior.</li>
+        <li><b>“O(1) matching” and “milliseconds with 500k files” are overstated.</b> Cone mode uses hash-set lookups on directory prefixes, which is far cheaper than evaluating arbitrary patterns, but most of the speedup comes from having fewer files in the working tree and from the sparse index. Timing depends on how much you exclude.</li>
+        <li><b>Sparse checkout alone still downloads everything.</b> Without <code>--filter=blob:none</code> on clone, every file’s contents still land in <code>.git</code>. The fresh-clone path here uses a partial clone.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ============ ENGINE 5 ============ -->
+  <section class="engine" id="e5" role="tabpanel" aria-labelledby="t5" hidden>
+    <h2>Node.js event loop lag monitor</h2>
+    <p class="cls">NodeJsEventLoopLagPerformanceObserverSizer</p>
+    <p class="what">Generates a zero-dependency module that samples event loop delay with perf_hooks, reports p50, p90, p99 and max as structured JSON, alerts above your p99 threshold, and stops cleanly.</p>
+    <div class="grid">
+      <fieldset>
+        <legend>Inputs</legend>
+        <div class="row2">
+          <div class="field"><label for="n-thr">p99 alert (ms)</label><input id="n-thr" type="number" min="0.1" step="0.1" value="50"></div>
+          <div class="field"><label for="n-res">Resolution (ms)</label><input id="n-res" type="number" min="1" step="1" value="10"></div>
+        </div>
+        <div class="field"><label for="n-int">Report interval (s)</label><input id="n-int" type="number" min="1" step="1" value="30"></div>
+        <div class="field"><label for="n-mod">Module format</label>
+          <select id="n-mod"><option value="esm">ES module (import)</option><option value="cjs">CommonJS (require)</option><option value="ts">TypeScript</option></select></div>
+        <label class="check"><input id="n-elu" type="checkbox" checked> <span>Include event loop utilization (how busy the loop was)</span></label>
+      </fieldset>
+      <div aria-live="polite">
+        <ul class="issues" id="n-issues"></ul>
+        <div class="stat" id="n-stat"></div>
+        <div id="n-out"></div>
+      </div>
+    </div>
+    <details class="spec"><summary>Corrections to the original spec</summary>
+      <ul>
+        <li><b>Raw percentiles include the sampling interval.</b> Node’s histogram measures how long each timer tick actually took, so an idle loop at 10 ms resolution reports about 10 ms, not 0. The original code compared raw values to the threshold, inflating every reading by the resolution. The generated module subtracts it.</li>
+        <li><b>The resolution input was ignored.</b> The original snippet hardcoded 10 ms. The generated module now uses your value.</li>
+        <li><b>“Sub-microsecond precision” overstates it.</b> Values are reported in nanoseconds, but the sampling timer fires every resolution interval, so short stalls between samples can be missed. Precision of units is not accuracy of measurement.</li>
+        <li><b>Empty windows report misleading numbers.</b> If no samples land in a window, <code>min</code> is a huge sentinel and <code>mean</code> is NaN. The module guards against both.</li>
+        <li><b>Lag alone can mislead.</b> High lag with low utilization often points to GC pauses or a starved host rather than your own synchronous code, so the module can report utilization alongside it.</li>
+      </ul>
+    </details>
+  </section>
+  </main>
+
+  <footer>
+    <p class="verse">“And God is able to make all grace abound toward you, that you, always having all sufficiency in all things, may have an abundance for every good work.”</p>
+    <p class="ref">2 Corinthians 9:8</p>
+    <p class="members"><b>Finister Global Trust</b> · Founded by Marque Treyvaughn Finister. Members: Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar’Kayla Jataun Wheat-Finister, Alonzo James Coleman Junior.</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+var $ = function(id){ return $el(id); };
+
+/* ---------- theme ---------- */
+$('themeBtn').addEventListener('click', function(){
+  var root = document.documentElement;
+  var cur = root.getAttribute('data-theme');
+  var dark = cur ? cur === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var next = dark ? 'light' : 'dark';
+  root.setAttribute('data-theme', next);
+  try { localStorage.setItem('fgt-theme', next); } catch(e){}
+});
+try { var saved = localStorage.getItem('fgt-theme'); if (saved) document.documentElement.setAttribute('data-theme', saved); } catch(e){}
+
+/* ---------- tabs ---------- */
+var tabs = Array.prototype.slice.call(document.querySelectorAll('[role=tab]'));
+function selectTab(tab){
+  tabs.forEach(function(t){
+    var on = t === tab;
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = !on;
+  });
+}
+tabs.forEach(function(t, i){
+  t.addEventListener('click', function(){ selectTab(t); });
+  t.addEventListener('keydown', function(e){
+    var n = null;
+    if (e.key === 'ArrowRight') n = tabs[(i + 1) % tabs.length];
+    if (e.key === 'ArrowLeft') n = tabs[(i - 1 + tabs.length) % tabs.length];
+    if (n){ e.preventDefault(); selectTab(n); n.focus(); }
+  });
+});
+
+/* ---------- helpers ---------- */
+function readNum(id){
+  var raw = $(id).value.trim();
+  if (raw === '') return undefined;
+  var n = Number(raw);
+  return Number.isFinite(n) ? n : NaN;
+}
+function isInt(n){ return Number.isInteger(n) && n >= 0; }
+function issues(id, list){
+  if (IO) { IO.put(id, 'issues', list); return; }
+  var ul = $(id); ul.innerHTML = '';
+  if (!list.length) list = [['ok','<b>No problems found.</b> The output below is consistent with your inputs.']];
+  list.forEach(function(it){ var li = document.createElement('li'); li.className = it[0]; li.innerHTML = it[1]; ul.appendChild(li); });
+}
+function copyText(text, btn){
+  function done(){ btn.textContent = 'Copied'; setTimeout(function(){ btn.textContent = 'Copy'; }, 1400); }
+  function fallback(){
+    var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch(e){ btn.textContent = 'Select and copy'; }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+  else fallback();
+}
+function blocks(id, list){
+  if (IO) { IO.put(id, 'blocks', list); return; }
+  var host = $(id); host.innerHTML = '';
+  list.forEach(function(b){
+    if (!b) return;
+    var fig = document.createElement('figure'); fig.className = 'code';
+    var cap = document.createElement('figcaption');
+    var span = document.createElement('span'); span.textContent = b[0];
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'copy'; btn.textContent = 'Copy';
+    btn.addEventListener('click', function(){ copyText(b[1], btn); });
+    cap.appendChild(span); cap.appendChild(btn);
+    var pre = document.createElement('pre'); pre.textContent = b[1];
+    fig.appendChild(cap); fig.appendChild(pre); host.appendChild(fig);
+  });
+}
+function stats(id, list){
+  if (IO) { IO.put(id, 'stats', list); return; }
+  $(id).innerHTML = list.map(function(s){ return '<div><div class="v">' + s[0] + '</div><div class="k">' + s[1] + '</div></div>'; }).join('');
+}
+function human(sec){
+  if (sec === 0) return '0 s';
+  var u = [[86400,'d'],[3600,'h'],[60,'min'],[1,'s']], out = [], r = sec;
+  for (var i = 0; i < u.length && out.length < 2; i++){ var q = Math.floor(r / u[i][0]); if (q){ out.push(q + ' ' + u[i][1]); r -= q * u[i][0]; } }
+  return out.join(' ');
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function shq(s){ return /^[A-Za-z0-9._\/@+:=-]+$/.test(s) ? s : "'" + s.replace(/'/g, "'\\''") + "'"; }
+function parseVer(s){ var m = /^\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(s || ''); return m ? [Number(m[1]), Number(m[2] || 0), Number(m[3] || 0)] : null; }
+function verGte(v, a, b){ return v[0] > a || (v[0] === a && v[1] >= b); }
+
+/* ======================================================
+   ENGINE 1 — Cache-Control
+   ====================================================== */
+function runCache(){
+  var I = [], pub = $('c-vis').value === 'public';
+  var ma = readNum('c-maxage'), sm = readNum('c-smax'), swr = readNum('c-swr'), sie = readNum('c-sie');
+  var mr = $('c-mr').checked;
+  var path = $('c-path').value.trim() || '/';
+  var bad = false;
+  [['max-age', ma, false], ['s-maxage', sm, true], ['stale-while-revalidate', swr, true], ['stale-if-error', sie, true]].forEach(function(f){
+    if (f[1] === undefined && !f[2]) { I.push(['err','<b>max-age is required.</b> Enter a whole number of seconds (0 or more).']); bad = true; }
+    else if (f[1] !== undefined && !isInt(f[1])) { I.push(['err','<b>' + f[0] + ' must be a whole number of seconds, 0 or more.</b>']); bad = true; }
+  });
+  if (bad){ issues('c-issues', I); $('c-tl').innerHTML = ''; blocks('c-out', []); return; }
+
+  var d = [pub ? 'public' : 'private', 'max-age=' + ma];
+  if (sm !== undefined){
+    if (pub) d.push('s-maxage=' + sm);
+    else I.push(['warn','<b>s-maxage dropped.</b> It only applies to shared caches, and a private response is never stored by them.']);
+  }
+  if (swr !== undefined && swr > 0) d.push('stale-while-revalidate=' + swr);
+  if (sie !== undefined && sie > 0) d.push('stale-if-error=' + sie);
+  if (mr) d.push('must-revalidate');
+  var hv = d.join(', ');
+
+  if (mr && ((swr || 0) > 0 || (sie || 0) > 0))
+    I.push(['err','<b>Conflict: must-revalidate disables the stale windows.</b> RFC 9111 forbids serving stale content once must-revalidate applies, so stale-while-revalidate and stale-if-error will be ignored. Remove one side.']);
+  if (pub && sm !== undefined && sm < ma)
+    I.push(['warn','<b>s-maxage is shorter than max-age.</b> Browsers will keep copies longer than your CDN does, so a CDN purge won’t reach users until their browser copy expires.']);
+  if (ma > 31536000 || (sm || 0) > 31536000)
+    I.push(['warn','<b>Lifetime over one year.</b> Most caches cap freshness at a year. For fingerprinted assets, consider <code>immutable</code> instead.']);
+  if (!pub && ma > 0)
+    I.push(['ok','<b>Private response.</b> Only the end user’s browser stores it; CDNs will pass it through uncached.']);
+  if ((swr || 0) > 0 || (sie || 0) > 0)
+    I.push(['warn','<b>Check vendor support.</b> stale-while-revalidate and stale-if-error are RFC 5861 extensions; browser and CDN behavior varies. Confirm with your CDN’s docs and a test request.']);
+
+  // timelines
+  var rows = [['Browser', ma]];
+  if (pub) rows.push(['Shared cache / CDN', sm !== undefined ? sm : ma]);
+  var effSwr = mr ? 0 : (swr || 0), effSie = mr ? 0 : (sie || 0);
+  var html = rows.map(function(r){
+    var fresh = r[1], extra = Math.max(effSwr, effSie), total = fresh + extra || 1;
+    var segs = [];
+    if (fresh) segs.push(['tl-fresh', fresh, 'fresh ' + human(fresh)]);
+    if (effSwr) segs.push(['tl-swr', effSwr, 'stale + revalidate ' + human(effSwr)]);
+    if (effSie > effSwr) segs.push(['tl-sie', effSie - effSwr, 'stale on error']);
+    if (!segs.length) segs.push(['tl-sie', 1, 'revalidate every request']);
+    var legend = 'Fresh for ' + human(fresh) +
+      (effSwr ? '; then served stale while revalidating in the background until ' + human(fresh + effSwr) : '') +
+      (effSie ? '; on origin errors, a stale copy can be served until ' + human(fresh + effSie) : '') + '.';
+    return '<div class="tl-row"><div class="who">' + r[0] + '</div><div class="tl-bar" role="img" aria-label="' + esc(legend) + '">' +
+      segs.map(function(s){ return '<span class="' + s[0] + '" style="flex:' + s[1] + '" title="' + esc(s[2]) + '">' + esc(s[2]) + '</span>'; }).join('') +
+      '</div><div class="tl-legend">' + esc(legend) + '</div></div>';
+  }).join('');
+  $('c-tl').innerHTML = html;
+
+  var nginx =
+'# Inside your server block. Note: any add_header in this location\n' +
+'# replaces add_header directives inherited from outer blocks.\n' +
+'location ' + path + ' {\n' +
+'    # If proxying, drop the upstream header so clients get exactly one:\n' +
+'    # proxy_hide_header Cache-Control;\n' +
+'    add_header Cache-Control "' + hv + '" always;\n' +
+'}';
+  var express =
+"// Express: apply to everything under " + path + "\n" +
+"app.use('" + path.replace(/'/g, "\\'") + "', (req, res, next) => {\n" +
+"  res.set('Cache-Control', '" + hv + "');\n" +
+"  next();\n" +
+"});\n\n" +
+"// For express.static, set it per file instead:\n" +
+"// app.use(express.static('public', {\n" +
+"//   setHeaders: (res) => res.set('Cache-Control', '" + hv + "'),\n" +
+"// }));";
+  var worker =
+"// Cloudflare Worker: rewrites the header sent to browsers.\n" +
+"// Edge caching of the origin fetch follows the origin's headers and your cache rules.\n" +
+"export default {\n" +
+"  async fetch(request) {\n" +
+"    const upstream = await fetch(request);\n" +
+"    const response = new Response(upstream.body, upstream);\n" +
+"    response.headers.set('Cache-Control', '" + hv + "');\n" +
+"    return response;\n" +
+"  },\n" +
+"};";
+  var test =
+"# Confirm what clients actually receive:\n" +
+"curl -sI https://example.com" + (path.charAt(0) === '/' ? path : '/' + path) + " | grep -i -E '^(cache-control|age|cf-cache-status|x-cache):'";
+  issues('c-issues', I);
+  blocks('c-out', [['Header value', hv], ['Nginx', nginx], ['Express.js', express], ['Cloudflare Workers', worker], ['Verify', test]]);
+}
+
+/* ======================================================
+   ENGINE 2 — BBR
+   ====================================================== */
+function runBbr(){
+  var I = [], v = parseVer($('b-kernel').value), q = $('b-qdisc').value;
+  var iface = $('b-iface').value.trim(), env = $('b-env').value;
+  if (!v){ issues('b-issues', [['err','<b>Enter a kernel version</b> such as 6.8.0, as printed by <code>uname -r</code>.']]); blocks('b-out', []); return; }
+  if (!/^[A-Za-z0-9_.:@-]{1,15}$/.test(iface)){ issues('b-issues', [['err','<b>Interface name is invalid.</b> Linux names are up to 15 characters, such as eth0, ens5 or enp0s3.']]); blocks('b-out', []); return; }
+  if (!verGte(v, 4, 9)){ issues('b-issues', [['err','<b>BBR needs kernel 4.9 or newer.</b> This kernel doesn’t ship tcp_bbr. Upgrade the kernel first.']]); blocks('b-out', []); return; }
+
+  var fqRequired = !verGte(v, 4, 13);
+  if (fqRequired) I.push(['warn','<b>Kernel ' + v[0] + '.' + v[1] + ' needs fq for pacing.</b> TCP-internal pacing arrived in 4.13, so on this kernel BBR without fq won’t pace correctly.']);
+  else I.push(['ok','<b>Kernel ' + v[0] + '.' + v[1] + ' supports BBR with internal pacing.</b> fq is recommended for efficiency, not strictly required.']);
+  I.push(['ok','<b>This activates mainline BBR (v1).</b> BBRv2 and v3 are not in mainline kernels and need an out-of-tree build.']);
+
+  var setQdisc = true, replace = true;
+  if (q === 'fq'){ replace = false; I.push(['ok','<b>fq is already the root qdisc on ' + esc(iface) + '.</b> No qdisc replacement needed.']); }
+  if (q === 'cake'){
+    setQdisc = !fqRequired ? false : true; replace = fqRequired;
+    I.push([fqRequired ? 'err' : 'warn', fqRequired
+      ? '<b>Replacing cake removes your traffic shaping.</b> On this kernel BBR needs fq, so you must choose between shaping and correct BBR pacing, or upgrade to 4.13+.'
+      : '<b>Keeping cake.</b> Replacing it would discard your shaping. On 4.13+ BBR paces internally, so the generated config leaves cake in place.']);
+  }
+  if (q === 'mq') I.push(['ok','<b>Multi-queue NIC.</b> Setting default_qdisc to fq and re-creating the mq root makes each hardware queue get its own fq child, which is the right shape.']);
+  if (q === 'noqueue'){ replace = false; I.push(['warn','<b>No queue on this interface.</b> Virtual interfaces such as veth and bridges usually have no qdisc; pacing happens on the host’s physical NIC. Apply the qdisc change there.']); }
+  if (env === 'container'){
+    setQdisc = false; replace = false;
+    I.push(['warn','<b>Container network namespace.</b> tcp_congestion_control is per-namespace on 4.15+, so you can set it inside the container (it needs NET_ADMIN or a sysctl allowance from your runtime). The tcp_bbr module and the qdisc must be set on the host.']);
+    if (!verGte(v, 4, 15)) I.push(['err','<b>Before 4.15 the congestion control setting is host-wide.</b> Set it on the host instead of inside the container.']);
+  }
+  I.push(['warn','<b>Only new connections switch to BBR.</b> Long-lived connections keep their current algorithm until they reconnect.']);
+
+  var sysctl =
+'# /etc/sysctl.d/99-tcp-bbr.conf\n' +
+(setQdisc ? '# fq paces packets for BBR' + (fqRequired ? ' (required on this kernel)' : ' (recommended)') + '.\n# Applies to qdiscs created after this is set.\nnet.core.default_qdisc = fq\n\n' : (q === 'cake' ? '# default_qdisc left unchanged to keep cake shaping.\n\n' : '')) +
+'net.ipv4.tcp_congestion_control = bbr';
+  var mod = '# /etc/modules-load.d/bbr.conf\n# Loads the module at boot so the sysctl above can apply.\ntcp_bbr';
+
+  var run = [];
+  if (env === 'container'){
+    run.push('# On the host:', 'sudo modprobe tcp_bbr', '', '# Inside the container (needs NET_ADMIN or a runtime sysctl allowance):', 'sysctl -w net.ipv4.tcp_congestion_control=bbr', '',
+      '# Docker alternative, no NET_ADMIN needed:', '# docker run --sysctl net.ipv4.tcp_congestion_control=bbr ...');
+  } else {
+    run.push('# 1. Load the module now', 'sudo modprobe tcp_bbr', '');
+    if (setQdisc) run.push('# 2. Set fq as the default for new qdiscs', 'sudo sysctl -w net.core.default_qdisc=fq', '');
+    if (replace){
+      if (q === 'mq') run.push('# 3. Re-create the mq root so each queue gets an fq child', 'sudo tc qdisc replace dev ' + iface + ' root mq', '');
+      else run.push('# 3. Swap the live qdisc (sysctl alone does not change it)', 'sudo tc qdisc replace dev ' + iface + ' root fq', '');
+    }
+    run.push('# ' + (setQdisc ? (replace ? '4' : '3') : '2') + '. Switch congestion control for new connections', 'sudo sysctl -w net.ipv4.tcp_congestion_control=bbr', '',
+      '# Persist across reboots (writes the two files above)', "echo tcp_bbr | sudo tee /etc/modules-load.d/bbr.conf",
+      "printf '%s\\n' " + (setQdisc ? "'net.core.default_qdisc = fq' " : '') + "'net.ipv4.tcp_congestion_control = bbr' | sudo tee /etc/sysctl.d/99-tcp-bbr.conf",
+      'sudo sysctl --system');
+  }
+  var verify = [
+    '# bbr must appear in the available list',
+    'sysctl net.ipv4.tcp_available_congestion_control',
+    '# Active settings',
+    'sysctl net.ipv4.tcp_congestion_control net.core.default_qdisc',
+    env === 'container' ? '' : '# Live qdisc on the interface\ntc qdisc show dev ' + iface,
+    '# Per-connection proof: count sockets actually using BBR',
+    "ss -tin | grep -c ' bbr '",
+    '',
+    '# Measure before and after; BBR gains depend on loss and RTT',
+    '# iperf3 -c <server> -t 30'
+  ].filter(function(l){ return l !== ''; }).join('\n');
+  var rollback = [
+    'sudo sysctl -w net.ipv4.tcp_congestion_control=cubic',
+    setQdisc ? 'sudo sysctl -w net.core.default_qdisc=fq_codel' : '',
+    replace && env !== 'container' ? 'sudo tc qdisc replace dev ' + iface + ' root ' + (q === 'noqueue' || q === 'fq' ? 'fq_codel' : q) : '',
+    'sudo rm -f /etc/sysctl.d/99-tcp-bbr.conf /etc/modules-load.d/bbr.conf'
+  ].filter(Boolean).join('\n');
+
+  issues('b-issues', I);
+  blocks('b-out', [
+    ['sysctl drop-in', sysctl],
+    env === 'container' ? null : ['Module autoload', mod],
+    ['Activate now', run.join('\n')],
+    ['Verify', verify],
+    ['Roll back', rollback]
+  ]);
+}
+
+/* ======================================================
+   ENGINE 3 — WAL compression
+   ====================================================== */
+var RED = { pglz: 40, lz4: 45, zstd: 60 };
+function runWal(){
+  var I = [], ver = Number($('w-ver').value), build = $('w-build').value;
+  var gb = readNum('w-gb'), fpi = readNum('w-fpi'), red = readNum('w-red'), lat = $('w-lat').checked;
+  if (gb === undefined || !(gb >= 0)){ issues('w-issues', [['err','<b>Enter WAL per day</b> as a number of GB, 0 or more.']]); stats('w-stat', []); blocks('w-out', []); return; }
+  if (fpi === undefined || !(fpi >= 0 && fpi <= 100)){ issues('w-issues', [['err','<b>Full-page image share must be between 0 and 100.</b> Measure it with the pg_waldump command below.']]); stats('w-stat', []); blocks('w-out', []); return; }
+  if (red !== undefined && !(red >= 0 && red <= 95)){ issues('w-issues', [['err','<b>FPI reduction must be between 0 and 95%.</b> Leave it blank for the default assumption.']]); stats('w-stat', []); blocks('w-out', []); return; }
+
+  if (ver < 9.5){
+    issues('w-issues', [['err','<b>PostgreSQL ' + ver + ' has no wal_compression setting.</b> It was added in 9.5. Upgrading is the only path.']]);
+    stats('w-stat', []); blocks('w-out', []); return;
+  }
+  var algo, value, family;
+  var hasLz4 = build === 'both' || build === 'lz4', hasZstd = build === 'both' || build === 'zstd';
+  if (ver < 15){
+    algo = 'pglz'; value = 'on';
+    I.push(['ok','<b>PostgreSQL ' + ver + ' accepts only on or off</b> (pglz). lz4 and zstd require version 15 or newer.']);
+  } else if (lat && hasLz4){ algo = 'lz4'; value = 'lz4';
+    I.push(['ok','<b>lz4 selected.</b> Lowest CPU cost per write, with a smaller size reduction than zstd.']);
+  } else if (hasZstd){ algo = 'zstd'; value = 'zstd';
+    I.push(['ok','<b>zstd selected.</b> Best size reduction, at a higher CPU cost per full-page image.' + (lat && !hasLz4 ? ' lz4 would suit latency-sensitive writes, but this build lacks it.' : '') + '']);
+  } else if (hasLz4){ algo = 'lz4'; value = 'lz4';
+    I.push(['ok','<b>lz4 selected</b> because this build lacks zstd.']);
+  } else { algo = 'pglz'; value = 'pglz';
+    I.push(['warn','<b>Falling back to pglz.</b> Without lz4 or zstd in the build, setting either fails with “invalid value for parameter”. Confirm with <code>pg_config --configure</code>.']);
+  }
+  if (fpi < 15) I.push(['warn','<b>Low full-page image share.</b> wal_compression only compresses full-page images, so expect a small total reduction. Spacing out checkpoints usually lowers FPI volume more than compression does.']);
+
+  var r = red !== undefined ? red : RED[algo];
+  $('w-red-hint').textContent = red !== undefined ? 'Using your value.' : 'Using the planning assumption for ' + algo + ': ' + RED[algo] + '% smaller full-page images.';
+  var saved = gb * (fpi / 100) * (r / 100);
+  var after = gb - saved;
+  var pct = gb > 0 ? saved / gb * 100 : 0;
+  var mbps = saved * 1024 / 86400;
+  stats('w-stat', [
+    [saved.toFixed(1) + ' GB', 'Saved per day (estimate)'],
+    [after.toFixed(1) + ' GB', 'Projected WAL per day'],
+    [pct.toFixed(1) + '%', 'Of total WAL'],
+    [mbps.toFixed(2) + ' MB/s', 'Average write and replication bandwidth freed']
+  ]);
+  I.push(['warn','<b>These are estimates.</b> Actual reduction depends on how compressible your pages are. Run pg_waldump on a segment range before and after the change.']);
+
+  var conf = '# postgresql.conf\n# Compresses full-page images in WAL only; other records are unchanged.\n# Estimated total reduction: ~' + pct.toFixed(0) + '% (' + fpi + '% FPI share x ' + r + '% smaller FPIs)\nwal_compression = ' + value;
+  var apply = "-- Takes effect on reload, no restart needed\nALTER SYSTEM SET wal_compression = '" + value + "';\nSELECT pg_reload_conf();\n\n-- Confirm (new sessions and background processes pick it up)\nSHOW wal_compression;";
+  var measure = (ver >= 14
+    ? "-- 1. Cluster-wide WAL counters since the last stats reset\nSELECT wal_records, wal_fpi, pg_size_pretty(wal_bytes) AS wal_bytes, stats_reset\nFROM pg_stat_wal;\n\n"
+    : '') +
+    "-- 2. Note two WAL positions, an hour or so apart:\nSELECT pg_current_wal_lsn(), pg_walfile_name(pg_current_wal_lsn());\n\n" +
+    "# 3. Byte-level FPI share between those segments (run on the server).\n#    In the totals, compare the FPI size column with combined size.\npg_waldump --stats -p \"$PGDATA/pg_wal\" <first_segment> <last_segment>";
+  var build_check = "# Is lz4 / zstd compiled in?\npg_config --configure | tr ' ' '\\n' | grep -E 'with-(lz4|zstd)'";
+  issues('w-issues', I);
+  blocks('w-out', [['postgresql.conf', conf], ['Apply without restart', apply], ['Measure your FPI share', measure], ver >= 15 ? ['Check the build', build_check] : null]);
+}
+
+/* ======================================================
+   ENGINE 4 — sparse checkout
+   ====================================================== */
+function runGit(){
+  var I = [], v = parseVer($('g-ver').value), mode = $('g-mode').value;
+  var url = $('g-url').value.trim(), branch = $('g-branch').value.trim(), idx = $('g-idx').checked;
+  if (!v){ issues('g-issues', [['err','<b>Enter your Git version</b>, such as 2.45, from <code>git --version</code>.']]); blocks('g-out', []); return; }
+  if (!verGte(v, 2, 25)){ issues('g-issues', [['err','<b>Git ' + v[0] + '.' + v[1] + ' has no sparse-checkout command.</b> It arrived in 2.25. Upgrade Git first.']]); blocks('g-out', []); return; }
+
+  var lines = $('g-dirs').value.split(/\r?\n/), dirs = [], bad = false;
+  lines.forEach(function(raw, n){
+    var d = raw.trim(); if (!d) return;
+    d = d.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '').replace(/\/+$/, '').replace(/\/{2,}/g, '/');
+    if (/[*?\[\]]/.test(d)){ I.push(['err','<b>Line ' + (n+1) + ': “' + esc(raw.trim()) + '” contains a wildcard.</b> Cone mode accepts plain directory paths only.']); bad = true; return; }
+    if (/^!/.test(d)){ I.push(['err','<b>Line ' + (n+1) + ': negation (!) isn’t supported in cone mode.</b> List only the directories you want.']); bad = true; return; }
+    if (d.split('/').some(function(p){ return p === '..' || p === '.'; })){ I.push(['err','<b>Line ' + (n+1) + ': use paths relative to the repo root,</b> without . or .. segments.']); bad = true; return; }
+    if (d === ''){ I.push(['warn','<b>Line ' + (n+1) + ' points at the repo root.</b> That would include everything, so it was skipped.']); return; }
+    if (d.toLowerCase() === '.git' || /^\.git\//i.test(d)){ I.push(['err','<b>Line ' + (n+1) + ': .git can’t be a sparse path.</b>']); bad = true; return; }
+    dirs.push(d);
+  });
+  if (bad){ issues('g-issues', I); blocks('g-out', []); return; }
+  // dedupe + drop nested
+  dirs = dirs.filter(function(d, i){ return dirs.indexOf(d) === i; }).sort();
+  var kept = [];
+  dirs.forEach(function(d){
+    var parent = kept.filter(function(k){ return d.indexOf(k + '/') === 0; })[0];
+    if (parent) I.push(['warn','<b>' + esc(d) + ' removed.</b> Cone mode already includes everything under ' + esc(parent) + '.']);
+    else kept.push(d);
+  });
+  if (!kept.length){ I.push(['err','<b>Add at least one directory.</b>']); issues('g-issues', I); blocks('g-out', []); return; }
+  if (mode === 'clone' && !url){ I.push(['err','<b>Enter the repository URL</b> for a fresh clone.']); issues('g-issues', I); blocks('g-out', []); return; }
+  if (branch && !/^[^\s~^:?*\[\\]+$/.test(branch)){ I.push(['err','<b>Branch name isn’t valid in Git.</b>']); issues('g-issues', I); blocks('g-out', []); return; }
+
+  var modern = verGte(v, 2, 35), hasAdd = verGte(v, 2, 26), idxOk = verGte(v, 2, 32);
+  if (idx && !idxOk){ I.push(['warn','<b>Sparse index needs Git 2.32+.</b> Left out for your version.']); idx = false; }
+  I.push(['ok','<b>Top-level files are always included</b> in cone mode, plus every file inside the listed directories and the files directly inside their parents (for example, files in <code>' + esc(kept[0].indexOf('/') > -1 ? kept[0].split('/')[0] + '/' : kept[0] + '/') + '</code>).']);
+  if (!modern) I.push(['warn','<b>Using the older two-step form</b> (init, then set) because Git ' + v[0] + '.' + v[1] + ' predates <code>set --cone</code> (2.35).']);
+  if (mode === 'clone') I.push(['ok','<b>Partial clone</b> skips downloading file contents outside your directories. The server must support it; GitHub, GitLab and Bitbucket do.']);
+
+  var dirArgs = kept.map(shq).join(' ');
+  var setup = [];
+  var name = (url.split('/').pop() || 'repo').replace(/\.git$/, '') || 'repo';
+  if (mode === 'clone'){
+    setup.push('# Partial clone: history now, file contents only on demand',
+      'git clone --filter=blob:none --sparse' + (branch ? ' --branch ' + shq(branch) : '') + ' ' + shq(url) + ' ' + shq(name),
+      'cd ' + shq(name), '');
+  } else {
+    setup.push('# Run from the repo root' + (branch ? '; make sure ' + branch + ' is checked out' : ''), branch ? 'git switch ' + shq(branch) : '', '');
+  }
+  if (modern){
+    setup.push('# Limit the working tree to these directories', 'git sparse-checkout set --cone' + (idx ? ' --sparse-index' : '') + ' ' + dirArgs);
+  } else {
+    setup.push('# Enable cone mode, then choose directories', 'git sparse-checkout init --cone' + (idx ? ' --sparse-index' : ''), 'git sparse-checkout set ' + dirArgs);
+  }
+  setup.push('', '# Confirm the active list', 'git sparse-checkout list');
+  var manage = [
+    hasAdd ? '# Add a directory later (fetches only what it needs)\ngit sparse-checkout add <path/to/dir>' : '# Your Git lacks "add"; re-run set with the full list instead\ngit sparse-checkout set ' + dirArgs + ' <path/to/dir>',
+    '',
+    '# Restore the full working tree',
+    'git sparse-checkout disable',
+    '',
+    '# Before and after: how many files are in the working tree',
+    'git ls-files | wc -l',
+    "git ls-files -t | grep -c '^H'   # files actually present (not skip-worktree)"
+  ].join('\n');
+  var script = ['#!/usr/bin/env bash', 'set -euo pipefail', ''].concat(setup.filter(function(l, i, a){ return !(l === '' && a[i-1] === ''); })).join('\n');
+
+  issues('g-issues', I);
+  blocks('g-out', [['Setup script', script], ['Manage and measure', manage]]);
+}
+
+/* ======================================================
+   ENGINE 5 — event loop lag
+   ====================================================== */
+function runNode(){
+  var I = [], thr = readNum('n-thr'), res = readNum('n-res'), iv = readNum('n-int');
+  var fmt = $('n-mod').value, elu = $('n-elu').checked;
+  if (thr === undefined || !(thr > 0)){ issues('n-issues', [['err','<b>p99 alert must be greater than 0 ms.</b>']]); stats('n-stat', []); blocks('n-out', []); return; }
+  if (res === undefined || !Number.isInteger(res) || res < 1){ issues('n-issues', [['err','<b>Resolution must be a whole number of milliseconds, 1 or more.</b> Node rejects 0 and fractions.']]); stats('n-stat', []); blocks('n-out', []); return; }
+  if (iv === undefined || !(iv >= 1)){ issues('n-issues', [['err','<b>Report interval must be at least 1 second.</b>']]); stats('n-stat', []); blocks('n-out', []); return; }
+
+  var samples = Math.floor(iv * 1000 / res);
+  if (samples < 100) I.push(['warn','<b>Only about ' + samples + ' samples per window.</b> p99 from fewer than 100 samples is essentially the max. Lengthen the interval or lower the resolution.']);
+  else I.push(['ok','<b>About ' + samples.toLocaleString() + ' samples per window</b>, enough for a stable p99.']);
+  if (res > thr) I.push(['warn','<b>Resolution is coarser than your alert threshold.</b> Stalls shorter than ' + res + ' ms can fall between samples; use a resolution below ' + thr + ' ms if you need to catch them.']);
+  if (res < 5) I.push(['warn','<b>Very fine resolution.</b> A ' + res + ' ms timer adds a little CPU wakeup cost; 10–20 ms is typical for production.']);
+  if (thr < 10) I.push(['warn','<b>Threshold under 10 ms</b> will fire on ordinary GC pauses in most services. Start higher and tighten based on your baseline.']);
+  stats('n-stat', [[samples.toLocaleString(), 'Samples per window'], [thr + ' ms', 'p99 alert'], [human(iv), 'Report interval']]);
+
+  var ts = fmt === 'ts', cjs = fmt === 'cjs';
+  var imp = cjs ? "const { monitorEventLoopDelay" + (elu ? ', performance' : '') + " } = require('node:perf_hooks');"
+                : "import { monitorEventLoopDelay" + (elu ? ', performance' : '') + " } from 'node:perf_hooks';";
+  var T = function(t){ return ts ? t : ''; };
+  var L = [];
+  L.push('// Zero-dependency event loop lag monitor (Node.js perf_hooks)');
+  L.push('// Requires Node ' + (elu ? '14.10+' : '11.10+') + '. Generated by Finister Throughput Utilities.');
+  L.push(imp, '');
+  L.push('const RESOLUTION_MS = ' + res + ';');
+  L.push('const REPORT_INTERVAL_MS = ' + Math.round(iv * 1000) + ';');
+  L.push('const P99_ALERT_NS = ' + Math.round(thr * 1e6) + '; // ' + thr + ' ms', '');
+  if (ts){
+    L.push('export interface EventLoopReport {');
+    L.push('  event: "event_loop_lag";', '  ts: string;', '  samples: number;', '  p50_ms: number;', '  p90_ms: number;', '  p99_ms: number;', '  max_ms: number;', '  mean_ms: number;');
+    if (elu) L.push('  utilization: number;');
+    L.push('  alert: boolean;', '}', '');
+  }
+  L.push('// Node\'s histogram includes the sampling interval itself, so subtract it to get lag.');
+  L.push('const RESOLUTION_NS = RESOLUTION_MS * 1e6;');
+  L.push('const lagNs = (ns' + T(': number') + ')' + T(': number') + ' => (Number.isFinite(ns) ? Math.max(0, ns - RESOLUTION_NS) : 0);');
+  L.push('const toMs = (ns' + T(': number') + ')' + T(': number') + ' => Math.round(lagNs(ns) / 1e4) / 100;', '');
+  L.push('function defaultReport(report' + T(': EventLoopReport') + ')' + T(': void') + ' {');
+  L.push('  const line = JSON.stringify(report);');
+  L.push('  if (report.alert) console.warn(line);');
+  L.push('  else console.log(line);');
+  L.push('}', '');
+  L.push('/**');
+  L.push(' * Starts sampling. Returns a stop() function that clears the timer');
+  L.push(' * and disables the histogram (useful in tests and graceful shutdown).');
+  L.push(' */');
+  L.push((cjs ? '' : 'export ') + 'function startEventLoopMonitor(onReport' + T(': (r: EventLoopReport) => void') + ' = defaultReport)' + T(': () => void') + ' {');
+  L.push('  const histogram = monitorEventLoopDelay({ resolution: RESOLUTION_MS });');
+  L.push('  histogram.enable();');
+  if (elu) L.push('  let lastElu = performance.eventLoopUtilization();');
+  L.push('');
+  L.push('  const timer = setInterval(() => {');
+  L.push('    // count exists on Node 16.14+/17.4+; older versions fall back to max > 0');
+  L.push('    const samples = typeof histogram.count === "number" ? histogram.count : (histogram.max > 0 ? -1 : 0);');
+  if (elu){
+    L.push('    const elu = performance.eventLoopUtilization(lastElu);');
+    L.push('    lastElu = performance.eventLoopUtilization();');
+  }
+  L.push('    if (samples === 0) { histogram.reset(); return; } // empty window: nothing to report');
+  L.push('');
+  L.push('    const p99Ns = histogram.percentile(99);');
+  L.push('    const report' + T(': EventLoopReport') + ' = {');
+  L.push('      event: "event_loop_lag",');
+  L.push('      ts: new Date().toISOString(),');
+  L.push('      samples,');
+  L.push('      p50_ms: toMs(histogram.percentile(50)),');
+  L.push('      p90_ms: toMs(histogram.percentile(90)),');
+  L.push('      p99_ms: toMs(p99Ns),');
+  L.push('      max_ms: toMs(histogram.max),');
+  L.push('      mean_ms: toMs(histogram.mean),');
+  if (elu) L.push('      utilization: Math.round(elu.utilization * 1000) / 1000,');
+  L.push('      alert: lagNs(p99Ns) > P99_ALERT_NS,');
+  L.push('    };');
+  L.push('    histogram.reset();');
+  L.push('    try { onReport(report); } catch (err) { console.error("event loop reporter failed", err); }');
+  L.push('  }, REPORT_INTERVAL_MS);');
+  L.push('');
+  L.push('  timer.unref(); // never keeps the process alive on its own');
+  L.push('');
+  L.push('  return function stop() {');
+  L.push('    clearInterval(timer);');
+  L.push('    histogram.disable();');
+  L.push('  };');
+  L.push('}');
+  if (cjs) L.push('', 'module.exports = { startEventLoopMonitor };');
+
+  var usage = cjs
+    ? "const { startEventLoopMonitor } = require('./event-loop-monitor');\n\nconst stop = startEventLoopMonitor();\nprocess.on('SIGTERM', () => { stop(); /* ...close server... */ });"
+    : "import { startEventLoopMonitor } from './event-loop-monitor" + (ts ? '' : '.mjs') + "';\n\nconst stop = startEventLoopMonitor((r) => {\n  // Ship to your logger or metrics system instead of the console\n  console.log(JSON.stringify(r));\n});\nprocess.on('SIGTERM', () => { stop(); /* ...close server... */ });";
+  var diag = '# Reading the numbers\n' +
+    '# High p99 + high utilization -> your synchronous code (JSON.parse, regex, loops, crypto)\n' +
+    '# High p99 + low utilization  -> GC pauses, CPU throttling, or a busy host\n\n' +
+    '# Find the hot function when alerts fire:\n' +
+    'node --cpu-prof --cpu-prof-dir=./profiles server.js\n' +
+    '# Then open the .cpuprofile in Chrome DevTools > Performance';
+  issues('n-issues', I);
+  blocks('n-out', [['event-loop-monitor.' + (ts ? 'ts' : cjs ? 'cjs' : 'mjs'), L.join('\n')], ['Usage', usage], ['Diagnosis', diag]]);
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngineThroughput = Object.freeze({ run(name, values) {
+  const fn = {cache: runCache, bbr: runBbr, wal: runWal, git: runGit, node: runNode}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { put(id, kind, list) { (out[id] = out[id] || {})[kind] = JSON.parse(JSON.stringify(list)); }, el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+/* ---------- wiring ---------- */
+[['e1', runCache], ['e2', runBbr], ['e3', runWal], ['e4', runGit], ['e5', runNode]].forEach(function(p){
+  var sec = $(p[0]);
+  sec.addEventListener('input', p[1]);
+  sec.addEventListener('change', p[1]);
+  p[1]();
+});
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": null,
+ "setName": "Finister Throughput Utilities",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-node-finister-throughput-utilities-k3be8w/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.fu-throughput.cache-control-builder",
+   "name": "Cache-Control Header Builder",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Throughput Utilities",
+   "description": "Builds a Cache-Control value from a visibility (public or private), max-age and the optional s-maxage, stale-while-revalidate and stale-if-error seconds and a must-revalidate switch: max-age must be a whole number 0 or more and the others whole numbers 0 or more when given, else the page refuses. s-maxage is kept only for public responses (dropped with a warning for private ones); the two stale windows are added only when above 0. Findings flag must-revalidate with a stale window (an RFC 9111 conflict), s-maxage shorter than max-age, a lifetime over a year, a private response, and the RFC 5861 extensions. Returns the page's timeline HTML (browser, and shared cache for public responses) and code for Nginx (location block with add_header ... always), Express, a Cloudflare Worker and a curl check against the path.",
+   "specs": [
+    "RFC 9111 HTTP Caching (Cache-Control directives)",
+    "RFC 5861 stale-while-revalidate and stale-if-error",
+    "Nginx add_header",
+    "Express res.set",
+    "Cloudflare Workers Response headers"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "visibility": {
+      "enum": [
+       "public",
+       "private"
+      ],
+      "default": "public",
+      "description": "The page's visibility select."
+     },
+     "maxAge": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 60,
+      "description": "max-age in seconds (required by the page: an empty box is refused). Omitted or null uses the page's starting value; \"\" is an empty box. A number goes into the page's number box as JavaScript writes it, and the page reads it back with Number() after trim(), which gives the same number."
+     },
+     "sMaxAge": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 300,
+      "description": "s-maxage in seconds (optional). Omitted or null uses the page's starting value; \"\" is an empty box. A number goes into the page's number box as JavaScript writes it, and the page reads it back with Number() after trim(), which gives the same number."
+     },
+     "staleWhileRevalidate": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 600,
+      "description": "stale-while-revalidate in seconds (optional; added when above 0). Omitted or null uses the page's starting value; \"\" is an empty box. A number goes into the page's number box as JavaScript writes it, and the page reads it back with Number() after trim(), which gives the same number."
+     },
+     "staleIfError": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 86400,
+      "description": "stale-if-error in seconds (optional; added when above 0). Omitted or null uses the page's starting value; \"\" is an empty box. A number goes into the page's number box as JavaScript writes it, and the page reads it back with Number() after trim(), which gives the same number."
+     },
+     "mustRevalidate": {
+      "type": "boolean",
+      "default": false,
+      "description": "The must-revalidate checkbox."
+     },
+     "path": {
+      "type": "string",
+      "default": "/api/",
+      "description": "URL path for the generated config (trimmed; empty uses /). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page refuses the inputs: it then shows only the findings (an err item says why) and no code."
+     },
+     "visibilityUsed": {
+      "type": "string"
+     },
+     "maxAgeUsed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "sMaxAgeUsed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "staleWhileRevalidateUsed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "staleIfErrorUsed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "mustRevalidateUsed": {
+      "type": "boolean"
+     },
+     "pathUsed": {
+      "type": "string"
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "ok",
+          "warn",
+          "err"
+         ]
+        },
+        "html": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "html"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's findings list, in order: each item's class (ok, warn or err) and its HTML as the page writes it (innerHTML; user text in it is escaped with &, <, > and \" only where the page escapes it). With nothing to report the page shows one ok item, \"No problems found.\""
+     },
+     "timelineHtml": {
+      "type": "string",
+      "description": "The page's freshness timeline as HTML (one row per cache with its legend); empty when refused."
+     },
+     "headerValue": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Header value\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "nginx": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Nginx\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "express": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Express.js\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "cloudflareWorker": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Cloudflare Workers\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "verify": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Verify\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "visibilityUsed",
+     "maxAgeUsed",
+     "sMaxAgeUsed",
+     "staleWhileRevalidateUsed",
+     "staleIfErrorUsed",
+     "mustRevalidateUsed",
+     "pathUsed",
+     "issues",
+     "timelineHtml",
+     "headerValue",
+     "nginx",
+     "express",
+     "cloudflareWorker",
+     "verify"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "visibility": "public",
+     "maxAge": 60,
+     "sMaxAge": 300,
+     "staleWhileRevalidate": 600,
+     "staleIfError": 86400,
+     "mustRevalidate": false,
+     "path": "/api/"
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "visibilityUsed": "public",
+     "maxAgeUsed": 60,
+     "sMaxAgeUsed": 300,
+     "staleWhileRevalidateUsed": 600,
+     "staleIfErrorUsed": 86400,
+     "mustRevalidateUsed": false,
+     "pathUsed": "/api/",
+     "issues": [
+      {
+       "level": "warn",
+       "html": "<b>Check vendor support.<\/b> stale-while-revalidate and stale-if-error are RFC 5861 extensions; browser and CDN behavior varies. Confirm with your CDN’s docs and a test request."
+      }
+     ],
+     "timelineHtml": "<div class=\"tl-row\"><div class=\"who\">Browser<\/div><div class=\"tl-bar\" role=\"img\" aria-label=\"Fresh for 1 min; then served stale while revalidating in the background until 11 min; on origin errors, a stale copy can be served until 1 d 1 min.\"><span class=\"tl-fresh\" style=\"flex:60\" title=\"fresh 1 min\">fresh 1 min<\/span><span class=\"tl-swr\" style=\"flex:600\" title=\"stale + revalidate 10 min\">stale + revalidate 10 min<\/span><span class=\"tl-sie\" style=\"flex:85800\" title=\"stale on error\">stale on error<\/span><\/div><div class=\"tl-legend\">Fresh for 1 min; then served stale while revalidating in the background until 11 min; on origin errors, a stale copy can be served until 1 d 1 min.<\/div><\/div><div class=\"tl-row\"><div class=\"who\">Shared cache / CDN<\/div><div class=\"tl-bar\" role=\"img\" aria-label=\"Fresh for 5 min; then served stale while revalidating in the background until 15 min; on origin errors, a stale copy can be served until 1 d 5 min.\"><span class=\"tl-fresh\" style=\"flex:300\" title=\"fresh 5 min\">fresh 5 min<\/span><span class=\"tl-swr\" style=\"flex:600\" title=\"stale + revalidate 10 min\">stale + revalidate 10 min<\/span><span class=\"tl-sie\" style=\"flex:85800\" title=\"stale on error\">stale on error<\/span><\/div><div class=\"tl-legend\">Fresh for 5 min; then served stale while revalidating in the background until 15 min; on origin errors, a stale copy can be served until 1 d 5 min.<\/div><\/div>",
+     "headerValue": "public, max-age=60, s-maxage=300, stale-while-revalidate=600, stale-if-error=86400",
+     "nginx": "# Inside your server block. Note: any add_header in this location\n# replaces add_header directives inherited from outer blocks.\nlocation /api/ {\n    # If proxying, drop the upstream header so clients get exactly one:\n    # proxy_hide_header Cache-Control;\n    add_header Cache-Control \"public, max-age=60, s-maxage=300, stale-while-revalidate=600, stale-if-error=86400\" always;\n}",
+     "express": "// Express: apply to everything under /api/\napp.use('/api/', (req, res, next) => {\n  res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600, stale-if-error=86400');\n  next();\n});\n\n// For express.static, set it per file instead:\n// app.use(express.static('public', {\n//   setHeaders: (res) => res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600, stale-if-error=86400'),\n// }));",
+     "cloudflareWorker": "// Cloudflare Worker: rewrites the header sent to browsers.\n// Edge caching of the origin fetch follows the origin's headers and your cache rules.\nexport default {\n  async fetch(request) {\n    const upstream = await fetch(request);\n    const response = new Response(upstream.body, upstream);\n    response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600, stale-if-error=86400');\n    return response;\n  },\n};",
+     "verify": "# Confirm what clients actually receive:\ncurl -sI https://example.com/api/ | grep -i -E '^(cache-control|age|cf-cache-status|x-cache):'"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-throughput.tcp-bbr-enabler",
+   "name": "Linux TCP BBR Enabler",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Throughput Utilities",
+   "description": "Takes the kernel version as uname -r prints it (the leading major.minor.patch is read), the interface's current root qdisc, the interface name (1 to 15 of A-Z a-z 0-9 _ . : @ -) and host or container, and writes the steps to switch to mainline BBR (v1). Refused below 4.9 (no tcp_bbr); below 4.13 fq is required for pacing. It keeps cake on 4.13+ (BBR paces internally) and leaves the qdisc alone when it is already fq or the interface has no queue; for mq it re-creates the mq root; in a container it sets only the per-namespace congestion control (4.15+) and leaves the module and qdisc to the host. Returns the sysctl drop-in, the module autoload file (hosts), the commands to activate now, the checks (sysctl, tc, ss) and a roll back to cubic.",
+   "specs": [
+    "Linux tcp_bbr congestion control (net.ipv4.tcp_congestion_control)",
+    "Linux net.core.default_qdisc and tc-fq",
+    "sysctl.d(5)",
+    "modules-load.d(5)",
+    "ss(8) and tc(8)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "kernelVersion": {
+      "type": "string",
+      "default": "6.8.0",
+      "description": "Kernel version, such as 6.8.0. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF)."
+     },
+     "currentQdisc": {
+      "enum": [
+       "fq_codel",
+       "pfifo_fast",
+       "mq",
+       "fq",
+       "cake",
+       "noqueue"
+      ],
+      "default": "fq_codel",
+      "description": "The interface's current root qdisc, one of the page's six choices."
+     },
+     "interface": {
+      "type": "string",
+      "default": "eth0",
+      "description": "Network interface name (trimmed). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF)."
+     },
+     "environment": {
+      "enum": [
+       "host",
+       "container"
+      ],
+      "default": "host",
+      "description": "Where the change is made."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page refuses the inputs: it then shows only the findings (an err item says why) and no code."
+     },
+     "kernelVersionUsed": {
+      "type": "string"
+     },
+     "currentQdiscUsed": {
+      "type": "string"
+     },
+     "interfaceUsed": {
+      "type": "string"
+     },
+     "environmentUsed": {
+      "type": "string"
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "ok",
+          "warn",
+          "err"
+         ]
+        },
+        "html": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "html"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's findings list, in order: each item's class (ok, warn or err) and its HTML as the page writes it (innerHTML; user text in it is escaped with &, <, > and \" only where the page escapes it). With nothing to report the page shows one ok item, \"No problems found.\""
+     },
+     "sysctlDropIn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"sysctl drop-in\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "moduleAutoload": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Module autoload\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "activateNow": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Activate now\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "verify": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Verify\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "rollBack": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Roll back\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "kernelVersionUsed",
+     "currentQdiscUsed",
+     "interfaceUsed",
+     "environmentUsed",
+     "issues",
+     "sysctlDropIn",
+     "moduleAutoload",
+     "activateNow",
+     "verify",
+     "rollBack"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "kernelVersion": "6.8.0",
+     "currentQdisc": "fq_codel",
+     "interface": "eth0",
+     "environment": "host"
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "kernelVersionUsed": "6.8.0",
+     "currentQdiscUsed": "fq_codel",
+     "interfaceUsed": "eth0",
+     "environmentUsed": "host",
+     "issues": [
+      {
+       "level": "ok",
+       "html": "<b>Kernel 6.8 supports BBR with internal pacing.<\/b> fq is recommended for efficiency, not strictly required."
+      },
+      {
+       "level": "ok",
+       "html": "<b>This activates mainline BBR (v1).<\/b> BBRv2 and v3 are not in mainline kernels and need an out-of-tree build."
+      },
+      {
+       "level": "warn",
+       "html": "<b>Only new connections switch to BBR.<\/b> Long-lived connections keep their current algorithm until they reconnect."
+      }
+     ],
+     "sysctlDropIn": "# /etc/sysctl.d/99-tcp-bbr.conf\n# fq paces packets for BBR (recommended).\n# Applies to qdiscs created after this is set.\nnet.core.default_qdisc = fq\n\nnet.ipv4.tcp_congestion_control = bbr",
+     "moduleAutoload": "# /etc/modules-load.d/bbr.conf\n# Loads the module at boot so the sysctl above can apply.\ntcp_bbr",
+     "activateNow": "# 1. Load the module now\nsudo modprobe tcp_bbr\n\n# 2. Set fq as the default for new qdiscs\nsudo sysctl -w net.core.default_qdisc=fq\n\n# 3. Swap the live qdisc (sysctl alone does not change it)\nsudo tc qdisc replace dev eth0 root fq\n\n# 4. Switch congestion control for new connections\nsudo sysctl -w net.ipv4.tcp_congestion_control=bbr\n\n# Persist across reboots (writes the two files above)\necho tcp_bbr | sudo tee /etc/modules-load.d/bbr.conf\nprintf '%s\\n' 'net.core.default_qdisc = fq' 'net.ipv4.tcp_congestion_control = bbr' | sudo tee /etc/sysctl.d/99-tcp-bbr.conf\nsudo sysctl --system",
+     "verify": "# bbr must appear in the available list\nsysctl net.ipv4.tcp_available_congestion_control\n# Active settings\nsysctl net.ipv4.tcp_congestion_control net.core.default_qdisc\n# Live qdisc on the interface\ntc qdisc show dev eth0\n# Per-connection proof: count sockets actually using BBR\nss -tin | grep -c ' bbr '\n# Measure before and after; BBR gains depend on loss and RTT\n# iperf3 -c <server> -t 30",
+     "rollBack": "sudo sysctl -w net.ipv4.tcp_congestion_control=cubic\nsudo sysctl -w net.core.default_qdisc=fq_codel\nsudo tc qdisc replace dev eth0 root fq_codel\nsudo rm -f /etc/sysctl.d/99-tcp-bbr.conf /etc/modules-load.d/bbr.conf"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-throughput.postgres-wal-compression-planner",
+   "name": "PostgreSQL WAL Compression Planner",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Throughput Utilities",
+   "description": "Picks a wal_compression value from the PostgreSQL version and the compression libraries in the build: on (pglz) before 15; from 15, lz4 when writes are latency-sensitive and lz4 is built in, else zstd when built in, else lz4, else pglz (9.4 is refused: the setting arrived in 9.5). It estimates the saving as WAL per day × the full-page-image share × the FPI reduction (your value, 0 to 95, or the page's planning figure: pglz 40%, lz4 45%, zstd 60%), with stats for GB saved per day, projected WAL per day (one decimal), the share of all WAL and the bandwidth freed in MB/s (two decimals). Returns the postgresql.conf line, ALTER SYSTEM plus pg_reload_conf, a measuring recipe (pg_stat_wal on 14+, pg_waldump --stats) and, on 15+, a pg_config check for lz4 and zstd. A figure the page would show as Infinity is refused (E_RANGE).",
+   "specs": [
+    "PostgreSQL wal_compression (9.5+; lz4 and zstd from 15)",
+    "PostgreSQL pg_stat_wal view (14+)",
+    "pg_waldump --stats",
+    "ALTER SYSTEM and pg_reload_conf()"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "postgresVersion": {
+      "enum": [
+       9.4,
+       9.5,
+       9.6,
+       10,
+       11,
+       12,
+       13,
+       14,
+       15,
+       16,
+       17,
+       18
+      ],
+      "default": 18,
+      "description": "PostgreSQL major version, one of the page's choices."
+     },
+     "build": {
+      "enum": [
+       "both",
+       "lz4",
+       "zstd",
+       "none"
+      ],
+      "default": "both",
+      "description": "Which of lz4 and zstd the build includes."
+     },
+     "walGbPerDay": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 200,
+      "description": "WAL written per day in GB (0 or more). Omitted or null uses the page's starting value; \"\" is an empty box. A number goes into the page's number box as JavaScript writes it, and the page reads it back with Number() after trim(), which gives the same number."
+     },
+     "fullPageImagePct": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 50,
+      "description": "Share of WAL bytes that are full-page images, 0 to 100. Omitted or null uses the page's starting value; \"\" is an empty box. A number goes into the page's number box as JavaScript writes it, and the page reads it back with Number() after trim(), which gives the same number."
+     },
+     "fpiReductionPct": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": "",
+      "description": "Expected reduction of full-page images in percent, 0 to 95; empty uses the planning figure. Omitted or null uses the page's starting value; \"\" is an empty box. A number goes into the page's number box as JavaScript writes it, and the page reads it back with Number() after trim(), which gives the same number."
+     },
+     "latencySensitive": {
+      "type": "boolean",
+      "default": false,
+      "description": "The latency-sensitive writes checkbox."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page refuses the inputs: it then shows only the findings (an err item says why) and no code."
+     },
+     "postgresVersionUsed": {
+      "type": "number"
+     },
+     "buildUsed": {
+      "type": "string"
+     },
+     "walGbPerDayUsed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "fullPageImagePctUsed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "fpiReductionPctUsed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "latencySensitiveUsed": {
+      "type": "boolean"
+     },
+     "walCompression": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The value written to wal_compression (on, lz4, zstd or pglz)."
+     },
+     "reductionHint": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The hint under the reduction box."
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "ok",
+          "warn",
+          "err"
+         ]
+        },
+        "html": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "html"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's findings list, in order: each item's class (ok, warn or err) and its HTML as the page writes it (innerHTML; user text in it is escaped with &, <, > and \" only where the page escapes it). With nothing to report the page shows one ok item, \"No problems found.\""
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "value",
+        "label"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's stat tiles, in order, as the page writes them (innerHTML); empty when the inputs are refused."
+     },
+     "postgresqlConf": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"postgresql.conf\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "applyWithoutRestart": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Apply without restart\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "measureFpiShare": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Measure your FPI share\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "checkBuild": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Check the build\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "postgresVersionUsed",
+     "buildUsed",
+     "walGbPerDayUsed",
+     "fullPageImagePctUsed",
+     "fpiReductionPctUsed",
+     "latencySensitiveUsed",
+     "walCompression",
+     "reductionHint",
+     "issues",
+     "stats",
+     "postgresqlConf",
+     "applyWithoutRestart",
+     "measureFpiShare",
+     "checkBuild"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "postgresVersion": 18,
+     "build": "both",
+     "walGbPerDay": 200,
+     "fullPageImagePct": 50,
+     "fpiReductionPct": "",
+     "latencySensitive": false
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "postgresVersionUsed": 18,
+     "buildUsed": "both",
+     "walGbPerDayUsed": 200,
+     "fullPageImagePctUsed": 50,
+     "fpiReductionPctUsed": null,
+     "latencySensitiveUsed": false,
+     "walCompression": "zstd",
+     "reductionHint": "Using the planning assumption for zstd: 60% smaller full-page images.",
+     "issues": [
+      {
+       "level": "ok",
+       "html": "<b>zstd selected.<\/b> Best size reduction, at a higher CPU cost per full-page image."
+      },
+      {
+       "level": "warn",
+       "html": "<b>These are estimates.<\/b> Actual reduction depends on how compressible your pages are. Run pg_waldump on a segment range before and after the change."
+      }
+     ],
+     "stats": [
+      {
+       "value": "60.0 GB",
+       "label": "Saved per day (estimate)"
+      },
+      {
+       "value": "140.0 GB",
+       "label": "Projected WAL per day"
+      },
+      {
+       "value": "30.0%",
+       "label": "Of total WAL"
+      },
+      {
+       "value": "0.71 MB/s",
+       "label": "Average write and replication bandwidth freed"
+      }
+     ],
+     "postgresqlConf": "# postgresql.conf\n# Compresses full-page images in WAL only; other records are unchanged.\n# Estimated total reduction: ~30% (50% FPI share x 60% smaller FPIs)\nwal_compression = zstd",
+     "applyWithoutRestart": "-- Takes effect on reload, no restart needed\nALTER SYSTEM SET wal_compression = 'zstd';\nSELECT pg_reload_conf();\n\n-- Confirm (new sessions and background processes pick it up)\nSHOW wal_compression;",
+     "measureFpiShare": "-- 1. Cluster-wide WAL counters since the last stats reset\nSELECT wal_records, wal_fpi, pg_size_pretty(wal_bytes) AS wal_bytes, stats_reset\nFROM pg_stat_wal;\n\n-- 2. Note two WAL positions, an hour or so apart:\nSELECT pg_current_wal_lsn(), pg_walfile_name(pg_current_wal_lsn());\n\n# 3. Byte-level FPI share between those segments (run on the server).\n#    In the totals, compare the FPI size column with combined size.\npg_waldump --stats -p \"$PGDATA/pg_wal\" <first_segment> <last_segment>",
+     "checkBuild": "# Is lz4 / zstd compiled in?\npg_config --configure | tr ' ' '\\n' | grep -E 'with-(lz4|zstd)'"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-throughput.git-sparse-checkout-planner",
+   "name": "Git Sparse Checkout (Cone Mode) Planner",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Throughput Utilities",
+   "description": "Takes the directories to keep (one per line), an existing repo or a fresh clone, the repository URL, a branch, the Git version and a sparse-index switch. Each line is trimmed, backslashes become slashes, a leading ./ and leading or trailing slashes go and repeated slashes collapse; wildcards, negation, . or .. segments and .git are refused, the repo root is skipped, duplicates and directories inside another listed one are dropped (with a warning), and the rest is sorted. Refused before Git 2.25; uses init then set before 2.35, set --cone from 2.35, sparse-index only from 2.32, and add from 2.26. Returns a bash setup script (a partial clone with --filter=blob:none --sparse for a fresh clone) and commands to add, disable and measure.",
+   "specs": [
+    "git-sparse-checkout(1) cone mode",
+    "git-clone(1) --filter=blob:none --sparse (partial clone)",
+    "Git sparse index (2.32+)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "directories": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": "apps/web\npackages/shared\npackages/ui/\npackages/ui/icons",
+      "description": "Directories, one per line (or an array of lines). Omitted or null uses the page's starting list; CRLF and CR become LF as the page's text area stores them."
+     },
+     "mode": {
+      "enum": [
+       "existing",
+       "clone"
+      ],
+      "default": "existing",
+      "description": "An existing checkout or a fresh clone."
+     },
+     "repositoryUrl": {
+      "type": "string",
+      "default": "git@github.com:acme/monorepo.git",
+      "description": "Repository URL (needed for a fresh clone). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF)."
+     },
+     "branch": {
+      "type": "string",
+      "default": "main",
+      "description": "Branch (optional). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF)."
+     },
+     "gitVersion": {
+      "type": "string",
+      "default": "2.45",
+      "description": "Git version, such as 2.45. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF)."
+     },
+     "sparseIndex": {
+      "type": "boolean",
+      "default": true,
+      "description": "The sparse-index checkbox."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page refuses the inputs: it then shows only the findings (an err item says why) and no code."
+     },
+     "modeUsed": {
+      "type": "string"
+     },
+     "repositoryUrlUsed": {
+      "type": "string"
+     },
+     "branchUsed": {
+      "type": "string"
+     },
+     "gitVersionUsed": {
+      "type": "string"
+     },
+     "sparseIndexRequested": {
+      "type": "boolean"
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "ok",
+          "warn",
+          "err"
+         ]
+        },
+        "html": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "html"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's findings list, in order: each item's class (ok, warn or err) and its HTML as the page writes it (innerHTML; user text in it is escaped with &, <, > and \" only where the page escapes it). With nothing to report the page shows one ok item, \"No problems found.\""
+     },
+     "setupScript": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Setup script\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "manageAndMeasure": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Manage and measure\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "modeUsed",
+     "repositoryUrlUsed",
+     "branchUsed",
+     "gitVersionUsed",
+     "sparseIndexRequested",
+     "issues",
+     "setupScript",
+     "manageAndMeasure"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "directories": "apps/web\npackages/shared\npackages/ui/\npackages/ui/icons",
+     "mode": "existing",
+     "repositoryUrl": "git@github.com:acme/monorepo.git",
+     "branch": "main",
+     "gitVersion": "2.45",
+     "sparseIndex": true
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "modeUsed": "existing",
+     "repositoryUrlUsed": "git@github.com:acme/monorepo.git",
+     "branchUsed": "main",
+     "gitVersionUsed": "2.45",
+     "sparseIndexRequested": true,
+     "issues": [
+      {
+       "level": "warn",
+       "html": "<b>packages/ui/icons removed.<\/b> Cone mode already includes everything under packages/ui."
+      },
+      {
+       "level": "ok",
+       "html": "<b>Top-level files are always included<\/b> in cone mode, plus every file inside the listed directories and the files directly inside their parents (for example, files in <code>apps/<\/code>)."
+      }
+     ],
+     "setupScript": "#!/usr/bin/env bash\nset -euo pipefail\n\n# Run from the repo root; make sure main is checked out\ngit switch main\n\n# Limit the working tree to these directories\ngit sparse-checkout set --cone --sparse-index apps/web packages/shared packages/ui\n\n# Confirm the active list\ngit sparse-checkout list",
+     "manageAndMeasure": "# Add a directory later (fetches only what it needs)\ngit sparse-checkout add <path/to/dir>\n\n# Restore the full working tree\ngit sparse-checkout disable\n\n# Before and after: how many files are in the working tree\ngit ls-files | wc -l\ngit ls-files -t | grep -c '^H'   # files actually present (not skip-worktree)"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-throughput.node-event-loop-lag-monitor",
+   "name": "Node.js Event Loop Lag Monitor Generator",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Throughput Utilities",
+   "description": "Takes a p99 alert in ms (above 0), a histogram resolution in whole ms (1 or more), a report interval in seconds (1 or more), a module format (ESM, CommonJS or TypeScript) and whether to add event loop utilization, and writes a zero-dependency monitor on perf_hooks.monitorEventLoopDelay that reports p50, p90, p99, max and mean lag (each less the resolution) every interval and flags an alert when p99 lag passes the threshold. Stats: samples per window (the interval × 1000 ÷ the resolution, rounded down, with the page's thousands separators), the alert and the interval. Findings warn under 100 samples, a resolution coarser than the alert, a resolution under 5 ms and an alert under 10 ms. Also returns usage and a diagnosis note. A figure the page would show as Infinity is refused (E_RANGE).",
+   "specs": [
+    "Node.js perf_hooks.monitorEventLoopDelay (IntervalHistogram)",
+    "Node.js performance.eventLoopUtilization",
+    "ECMAScript modules and CommonJS",
+    "TypeScript"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "p99AlertMs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 50,
+      "description": "p99 alert threshold in ms. Omitted or null uses the page's starting value; \"\" is an empty box. A number goes into the page's number box as JavaScript writes it, and the page reads it back with Number() after trim(), which gives the same number."
+     },
+     "resolutionMs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 10,
+      "description": "Histogram resolution in whole ms. Omitted or null uses the page's starting value; \"\" is an empty box. A number goes into the page's number box as JavaScript writes it, and the page reads it back with Number() after trim(), which gives the same number."
+     },
+     "reportIntervalSec": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 30,
+      "description": "Report interval in seconds. Omitted or null uses the page's starting value; \"\" is an empty box. A number goes into the page's number box as JavaScript writes it, and the page reads it back with Number() after trim(), which gives the same number."
+     },
+     "moduleFormat": {
+      "enum": [
+       "esm",
+       "cjs",
+       "ts"
+      ],
+      "default": "esm",
+      "description": "The module format."
+     },
+     "utilization": {
+      "type": "boolean",
+      "default": true,
+      "description": "Add event loop utilization (Node 14.10+)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page refuses the inputs: it then shows only the findings (an err item says why) and no code."
+     },
+     "p99AlertMsUsed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "resolutionMsUsed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "reportIntervalSecUsed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "moduleFormatUsed": {
+      "type": "string"
+     },
+     "utilizationUsed": {
+      "type": "boolean"
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "ok",
+          "warn",
+          "err"
+         ]
+        },
+        "html": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "html"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's findings list, in order: each item's class (ok, warn or err) and its HTML as the page writes it (innerHTML; user text in it is escaped with &, <, > and \" only where the page escapes it). With nothing to report the page shows one ok item, \"No problems found.\""
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "value",
+        "label"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's stat tiles, in order, as the page writes them (innerHTML); empty when the inputs are refused."
+     },
+     "monitorSource": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"event-loop-monitor\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "monitorFileName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The monitor block's title: event-loop-monitor.mjs, .cjs or .ts."
+     },
+     "usage": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Usage\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     },
+     "diagnosis": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The \"Diagnosis\" code block, as text exactly as the page shows it (its Copy button copies the same text); null when the page shows no such block."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "p99AlertMsUsed",
+     "resolutionMsUsed",
+     "reportIntervalSecUsed",
+     "moduleFormatUsed",
+     "utilizationUsed",
+     "issues",
+     "stats",
+     "monitorSource",
+     "monitorFileName",
+     "usage",
+     "diagnosis"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "p99AlertMs": 50,
+     "resolutionMs": 10,
+     "reportIntervalSec": 30,
+     "moduleFormat": "esm",
+     "utilization": true
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "p99AlertMsUsed": 50,
+     "resolutionMsUsed": 10,
+     "reportIntervalSecUsed": 30,
+     "moduleFormatUsed": "esm",
+     "utilizationUsed": true,
+     "issues": [
+      {
+       "level": "ok",
+       "html": "<b>About 3,000 samples per window<\/b>, enough for a stable p99."
+      }
+     ],
+     "stats": [
+      {
+       "value": "3,000",
+       "label": "Samples per window"
+      },
+      {
+       "value": "50 ms",
+       "label": "p99 alert"
+      },
+      {
+       "value": "30 s",
+       "label": "Report interval"
+      }
+     ],
+     "monitorSource": "// Zero-dependency event loop lag monitor (Node.js perf_hooks)\n// Requires Node 14.10+. Generated by Finister Throughput Utilities.\nimport { monitorEventLoopDelay, performance } from 'node:perf_hooks';\n\nconst RESOLUTION_MS = 10;\nconst REPORT_INTERVAL_MS = 30000;\nconst P99_ALERT_NS = 50000000; // 50 ms\n\n// Node's histogram includes the sampling interval itself, so subtract it to get lag.\nconst RESOLUTION_NS = RESOLUTION_MS * 1e6;\nconst lagNs = (ns) => (Number.isFinite(ns) ? Math.max(0, ns - RESOLUTION_NS) : 0);\nconst toMs = (ns) => Math.round(lagNs(ns) / 1e4) / 100;\n\nfunction defaultReport(report) {\n  const line = JSON.stringify(report);\n  if (report.alert) console.warn(line);\n  else console.log(line);\n}\n\n/**\n * Starts sampling. Returns a stop() function that clears the timer\n * and disables the histogram (useful in tests and graceful shutdown).\n */\nexport function startEventLoopMonitor(onReport = defaultReport) {\n  const histogram = monitorEventLoopDelay({ resolution: RESOLUTION_MS });\n  histogram.enable();\n  let lastElu = performance.eventLoopUtilization();\n\n  const timer = setInterval(() => {\n    // count exists on Node 16.14+/17.4+; older versions fall back to max > 0\n    const samples = typeof histogram.count === \"number\" ? histogram.count : (histogram.max > 0 ? -1 : 0);\n    const elu = performance.eventLoopUtilization(lastElu);\n    lastElu = performance.eventLoopUtilization();\n    if (samples === 0) { histogram.reset(); return; } // empty window: nothing to report\n\n    const p99Ns = histogram.percentile(99);\n    const report = {\n      event: \"event_loop_lag\",\n      ts: new Date().toISOString(),\n      samples,\n      p50_ms: toMs(histogram.percentile(50)),\n      p90_ms: toMs(histogram.percentile(90)),\n      p99_ms: toMs(p99Ns),\n      max_ms: toMs(histogram.max),\n      mean_ms: toMs(histogram.mean),\n      utilization: Math.round(elu.utilization * 1000) / 1000,\n      alert: lagNs(p99Ns) > P99_ALERT_NS,\n    };\n    histogram.reset();\n    try { onReport(report); } catch (err) { console.error(\"event loop reporter failed\", err); }\n  }, REPORT_INTERVAL_MS);\n\n  timer.unref(); // never keeps the process alive on its own\n\n  return function stop() {\n    clearInterval(timer);\n    histogram.disable();\n  };\n}",
+     "monitorFileName": "event-loop-monitor.mjs",
+     "usage": "import { startEventLoopMonitor } from './event-loop-monitor.mjs';\n\nconst stop = startEventLoopMonitor((r) => {\n  // Ship to your logger or metrics system instead of the console\n  console.log(JSON.stringify(r));\n});\nprocess.on('SIGTERM', () => { stop(); /* ...close server... */ });",
+     "diagnosis": "# Reading the numbers\n# High p99 + high utilization -> your synchronous code (JSON.parse, regex, loops, crypto)\n# High p99 + low utilization  -> GC pauses, CPU throttling, or a busy host\n\n# Find the hot function when alerts fire:\nnode --cpu-prof --cpu-prof-dir=./profiles server.js\n# Then open the .cpuprofile in Chrome DevTools > Performance"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // ---- the page's engines, copied with reads from V and writes into R (generated by gen_calc.py) ----
+  var CALC = (function () {
+  'use strict';
+  function rn(raw0) { var raw = String(raw0).trim(); if (raw === '') return undefined; var n = Number(raw); return Number.isFinite(n) ? n : NaN; }
+  function put(R, id, list) { R[id] = JSON.parse(JSON.stringify(list)); }
+function isInt(n){ return Number.isInteger(n) && n >= 0; }
+function human(sec){
+  if (sec === 0) return '0 s';
+  var u = [[86400,'d'],[3600,'h'],[60,'min'],[1,'s']], out = [], r = sec;
+  for (var i = 0; i < u.length && out.length < 2; i++){ var q = Math.floor(r / u[i][0]); if (q){ out.push(q + ' ' + u[i][1]); r -= q * u[i][0]; } }
+  return out.join(' ');
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function shq(s){ return /^[A-Za-z0-9._\/@+:=-]+$/.test(s) ? s : "'" + s.replace(/'/g, "'\\''") + "'"; }
+function parseVer(s){ var m = /^\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(s || ''); return m ? [Number(m[1]), Number(m[2] || 0), Number(m[3] || 0)] : null; }
+function verGte(v, a, b){ return v[0] > a || (v[0] === a && v[1] >= b); }
+
+/* ======================================================
+   ENGINE 1 — Cache-Control
+   ====================================================== */
+function runCache(V, R){
+  var I = [], pub = V['c-vis'] === 'public';
+  var ma = rn(V['c-maxage']), sm = rn(V['c-smax']), swr = rn(V['c-swr']), sie = rn(V['c-sie']);
+  var mr = V['c-mr'];
+  var path = V['c-path'].trim() || '/';
+  var bad = false;
+  [['max-age', ma, false], ['s-maxage', sm, true], ['stale-while-revalidate', swr, true], ['stale-if-error', sie, true]].forEach(function(f){
+    if (f[1] === undefined && !f[2]) { I.push(['err','<b>max-age is required.</b> Enter a whole number of seconds (0 or more).']); bad = true; }
+    else if (f[1] !== undefined && !isInt(f[1])) { I.push(['err','<b>' + f[0] + ' must be a whole number of seconds, 0 or more.</b>']); bad = true; }
+  });
+  if (bad){ put(R, 'c-issues', I); R['c-tl'] = ''; put(R, 'c-out', []); return; }
+
+  var d = [pub ? 'public' : 'private', 'max-age=' + ma];
+  if (sm !== undefined){
+    if (pub) d.push('s-maxage=' + sm);
+    else I.push(['warn','<b>s-maxage dropped.</b> It only applies to shared caches, and a private response is never stored by them.']);
+  }
+  if (swr !== undefined && swr > 0) d.push('stale-while-revalidate=' + swr);
+  if (sie !== undefined && sie > 0) d.push('stale-if-error=' + sie);
+  if (mr) d.push('must-revalidate');
+  var hv = d.join(', ');
+
+  if (mr && ((swr || 0) > 0 || (sie || 0) > 0))
+    I.push(['err','<b>Conflict: must-revalidate disables the stale windows.</b> RFC 9111 forbids serving stale content once must-revalidate applies, so stale-while-revalidate and stale-if-error will be ignored. Remove one side.']);
+  if (pub && sm !== undefined && sm < ma)
+    I.push(['warn','<b>s-maxage is shorter than max-age.</b> Browsers will keep copies longer than your CDN does, so a CDN purge won’t reach users until their browser copy expires.']);
+  if (ma > 31536000 || (sm || 0) > 31536000)
+    I.push(['warn','<b>Lifetime over one year.</b> Most caches cap freshness at a year. For fingerprinted assets, consider <code>immutable</code> instead.']);
+  if (!pub && ma > 0)
+    I.push(['ok','<b>Private response.</b> Only the end user’s browser stores it; CDNs will pass it through uncached.']);
+  if ((swr || 0) > 0 || (sie || 0) > 0)
+    I.push(['warn','<b>Check vendor support.</b> stale-while-revalidate and stale-if-error are RFC 5861 extensions; browser and CDN behavior varies. Confirm with your CDN’s docs and a test request.']);
+
+  // timelines
+  var rows = [['Browser', ma]];
+  if (pub) rows.push(['Shared cache / CDN', sm !== undefined ? sm : ma]);
+  var effSwr = mr ? 0 : (swr || 0), effSie = mr ? 0 : (sie || 0);
+  var html = rows.map(function(r){
+    var fresh = r[1], extra = Math.max(effSwr, effSie), total = fresh + extra || 1;
+    var segs = [];
+    if (fresh) segs.push(['tl-fresh', fresh, 'fresh ' + human(fresh)]);
+    if (effSwr) segs.push(['tl-swr', effSwr, 'stale + revalidate ' + human(effSwr)]);
+    if (effSie > effSwr) segs.push(['tl-sie', effSie - effSwr, 'stale on error']);
+    if (!segs.length) segs.push(['tl-sie', 1, 'revalidate every request']);
+    var legend = 'Fresh for ' + human(fresh) +
+      (effSwr ? '; then served stale while revalidating in the background until ' + human(fresh + effSwr) : '') +
+      (effSie ? '; on origin errors, a stale copy can be served until ' + human(fresh + effSie) : '') + '.';
+    return '<div class="tl-row"><div class="who">' + r[0] + '</div><div class="tl-bar" role="img" aria-label="' + esc(legend) + '">' +
+      segs.map(function(s){ return '<span class="' + s[0] + '" style="flex:' + s[1] + '" title="' + esc(s[2]) + '">' + esc(s[2]) + '</span>'; }).join('') +
+      '</div><div class="tl-legend">' + esc(legend) + '</div></div>';
+  }).join('');
+  R['c-tl'] = html;
+
+  var nginx =
+'# Inside your server block. Note: any add_header in this location\n' +
+'# replaces add_header directives inherited from outer blocks.\n' +
+'location ' + path + ' {\n' +
+'    # If proxying, drop the upstream header so clients get exactly one:\n' +
+'    # proxy_hide_header Cache-Control;\n' +
+'    add_header Cache-Control "' + hv + '" always;\n' +
+'}';
+  var express =
+"// Express: apply to everything under " + path + "\n" +
+"app.use('" + path.replace(/'/g, "\\'") + "', (req, res, next) => {\n" +
+"  res.set('Cache-Control', '" + hv + "');\n" +
+"  next();\n" +
+"});\n\n" +
+"// For express.static, set it per file instead:\n" +
+"// app.use(express.static('public', {\n" +
+"//   setHeaders: (res) => res.set('Cache-Control', '" + hv + "'),\n" +
+"// }));";
+  var worker =
+"// Cloudflare Worker: rewrites the header sent to browsers.\n" +
+"// Edge caching of the origin fetch follows the origin's headers and your cache rules.\n" +
+"export default {\n" +
+"  async fetch(request) {\n" +
+"    const upstream = await fetch(request);\n" +
+"    const response = new Response(upstream.body, upstream);\n" +
+"    response.headers.set('Cache-Control', '" + hv + "');\n" +
+"    return response;\n" +
+"  },\n" +
+"};";
+  var test =
+"# Confirm what clients actually receive:\n" +
+"curl -sI https://example.com" + (path.charAt(0) === '/' ? path : '/' + path) + " | grep -i -E '^(cache-control|age|cf-cache-status|x-cache):'";
+  put(R, 'c-issues', I);
+  put(R, 'c-out', [['Header value', hv], ['Nginx', nginx], ['Express.js', express], ['Cloudflare Workers', worker], ['Verify', test]]);
+}
+
+/* ======================================================
+   ENGINE 2 — BBR
+   ====================================================== */
+function runBbr(V, R){
+  var I = [], v = parseVer(V['b-kernel']), q = V['b-qdisc'];
+  var iface = V['b-iface'].trim(), env = V['b-env'];
+  if (!v){ put(R, 'b-issues', [['err','<b>Enter a kernel version</b> such as 6.8.0, as printed by <code>uname -r</code>.']]); put(R, 'b-out', []); return; }
+  if (!/^[A-Za-z0-9_.:@-]{1,15}$/.test(iface)){ put(R, 'b-issues', [['err','<b>Interface name is invalid.</b> Linux names are up to 15 characters, such as eth0, ens5 or enp0s3.']]); put(R, 'b-out', []); return; }
+  if (!verGte(v, 4, 9)){ put(R, 'b-issues', [['err','<b>BBR needs kernel 4.9 or newer.</b> This kernel doesn’t ship tcp_bbr. Upgrade the kernel first.']]); put(R, 'b-out', []); return; }
+
+  var fqRequired = !verGte(v, 4, 13);
+  if (fqRequired) I.push(['warn','<b>Kernel ' + v[0] + '.' + v[1] + ' needs fq for pacing.</b> TCP-internal pacing arrived in 4.13, so on this kernel BBR without fq won’t pace correctly.']);
+  else I.push(['ok','<b>Kernel ' + v[0] + '.' + v[1] + ' supports BBR with internal pacing.</b> fq is recommended for efficiency, not strictly required.']);
+  I.push(['ok','<b>This activates mainline BBR (v1).</b> BBRv2 and v3 are not in mainline kernels and need an out-of-tree build.']);
+
+  var setQdisc = true, replace = true;
+  if (q === 'fq'){ replace = false; I.push(['ok','<b>fq is already the root qdisc on ' + esc(iface) + '.</b> No qdisc replacement needed.']); }
+  if (q === 'cake'){
+    setQdisc = !fqRequired ? false : true; replace = fqRequired;
+    I.push([fqRequired ? 'err' : 'warn', fqRequired
+      ? '<b>Replacing cake removes your traffic shaping.</b> On this kernel BBR needs fq, so you must choose between shaping and correct BBR pacing, or upgrade to 4.13+.'
+      : '<b>Keeping cake.</b> Replacing it would discard your shaping. On 4.13+ BBR paces internally, so the generated config leaves cake in place.']);
+  }
+  if (q === 'mq') I.push(['ok','<b>Multi-queue NIC.</b> Setting default_qdisc to fq and re-creating the mq root makes each hardware queue get its own fq child, which is the right shape.']);
+  if (q === 'noqueue'){ replace = false; I.push(['warn','<b>No queue on this interface.</b> Virtual interfaces such as veth and bridges usually have no qdisc; pacing happens on the host’s physical NIC. Apply the qdisc change there.']); }
+  if (env === 'container'){
+    setQdisc = false; replace = false;
+    I.push(['warn','<b>Container network namespace.</b> tcp_congestion_control is per-namespace on 4.15+, so you can set it inside the container (it needs NET_ADMIN or a sysctl allowance from your runtime). The tcp_bbr module and the qdisc must be set on the host.']);
+    if (!verGte(v, 4, 15)) I.push(['err','<b>Before 4.15 the congestion control setting is host-wide.</b> Set it on the host instead of inside the container.']);
+  }
+  I.push(['warn','<b>Only new connections switch to BBR.</b> Long-lived connections keep their current algorithm until they reconnect.']);
+
+  var sysctl =
+'# /etc/sysctl.d/99-tcp-bbr.conf\n' +
+(setQdisc ? '# fq paces packets for BBR' + (fqRequired ? ' (required on this kernel)' : ' (recommended)') + '.\n# Applies to qdiscs created after this is set.\nnet.core.default_qdisc = fq\n\n' : (q === 'cake' ? '# default_qdisc left unchanged to keep cake shaping.\n\n' : '')) +
+'net.ipv4.tcp_congestion_control = bbr';
+  var mod = '# /etc/modules-load.d/bbr.conf\n# Loads the module at boot so the sysctl above can apply.\ntcp_bbr';
+
+  var run = [];
+  if (env === 'container'){
+    run.push('# On the host:', 'sudo modprobe tcp_bbr', '', '# Inside the container (needs NET_ADMIN or a runtime sysctl allowance):', 'sysctl -w net.ipv4.tcp_congestion_control=bbr', '',
+      '# Docker alternative, no NET_ADMIN needed:', '# docker run --sysctl net.ipv4.tcp_congestion_control=bbr ...');
+  } else {
+    run.push('# 1. Load the module now', 'sudo modprobe tcp_bbr', '');
+    if (setQdisc) run.push('# 2. Set fq as the default for new qdiscs', 'sudo sysctl -w net.core.default_qdisc=fq', '');
+    if (replace){
+      if (q === 'mq') run.push('# 3. Re-create the mq root so each queue gets an fq child', 'sudo tc qdisc replace dev ' + iface + ' root mq', '');
+      else run.push('# 3. Swap the live qdisc (sysctl alone does not change it)', 'sudo tc qdisc replace dev ' + iface + ' root fq', '');
+    }
+    run.push('# ' + (setQdisc ? (replace ? '4' : '3') : '2') + '. Switch congestion control for new connections', 'sudo sysctl -w net.ipv4.tcp_congestion_control=bbr', '',
+      '# Persist across reboots (writes the two files above)', "echo tcp_bbr | sudo tee /etc/modules-load.d/bbr.conf",
+      "printf '%s\\n' " + (setQdisc ? "'net.core.default_qdisc = fq' " : '') + "'net.ipv4.tcp_congestion_control = bbr' | sudo tee /etc/sysctl.d/99-tcp-bbr.conf",
+      'sudo sysctl --system');
+  }
+  var verify = [
+    '# bbr must appear in the available list',
+    'sysctl net.ipv4.tcp_available_congestion_control',
+    '# Active settings',
+    'sysctl net.ipv4.tcp_congestion_control net.core.default_qdisc',
+    env === 'container' ? '' : '# Live qdisc on the interface\ntc qdisc show dev ' + iface,
+    '# Per-connection proof: count sockets actually using BBR',
+    "ss -tin | grep -c ' bbr '",
+    '',
+    '# Measure before and after; BBR gains depend on loss and RTT',
+    '# iperf3 -c <server> -t 30'
+  ].filter(function(l){ return l !== ''; }).join('\n');
+  var rollback = [
+    'sudo sysctl -w net.ipv4.tcp_congestion_control=cubic',
+    setQdisc ? 'sudo sysctl -w net.core.default_qdisc=fq_codel' : '',
+    replace && env !== 'container' ? 'sudo tc qdisc replace dev ' + iface + ' root ' + (q === 'noqueue' || q === 'fq' ? 'fq_codel' : q) : '',
+    'sudo rm -f /etc/sysctl.d/99-tcp-bbr.conf /etc/modules-load.d/bbr.conf'
+  ].filter(Boolean).join('\n');
+
+  put(R, 'b-issues', I);
+  put(R, 'b-out', [
+    ['sysctl drop-in', sysctl],
+    env === 'container' ? null : ['Module autoload', mod],
+    ['Activate now', run.join('\n')],
+    ['Verify', verify],
+    ['Roll back', rollback]
+  ]);
+}
+
+/* ======================================================
+   ENGINE 3 — WAL compression
+   ====================================================== */
+var RED = { pglz: 40, lz4: 45, zstd: 60 };
+function runWal(V, R){
+  var I = [], ver = Number(V['w-ver']), build = V['w-build'];
+  var gb = rn(V['w-gb']), fpi = rn(V['w-fpi']), red = rn(V['w-red']), lat = V['w-lat'];
+  if (gb === undefined || !(gb >= 0)){ put(R, 'w-issues', [['err','<b>Enter WAL per day</b> as a number of GB, 0 or more.']]); put(R, 'w-stat', []); put(R, 'w-out', []); return; }
+  if (fpi === undefined || !(fpi >= 0 && fpi <= 100)){ put(R, 'w-issues', [['err','<b>Full-page image share must be between 0 and 100.</b> Measure it with the pg_waldump command below.']]); put(R, 'w-stat', []); put(R, 'w-out', []); return; }
+  if (red !== undefined && !(red >= 0 && red <= 95)){ put(R, 'w-issues', [['err','<b>FPI reduction must be between 0 and 95%.</b> Leave it blank for the default assumption.']]); put(R, 'w-stat', []); put(R, 'w-out', []); return; }
+
+  if (ver < 9.5){
+    put(R, 'w-issues', [['err','<b>PostgreSQL ' + ver + ' has no wal_compression setting.</b> It was added in 9.5. Upgrading is the only path.']]);
+    put(R, 'w-stat', []); put(R, 'w-out', []); return;
+  }
+  var algo, value, family;
+  var hasLz4 = build === 'both' || build === 'lz4', hasZstd = build === 'both' || build === 'zstd';
+  if (ver < 15){
+    algo = 'pglz'; value = 'on';
+    I.push(['ok','<b>PostgreSQL ' + ver + ' accepts only on or off</b> (pglz). lz4 and zstd require version 15 or newer.']);
+  } else if (lat && hasLz4){ algo = 'lz4'; value = 'lz4';
+    I.push(['ok','<b>lz4 selected.</b> Lowest CPU cost per write, with a smaller size reduction than zstd.']);
+  } else if (hasZstd){ algo = 'zstd'; value = 'zstd';
+    I.push(['ok','<b>zstd selected.</b> Best size reduction, at a higher CPU cost per full-page image.' + (lat && !hasLz4 ? ' lz4 would suit latency-sensitive writes, but this build lacks it.' : '') + '']);
+  } else if (hasLz4){ algo = 'lz4'; value = 'lz4';
+    I.push(['ok','<b>lz4 selected</b> because this build lacks zstd.']);
+  } else { algo = 'pglz'; value = 'pglz';
+    I.push(['warn','<b>Falling back to pglz.</b> Without lz4 or zstd in the build, setting either fails with “invalid value for parameter”. Confirm with <code>pg_config --configure</code>.']);
+  }
+  if (fpi < 15) I.push(['warn','<b>Low full-page image share.</b> wal_compression only compresses full-page images, so expect a small total reduction. Spacing out checkpoints usually lowers FPI volume more than compression does.']);
+
+  var r = red !== undefined ? red : RED[algo];
+  R['w-red-hint'] = red !== undefined ? 'Using your value.' : 'Using the planning assumption for ' + algo + ': ' + RED[algo] + '% smaller full-page images.';
+  var saved = gb * (fpi / 100) * (r / 100);
+  var after = gb - saved;
+  var pct = gb > 0 ? saved / gb * 100 : 0;
+  var mbps = saved * 1024 / 86400;
+  put(R, 'w-stat', [
+    [saved.toFixed(1) + ' GB', 'Saved per day (estimate)'],
+    [after.toFixed(1) + ' GB', 'Projected WAL per day'],
+    [pct.toFixed(1) + '%', 'Of total WAL'],
+    [mbps.toFixed(2) + ' MB/s', 'Average write and replication bandwidth freed']
+  ]);
+  I.push(['warn','<b>These are estimates.</b> Actual reduction depends on how compressible your pages are. Run pg_waldump on a segment range before and after the change.']);
+
+  var conf = '# postgresql.conf\n# Compresses full-page images in WAL only; other records are unchanged.\n# Estimated total reduction: ~' + pct.toFixed(0) + '% (' + fpi + '% FPI share x ' + r + '% smaller FPIs)\nwal_compression = ' + value;
+  var apply = "-- Takes effect on reload, no restart needed\nALTER SYSTEM SET wal_compression = '" + value + "';\nSELECT pg_reload_conf();\n\n-- Confirm (new sessions and background processes pick it up)\nSHOW wal_compression;";
+  var measure = (ver >= 14
+    ? "-- 1. Cluster-wide WAL counters since the last stats reset\nSELECT wal_records, wal_fpi, pg_size_pretty(wal_bytes) AS wal_bytes, stats_reset\nFROM pg_stat_wal;\n\n"
+    : '') +
+    "-- 2. Note two WAL positions, an hour or so apart:\nSELECT pg_current_wal_lsn(), pg_walfile_name(pg_current_wal_lsn());\n\n" +
+    "# 3. Byte-level FPI share between those segments (run on the server).\n#    In the totals, compare the FPI size column with combined size.\npg_waldump --stats -p \"$PGDATA/pg_wal\" <first_segment> <last_segment>";
+  var build_check = "# Is lz4 / zstd compiled in?\npg_config --configure | tr ' ' '\\n' | grep -E 'with-(lz4|zstd)'";
+  put(R, 'w-issues', I);
+  put(R, 'w-out', [['postgresql.conf', conf], ['Apply without restart', apply], ['Measure your FPI share', measure], ver >= 15 ? ['Check the build', build_check] : null]);
+}
+
+/* ======================================================
+   ENGINE 4 — sparse checkout
+   ====================================================== */
+function runGit(V, R){
+  var I = [], v = parseVer(V['g-ver']), mode = V['g-mode'];
+  var url = V['g-url'].trim(), branch = V['g-branch'].trim(), idx = V['g-idx'];
+  if (!v){ put(R, 'g-issues', [['err','<b>Enter your Git version</b>, such as 2.45, from <code>git --version</code>.']]); put(R, 'g-out', []); return; }
+  if (!verGte(v, 2, 25)){ put(R, 'g-issues', [['err','<b>Git ' + v[0] + '.' + v[1] + ' has no sparse-checkout command.</b> It arrived in 2.25. Upgrade Git first.']]); put(R, 'g-out', []); return; }
+
+  var lines = V['g-dirs'].split(/\r?\n/), dirs = [], bad = false;
+  lines.forEach(function(raw, n){
+    var d = raw.trim(); if (!d) return;
+    d = d.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '').replace(/\/+$/, '').replace(/\/{2,}/g, '/');
+    if (/[*?\[\]]/.test(d)){ I.push(['err','<b>Line ' + (n+1) + ': “' + esc(raw.trim()) + '” contains a wildcard.</b> Cone mode accepts plain directory paths only.']); bad = true; return; }
+    if (/^!/.test(d)){ I.push(['err','<b>Line ' + (n+1) + ': negation (!) isn’t supported in cone mode.</b> List only the directories you want.']); bad = true; return; }
+    if (d.split('/').some(function(p){ return p === '..' || p === '.'; })){ I.push(['err','<b>Line ' + (n+1) + ': use paths relative to the repo root,</b> without . or .. segments.']); bad = true; return; }
+    if (d === ''){ I.push(['warn','<b>Line ' + (n+1) + ' points at the repo root.</b> That would include everything, so it was skipped.']); return; }
+    if (d.toLowerCase() === '.git' || /^\.git\//i.test(d)){ I.push(['err','<b>Line ' + (n+1) + ': .git can’t be a sparse path.</b>']); bad = true; return; }
+    dirs.push(d);
+  });
+  if (bad){ put(R, 'g-issues', I); put(R, 'g-out', []); return; }
+  // dedupe + drop nested
+  dirs = dirs.filter(function(d, i){ return dirs.indexOf(d) === i; }).sort();
+  var kept = [];
+  dirs.forEach(function(d){
+    var parent = kept.filter(function(k){ return d.indexOf(k + '/') === 0; })[0];
+    if (parent) I.push(['warn','<b>' + esc(d) + ' removed.</b> Cone mode already includes everything under ' + esc(parent) + '.']);
+    else kept.push(d);
+  });
+  if (!kept.length){ I.push(['err','<b>Add at least one directory.</b>']); put(R, 'g-issues', I); put(R, 'g-out', []); return; }
+  if (mode === 'clone' && !url){ I.push(['err','<b>Enter the repository URL</b> for a fresh clone.']); put(R, 'g-issues', I); put(R, 'g-out', []); return; }
+  if (branch && !/^[^\s~^:?*\[\\]+$/.test(branch)){ I.push(['err','<b>Branch name isn’t valid in Git.</b>']); put(R, 'g-issues', I); put(R, 'g-out', []); return; }
+
+  var modern = verGte(v, 2, 35), hasAdd = verGte(v, 2, 26), idxOk = verGte(v, 2, 32);
+  if (idx && !idxOk){ I.push(['warn','<b>Sparse index needs Git 2.32+.</b> Left out for your version.']); idx = false; }
+  I.push(['ok','<b>Top-level files are always included</b> in cone mode, plus every file inside the listed directories and the files directly inside their parents (for example, files in <code>' + esc(kept[0].indexOf('/') > -1 ? kept[0].split('/')[0] + '/' : kept[0] + '/') + '</code>).']);
+  if (!modern) I.push(['warn','<b>Using the older two-step form</b> (init, then set) because Git ' + v[0] + '.' + v[1] + ' predates <code>set --cone</code> (2.35).']);
+  if (mode === 'clone') I.push(['ok','<b>Partial clone</b> skips downloading file contents outside your directories. The server must support it; GitHub, GitLab and Bitbucket do.']);
+
+  var dirArgs = kept.map(shq).join(' ');
+  var setup = [];
+  var name = (url.split('/').pop() || 'repo').replace(/\.git$/, '') || 'repo';
+  if (mode === 'clone'){
+    setup.push('# Partial clone: history now, file contents only on demand',
+      'git clone --filter=blob:none --sparse' + (branch ? ' --branch ' + shq(branch) : '') + ' ' + shq(url) + ' ' + shq(name),
+      'cd ' + shq(name), '');
+  } else {
+    setup.push('# Run from the repo root' + (branch ? '; make sure ' + branch + ' is checked out' : ''), branch ? 'git switch ' + shq(branch) : '', '');
+  }
+  if (modern){
+    setup.push('# Limit the working tree to these directories', 'git sparse-checkout set --cone' + (idx ? ' --sparse-index' : '') + ' ' + dirArgs);
+  } else {
+    setup.push('# Enable cone mode, then choose directories', 'git sparse-checkout init --cone' + (idx ? ' --sparse-index' : ''), 'git sparse-checkout set ' + dirArgs);
+  }
+  setup.push('', '# Confirm the active list', 'git sparse-checkout list');
+  var manage = [
+    hasAdd ? '# Add a directory later (fetches only what it needs)\ngit sparse-checkout add <path/to/dir>' : '# Your Git lacks "add"; re-run set with the full list instead\ngit sparse-checkout set ' + dirArgs + ' <path/to/dir>',
+    '',
+    '# Restore the full working tree',
+    'git sparse-checkout disable',
+    '',
+    '# Before and after: how many files are in the working tree',
+    'git ls-files | wc -l',
+    "git ls-files -t | grep -c '^H'   # files actually present (not skip-worktree)"
+  ].join('\n');
+  var script = ['#!/usr/bin/env bash', 'set -euo pipefail', ''].concat(setup.filter(function(l, i, a){ return !(l === '' && a[i-1] === ''); })).join('\n');
+
+  put(R, 'g-issues', I);
+  put(R, 'g-out', [['Setup script', script], ['Manage and measure', manage]]);
+}
+
+/* ======================================================
+   ENGINE 5 — event loop lag
+   ====================================================== */
+function runNode(V, R){
+  var I = [], thr = rn(V['n-thr']), res = rn(V['n-res']), iv = rn(V['n-int']);
+  var fmt = V['n-mod'], elu = V['n-elu'];
+  if (thr === undefined || !(thr > 0)){ put(R, 'n-issues', [['err','<b>p99 alert must be greater than 0 ms.</b>']]); put(R, 'n-stat', []); put(R, 'n-out', []); return; }
+  if (res === undefined || !Number.isInteger(res) || res < 1){ put(R, 'n-issues', [['err','<b>Resolution must be a whole number of milliseconds, 1 or more.</b> Node rejects 0 and fractions.']]); put(R, 'n-stat', []); put(R, 'n-out', []); return; }
+  if (iv === undefined || !(iv >= 1)){ put(R, 'n-issues', [['err','<b>Report interval must be at least 1 second.</b>']]); put(R, 'n-stat', []); put(R, 'n-out', []); return; }
+
+  var samples = Math.floor(iv * 1000 / res);
+  if (samples < 100) I.push(['warn','<b>Only about ' + samples + ' samples per window.</b> p99 from fewer than 100 samples is essentially the max. Lengthen the interval or lower the resolution.']);
+  else I.push(['ok','<b>About ' + samples.toLocaleString() + ' samples per window</b>, enough for a stable p99.']);
+  if (res > thr) I.push(['warn','<b>Resolution is coarser than your alert threshold.</b> Stalls shorter than ' + res + ' ms can fall between samples; use a resolution below ' + thr + ' ms if you need to catch them.']);
+  if (res < 5) I.push(['warn','<b>Very fine resolution.</b> A ' + res + ' ms timer adds a little CPU wakeup cost; 10–20 ms is typical for production.']);
+  if (thr < 10) I.push(['warn','<b>Threshold under 10 ms</b> will fire on ordinary GC pauses in most services. Start higher and tighten based on your baseline.']);
+  put(R, 'n-stat', [[samples.toLocaleString(), 'Samples per window'], [thr + ' ms', 'p99 alert'], [human(iv), 'Report interval']]);
+
+  var ts = fmt === 'ts', cjs = fmt === 'cjs';
+  var imp = cjs ? "const { monitorEventLoopDelay" + (elu ? ', performance' : '') + " } = require('node:perf_hooks');"
+                : "import { monitorEventLoopDelay" + (elu ? ', performance' : '') + " } from 'node:perf_hooks';";
+  var T = function(t){ return ts ? t : ''; };
+  var L = [];
+  L.push('// Zero-dependency event loop lag monitor (Node.js perf_hooks)');
+  L.push('// Requires Node ' + (elu ? '14.10+' : '11.10+') + '. Generated by Finister Throughput Utilities.');
+  L.push(imp, '');
+  L.push('const RESOLUTION_MS = ' + res + ';');
+  L.push('const REPORT_INTERVAL_MS = ' + Math.round(iv * 1000) + ';');
+  L.push('const P99_ALERT_NS = ' + Math.round(thr * 1e6) + '; // ' + thr + ' ms', '');
+  if (ts){
+    L.push('export interface EventLoopReport {');
+    L.push('  event: "event_loop_lag";', '  ts: string;', '  samples: number;', '  p50_ms: number;', '  p90_ms: number;', '  p99_ms: number;', '  max_ms: number;', '  mean_ms: number;');
+    if (elu) L.push('  utilization: number;');
+    L.push('  alert: boolean;', '}', '');
+  }
+  L.push('// Node\'s histogram includes the sampling interval itself, so subtract it to get lag.');
+  L.push('const RESOLUTION_NS = RESOLUTION_MS * 1e6;');
+  L.push('const lagNs = (ns' + T(': number') + ')' + T(': number') + ' => (Number.isFinite(ns) ? Math.max(0, ns - RESOLUTION_NS) : 0);');
+  L.push('const toMs = (ns' + T(': number') + ')' + T(': number') + ' => Math.round(lagNs(ns) / 1e4) / 100;', '');
+  L.push('function defaultReport(report' + T(': EventLoopReport') + ')' + T(': void') + ' {');
+  L.push('  const line = JSON.stringify(report);');
+  L.push('  if (report.alert) console.warn(line);');
+  L.push('  else console.log(line);');
+  L.push('}', '');
+  L.push('/**');
+  L.push(' * Starts sampling. Returns a stop() function that clears the timer');
+  L.push(' * and disables the histogram (useful in tests and graceful shutdown).');
+  L.push(' */');
+  L.push((cjs ? '' : 'export ') + 'function startEventLoopMonitor(onReport' + T(': (r: EventLoopReport) => void') + ' = defaultReport)' + T(': () => void') + ' {');
+  L.push('  const histogram = monitorEventLoopDelay({ resolution: RESOLUTION_MS });');
+  L.push('  histogram.enable();');
+  if (elu) L.push('  let lastElu = performance.eventLoopUtilization();');
+  L.push('');
+  L.push('  const timer = setInterval(() => {');
+  L.push('    // count exists on Node 16.14+/17.4+; older versions fall back to max > 0');
+  L.push('    const samples = typeof histogram.count === "number" ? histogram.count : (histogram.max > 0 ? -1 : 0);');
+  if (elu){
+    L.push('    const elu = performance.eventLoopUtilization(lastElu);');
+    L.push('    lastElu = performance.eventLoopUtilization();');
+  }
+  L.push('    if (samples === 0) { histogram.reset(); return; } // empty window: nothing to report');
+  L.push('');
+  L.push('    const p99Ns = histogram.percentile(99);');
+  L.push('    const report' + T(': EventLoopReport') + ' = {');
+  L.push('      event: "event_loop_lag",');
+  L.push('      ts: new Date().toISOString(),');
+  L.push('      samples,');
+  L.push('      p50_ms: toMs(histogram.percentile(50)),');
+  L.push('      p90_ms: toMs(histogram.percentile(90)),');
+  L.push('      p99_ms: toMs(p99Ns),');
+  L.push('      max_ms: toMs(histogram.max),');
+  L.push('      mean_ms: toMs(histogram.mean),');
+  if (elu) L.push('      utilization: Math.round(elu.utilization * 1000) / 1000,');
+  L.push('      alert: lagNs(p99Ns) > P99_ALERT_NS,');
+  L.push('    };');
+  L.push('    histogram.reset();');
+  L.push('    try { onReport(report); } catch (err) { console.error("event loop reporter failed", err); }');
+  L.push('  }, REPORT_INTERVAL_MS);');
+  L.push('');
+  L.push('  timer.unref(); // never keeps the process alive on its own');
+  L.push('');
+  L.push('  return function stop() {');
+  L.push('    clearInterval(timer);');
+  L.push('    histogram.disable();');
+  L.push('  };');
+  L.push('}');
+  if (cjs) L.push('', 'module.exports = { startEventLoopMonitor };');
+
+  var usage = cjs
+    ? "const { startEventLoopMonitor } = require('./event-loop-monitor');\n\nconst stop = startEventLoopMonitor();\nprocess.on('SIGTERM', () => { stop(); /* ...close server... */ });"
+    : "import { startEventLoopMonitor } from './event-loop-monitor" + (ts ? '' : '.mjs') + "';\n\nconst stop = startEventLoopMonitor((r) => {\n  // Ship to your logger or metrics system instead of the console\n  console.log(JSON.stringify(r));\n});\nprocess.on('SIGTERM', () => { stop(); /* ...close server... */ });";
+  var diag = '# Reading the numbers\n' +
+    '# High p99 + high utilization -> your synchronous code (JSON.parse, regex, loops, crypto)\n' +
+    '# High p99 + low utilization  -> GC pauses, CPU throttling, or a busy host\n\n' +
+    '# Find the hot function when alerts fire:\n' +
+    'node --cpu-prof --cpu-prof-dir=./profiles server.js\n' +
+    '# Then open the .cpuprofile in Chrome DevTools > Performance';
+  put(R, 'n-issues', I);
+  put(R, 'n-out', [['event-loop-monitor.' + (ts ? 'ts' : cjs ? 'cjs' : 'mjs'), L.join('\n')], ['Usage', usage], ['Diagnosis', diag]]);
+}
+
+  return { cache: runCache, bbr: runBbr, wal: runWal, git: runGit, node: runNode };
+  })();
+  // Finister Throughput Utilities (idSet fu-throughput). The page runs five engines inside one closure (runCache, runBbr,
+  // runWal, runGit, runNode); each reads its boxes, writes a list of findings (issues: [class, html]), code blocks
+  // (blocks: [title, text], null skipped), stat tiles (stats: [value, label]) and, for two engines, one element directly.
+  // window.FinisterEngineThroughput.run(name, values) runs the page's own engine against a plain record and returns what it
+  // wrote. Each tool puts its JSON values into that record as the page's boxes would hold them, runs the page's engine, runs
+  // the copy in CALC on the same record, requires the two to agree exactly, and returns the page's output as JSON.
+  var EN = root.FinisterEngineThroughput;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Throughput engines did not load.');
+  var P = 'fgt.fu-throughput.';
+  var NOPROB = '<b>No problems found.</b> The output below is consistent with your inputs.';
+  function nb(i, k, d, blank) {   // a number box: omitted or null is the page's starting value; '' is an empty box where allowed
+    var v = i[k];
+    if (v === undefined || v === null) return d;
+    if (v === '' && blank) return '';
+    if (typeof v !== 'number' || !isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number' + (blank ? ' or "" (an empty box)' : '') + '.');
+    return String(v);
+  }
+  function tb(i, k, d) { var v = i[k]; if (v === undefined || v === null) return d; return typed(i, k, 'string').replace(/[\r\n]/g, ''); }
+  function ta(i, k, d) {   // the textarea: a string, or an array of lines; CRLF and CR become LF as a textarea stores them
+    var v = i[k]; if (v === undefined || v === null) return d;
+    if (Array.isArray(v)) { v.forEach(function (x) { if (typeof x !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.'); }); v = v.join('\n'); }
+    else if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.');
+    return v.replace(/\r\n?/g, '\n');
+  }
+  function sel(i, k, d, list) { var v = i[k]; if (v === undefined || v === null) return d;
+    if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.map(function (x) { return JSON.stringify(x); }).join(', ') + '.'); return String(v); }
+  function flag(i, k, d) { return opt(i, k, 'boolean', d); }
+  function bad(w) { return E('E_ENGINE', 'Unexpected page output' + (w ? ' (' + w + ')' : '') + '.'); }
+  function run(name, V) {
+    var A; try { A = EN.run(name, V); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var A2 = {}; Object.keys(A).forEach(function (k) { var r = A[k], ks = Object.keys(r);
+      if (ks.length !== 1) throw bad(name + ' ' + k);
+      A2[k] = r[ks[0]]; });
+    A = A2;
+    var B = {}; CALC[name](V, B);
+    if (JSON.stringify(sortKeys(A)) !== JSON.stringify(sortKeys(B))) throw bad(name);
+    return A;
+  }
+  function sortKeys(o) { var r = {}; Object.keys(o).sort().forEach(function (k) { r[k] = o[k]; }); return r; }
+  function iss(A, id) { var L = A[id]; if (!Array.isArray(L)) throw bad(id);
+    if (!L.length) L = [['ok', NOPROB]];
+    return L.map(function (x) { return { level: x[0], html: x[1] }; }); }
+  function blk(A, id, names) { var L = A[id]; if (!Array.isArray(L)) throw bad(id); var o = {};
+    if (!L.length) { names.forEach(function (n) { o[n[1]] = null; }); return o; }
+    if (L.length !== names.length) throw bad(id);
+    names.forEach(function (n, j) { var b = L[j];
+      if (b === null) { o[n[1]] = null; return; }
+      if (!Array.isArray(b) || typeof b[1] !== 'string' || (n[0] !== null && b[0] !== n[0])) throw bad(id + ' ' + j);
+      o[n[1]] = b[1]; if (n[2]) o[n[2]] = b[0]; });
+    return o; }
+  function sts(A, id) { var L = A[id]; if (!Array.isArray(L)) throw bad(id); return L.map(function (x) { return { value: String(x[0]), label: String(x[1]) }; }); }
+
+  reg(P + 'cache-control-builder', function (i) {
+    var V = { 'c-vis': sel(i, 'visibility', 'public', ['public', 'private']), 'c-maxage': nb(i, 'maxAge', '60', true), 'c-smax': nb(i, 'sMaxAge', '300', true),
+      'c-swr': nb(i, 'staleWhileRevalidate', '600', true), 'c-sie': nb(i, 'staleIfError', '86400', true), 'c-mr': flag(i, 'mustRevalidate', false), 'c-path': tb(i, 'path', '/api/') };
+    var A = run('cache', V), o = blk(A, 'c-out', [['Header value', 'headerValue'], ['Nginx', 'nginx'], ['Express.js', 'express'], ['Cloudflare Workers', 'cloudflareWorker'], ['Verify', 'verify']]);
+    var valid = o.headerValue !== null;
+    if (typeof A['c-tl'] !== 'string' || (valid ? !A['c-tl'] : A['c-tl'] !== '')) throw bad('c-tl');
+    return Object.assign({ valid: valid, visibilityUsed: V['c-vis'], maxAgeUsed: V['c-maxage'] === '' ? null : +V['c-maxage'], sMaxAgeUsed: V['c-smax'] === '' ? null : +V['c-smax'],
+      staleWhileRevalidateUsed: V['c-swr'] === '' ? null : +V['c-swr'], staleIfErrorUsed: V['c-sie'] === '' ? null : +V['c-sie'], mustRevalidateUsed: V['c-mr'], pathUsed: V['c-path'],
+      issues: iss(A, 'c-issues'), timelineHtml: A['c-tl'] }, o);
+  });
+
+  reg(P + 'tcp-bbr-enabler', function (i) {
+    var V = { 'b-kernel': tb(i, 'kernelVersion', '6.8.0'), 'b-qdisc': sel(i, 'currentQdisc', 'fq_codel', ['fq_codel', 'pfifo_fast', 'mq', 'fq', 'cake', 'noqueue']),
+      'b-iface': tb(i, 'interface', 'eth0'), 'b-env': sel(i, 'environment', 'host', ['host', 'container']) };
+    var A = run('bbr', V), o = blk(A, 'b-out', [['sysctl drop-in', 'sysctlDropIn'], ['Module autoload', 'moduleAutoload'], ['Activate now', 'activateNow'], ['Verify', 'verify'], ['Roll back', 'rollBack']]);
+    return Object.assign({ valid: o.sysctlDropIn !== null, kernelVersionUsed: V['b-kernel'], currentQdiscUsed: V['b-qdisc'], interfaceUsed: V['b-iface'], environmentUsed: V['b-env'],
+      issues: iss(A, 'b-issues') }, o);
+  });
+
+  reg(P + 'postgres-wal-compression-planner', function (i) {
+    var V = { 'w-ver': sel(i, 'postgresVersion', 18, [9.4, 9.5, 9.6, 10, 11, 12, 13, 14, 15, 16, 17, 18]), 'w-build': sel(i, 'build', 'both', ['both', 'lz4', 'zstd', 'none']),
+      'w-gb': nb(i, 'walGbPerDay', '200', true), 'w-fpi': nb(i, 'fullPageImagePct', '50', true), 'w-red': nb(i, 'fpiReductionPct', '', true), 'w-lat': flag(i, 'latencySensitive', false) };
+    var A = run('wal', V), o = blk(A, 'w-out', [['postgresql.conf', 'postgresqlConf'], ['Apply without restart', 'applyWithoutRestart'], ['Measure your FPI share', 'measureFpiShare'], ['Check the build', 'checkBuild']]);
+    var st = sts(A, 'w-stat');
+    st.forEach(function (s) { if (/Infinity|NaN/.test(s.value)) throw E('E_RANGE', 'The page would show ' + s.label.toLowerCase() + ' as ' + s.value + ', which is not a finite number; use a smaller WAL volume.'); });
+    var valid = o.postgresqlConf !== null, m = valid ? /^wal_compression = (\S+)$/m.exec(o.postgresqlConf) : null;
+    if (valid && (!m || typeof A['w-red-hint'] !== 'string')) throw bad('w-out');
+    return Object.assign({ valid: valid, postgresVersionUsed: +V['w-ver'], buildUsed: V['w-build'], walGbPerDayUsed: V['w-gb'] === '' ? null : +V['w-gb'],
+      fullPageImagePctUsed: V['w-fpi'] === '' ? null : +V['w-fpi'], fpiReductionPctUsed: V['w-red'] === '' ? null : +V['w-red'], latencySensitiveUsed: V['w-lat'],
+      walCompression: m ? m[1] : null, reductionHint: valid ? A['w-red-hint'] : null, issues: iss(A, 'w-issues'), stats: st }, o);
+  });
+
+  reg(P + 'git-sparse-checkout-planner', function (i) {
+    var V = { 'g-dirs': ta(i, 'directories', 'apps/web\npackages/shared\npackages/ui/\npackages/ui/icons'), 'g-mode': sel(i, 'mode', 'existing', ['existing', 'clone']),
+      'g-url': tb(i, 'repositoryUrl', 'git@github.com:acme/monorepo.git'), 'g-branch': tb(i, 'branch', 'main'), 'g-ver': tb(i, 'gitVersion', '2.45'), 'g-idx': flag(i, 'sparseIndex', true) };
+    var A = run('git', V), o = blk(A, 'g-out', [['Setup script', 'setupScript'], ['Manage and measure', 'manageAndMeasure']]);
+    return Object.assign({ valid: o.setupScript !== null, modeUsed: V['g-mode'], repositoryUrlUsed: V['g-url'].trim(), branchUsed: V['g-branch'].trim(), gitVersionUsed: V['g-ver'], sparseIndexRequested: V['g-idx'],
+      issues: iss(A, 'g-issues') }, o);
+  });
+
+  reg(P + 'node-event-loop-lag-monitor', function (i) {
+    var V = { 'n-thr': nb(i, 'p99AlertMs', '50', true), 'n-res': nb(i, 'resolutionMs', '10', true), 'n-int': nb(i, 'reportIntervalSec', '30', true),
+      'n-mod': sel(i, 'moduleFormat', 'esm', ['esm', 'cjs', 'ts']), 'n-elu': flag(i, 'utilization', true) };
+    var iv = V['n-int'] === '' ? NaN : +V['n-int'], thr = V['n-thr'] === '' ? NaN : +V['n-thr'], res = V['n-res'] === '' ? NaN : +V['n-res'];   // an empty box is refused by the page
+    if (thr > 0 && Number.isInteger(res) && res >= 1 && iv >= 1) {
+      if (!isFinite(iv * 1000)) throw E('E_RANGE', 'The page would show the samples per window and the report interval as Infinity; use a shorter report interval.');
+      if (!isFinite(Math.round(thr * 1e6))) throw E('E_RANGE', 'The page would write the alert threshold as Infinity nanoseconds; use a smaller p99 alert.');
+    }
+    var A = run('node', V), ext = V['n-mod'] === 'ts' ? 'ts' : V['n-mod'] === 'cjs' ? 'cjs' : 'mjs';
+    var o = blk(A, 'n-out', [['event-loop-monitor.' + ext, 'monitorSource', 'monitorFileName'], ['Usage', 'usage'], ['Diagnosis', 'diagnosis']]);
+    if (o.monitorSource === null) o.monitorFileName = null;
+    return Object.assign({ valid: o.monitorSource !== null, p99AlertMsUsed: V['n-thr'] === '' ? null : +V['n-thr'], resolutionMsUsed: V['n-res'] === '' ? null : +V['n-res'],
+      reportIntervalSecUsed: V['n-int'] === '' ? null : +V['n-int'], moduleFormatUsed: V['n-mod'], utilizationUsed: V['n-elu'],
+      issues: iss(A, 'n-issues'), stats: sts(A, 'n-stat') }, o);
+  });
+
+})();
+</script>
+</body>
+</html>

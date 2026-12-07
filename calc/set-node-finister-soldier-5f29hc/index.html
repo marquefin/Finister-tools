@@ -1,0 +1,3472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finister Soldier: field planning calculators</title>
+<style>
+:root { --bg:#f6f7f4; --fg:#1d2420; --muted:#5b665f; --card:#ffffff; --line:#d5dbd4; --acc:#3d5a3a; --accfg:#ffffff; --warn:#7a4b00; }
+@media (prefers-color-scheme: dark) { :root { --bg:#121513; --fg:#e4e9e3; --muted:#9aa69d; --card:#1b201c; --line:#2e3630; --acc:#8fb486; --accfg:#0e120f; --warn:#e0b25c; } }
+* { box-sizing: border-box; }
+body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+header, main, footer { max-width: 1040px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 1.6rem; margin: 8px 0 4px; } h2 { font-size: 1.15rem; margin: 0 0 6px; }
+.muted { color: var(--muted); margin: 0 0 12px; }
+.notice { border-left: 4px solid var(--warn); padding: 8px 12px; background: var(--card); color: var(--fg); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 16px 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 12px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+input, select { font: inherit; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); min-width: 0; }
+input[type=checkbox] { width: 20px; height: 20px; }
+button { font: inherit; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--acc); color: var(--accfg); cursor: pointer; margin: 0 8px 8px 0; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.outs { display: grid; gap: 4px; margin-top: 8px; }
+.out { display: grid; grid-template-columns: minmax(140px, 260px) 1fr; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
+.out .k { color: var(--muted); font-size: .9rem; }
+output { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85rem; word-break: break-word; white-space: pre-wrap; }
+.row { display: flex; flex-wrap: wrap; }
+footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); }
+@media (max-width: 560px) { .out { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<header>
+<h1>Finister Soldier</h1>
+<p class="muted">Five offline field-planning calculators: grid references, terrain radio line of sight, link budget, load and radio power, and Cursor on Target / MIL-STD-2525D message strings. Everything runs on this device; no data leaves it.</p>
+<p class="notice"><strong>Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.</strong></p>
+<p id="ui-error" role="alert"></p>
+</header>
+<main id="tools"></main>
+<footer>
+<p>Finister Global Trust, founder Marque Treyvaughn Finister</p>
+<p>Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.</p>
+<p>Methods: Karney (2011) Krueger series UTM, Snyder (1987) UPS, NGA MGRS lettering; ITU-R P.526 knife edge and the P.1812 Bullington construction; ITU-R P.525 free-space loss; Pandolf et al. (1977); MITRE CoT 2.0; MIL-STD-2525D. See NOTES for sources and limits.</p>
+</footer>
+<script id="finister-soldier-engine">
+/* Finister Soldier engine. Pure functions only: no DOM, no network, no globals besides window.FinisterSoldierEngine.
+   Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.
+   Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function (root) {
+  'use strict';
+
+  /* ------------------------------------------------------------------ shared helpers */
+  function err(code, message) { var e = new Error(message); e.code = code; return e; }
+  function isNum(x) { return typeof x === 'number' && isFinite(x); }
+  function needNum(x, name, lo, hi) {
+    if (!isNum(x)) throw err('E_VALUE', '"' + name + '" must be a finite number.');
+    if (lo !== undefined && x < lo) throw err('E_VALUE', '"' + name + '" must be at least ' + lo + ' (got ' + x + ').');
+    if (hi !== undefined && x > hi) throw err('E_VALUE', '"' + name + '" must be at most ' + hi + ' (got ' + x + ').');
+    return x;
+  }
+  /* Round for display/JSON without changing the underlying maths. */
+  function rnd(x, d) { if (!isNum(x)) return null; var p = Math.pow(10, d); return Math.round(x * p) / p; }
+  var D2R = Math.PI / 180, R2D = 180 / Math.PI;
+  var C_LIGHT = 299792458;             // m/s, exact (SI)
+  var K_BOLTZ = 1.380649e-23;          // J/K, exact (SI 2019)
+  var T0 = 290;                        // K, ITU-R P.372 / IEEE reference temperature for noise figure
+  function log10(x) { return Math.log(x) / Math.LN10; }
+  function asinh(x) { return Math.log(x + Math.sqrt(x * x + 1)); }
+  function atanh(x) { return 0.5 * Math.log((1 + x) / (1 - x)); }
+  function sinh(x) { return (Math.exp(x) - Math.exp(-x)) / 2; }
+  function cosh(x) { return (Math.exp(x) + Math.exp(-x)) / 2; }
+  function hypot(a, b) { return Math.sqrt(a * a + b * b); }
+  function normLon(lon) { if (lon >= -180 && lon < 180) return lon; return ((lon + 180) % 360 + 360) % 360 - 180; }
+
+  /* ------------------------------------------------------------------ WGS 84 ellipsoid */
+  var A_WGS = 6378137, F_WGS = 1 / 298.257223563;
+  var E2 = F_WGS * (2 - F_WGS), ECC = Math.sqrt(E2), N3 = F_WGS / (2 - F_WGS);
+
+  /* Krüger series to order n^6 (Karney 2011, "Transverse Mercator with an accuracy of a few nanometers",
+     J. Geodesy 85:475-485, eqs 35-36). Coefficients as tabulated there; accurate to ~5 nm inside a UTM zone. */
+  var KR = (function () {
+    var n = N3, n2 = n * n, n3 = n2 * n, n4 = n3 * n, n5 = n4 * n, n6 = n5 * n;
+    var A = A_WGS / (1 + n) * (1 + n2 / 4 + n4 / 64 + n6 / 256);
+    var alpha = [0,
+      n / 2 - 2 * n2 / 3 + 5 * n3 / 16 + 41 * n4 / 180 - 127 * n5 / 288 + 7891 * n6 / 37800,
+      13 * n2 / 48 - 3 * n3 / 5 + 557 * n4 / 1440 + 281 * n5 / 630 - 1983433 * n6 / 1935360,
+      61 * n3 / 240 - 103 * n4 / 140 + 15061 * n5 / 26880 + 167603 * n6 / 181440,
+      49561 * n4 / 161280 - 179 * n5 / 168 + 6601661 * n6 / 7257600,
+      34729 * n5 / 80640 - 3418889 * n6 / 1995840,
+      212378941 * n6 / 319334400];
+    var beta = [0,
+      n / 2 - 2 * n2 / 3 + 37 * n3 / 96 - n4 / 360 - 81 * n5 / 512 + 96199 * n6 / 604800,
+      n2 / 48 + n3 / 15 - 437 * n4 / 1440 + 46 * n5 / 105 - 1118711 * n6 / 3870720,
+      17 * n3 / 480 - 37 * n4 / 840 - 209 * n5 / 4480 + 5569 * n6 / 90720,
+      4397 * n4 / 161280 - 11 * n5 / 504 - 830251 * n6 / 7257600,
+      4583 * n5 / 161280 - 108847 * n6 / 3991680,
+      20648693 * n6 / 638668800];
+    return { A: A, alpha: alpha, beta: beta };
+  })();
+
+  /* tau' (tangent of conformal latitude) from tau = tan(phi). Stable form from Karney 2011 eq 7-9. */
+  function tauPrime(tau) {
+    var sig = sinh(ECC * atanh(ECC * tau / Math.sqrt(1 + tau * tau)));
+    return tau * Math.sqrt(1 + sig * sig) - sig * Math.sqrt(1 + tau * tau);
+  }
+  /* Inverse of tauPrime by Newton's method (Karney 2011 eqs 19-21). */
+  function tauFromTauPrime(tp) {
+    var tau = tp, i;
+    for (i = 0; i < 20; i++) {
+      var tpi = tauPrime(tau);
+      var d = (tp - tpi) / Math.sqrt(1 + tpi * tpi) * (1 + (1 - E2) * tau * tau) / ((1 - E2) * Math.sqrt(1 + tau * tau));
+      tau += d;
+      if (Math.abs(d) < 1e-14) break;
+    }
+    return tau;
+  }
+
+  /* Transverse Mercator forward about central meridian lon0, scale k0. Returns x (east of CM, m), y (from equator, m),
+     grid convergence gamma [deg] (bearing of grid north clockwise from true north) and point scale k. */
+  function tmForward(lat, lon, lon0, k0) {
+    var phi = lat * D2R, lam = normLon(lon - lon0) * D2R;
+    var cl = Math.cos(lam), sl = Math.sin(lam);
+    var tau = Math.tan(phi);
+    var poleN = Math.abs(lat) > 90 - 1e-12;
+    var tp = poleN ? (lat > 0 ? 1e15 : -1e15) : tauPrime(tau);
+    var xip = Math.atan2(tp, cl), etap = asinh(sl / Math.sqrt(tp * tp + cl * cl));
+    var xi = xip, eta = etap, p = 1, q = 0, j;
+    for (j = 1; j <= 6; j++) {
+      var a = KR.alpha[j];
+      xi += a * Math.sin(2 * j * xip) * cosh(2 * j * etap);
+      eta += a * Math.cos(2 * j * xip) * sinh(2 * j * etap);
+      p += 2 * j * a * Math.cos(2 * j * xip) * cosh(2 * j * etap);
+      q += 2 * j * a * Math.sin(2 * j * xip) * sinh(2 * j * etap);
+    }
+    var x = k0 * KR.A * eta, y = k0 * KR.A * xi;
+    var g1 = Math.atan(tp / Math.sqrt(1 + tp * tp) * Math.tan(lam)), g2 = Math.atan2(q, p);
+    var gamma = (g1 + g2) * R2D;
+    var sphi = Math.sin(phi);
+    var k1 = poleN ? 1 : Math.sqrt(1 - E2 * sphi * sphi) * Math.sqrt(1 + tau * tau) / Math.sqrt(tp * tp + cl * cl);
+    var k = k0 * k1 * (KR.A / A_WGS) * Math.sqrt(p * p + q * q);
+    if (Math.abs(lam) > Math.PI / 2) throw err('E_RANGE', 'Point is more than 90 degrees of longitude from the central meridian.');
+    return { x: x, y: y, gamma: gamma, k: k };
+  }
+  /* Transverse Mercator inverse. */
+  function tmInverse(x, y, lon0, k0) {
+    var xi = y / (k0 * KR.A), eta = x / (k0 * KR.A), xip = xi, etap = eta, j;
+    for (j = 1; j <= 6; j++) {
+      var b = KR.beta[j];
+      xip -= b * Math.sin(2 * j * xi) * cosh(2 * j * eta);
+      etap -= b * Math.cos(2 * j * xi) * sinh(2 * j * eta);
+    }
+    var she = sinh(etap), cxi = Math.cos(xip);
+    var tp = Math.sin(xip) / Math.sqrt(she * she + cxi * cxi);
+    var tau = tauFromTauPrime(tp);
+    var lat = Math.atan(tau) * R2D, lon = normLon(lon0 + Math.atan2(she, cxi) * R2D);
+    var f = tmForward(lat, lon, lon0, k0); // convergence and scale at the recovered point
+    return { lat: lat, lon: lon, gamma: f.gamma, k: f.k };
+  }
+
+  /* ------------------------------------------------------------------ UTM zones, bands, MGRS letters */
+  var UTM_K0 = 0.9996, UTM_FE = 500000, UTM_FN_S = 10000000;
+  var UPS_K0 = 0.994, UPS_F = 2000000;
+  var BANDS = 'CDEFGHJKLMNPQRSTUVWX';             // 8 degrees each from 80S; X is 72N-84N (12 degrees)
+  var COLSETS = ['ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ'];
+  var ROWS = 'ABCDEFGHJKLMNPQRSTUV';               // 20 letters, I and O omitted; offset 5 in even zones
+  /* UPS 100 km letters (as in NGA/GeoTrans and GeographicLib MGRS.cpp): */
+  var UPS_COLS = { A: 'JKLPQRSTUXYZ', B: 'ABCFGHJKLPQR', Y: 'RSTUXYZ', Z: 'ABCFGHJ' };
+  var UPS_COL0 = { A: 8, B: 20, Y: 13, Z: 20 };     // first column, in units of 100 km of easting
+  var UPS_ROWS = { S: 'ABCDEFGHJKLMNPQRSTUVWXYZ', N: 'ABCDEFGHJKLMNP' };
+  var UPS_ROW0 = { S: 8, N: 13 };                   // first row, in units of 100 km of northing
+
+  function bandOf(lat) {
+    if (lat < -80 || lat >= 84) return null;
+    var i = Math.floor((lat + 80) / 8); if (i > 19) i = 19; return BANDS.charAt(i);
+  }
+  function bandRange(b) {
+    var i = BANDS.indexOf(b); if (i < 0) return null;
+    return [-80 + 8 * i, i === 19 ? 84 : -72 + 8 * i];
+  }
+  function zoneOf(lat, lon) {
+    lon = normLon(lon);
+    var z = Math.floor((lon + 180) / 6) + 1; if (z > 60) z = 60;
+    if (lat >= 56 && lat < 64 && lon >= 3 && lon < 12) z = 32;            // Norway 32V
+    if (lat >= 72 && lat < 84) {                                          // Svalbard 31X/33X/35X/37X
+      if (lon >= 0 && lon < 9) z = 31; else if (lon >= 9 && lon < 21) z = 33;
+      else if (lon >= 21 && lon < 33) z = 35; else if (lon >= 33 && lon < 42) z = 37;
+    }
+    return z;
+  }
+  /* Longitude span of a zone within a band, including the Norway/Svalbard exceptions. null if the GZD does not exist. */
+  function zoneLonRange(zone, band) {
+    if (band === 'X' && (zone === 32 || zone === 34 || zone === 36)) return null;
+    if (band === 'V' && zone === 31) return [0, 3];
+    if (band === 'V' && zone === 32) return [3, 12];
+    if (band === 'X') { if (zone === 31) return [0, 9]; if (zone === 33) return [9, 21]; if (zone === 35) return [21, 33]; if (zone === 37) return [33, 42]; }
+    return [-180 + 6 * (zone - 1), -180 + 6 * zone];
+  }
+  function cm(zone) { return -183 + 6 * zone; }
+
+  function utmFromLatLon(lat, lon, forceZone) {
+    var z = forceZone || zoneOf(lat, lon);
+    var f = tmForward(lat, lon, cm(z), UTM_K0);
+    var hemi = lat >= 0 ? 'N' : 'S';
+    return { zone: z, hemisphere: hemi, band: bandOf(lat), easting: UTM_FE + f.x, northing: f.y + (hemi === 'S' ? UTM_FN_S : 0), convergence: f.gamma, scale: f.k };
+  }
+  function latLonFromUtm(zone, hemi, E, N) {
+    var r = tmInverse(E - UTM_FE, N - (hemi === 'S' ? UTM_FN_S : 0), cm(zone), UTM_K0);
+    return r;
+  }
+
+  /* Universal Polar Stereographic (Snyder 1987, USGS PP 1395, eqs 15-9, 21-33..21-38), WGS 84, k0 = 0.994. */
+  var UPS_C = Math.sqrt(Math.pow(1 + ECC, 1 + ECC) * Math.pow(1 - ECC, 1 - ECC));
+  function upsFromLatLon(lat, lon) {
+    var north = lat > 0, ap = Math.abs(lat) * D2R, lam = normLon(lon) * D2R, s = Math.sin(ap);
+    var t = Math.tan(Math.PI / 4 - ap / 2) / Math.pow((1 - ECC * s) / (1 + ECC * s), ECC / 2);
+    var rho = 2 * A_WGS * UPS_K0 * t / UPS_C;
+    var x = UPS_F + rho * Math.sin(lam), y = north ? UPS_F - rho * Math.cos(lam) : UPS_F + rho * Math.cos(lam);
+    var m = Math.cos(ap) / Math.sqrt(1 - E2 * s * s);
+    var k = (Math.abs(lat) > 90 - 1e-9) ? UPS_K0 : rho / (A_WGS * m);
+    var gamma = north ? normLon(lon) : -normLon(lon);
+    if (Math.abs(lat) > 90 - 1e-12) gamma = 0;
+    return { hemisphere: north ? 'N' : 'S', easting: x, northing: y, convergence: gamma, scale: k };
+  }
+  function latLonFromUps(hemi, E, N) {
+    var dx = E - UPS_F, dy = N - UPS_F, rho = hypot(dx, dy);
+    var t = rho * UPS_C / (2 * A_WGS * UPS_K0);
+    var phi = Math.PI / 2 - 2 * Math.atan(t), i;
+    for (i = 0; i < 30; i++) {
+      var s = Math.sin(phi);
+      var nphi = Math.PI / 2 - 2 * Math.atan(t * Math.pow((1 - ECC * s) / (1 + ECC * s), ECC / 2));
+      if (Math.abs(nphi - phi) < 1e-15) { phi = nphi; break; }
+      phi = nphi;
+    }
+    var lat = (hemi === 'N' ? 1 : -1) * phi * R2D;
+    var lon = rho === 0 ? 0 : (hemi === 'N' ? Math.atan2(dx, -dy) : Math.atan2(dx, dy)) * R2D;
+    var f = upsFromLatLon(lat, lon);
+    return { lat: lat, lon: lon, gamma: f.convergence, k: f.scale };
+  }
+
+  /* MGRS truncation: SW corner of the cell of size 10^(5-p) m. A 1 micrometre guard absorbs floating-point noise so that
+     an exact boundary value (e.g. 448252.000000) is not pushed into the cell below. This truncates; it never rounds. */
+  function truncTo(v, cell) { return Math.floor((v + 1e-6) / cell) * cell; }
+
+  function mgrsFromUtm(u, prec) {
+    var cell = Math.pow(10, 5 - prec);
+    var e100k = Math.floor((u.easting + 1e-6) / 1e5), n100k = Math.floor((u.northing + 1e-6) / 1e5);
+    if (e100k < 1 || e100k > 8) throw err('E_RANGE', 'Easting ' + rnd(u.easting, 3) + ' m is outside the 100 km columns of a UTM zone (100000-899999 m).');
+    var col = COLSETS[(u.zone - 1) % 3].charAt(e100k - 1);
+    var row = ROWS.charAt((n100k % 20 + (u.zone % 2 === 0 ? 5 : 0)) % 20);
+    var eRel = truncTo(u.easting - e100k * 1e5, cell), nRel = truncTo(u.northing - n100k * 1e5, cell);
+    if (eRel >= 1e5) eRel = 1e5 - cell; if (nRel >= 1e5) nRel = 1e5 - cell;
+    var es = prec ? pad(Math.round(eRel / cell), prec) : '', ns = prec ? pad(Math.round(nRel / cell), prec) : '';
+    return { gzd: u.zone + u.band, square: col + row, e: es, n: ns,
+      text: (u.zone + u.band + ' ' + col + row + (prec ? ' ' + es + ' ' + ns : '')),
+      compact: u.zone + u.band + col + row + es + ns,
+      swEasting: e100k * 1e5 + eRel, swNorthing: n100k * 1e5 + nRel, cell: cell };
+  }
+  function mgrsFromUps(u, prec) {
+    var cell = Math.pow(10, 5 - prec);
+    var band = u.hemisphere === 'N' ? (u.easting < UPS_F ? 'Y' : 'Z') : (u.easting < UPS_F ? 'A' : 'B');
+    var e100k = Math.floor((u.easting + 1e-6) / 1e5), n100k = Math.floor((u.northing + 1e-6) / 1e5);
+    var ci = e100k - UPS_COL0[band], ri = n100k - UPS_ROW0[u.hemisphere];
+    var cols = UPS_COLS[band], rows = UPS_ROWS[u.hemisphere];
+    if (ci < 0 || ci >= cols.length || ri < 0 || ri >= rows.length) throw err('E_RANGE', 'UPS coordinate is outside the MGRS polar letter grid.');
+    var eRel = truncTo(u.easting - e100k * 1e5, cell), nRel = truncTo(u.northing - n100k * 1e5, cell);
+    if (eRel >= 1e5) eRel = 1e5 - cell; if (nRel >= 1e5) nRel = 1e5 - cell;
+    var es = prec ? pad(Math.round(eRel / cell), prec) : '', ns = prec ? pad(Math.round(nRel / cell), prec) : '';
+    var sq = cols.charAt(ci) + rows.charAt(ri);
+    return { gzd: band, square: sq, e: es, n: ns, text: band + ' ' + sq + (prec ? ' ' + es + ' ' + ns : ''), compact: band + sq + es + ns,
+      swEasting: e100k * 1e5 + eRel, swNorthing: n100k * 1e5 + nRel, cell: cell };
+  }
+  function pad(v, w) { var s = String(v); while (s.length < w) s = '0' + s; return s; }
+
+  /* Parse an MGRS string (spaces optional, 0-10 digits) into a grid cell. Checks the GZD exists, the letters exist for that
+     zone, the cell overlaps its latitude band and its zone (catching zone-clipped or impossible 100 km squares). */
+  function parseMgrs(str) {
+    if (typeof str !== 'string') throw err('E_TYPE', 'MGRS must be a string.');
+    var s = str.replace(/\s+/g, '').toUpperCase();
+    var m = /^(\d{1,2})?([A-Z])([A-Z])([A-Z])(\d*)$/.exec(s);
+    if (!m) throw err('E_MGRS', 'Not an MGRS reference: "' + str + '". Expected e.g. "31U DQ 48251 11932" or "ZAH0000000000" (UPS).');
+    var digits = m[5];
+    if (digits.length % 2) throw err('E_MGRS', 'MGRS needs an even number of digits (same count for easting and northing); got ' + digits.length + '.');
+    if (digits.length > 10) throw err('E_MGRS', 'MGRS has at most 10 digits (1 m); got ' + digits.length + '.');
+    var prec = digits.length / 2, cell = Math.pow(10, 5 - prec);
+    var eRel = prec ? parseInt(digits.slice(0, prec), 10) * cell : 0, nRel = prec ? parseInt(digits.slice(prec), 10) * cell : 0;
+    var band = m[2], c = m[3], r = m[4];
+    if (/[IO]/.test(band + c + r)) throw err('E_MGRS', 'Letters I and O are never used in MGRS.');
+    if (!m[1]) {
+      /* UPS */
+      if ('ABYZ'.indexOf(band) < 0) throw err('E_MGRS', 'A reference without a zone number must be polar (UPS) with band A, B, Y or Z; got "' + band + '".');
+      var hemi = (band === 'A' || band === 'B') ? 'S' : 'N';
+      var ci = UPS_COLS[band].indexOf(c), ri = UPS_ROWS[hemi].indexOf(r);
+      if (ci < 0) throw err('E_MGRS', 'Column letter "' + c + '" is not used in UPS band ' + band + ' (allowed: ' + UPS_COLS[band] + ').');
+      if (ri < 0) throw err('E_MGRS', 'Row letter "' + r + '" is not used in UPS ' + (hemi === 'N' ? 'north (Y/Z)' : 'south (A/B)') + ' (allowed: ' + UPS_ROWS[hemi] + ').');
+      var E = (UPS_COL0[band] + ci) * 1e5 + eRel, N = (UPS_ROW0[hemi] + ri) * 1e5 + nRel;
+      var ll = latLonFromUps(hemi, E, N);
+      if (hemi === 'N' ? ll.lat < 83.5 : ll.lat > -79.5) throw err('E_MGRS', 'UPS cell ' + s + ' lies at latitude ' + rnd(ll.lat, 4) + ', outside the UPS area (north of 84N / south of 80S, with the usual 0.5 degree overlap).');
+      return { system: 'UPS', zone: null, band: band, hemisphere: hemi, square: c + r, precision: prec, cell: cell, swEasting: E, swNorthing: N };
+    }
+    var zone = parseInt(m[1], 10);
+    if (zone < 1 || zone > 60) throw err('E_MGRS', 'UTM zone must be 1-60; got ' + zone + '.');
+    if (BANDS.indexOf(band) < 0) throw err('E_MGRS', 'Latitude band must be C-X (no I or O); got "' + band + '". A, B, Y, Z are polar (UPS) bands and take no zone number.');
+    var lonR = zoneLonRange(zone, band);
+    if (!lonR) throw err('E_MGRS', 'Grid zone ' + zone + band + ' does not exist: in band X (Svalbard) zones 32X, 34X and 36X are not used.');
+    var cols = COLSETS[(zone - 1) % 3], e100 = cols.indexOf(c) + 1;
+    if (e100 < 1) throw err('E_MGRS', 'Column letter "' + c + '" is not used in zone ' + zone + ' (letter set ' + cols + ').');
+    var ri2 = ROWS.indexOf(r);
+    if (ri2 < 0) throw err('E_MGRS', 'Row letter "' + r + '" is not a valid MGRS row letter (A-V without I and O).');
+    var rowMod = ((ri2 - (zone % 2 === 0 ? 5 : 0)) % 20 + 20) % 20;   // 100 km row number modulo 2000 km
+    var bR = bandRange(band), hemi2 = band >= 'N' ? 'N' : 'S';
+    /* Lowest northing of the band's southern edge inside this zone (CM or zone edge), floored to the 100 km row. */
+    var lon0 = cm(zone), cands = [lon0, lonR[0], lonR[1]], nMin = Infinity, k;
+    for (k = 0; k < cands.length; k++) {
+      var lc = Math.max(Math.min(cands[k], lon0 + 3.0 + 9), lon0 - 3.0 - 9);
+      var uu = tmForward(bR[0], lc, lon0, UTM_K0); var nn = uu.y + (hemi2 === 'S' ? UTM_FN_S : 0);
+      if (nn < nMin) nMin = nn;
+    }
+    var rowBase = Math.floor(nMin / 1e5);
+    var row100 = rowMod; while (row100 < rowBase) row100 += 20;
+    var E2_ = e100 * 1e5 + eRel, N2_ = row100 * 1e5 + nRel;
+    /* Check the cell actually overlaps its band and its zone. */
+    var corners = cellPoints(zone, hemi2, E2_, N2_, cell), latMin = 90, latMax = -90, lonMin = 999, lonMax = -999;
+    for (k = 0; k < corners.length; k++) {
+      latMin = Math.min(latMin, corners[k].lat); latMax = Math.max(latMax, corners[k].lat);
+      lonMin = Math.min(lonMin, corners[k].lon); lonMax = Math.max(lonMax, corners[k].lon);
+    }
+    var tol = 1e-7;
+    if (latMax < bR[0] - tol || latMin > bR[1] + tol) throw err('E_MGRS', 'Square ' + c + r + ' does not reach latitude band ' + band + ' (' + bR[0] + ' to ' + bR[1] + ' deg) in zone ' + zone + '.');
+    if (lonMax < lonR[0] - tol || lonMin > lonR[1] + tol) throw err('E_MGRS', 'Cell ' + s + ' lies entirely outside zone ' + zone + band + ' (longitude ' + lonR[0] + ' to ' + lonR[1] + ' deg).');
+    /* Is the 100 km square itself cut by the zone boundary? (common near zone edges; references are still valid) */
+    var sq = cellPoints(zone, hemi2, e100 * 1e5, row100 * 1e5, 1e5), sqLonMin = 999, sqLonMax = -999;
+    for (k = 0; k < sq.length; k++) { sqLonMin = Math.min(sqLonMin, sq[k].lon); sqLonMax = Math.max(sqLonMax, sq[k].lon); }
+    return { system: 'UTM', zone: zone, band: band, hemisphere: hemi2, square: c + r, precision: prec, cell: cell, swEasting: E2_, swNorthing: N2_,
+      squareClippedByZone: sqLonMin < lonR[0] - tol || sqLonMax > lonR[1] + tol,
+      cellClippedByZone: lonMin < lonR[0] - tol || lonMax > lonR[1] + tol };
+  }
+  /* Corners and edge midpoints of a grid cell, as lat/lon. */
+  function cellPoints(zone, hemi, E, N, cell) {
+    var out = [], fr = [0, 0.5, 1], i, j;
+    for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) { if (i === 1 && j === 1) continue; var r = latLonFromUtm(zone, hemi, E + fr[i] * cell, N + fr[j] * cell); out.push({ lat: r.lat, lon: r.lon }); }
+    return out;
+  }
+
+  /* Vincenty (1975) inverse on WGS 84: geodesic distance [m] and initial/final azimuths [deg]. Returns null distance if the
+     iteration does not converge (nearly antipodal points), never NaN. */
+  function vincentyInverse(lat1, lon1, lat2, lon2) {
+    var a = A_WGS, f = F_WGS, b = a * (1 - f);
+    var L = normLon(lon2 - lon1) * D2R, U1 = Math.atan((1 - f) * Math.tan(lat1 * D2R)), U2 = Math.atan((1 - f) * Math.tan(lat2 * D2R));
+    var sU1 = Math.sin(U1), cU1 = Math.cos(U1), sU2 = Math.sin(U2), cU2 = Math.cos(U2);
+    var lam = L, it = 0, sl, cl, ss, cs, sig, sa, c2a, c2sm, C, lamP;
+    do {
+      sl = Math.sin(lam); cl = Math.cos(lam);
+      ss = Math.sqrt((cU2 * sl) * (cU2 * sl) + (cU1 * sU2 - sU1 * cU2 * cl) * (cU1 * sU2 - sU1 * cU2 * cl));
+      if (ss === 0) return { distance: 0, azimuth1: 0, azimuth2: 0 };
+      cs = sU1 * sU2 + cU1 * cU2 * cl; sig = Math.atan2(ss, cs);
+      sa = cU1 * cU2 * sl / ss; c2a = 1 - sa * sa;
+      c2sm = c2a !== 0 ? cs - 2 * sU1 * sU2 / c2a : 0;
+      C = f / 16 * c2a * (4 + f * (4 - 3 * c2a));
+      lamP = lam;
+      lam = L + (1 - C) * f * sa * (sig + C * ss * (c2sm + C * cs * (-1 + 2 * c2sm * c2sm)));
+    } while (Math.abs(lam - lamP) > 1e-12 && ++it < 200);
+    if (it >= 200) return { distance: null, azimuth1: null, azimuth2: null, note: 'Vincenty iteration did not converge (nearly antipodal points).' };
+    var u2 = c2a * (a * a - b * b) / (b * b);
+    var A = 1 + u2 / 16384 * (4096 + u2 * (-768 + u2 * (320 - 175 * u2))), B = u2 / 1024 * (256 + u2 * (-128 + u2 * (74 - 47 * u2)));
+    var ds = B * ss * (c2sm + B / 4 * (cs * (-1 + 2 * c2sm * c2sm) - B / 6 * c2sm * (-3 + 4 * ss * ss) * (-3 + 4 * c2sm * c2sm)));
+    var s = b * A * (sig - ds);
+    var a1 = Math.atan2(cU2 * sl, cU1 * sU2 - sU1 * cU2 * cl) * R2D, a2 = Math.atan2(cU1 * sl, -sU1 * cU2 + cU1 * sU2 * cl) * R2D;
+    return { distance: s, azimuth1: (a1 + 360) % 360, azimuth2: (a2 + 360) % 360 };
+  }
+
+  /* Describe one position in every grid form. */
+  function describePoint(lat, lon, prec) {
+    needNum(lat, 'lat', -90, 90); needNum(lon, 'lon', -180, 180);
+    var out = { lat: lat, lon: normLon(lon) };
+    if (lat >= -80 && lat < 84) {
+      var u = utmFromLatLon(lat, lon), mg = mgrsFromUtm(u, prec);
+      out.system = 'UTM'; out.zone = u.zone; out.band = u.band; out.hemisphere = u.hemisphere;
+      out.easting = u.easting; out.northing = u.northing; out.convergence = u.convergence; out.scale = u.scale; out.mgrs = mg;
+      out.cell = cellBox('UTM', u.zone, u.hemisphere, mg.swEasting, mg.swNorthing, mg.cell);
+      var lr = zoneLonRange(u.zone, u.band);
+      out.zoneLonRange = lr;
+    } else {
+      var p = upsFromLatLon(lat, lon), mp = mgrsFromUps(p, prec);
+      out.system = 'UPS'; out.zone = null; out.band = mp.gzd; out.hemisphere = p.hemisphere;
+      out.easting = p.easting; out.northing = p.northing; out.convergence = p.convergence; out.scale = p.scale; out.mgrs = mp;
+      out.cell = cellBox('UPS', null, p.hemisphere, mp.swEasting, mp.swNorthing, mp.cell);
+    }
+    return out;
+  }
+  function inv(sys, zone, hemi, E, N) { return sys === 'UTM' ? latLonFromUtm(zone, hemi, E, N) : latLonFromUps(hemi, E, N); }
+  function cellBox(sys, zone, hemi, E, N, cell) {
+    var sw = inv(sys, zone, hemi, E, N), ne = inv(sys, zone, hemi, E + cell, N + cell), ctr = inv(sys, zone, hemi, E + cell / 2, N + cell / 2);
+    var nw = inv(sys, zone, hemi, E, N + cell), se = inv(sys, zone, hemi, E + cell, N);
+    var lats = [sw.lat, ne.lat, nw.lat, se.lat], lons = [sw.lon, ne.lon, nw.lon, se.lon];
+    return { size_m: cell, sw: { easting: E, northing: N, lat: sw.lat, lon: sw.lon },
+      center: { easting: E + cell / 2, northing: N + cell / 2, lat: ctr.lat, lon: ctr.lon },
+      gridBox: { minEasting: E, minNorthing: N, maxEasting: E + cell, maxNorthing: N + cell },
+      latLonBox: { south: Math.min.apply(null, lats), north: Math.max.apply(null, lats), west: Math.min.apply(null, lons), east: Math.max.apply(null, lons) } };
+  }
+
+  /* Tool 1 entry point. input.from: 'latlon' | 'mgrs' | 'utm' | 'ups'. */
+  function gridConvert(input) {
+    var prec = input.precision === undefined ? 5 : input.precision;
+    if (!(prec === 0 || prec === 1 || prec === 2 || prec === 3 || prec === 4 || prec === 5)) throw err('E_VALUE', 'precision must be an integer 0-5 (digits per coordinate; 5 = 1 m, 4 = 10 m, 3 = 100 m, 2 = 1 km, 1 = 10 km, 0 = 100 km square).');
+    var from = input.from, warnings = [], lat, lon, decoded = null, res;
+    if (from === 'latlon') { lat = needNum(input.lat, 'lat', -90, 90); lon = needNum(input.lon, 'lon', -180, 180); }
+    else if (from === 'mgrs') {
+      decoded = parseMgrs(input.mgrs);
+      var sw = inv(decoded.system, decoded.zone, decoded.hemisphere, decoded.swEasting, decoded.swNorthing);
+      lat = sw.lat; lon = sw.lon;
+      if (decoded.squareClippedByZone) warnings.push('The 100 km square ' + decoded.square + ' is cut by the zone boundary; only the part inside zone ' + decoded.zone + decoded.band + ' is valid.');
+      if (decoded.cellClippedByZone) warnings.push('This cell straddles the zone boundary; part of it belongs to the neighbouring zone.');
+    } else if (from === 'utm') {
+      var z = input.zone; if (!(typeof z === 'number' && z % 1 === 0 && z >= 1 && z <= 60)) throw err('E_VALUE', 'zone must be an integer 1-60.');
+      var E = needNum(input.easting, 'easting', 0, 1000000), N = needNum(input.northing, 'northing', 0, 10000000);
+      var hemi = input.hemisphere, bandIn = input.band;
+      if (bandIn !== undefined && bandIn !== null) {
+        bandIn = String(bandIn).toUpperCase();
+        if (BANDS.indexOf(bandIn) < 0) throw err('E_VALUE', 'band must be an MGRS latitude band C-X (no I/O).');
+        var hb = bandIn >= 'N' ? 'N' : 'S';
+        if (hemi && hemi !== hb) throw err('E_VALUE', 'band ' + bandIn + ' is in the ' + (hb === 'N' ? 'northern' : 'southern') + ' hemisphere but hemisphere "' + hemi + '" was given. (Band S is 32N-40N, not "south".)');
+        hemi = hb;
+      }
+      if (hemi !== 'N' && hemi !== 'S') throw err('E_VALUE', 'Give hemisphere "N" or "S", or an MGRS band letter. A bare "33S" is ambiguous: band S (32N-40N) or southern hemisphere.');
+      if (E < 100000 || E > 900000) warnings.push('Easting is outside 100000-900000 m; the point is far outside the zone and distortion grows quickly.');
+      var r = latLonFromUtm(z, hemi, E, N); lat = r.lat; lon = r.lon;
+      if (hemi === 'N' ? lat < 0 : lat > 0) throw err('E_VALUE', 'Northing ' + N + ' does not fall in the ' + (hemi === 'N' ? 'northern' : 'southern') + ' hemisphere.');
+      if (bandIn && bandOf(lat) !== bandIn) warnings.push('Point falls in band ' + bandOf(lat) + ', not band ' + bandIn + ' as given.');
+      if (zoneOf(lat, lon) !== z) warnings.push('Point lies outside the standard extent of zone ' + z + ' (its standard zone is ' + zoneOf(lat, lon) + '); grid values below use the standard zone.');
+      if (lat < -80 || lat >= 84) throw err('E_RANGE', 'This UTM coordinate maps to latitude ' + rnd(lat, 5) + ', outside UTM (80S-84N). Use UPS.');
+    } else if (from === 'ups') {
+      var h2 = input.hemisphere; if (h2 !== 'N' && h2 !== 'S') throw err('E_VALUE', 'hemisphere must be "N" or "S" for UPS.');
+      var E3 = needNum(input.easting, 'easting', 0, 4000000), N3 = needNum(input.northing, 'northing', 0, 4000000);
+      var r3 = latLonFromUps(h2, E3, N3); lat = r3.lat; lon = r3.lon;
+      if (h2 === 'N' ? lat < 83.5 : lat > -79.5) throw err('E_RANGE', 'UPS coordinate maps to latitude ' + rnd(lat, 4) + ', outside the UPS area. Use UTM.');
+    } else throw err('E_VALUE', 'from must be one of latlon, mgrs, utm, ups.');
+    var usePrec = decoded ? decoded.precision : prec;
+    res = describePoint(lat, lon, usePrec);
+    if (decoded) {
+      res.decoded = decoded;
+      /* report the cell the user gave (in its own zone), even if a neighbouring zone is standard for that point */
+      res.cell = cellBox(decoded.system, decoded.zone, decoded.hemisphere, decoded.swEasting, decoded.swNorthing, decoded.cell);
+      res.input = { mgrs: input.mgrs, zone: decoded.zone, band: decoded.band, square: decoded.square };
+    }
+    /* Rounding-vs-truncation check: what a rounding converter would have printed. */
+    if (!decoded && res.mgrs && usePrec > 0) {
+      var cell = Math.pow(10, 5 - usePrec), er = Math.round(res.easting / cell) * cell, nr = Math.round(res.northing / cell) * cell;
+      res.roundingWouldDiffer = (er !== res.mgrs.swEasting || nr !== res.mgrs.swNorthing);
+      if (res.roundingWouldDiffer) warnings.push('A converter that rounds instead of truncating would print a different reference here (the neighbouring cell). MGRS truncates to the SW corner.');
+    } else res.roundingWouldDiffer = false;
+    if (input.to !== undefined && input.to !== null) {
+      var p2 = parseMgrs(input.to), sw2 = inv(p2.system, p2.zone, p2.hemisphere, p2.swEasting + p2.cell / 2, p2.swNorthing + p2.cell / 2);
+      /* leg starts at the exact point for lat/lon, UTM or UPS input, and at the cell centre for MGRS input */
+      var p1lat = decoded ? res.cell.center.lat : lat, p1lon = decoded ? res.cell.center.lon : lon;
+      var v = vincentyInverse(p1lat, p1lon, sw2.lat, sw2.lon);
+      res.leg = { toMgrs: input.to, toLat: sw2.lat, toLon: sw2.lon, distance: v.distance, azimuth1: v.azimuth1, azimuth2: v.azimuth2, note: 'Geodesic (Vincenty, WGS 84) from ' + (decoded ? 'the cell centre' : 'the input point') + ' to the centre of the "to" cell.' + (v.note ? ' ' + v.note : '') };
+    }
+    res.warnings = warnings;
+    return res;
+  }
+
+  /* ================================================================== Tool 2: SRTM .hgt and knife-edge diffraction */
+  function parseTileName(name) {
+    var m = /^([NS])(\d{2})([EW])(\d{3})(\.hgt)?$/i.exec(String(name).replace(/^.*[\\/]/, '').trim());
+    if (!m) throw err('E_VALUE', 'Tile name must look like N36W117 or N36W117.hgt (the SW corner of the 1x1 degree tile).');
+    var lat = parseInt(m[2], 10) * (m[1].toUpperCase() === 'N' ? 1 : -1), lon = parseInt(m[4], 10) * (m[3].toUpperCase() === 'E' ? 1 : -1);
+    if (lat < -90 || lat > 89 || lon < -180 || lon > 179) throw err('E_VALUE', 'Tile name is out of range.');
+    return { lat: lat, lon: lon };
+  }
+  /* Read a headerless .hgt tile: n x n signed 16-bit samples, row-major, big-endian; first row = NORTH edge,
+     first column = WEST edge; -32768 = void. Real SRTM tiles are 1201x1201 (3") or 3601x3601 (1"). */
+  function parseHgt(bytes, byteOrder) {
+    if (!(bytes && typeof bytes.length === 'number')) throw err('E_VALUE', 'Tile bytes are missing.');
+    var len = bytes.length;
+    if (len < 8 || len % 2) throw err('E_HGT', 'A .hgt file has an even number of bytes (16-bit samples); got ' + len + '.');
+    var n = Math.round(Math.sqrt(len / 2));
+    if (n * n * 2 !== len) throw err('E_HGT', 'A .hgt file is a square grid: ' + len + ' bytes is not 2*n*n. SRTM3 = 2,884,802 bytes (1201^2*2); SRTM1 = 25,934,402 bytes (3601^2*2).');
+    var le = byteOrder === 'little';
+    var data = new Int16Array(n * n), i, voids = 0;
+    for (i = 0; i < n * n; i++) {
+      var hi = le ? bytes[2 * i + 1] : bytes[2 * i], lo = le ? bytes[2 * i] : bytes[2 * i + 1];
+      var v = (hi << 8) | lo; if (v & 0x8000) v -= 0x10000;
+      data[i] = v; if (v === -32768) voids++;
+    }
+    /* Plausibility: compare the share of impossible heights (outside -500..9000 m, voids excluded) in both byte orders. */
+    var bad = function (swap) { var c = 0, k, step = Math.max(1, Math.floor(n * n / 200000)), tot = 0;
+      for (k = 0; k < n * n; k += step) { var a = bytes[2 * k], b = bytes[2 * k + 1]; var vv = swap ? ((b << 8) | a) : ((a << 8) | b); if (vv & 0x8000) vv -= 0x10000; if (vv === -32768) continue; tot++; if (vv < -500 || vv > 9000) c++; }
+      return tot ? c / tot : 0; };
+    var badThis = bad(le), badOther = bad(!le);
+    var kind = n === 1201 ? 'SRTM3 (3 arc-second, 1201x1201)' : n === 3601 ? 'SRTM1 (1 arc-second, 3601x3601)' : 'nonstandard ' + n + 'x' + n + ' grid (accepted for tests; real SRTM tiles are 1201 or 3601 samples square)';
+    return { n: n, data: data, voids: voids, kind: kind, standard: n === 1201 || n === 3601, implausibleShare: badThis, implausibleShareOtherOrder: badOther };
+  }
+  function checkByteOrder(t, byteOrder) {
+    if (t.implausibleShare > 0.01 && t.implausibleShareOtherOrder < t.implausibleShare / 10) {
+      throw err('E_ENDIAN', 'Heights look wrong in ' + (byteOrder === 'little' ? 'little' : 'big') + '-endian order (' + rnd(100 * t.implausibleShare, 1) + '% outside -500..9000 m) but plausible in the other order. SRTM .hgt is big-endian; ' + (byteOrder === 'little' ? 'set byteOrder to "big".' : 'this file was probably byte-swapped by a converter (set byteOrder "little" only if you know it was).'));
+    }
+  }
+  /* Bilinear height at lat/lon. Void corners are dropped and the remaining weights renormalised; all-void returns null. */
+  function tileHeight(tile, tlat, tlon, lat, lon) {
+    var n = tile.n, r = (tlat + 1 - lat) * (n - 1), c = (lon - tlon) * (n - 1);
+    if (r < -1e-9 || r > n - 1 + 1e-9 || c < -1e-9 || c > n - 1 + 1e-9) return { h: null, outside: true };
+    r = Math.min(Math.max(r, 0), n - 1); c = Math.min(Math.max(c, 0), n - 1);
+    var r0 = Math.min(Math.floor(r), n - 2), c0 = Math.min(Math.floor(c), n - 2), fr = r - r0, fc = c - c0;
+    var pts = [[r0, c0, (1 - fr) * (1 - fc)], [r0, c0 + 1, (1 - fr) * fc], [r0 + 1, c0, fr * (1 - fc)], [r0 + 1, c0 + 1, fr * fc]];
+    var sw = 0, sh = 0, anyVoid = false, k;
+    for (k = 0; k < 4; k++) { var v = tile.data[pts[k][0] * n + pts[k][1]]; if (v === -32768) { if (pts[k][2] > 0) anyVoid = true; continue; } sw += pts[k][2]; sh += pts[k][2] * v; }
+    if (sw < 1e-12) return { h: null, void: true };
+    return { h: sh / sw, void: anyVoid };
+  }
+  /* ITU-R P.526 single knife-edge approximation (also P.1812 eq 12): J(v) = 6.9 + 20 log10(sqrt((v-0.1)^2+1) + v - 0.1) dB for
+     v > -0.78, else 0. */
+  function knifeJ(v) { if (!isNum(v) || v <= -0.78) return 0; return 6.9 + 20 * log10(Math.sqrt((v - 0.1) * (v - 0.1) + 1) + v - 0.1); }
+
+  /* Bullington construction as written in ITU-R P.1812 §4.3.1 (eqs 13-21), units km and m as in the Recommendation.
+     g: heights [m] at distances dk [km]; hts/hrs: antenna heights above sea level [m]; lambda [m]; Ce = 1/ae [1/km]. */
+  function bullington(dk, g, hts, hrs, lambda, Ce) {
+    var n = dk.length, d = dk[n - 1], i, Stim = -Infinity, Str = (hrs - hts) / d, vmax = -Infinity, imax = -1;
+    for (i = 1; i < n - 1; i++) { var s = (g[i] + 500 * Ce * dk[i] * (d - dk[i]) - hts) / dk[i]; if (s > Stim) Stim = s; }
+    var Luc, vb = null, dbp = null, losCase = Stim < Str;
+    if (n < 3) { return { Luc: 0, Lbull: 0, los: true, nu: null, dbp: null }; }
+    if (losCase) {
+      for (i = 1; i < n - 1; i++) {
+        var v = (g[i] + 500 * Ce * dk[i] * (d - dk[i]) - (hts * (d - dk[i]) + hrs * dk[i]) / d) * Math.sqrt(0.002 * d / (lambda * dk[i] * (d - dk[i])));
+        if (v > vmax) { vmax = v; imax = i; }
+      }
+      Luc = knifeJ(vmax); vb = vmax;
+    } else {
+      var Srim = -Infinity;
+      for (i = 1; i < n - 1; i++) { var s2 = (g[i] + 500 * Ce * dk[i] * (d - dk[i]) - hrs) / (d - dk[i]); if (s2 > Srim) Srim = s2; }
+      dbp = (hrs - hts + Srim * d) / (Stim + Srim);
+      vb = (hts + Stim * dbp - (hts * (d - dbp) + hrs * dbp) / d) * Math.sqrt(0.002 * d / (lambda * dbp * (d - dbp)));
+      Luc = knifeJ(vb);
+    }
+    var Lbull = Luc + (1 - Math.exp(-Luc / 6)) * (10 + 0.02 * d);
+    return { Luc: Luc, Lbull: Lbull, los: losCase, nu: vb, dbp: dbp, Stim: Stim, Str: Str };
+  }
+
+  /* Great-circle intermediate point (spherical slerp) for profile sampling. */
+  function gcPoint(lat1, lon1, lat2, lon2, f) {
+    var p1 = lat1 * D2R, l1 = lon1 * D2R, p2 = lat2 * D2R, l2 = lon2 * D2R;
+    var x1 = Math.cos(p1) * Math.cos(l1), y1 = Math.cos(p1) * Math.sin(l1), z1 = Math.sin(p1);
+    var x2 = Math.cos(p2) * Math.cos(l2), y2 = Math.cos(p2) * Math.sin(l2), z2 = Math.sin(p2);
+    var dot = Math.min(1, Math.max(-1, x1 * x2 + y1 * y2 + z1 * z2)), om = Math.acos(dot);
+    var a, b; if (om < 1e-12) { a = 1 - f; b = f; } else { a = Math.sin((1 - f) * om) / Math.sin(om); b = Math.sin(f * om) / Math.sin(om); }
+    var x = a * x1 + b * x2, y = a * y1 + b * y2, z = a * z1 + b * z2;
+    return { lat: Math.atan2(z, Math.sqrt(x * x + y * y)) * R2D, lon: Math.atan2(y, x) * R2D };
+  }
+
+  /* Analyse an equally spaced profile. heights[0] and heights[last] are ground at TX and RX. */
+  function analyseProfile(heights, distance, txMast, rxMast, freqMHz, kFactor) {
+    var n = heights.length, i;
+    var lambda = C_LIGHT / (freqMHz * 1e6), Re = kFactor * 6371000, d = distance;
+    var htx = heights[0] + txMast, hrx = heights[n - 1] + rxMast;
+    var best = { nu: -Infinity, i: -1, h: null }, minClr = Infinity, minClrI = -1, maxH = -Infinity, pts = [];
+    var maxSeg = 0, sumAbs = 0;
+    for (i = 0; i < n; i++) {
+      var di = d * i / (n - 1), d2 = d - di;
+      var bulge = di * d2 / (2 * Re), los = htx + (hrx - htx) * di / d;
+      var hEff = heights[i] + bulge, h = hEff - los;
+      var nu = null, F1 = null, ratio = null;
+      if (i > 0 && i < n - 1) {
+        nu = h * Math.sqrt(2 * d / (lambda * di * d2)); F1 = Math.sqrt(lambda * di * d2 / d); ratio = -h / F1;
+        if (nu > best.nu) best = { nu: nu, i: i, h: h, d1: di, F1: F1 };
+        if (ratio < minClr) { minClr = ratio; minClrI = i; }
+        if (h > maxH) maxH = h;
+      }
+      if (i > 0) { var sg = Math.abs(heights[i] - heights[i - 1]) / (d / (n - 1)) * 100; if (sg > maxSeg) maxSeg = sg; sumAbs += sg; }
+      pts.push({ d: di, ground: heights[i], bulge: bulge, los: los, clearance: -h, nu: nu, fresnel1: F1 });
+    }
+    var dk = [], g = []; for (i = 0; i < n; i++) { dk.push(d / 1000 * i / (n - 1)); g.push(heights[i]); }
+    var bull = n >= 3 ? bullington(dk, g, htx, hrx, lambda, 1 / (Re / 1000)) : { Luc: 0, Lbull: 0, los: true, nu: null, dbp: null };
+    var mainLoss = knifeJ(best.nu);
+    var optical = n < 3 ? true : maxH <= 0;
+    var cls = !optical ? 'obstructed (terrain above the radio line of sight)' : (best.nu > -0.78 ? 'optical line of sight, but the first Fresnel zone is obstructed (diffraction loss > 0)' : 'clear (no knife-edge loss)');
+    return { lambda: lambda, Re: Re, txAntenna: htx, rxAntenna: hrx, points: pts, mainEdge: best, mainEdgeLoss: mainLoss, bullington: bull,
+      opticalLos: optical, fresnelMinClearanceRatio: n < 3 ? null : minClr, fresnel60Clear: n < 3 ? true : minClr >= 0.6, classification: cls,
+      grade: (heights[n - 1] - heights[0]) / d * 100, maxSegmentSlope: maxSeg, meanAbsSlope: n > 1 ? sumAbs / (n - 1) : 0 };
+  }
+
+  /* Tool 2 entry point. Either tile {bytes, tileName|tileLat/tileLon} with tx/rx lat/lon, or profile {heights, distance}. */
+  function terrainLos(o) {
+    var f = needNum(o.freqMHz, 'freqMHz', 1, 300000), k = o.kFactor === undefined ? 4 / 3 : needNum(o.kFactor, 'kFactor', 0.3, 100);
+    var txMast = needNum(o.txMast === undefined ? 2 : o.txMast, 'txMast', 0, 1000), rxMast = needNum(o.rxMast === undefined ? 2 : o.rxMast, 'rxMast', 0, 1000);
+    var warnings = [], heights, distance, src, voidSamples = 0, tileInfo = null, path = null, i;
+    if (f < 30 || f > 50000) warnings.push('Knife-edge diffraction per ITU-R P.526 is normally used from about 30 MHz to tens of GHz; result outside that range is indicative only.');
+    if (o.profile) {
+      heights = o.profile.slice(); distance = needNum(o.distance, 'distance', 1, 2000000);
+      if (heights.length < 2) throw err('E_VALUE', 'profile needs at least 2 heights (TX ground ... RX ground).');
+      for (i = 0; i < heights.length; i++) { if (heights[i] === -32768 || heights[i] === null) { heights[i] = null; voidSamples++; } else needNum(heights[i], 'profile[' + i + ']', -500, 9000); }
+      src = 'profile';
+    } else if (o.bytes) {
+      var tl = (o.tileName !== undefined && o.tileName !== null) ? parseTileName(o.tileName) : { lat: needNum(o.tileLat, 'tileLat', -90, 89), lon: needNum(o.tileLon, 'tileLon', -180, 179) };
+      var t = parseHgt(o.bytes, o.byteOrder); checkByteOrder(t, o.byteOrder);
+      if (o.byteOrder === 'little') warnings.push('Reading as little-endian on request; genuine SRTM .hgt files are big-endian.');
+      if (!t.standard) warnings.push('Tile is a ' + t.kind + '.');
+      var la1 = needNum(o.txLat, 'txLat', -90, 90), lo1 = needNum(o.txLon, 'txLon', -180, 180), la2 = needNum(o.rxLat, 'rxLat', -90, 90), lo2 = needNum(o.rxLon, 'rxLon', -180, 180);
+      var inT = function (la, lo) { return la >= tl.lat && la <= tl.lat + 1 && lo >= tl.lon && lo <= tl.lon + 1; };
+      if (!inT(la1, lo1) || !inT(la2, lo2)) throw err('E_RANGE', 'Both TX and RX must lie inside the tile ' + tileLabel(tl) + ' (lat ' + tl.lat + ' to ' + (tl.lat + 1) + ', lon ' + tl.lon + ' to ' + (tl.lon + 1) + '). Multi-tile paths are not supported.');
+      var v = vincentyInverse(la1, lo1, la2, lo2); distance = v.distance;
+      if (!(distance > 1)) throw err('E_VALUE', 'TX and RX are less than 1 m apart.');
+      var spacing = 111320 / (t.n - 1);
+      var ns = o.samples !== undefined ? o.samples : Math.min(2001, Math.max(3, Math.ceil(distance / spacing) + 1));
+      if (!(ns % 1 === 0 && ns >= 3 && ns <= 10001)) throw err('E_VALUE', 'samples must be an integer 3-10001.');
+      heights = []; path = [];
+      for (i = 0; i < ns; i++) { var p = gcPoint(la1, lo1, la2, lo2, i / (ns - 1)); var th = tileHeight(t, tl.lat, tl.lon, p.lat, p.lon); if (th.h === null || th.void) voidSamples++; heights.push(th.h); path.push(p); }
+      tileInfo = { name: tileLabel(tl), swLat: tl.lat, swLon: tl.lon, samplesPerSide: t.n, kind: t.kind, voidSamplesInTile: t.voids, spacingDeg: 1 / (t.n - 1) };
+      src = 'hgt';
+    } else throw err('E_MISSING', 'Give either an .hgt tile (bytes + tile name + TX/RX lat/lon) or a profile (heights + distance).');
+    /* Fill voids by linear interpolation along the path; refuse if mostly void or an endpoint is void. */
+    var nullCount = 0; for (i = 0; i < heights.length; i++) if (heights[i] === null) nullCount++;
+    if (heights[0] === null || heights[heights.length - 1] === null) throw err('E_VOID', 'Ground height at TX or RX is void (-32768) in this tile; cannot place the antennas. Fill the void or move the point.');
+    if (nullCount > heights.length / 2) throw err('E_VOID', 'More than half of the profile is void (-32768); the result would be meaningless.');
+    for (i = 1; i < heights.length - 1; i++) if (heights[i] === null) {
+      var a = i - 1, b = i + 1; while (heights[b] === null) b++;
+      heights[i] = heights[a] + (heights[b] - heights[a]) / (b - a);
+    }
+    if (voidSamples) warnings.push(voidSamples + ' profile sample(s) touched SRTM voids (-32768); they were filled from neighbours.');
+    var method = o.diffractionMethod === undefined || o.diffractionMethod === null ? 'bullington-p1812' : o.diffractionMethod;
+    if (['bullington-p1812', 'bullington-knife-edge', 'main-edge'].indexOf(method) < 0) throw err('E_VALUE', 'diffractionMethod must be bullington-p1812, bullington-knife-edge or main-edge.');
+    var r = analyseProfile(heights, distance, txMast, rxMast, f, k);
+    var chosen = method === 'main-edge' ? r.mainEdgeLoss : method === 'bullington-knife-edge' ? r.bullington.Luc : r.bullington.Lbull;
+    return { source: src, tile: tileInfo, distance: distance, samples: heights.length, voidSamples: voidSamples, txGround: heights[0], rxGround: heights[heights.length - 1],
+      txAntenna: r.txAntenna, rxAntenna: r.rxAntenna, wavelength: r.lambda, effectiveEarthRadius: r.Re, kFactor: k,
+      grade: r.grade, maxSegmentSlope: r.maxSegmentSlope, meanAbsSlope: r.meanAbsSlope,
+      opticalLos: r.opticalLos, classification: r.classification, fresnelMinClearanceRatio: r.fresnelMinClearanceRatio, fresnel60Clear: r.fresnel60Clear,
+      mainEdge: r.mainEdge.i < 0 ? null : { index: r.mainEdge.i, distanceFromTx: r.mainEdge.d1, heightAboveLos: r.mainEdge.h, nu: r.mainEdge.nu, fresnel1Radius: r.mainEdge.F1, loss: r.mainEdgeLoss },
+      bullington: { case: r.bullington.los ? 'line-of-sight' : 'trans-horizon', nu: r.bullington.nu, bullingtonPointKm: r.bullington.dbp, knifeEdgeLoss: r.bullington.Luc, loss: r.bullington.Lbull },
+      diffractionMethod: method, diffractionLoss: chosen, profile: r.points, path: path, warnings: warnings };
+  }
+  function tileLabel(t) { return (t.lat >= 0 ? 'N' : 'S') + pad(Math.abs(t.lat), 2) + (t.lon >= 0 ? 'E' : 'W') + pad(Math.abs(t.lon), 3); }
+
+  /* Build a synthetic big-endian .hgt from a height function (used by tests and the demo). */
+  function makeHgt(n, fn) {
+    var u = new Uint8Array(n * n * 2), r, c;
+    for (r = 0; r < n; r++) for (c = 0; c < n; c++) { var v = Math.round(fn(r, c)); if (v < 0) v += 0x10000; u[2 * (r * n + c)] = (v >> 8) & 255; u[2 * (r * n + c) + 1] = v & 255; }
+    return u;
+  }
+
+  /* ================================================================== Tool 3: link budget */
+  /* Free-space basic transmission loss, ITU-R P.525 eq (4): Lbf = 32.4 + 20 log f[MHz] + 20 log d[km]. The exact constant
+     20 log10(4*pi*1e9/c) = 32.4478 dB is used here; P.525 rounds it to 32.4. */
+  var FSPL_CONST = 20 * log10(4 * Math.PI * 1e9 / C_LIGHT);
+  function fspl(fMHz, dKm) { return FSPL_CONST + 20 * log10(fMHz) + 20 * log10(dKm); }
+  function dbmToW(dbm) { return Math.pow(10, (dbm - 30) / 10); }
+  function linkBudget(o) {
+    var Pt = needNum(o.txPower_dBm, 'txPower_dBm', -50, 90), Gt = needNum(o.txGain_dBi === undefined ? 0 : o.txGain_dBi, 'txGain_dBi', -30, 60), Gr = needNum(o.rxGain_dBi === undefined ? 0 : o.rxGain_dBi, 'rxGain_dBi', -30, 60);
+    var Lt = needNum(o.txLoss_dB === undefined ? 0 : o.txLoss_dB, 'txLoss_dB', 0, 60), Lr = needNum(o.rxLoss_dB === undefined ? 0 : o.rxLoss_dB, 'rxLoss_dB', 0, 60);
+    var f = needNum(o.freqMHz, 'freqMHz', 0.001, 1e6), d = needNum(o.distance_km, 'distance_km', 1e-6, 50000);
+    var Ld = needNum(o.diffractionLoss_dB === undefined ? 0 : o.diffractionLoss_dB, 'diffractionLoss_dB', 0, 300), Lo = needNum(o.otherLoss_dB === undefined ? 0 : o.otherLoss_dB, 'otherLoss_dB', 0, 300);
+    var NF = needNum(o.noiseFigure_dB === undefined ? 5 : o.noiseFigure_dB, 'noiseFigure_dB', 0, 40);
+    var Rb = needNum(o.bitRate_bps, 'bitRate_bps', 1, 1e12), req = needNum(o.requiredEbN0_dB, 'requiredEbN0_dB', -10, 60);
+    var Li = needNum(o.implementationLoss_dB === undefined ? 0 : o.implementationLoss_dB, 'implementationLoss_dB', 0, 30);
+    var target = needNum(o.targetMargin_dB === undefined ? 10 : o.targetMargin_dB, 'targetMargin_dB', -30, 100);
+    var warnings = [], lambda = C_LIGHT / (f * 1e6);
+    if (d * 1000 < 10 * lambda) warnings.push('Distance is under 10 wavelengths: free-space far-field loss (P.525) does not apply this close.');
+    var L = fspl(f, d), eirp = Pt + Gt - Lt;
+    var Pr = eirp - L - Ld - Lo + Gr - Lr;
+    var N0 = 10 * log10(K_BOLTZ * T0 * 1000) + NF;               // dBm/Hz (kT0 = -173.98 dBm/Hz at 290 K)
+    var CN0 = Pr - N0, EbN0 = CN0 - 10 * log10(Rb), H = N0 + 10 * log10(Rb);
+    var margin = EbN0 - req - Li;
+    var PtMin = Pt - (margin - target);
+    var dMax = d * Math.pow(10, (margin - target) / 20);
+    var out = { wavelength: lambda, fsplConstant: FSPL_CONST, freeSpaceLoss: L, freeSpaceLossP525Rounded: 32.4 + 20 * log10(f) + 20 * log10(d), eirp: eirp,
+      receivedPower: Pr, receivedPower_W: dbmToW(Pr), noiseDensity: N0, noiseFloorInBitRate: H, cn0: CN0, ebn0: EbN0, requiredEbN0WithImplementation: req + Li,
+      margin: margin, targetMargin: target, minTxPower_dBm: PtMin, minTxPower_W: dbmToW(PtMin), maxFreeSpaceDistance_km: dMax, warnings: warnings };
+    if (o.bandwidth_Hz !== undefined && o.bandwidth_Hz !== null) { var B = needNum(o.bandwidth_Hz, 'bandwidth_Hz', 1, 1e12); out.noiseFloorInBandwidth = N0 + 10 * log10(B); out.cn = Pr - out.noiseFloorInBandwidth; } else { out.noiseFloorInBandwidth = null; out.cn = null; }
+    if (PtMin > 60) warnings.push('Minimum TX power above 1 kW: the link is not closable with practical field equipment.');
+    return out;
+  }
+
+  /* ================================================================== Tool 4: Pandolf + BB-2590/U endurance */
+  var TERRAIN = { blacktop: 1.0, treadmill: 1.0, 'dirt-road': 1.1, 'light-brush': 1.2, 'heavy-brush': 1.5, swamp: 1.8, 'loose-sand': 2.1 };
+  var J_PER_KCAL = 4184;  // thermochemical calorie
+  /* Pandolf, Givoni & Goldman (1977) J Appl Physiol 43:577-581:
+     M = 1.5 W + 2.0 (W+L)(L/W)^2 + eta (W+L)(1.5 V^2 + 0.35 V G)   [W; kg; m/s; grade %] */
+  function pandolfParts(W, L, V, G, eta) {
+    var standing = 1.5 * W, loadStanding = 2.0 * (W + L) * (L / W) * (L / W), walking = eta * (W + L) * (1.5 * V * V + 0.35 * V * G);
+    return { standing: standing, loadStanding: loadStanding, walking: walking, total: standing + loadStanding + walking };
+  }
+  /* Santee et al. (2001) downhill correction, applied only when G < 0, as transcribed in secondary sources:
+     CF = eta [ (G (W+L) V)/3.5 - (W+L)(G+6)^2 / W + (25 - V^2) ];  M' = M - CF. */
+  function santeeCF(W, L, V, G, eta) { return eta * ((G * (W + L) * V) / 3.5 - (W + L) * (G + 6) * (G + 6) / W + (25 - V * V)); }
+  function terrainFactor(o) {
+    var t = o.terrain === undefined ? 'dirt-road' : o.terrain;
+    if (t === 'snow') { var D = needNum(o.snowFootprintDepth_cm, 'snowFootprintDepth_cm', 0, 100); return { name: 'snow', eta: 1.30 + 0.082 * D, note: 'Snow: eta = 1.30 + 0.082 x footprint depth [cm] (Pandolf, Haisman & Goldman 1976); depth is how far the boot sinks, not snow depth.' }; }
+    if (t === 'custom') return { name: 'custom', eta: needNum(o.terrainFactor, 'terrainFactor', 0.5, 10), note: 'Custom terrain factor.' };
+    if (!TERRAIN.hasOwnProperty(t)) throw err('E_VALUE', 'terrain must be one of blacktop, treadmill, dirt-road, light-brush, heavy-brush, swamp, loose-sand, snow, custom.');
+    return { name: t, eta: TERRAIN[t], note: 'Soule & Goldman (1972) / Pandolf et al. (1977) terrain factor.' };
+  }
+  var BB2590 = { parallel: { vNom: 14.4, vMin: 10.0, vMax: 16.8, label: '12 V mode (two sections in parallel, 14.4 V nominal)' },
+                 series: { vNom: 28.8, vMin: 20.0, vMax: 33.6, label: '24 V mode (two sections in series, 28.8 V nominal)' } };
+  function pandolfBattery(o) {
+    var W = needNum(o.bodyMass_kg, 'bodyMass_kg', 30, 200), L = needNum(o.load_kg === undefined ? 0 : o.load_kg, 'load_kg', 0, 150);
+    var V = needNum(o.speed_mps, 'speed_mps', 0, 3), G = needNum(o.grade_pct === undefined ? 0 : o.grade_pct, 'grade_pct', -45, 45);
+    var tf = terrainFactor(o), eta = tf.eta, warnings = [];
+    var spares = o.spareBatteries === undefined ? 0 : o.spareBatteries;
+    if (!(spares % 1 === 0 && spares >= 0 && spares <= 50)) throw err('E_VALUE', 'spareBatteries must be an integer 0-50.');
+    var bMass = needNum(o.batteryMass_kg === undefined ? 1.41 : o.batteryMass_kg, 'batteryMass_kg', 0.1, 10);
+    var corr = o.downhillCorrection === undefined ? 'none' : o.downhillCorrection;
+    if (corr !== 'none' && corr !== 'santee2001') throw err('E_VALUE', 'downhillCorrection must be "none" or "santee2001".');
+    var Ltot = L + spares * bMass;
+    var base = pandolfParts(W, L, V, G, eta), withSp = pandolfParts(W, Ltot, V, G, eta);
+    var cf = 0, cfNo = 0;
+    if (G < 0 && corr === 'santee2001') { cf = santeeCF(W, Ltot, V, G, eta); cfNo = santeeCF(W, L, V, G, eta); }
+    var M = withSp.total - cf, M0 = base.total - cfNo;
+    if (G < 0 && corr === 'none') warnings.push('Downhill: the 1977 Pandolf equation under-predicts the cost of walking downhill; consider downhillCorrection "santee2001".');
+    var floor = withSp.standing + withSp.loadStanding;
+    if (M < floor) { warnings.push('Predicted cost is below standing cost with this load; the model is outside its range (steep downhill). Reported as standing cost.'); M = floor; }
+    if (M0 < base.standing + base.loadStanding) M0 = base.standing + base.loadStanding;
+    if (V > 2.0) warnings.push('Speed above 2.0 m/s: Pandolf is a walking model and is not valid for running.');
+    if (Ltot > W) warnings.push('Load exceeds body mass; well outside the loads Pandolf (1977) tested.');
+    if (eta >= 2.5) warnings.push('Terrain factor ' + rnd(eta, 2) + ' is very high: soft-terrain costs rise steeply and vary widely between people.');
+    var kcalh = M * 3600 / J_PER_KCAL;
+    var out = { terrain: tf.name, terrainFactor: eta, terrainNote: tf.note, totalLoad_kg: Ltot, loadRatio: Ltot / W,
+      standing_W: withSp.standing, loadStanding_W: withSp.loadStanding, walking_W: withSp.walking, downhillCorrection_W: -cf,
+      metabolic_W: M, metabolic_kcal_per_h: kcalh, metabolicWithoutSpares_W: M0, spareBatteryPenalty_W: M - M0 };
+    if (o.legDistance_m !== undefined && o.legDistance_m !== null) {
+      var dist = needNum(o.legDistance_m, 'legDistance_m', 0, 1e6);
+      if (V <= 0) { out.marchTime_h = null; out.marchEnergy_kcal = null; warnings.push('Speed is 0, so march time is undefined.'); }
+      else { out.marchTime_h = dist / V / 3600; out.marchEnergy_kcal = kcalh * out.marchTime_h; }
+    } else { out.marchTime_h = null; out.marchEnergy_kcal = null; }
+    /* Battery endurance from ENERGY: runtime = usable Wh / average W. Wh is the same in 12 V and 24 V modes. */
+    var Wh = needNum(o.batteryWh === undefined ? 250 : o.batteryWh, 'batteryWh', 10, 2000);
+    var mode = o.batteryMode === undefined ? 'series' : o.batteryMode; if (!BB2590[mode]) throw err('E_VALUE', 'batteryMode must be "parallel" (12 V) or "series" (24 V).');
+    var count = o.batteryCount === undefined ? 1 : o.batteryCount; if (!(count % 1 === 0 && count >= 1 && count <= 50)) throw err('E_VALUE', 'batteryCount must be an integer 1-50.');
+    var der = needNum(o.derating === undefined ? 0.8 : o.derating, 'derating', 0.05, 1);
+    var tx = needNum(o.txDraw_W === undefined ? 50 : o.txDraw_W, 'txDraw_W', 0, 2000), rx = needNum(o.rxDraw_W === undefined ? 8 : o.rxDraw_W, 'rxDraw_W', 0, 2000), sb = needNum(o.standbyDraw_W === undefined ? 4 : o.standbyDraw_W, 'standbyDraw_W', 0, 2000);
+    var dt = needNum(o.txDuty_pct === undefined ? 10 : o.txDuty_pct, 'txDuty_pct', 0, 100), dr = needNum(o.rxDuty_pct === undefined ? 10 : o.rxDuty_pct, 'rxDuty_pct', 0, 100);
+    var ds = o.standbyDuty_pct === undefined ? 100 - dt - dr : needNum(o.standbyDuty_pct, 'standbyDuty_pct', 0, 100);
+    if (Math.abs(dt + dr + ds - 100) > 0.01) throw err('E_VALUE', 'Duty cycles must add to 100% (got ' + rnd(dt + dr + ds, 3) + '%).');
+    var avg = tx * dt / 100 + rx * dr / 100 + sb * ds / 100;
+    var usable = Wh * count * der, mm = BB2590[mode];
+    out.batteryMode = mm.label; out.modeNominalVoltage_V = mm.vNom; out.modeCapacity_Ah = Wh / mm.vNom; out.usableWh = usable; out.averageLoad_W = avg;
+    out.endurance_h = avg > 0 ? usable / avg : null; if (avg <= 0) warnings.push('Average radio draw is 0 W, so endurance is unbounded (reported as null).');
+    out.modeMismatch = false;
+    if (o.radioInputVoltage_V !== undefined && o.radioInputVoltage_V !== null) {
+      var rv = needNum(o.radioInputVoltage_V, 'radioInputVoltage_V', 1, 100);
+      if (rv < mm.vMin || rv > mm.vMax) {
+        out.modeMismatch = true;
+        var other = mode === 'series' ? 'parallel' : 'series';
+        warnings.push('Wrong voltage mode: the radio expects about ' + rv + ' V but ' + mm.label + ' supplies roughly ' + mm.vMin + '-' + mm.vMax + ' V. ' + ((rv >= BB2590[other].vMin && rv <= BB2590[other].vMax) ? 'Use the ' + other + ' connector/mode. ' : '') + 'Changing mode does not change runtime: stored energy (Wh) is the same; only voltage and Ah trade off.');
+      }
+    }
+    if (o.missionHours !== undefined && o.missionHours !== null) {
+      var mh = needNum(o.missionHours, 'missionHours', 0, 10000);
+      out.batteriesForMission = avg > 0 ? Math.ceil(mh * avg / (Wh * der) - 1e-9) : 0;
+    } else out.batteriesForMission = null;
+    out.warnings = warnings;
+    return out;
+  }
+
+  /* ================================================================== Tool 5: CoT 2.0 + MIL-STD-2525D SIDC */
+  var SIDC = {
+    version: { '10': 'MIL-STD-2525D', '11': 'MIL-STD-2525D Change 1' },
+    context: { '0': 'Reality', '1': 'Exercise', '2': 'Simulation' },
+    identity: { '0': 'Pending', '1': 'Unknown', '2': 'Assumed Friend', '3': 'Friend', '4': 'Neutral', '5': 'Suspect/Joker', '6': 'Hostile/Faker' },
+    symbolSet: { '00': 'Unknown', '01': 'Air', '02': 'Air Missile', '05': 'Space', '06': 'Space Missile', '10': 'Land Unit', '11': 'Land Civilian Unit/Organization',
+      '15': 'Land Equipment', '20': 'Land Installations', '25': 'Control Measure', '27': 'Dismounted Individual', '30': 'Sea Surface', '35': 'Sea Subsurface', '36': 'Mine Warfare',
+      '40': 'Activities', '45': 'Atmospheric', '46': 'Oceanographic', '47': 'Meteorological Space', '50': 'Signals Intelligence - Space', '51': 'Signals Intelligence - Air',
+      '52': 'Signals Intelligence - Land', '53': 'Signals Intelligence - Surface', '54': 'Signals Intelligence - Subsurface' },
+    status: { '0': 'Present', '1': 'Planned/Anticipated/Suspect', '2': 'Present/Fully capable', '3': 'Present/Damaged', '4': 'Present/Destroyed', '5': 'Present/Full to capacity' },
+    hqtfd: { '0': 'Not applicable', '1': 'Feint/Dummy', '2': 'Headquarters', '3': 'Feint/Dummy Headquarters', '4': 'Task Force', '5': 'Feint/Dummy Task Force', '6': 'Task Force Headquarters', '7': 'Feint/Dummy Task Force Headquarters' },
+    amplifier: { '00': 'None', '11': 'Team/Crew', '12': 'Squad', '13': 'Section', '14': 'Platoon/Detachment', '15': 'Company/Battery/Troop', '16': 'Battalion/Squadron', '17': 'Regiment/Group', '18': 'Brigade',
+      '21': 'Division', '22': 'Corps/MEF', '23': 'Army', '24': 'Army Group/Front', '25': 'Region/Theater', '26': 'Command',
+      '31': 'Wheeled limited cross country', '32': 'Wheeled cross country', '33': 'Tracked', '34': 'Wheeled and tracked combination', '35': 'Towed', '36': 'Rail', '37': 'Pack animals',
+      '41': 'Over snow (prime mover)', '42': 'Sled', '51': 'Barge', '52': 'Amphibious', '61': 'Short towed array', '62': 'Long towed array' },
+    /* Partial land-unit entity table (symbol set 10), checked against a published 2525D land-unit symbol list. */
+    landUnit: { '110000': 'Command and Control', '110500': 'Liaison', '110700': 'Radio', '110800': 'Radio Relay', '111000': 'Signal', '111100': 'Tactical Satellite',
+      '120500': 'Armor/Armored/Mechanized/Self-Propelled/Tracked', '121100': 'Infantry', '121102': 'Infantry - Armored/Mechanized/Tracked', '121104': 'Infantry - Motorized',
+      '121300': 'Reconnaissance/Cavalry/Scout', '121500': 'Sniper', '121700': 'Special Forces', '121800': 'Special Operations Forces', '121900': 'Unmanned Aerial Systems',
+      '130100': 'Air Defense', '130300': 'Field Artillery', '130800': 'Mortar', '140100': 'CBRN Defense', '140700': 'Engineer', '140800': 'Explosive Ordnance Disposal',
+      '141200': 'Military Police', '151000': 'Military Intelligence', '161100': 'Maintenance', '161300': 'Medical', '161400': 'Medical Treatment Facility', '163600': 'Transportation' },
+    /* Partial land-unit -> CoT function suffix (CoT atoms follow the MIL-STD-2525B function hierarchy). */
+    landUnitCot: { '121100': 'U-C-I', '120500': 'U-C-A', '121300': 'U-C-R', '130300': 'U-C-F', '130800': 'U-C-F-M', '130100': 'U-C-D', '140700': 'U-C-E',
+      '111000': 'U-U-S', '151000': 'U-U-M', '141200': 'U-U-L-M', '140100': 'U-U-A', '161300': 'U-S-M', '161100': 'U-S-X', '163600': 'U-S-T' }
+  };
+  var COT_AFF = { '0': 'p', '1': 'u', '2': 'a', '3': 'f', '4': 'n', '5': 's', '6': 'h' };
+  var COT_DIM = { '01': 'A', '02': 'A', '05': 'P', '06': 'P', '10': 'G-U', '11': 'G-U', '15': 'G-E', '20': 'G-I', '27': 'G', '30': 'S', '35': 'U', '36': 'U' };
+  function decodeSidc(sidc) {
+    var s = String(sidc).replace(/\s+/g, '');
+    if (s.length === 15 && /^[SGWIOE][A-Z*\-][A-Z*\-][A-Z*\-][A-Z0-9*\-]{11}$/i.test(s)) throw err('E_LEGACY_SIDC', 'This is a 15-character MIL-STD-2525B/C letter SIDC ("' + s + '"), not a 20-digit 2525D SIDC. Set legacy2525C true to derive a CoT type from it, or convert it to 2525D.');
+    if (!/^\d{20}$/.test(s)) throw err('E_SIDC', 'A MIL-STD-2525D SIDC is exactly 20 digits; got ' + s.length + ' character(s)' + (/\D/.test(s) ? ' including non-digits' : '') + '.');
+    var f = { version: s.slice(0, 2), context: s.charAt(2), identity: s.charAt(3), symbolSet: s.slice(4, 6), status: s.charAt(6), hqtfd: s.charAt(7), amplifier: s.slice(8, 10), entity: s.slice(10, 16), modifier1: s.slice(16, 18), modifier2: s.slice(18, 20) };
+    var bad = [], warnings = [];
+    if (!SIDC.version[f.version]) { if (f.version === '13') bad.push('version 13 is MIL-STD-2525E, not 2525D'); else bad.push('version "' + f.version + '" is not 10 (2525D) or 11 (2525D Change 1)'); }
+    if (!SIDC.context[f.context]) bad.push('context (digit 3) must be 0, 1 or 2');
+    if (!SIDC.identity[f.identity]) bad.push('standard identity (digit 4) must be 0-6');
+    if (!SIDC.symbolSet[f.symbolSet]) bad.push('symbol set (digits 5-6) "' + f.symbolSet + '" is not a 2525D symbol set');
+    if (!SIDC.status[f.status]) bad.push('status (digit 7) must be 0-5');
+    if (!SIDC.hqtfd[f.hqtfd]) bad.push('HQ/task force/dummy (digit 8) must be 0-7');
+    var ampName = SIDC.amplifier[f.amplifier];
+    if (!ampName) bad.push('amplifier (digits 9-10) "' + f.amplifier + '" is not a 2525D echelon/mobility code');
+    if (bad.length) throw err('E_SIDC', 'Invalid SIDC ' + s + ': ' + bad.join('; ') + '.');
+    if (f.symbolSet === '10' && f.amplifier.charAt(0) >= '3') warnings.push('Mobility amplifiers (3x-6x) apply to equipment, not land units.');
+    if ((f.symbolSet === '15') && (f.amplifier.charAt(0) === '1' || f.amplifier.charAt(0) === '2')) warnings.push('Echelon amplifiers (1x/2x) apply to units, not equipment.');
+    var ent = null, known = false;
+    if (f.symbolSet === '10') { ent = SIDC.landUnit[f.entity] || null; known = !!ent; if (!known) warnings.push('Entity ' + f.entity + ' is not in this tool\'s partial land-unit table (it may still be valid).'); }
+    else warnings.push('Entity names are only tabulated (partially) for symbol set 10, Land Unit.');
+    var cot = null, aff = COT_AFF[f.identity], dim = COT_DIM[f.symbolSet];
+    if (dim) { cot = 'a-' + aff + '-' + dim; if (f.symbolSet === '10' && SIDC.landUnitCot[f.entity]) cot = 'a-' + aff + '-G-' + SIDC.landUnitCot[f.entity]; }
+    else warnings.push('No CoT "a-" atom dimension for symbol set ' + f.symbolSet + ' (' + SIDC.symbolSet[f.symbolSet] + ').');
+    if (f.context !== '0') warnings.push('Context is ' + SIDC.context[f.context] + '; CoT type atoms do not carry exercise/simulation context, so say it elsewhere (e.g. remarks).');
+    return { sidc: s, fields: f, names: { version: SIDC.version[f.version], context: SIDC.context[f.context], identity: SIDC.identity[f.identity], symbolSet: SIDC.symbolSet[f.symbolSet],
+      status: SIDC.status[f.status], hqtfd: SIDC.hqtfd[f.hqtfd], amplifier: ampName, entity: ent }, entityKnown: known, cotType: cot, warnings: warnings };
+  }
+  /* 2525B/C letter SIDC -> CoT atom: a-<affiliation>-<dimension>-<function letters...> (scheme S only). */
+  var C_AFF = { P: 'p', U: 'u', A: 'a', F: 'f', N: 'n', S: 's', H: 'h', G: 'p', W: 'u', D: 'f', L: 'n', M: 'a', J: 'j', K: 'k', O: 'o' };
+  function legacyToCot(s) {
+    s = String(s).replace(/\s+/g, '').toUpperCase();
+    if (!/^S[A-Z*\-][A-Z*\-][A-Z*\-][A-Z0-9*\-]{11}$/.test(s)) throw err('E_SIDC', 'Only 15-character warfighting (scheme S) 2525B/C SIDCs can be turned into a CoT atom here.');
+    var aff = C_AFF[s.charAt(1)], dim = s.charAt(2);
+    if (!aff || 'PAGSUFX'.indexOf(dim) < 0) throw err('E_SIDC', 'Unrecognised affiliation or battle dimension in ' + s + '.');
+    var fn = s.slice(4, 10).replace(/[\-*]+$/, ''), parts = ['a', aff, dim];
+    for (var i = 0; i < fn.length; i++) { if (fn.charAt(i) === '-' || fn.charAt(i) === '*') break; parts.push(fn.charAt(i)); }
+    return parts.join('-');
+  }
+  function parseIso(s, name) {
+    if (typeof s !== 'string') throw err('E_TYPE', '"' + name + '" must be an ISO-8601 string like 2026-12-03T17:00:00Z.');
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.exec(s.trim());
+    if (!m) throw err('E_TIME', '"' + name + '" must be ISO-8601 with a zone, e.g. 2026-12-03T17:00:00Z (got "' + s + '").');
+    var ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], m[7] ? Math.round(parseFloat(m[7]) * 1000) : 0);
+    var chk = new Date(ms); if (chk.getUTCFullYear() !== +m[1] || chk.getUTCMonth() !== +m[2] - 1 || chk.getUTCDate() !== +m[3] || +m[4] > 23 || +m[5] > 59 || +m[6] > 59) throw err('E_TIME', '"' + name + '" is not a real date/time.');
+    if (m[8] !== 'Z') { var sg = m[8].charAt(0) === '+' ? 1 : -1; ms -= sg * (parseInt(m[8].slice(1, 3), 10) * 60 + parseInt(m[8].slice(4, 6), 10)) * 60000; }
+    return ms;
+  }
+  function isoZ(ms) { return new Date(ms).toISOString(); }
+  function xmlEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'); }
+  function xmlUnesc(s) { return String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); }
+  function fmtNum(x, d) { var s = x.toFixed(d); if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '.0'); return s; }
+  var UNKNOWN = 9999999;
+  var TYPE_RE = /^[a-z](-[A-Za-z0-9]+)*$/, HOW_RE = /^[a-z](-[a-z])*$/;
+  function checkCotFields(c, warnings) {
+    if (typeof c.uid !== 'string' || !c.uid.length || c.uid.length > 256) throw err('E_VALUE', 'uid must be a non-empty string (max 256 characters).');
+    if (!TYPE_RE.test(c.type)) throw err('E_VALUE', 'type must be a CoT type atom like a-f-G-U-C (dash-separated); got "' + c.type + '".');
+    if (!HOW_RE.test(c.how)) throw err('E_VALUE', 'how must be like m-g (machine, GPS) or h-e (human, estimated); got "' + c.how + '".');
+    needNum(c.lat, 'lat', -90, 90); needNum(c.lon, 'lon', -180, 180);
+    needNum(c.hae, 'hae'); needNum(c.ce, 'ce', 0); needNum(c.le, 'le', 0);
+    if (c.stale < c.start && !c.allowCancel) throw err('E_TIME', 'stale is before start. MITRE treats stale-before-start as an explicit cancel of the object; set allowCancel true only if a cancel is intended.');
+    if (c.stale < c.start) warnings.push('stale before start: this event cancels the object (MITRE CoT convention).');
+    if (c.stale === c.start) warnings.push('stale equals start: the event is stale on arrival.');
+    if (c.time > c.stale) warnings.push('time is after stale: receivers will discard the event as already stale.');
+    if (c.ce === 0 || c.le === 0) warnings.push('ce/le of 0 claim a perfectly known position; use 9999999 when the error is unknown.');
+    if (c.hae === 0) warnings.push('hae 0 means 0 m above the WGS 84 ellipsoid, not "unknown"; use 9999999 for unknown.');
+    if (c.hae !== UNKNOWN && (c.hae < -12000 || c.hae > 1e6)) warnings.push('hae outside -12 km..1000 km looks wrong (unless it is the 9999999 unknown sentinel).');
+  }
+  function cotXml(c) {
+    var detail = c.callsign ? '<detail><contact callsign="' + xmlEsc(c.callsign) + '"/>' + (c.remarks ? '<remarks>' + xmlEsc(c.remarks) + '</remarks>' : '') + '</detail>' : (c.remarks ? '<detail><remarks>' + xmlEsc(c.remarks) + '</remarks></detail>' : '<detail/>');
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<event version="2.0" uid="' + xmlEsc(c.uid) + '" type="' + xmlEsc(c.type) + '" how="' + xmlEsc(c.how) + '" time="' + isoZ(c.time) + '" start="' + isoZ(c.start) + '" stale="' + isoZ(c.stale) + '">' +
+      '<point lat="' + fmtNum(c.lat, 7) + '" lon="' + fmtNum(c.lon, 7) + '" hae="' + fmtNum(c.hae, 1) + '" ce="' + fmtNum(c.ce, 1) + '" le="' + fmtNum(c.le, 1) + '"/>' + detail + '</event>';
+  }
+  function attrs(tag) { var o = {}, re = /([A-Za-z_:][\w:.\-]*)\s*=\s*("([^"]*)"|'([^']*)')/g, m; while ((m = re.exec(tag))) o[m[1]] = xmlUnesc(m[3] !== undefined ? m[3] : m[4]); return o; }
+  function cotParse(xml) {
+    if (typeof xml !== 'string' || !xml.length) throw err('E_VALUE', 'xml must be a non-empty string.');
+    if (xml.length > 200000) throw err('E_VALUE', 'xml is too long (over 200,000 characters).');
+    if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw err('E_XML', 'DOCTYPE/ENTITY declarations are refused (XML entity expansion risk).');
+    var ev = /<event\b([^>]*)>/i.exec(xml); if (!ev) throw err('E_XML', 'No <event> element found.');
+    var pt = /<point\b([^>]*)\/?>/i.exec(xml); if (!pt) throw err('E_XML', 'No <point> element found.');
+    var ea = attrs(ev[1]), pa = attrs(pt[1]), cs = /<contact\b([^>]*)\/?>/i.exec(xml), rm = /<remarks\b[^>]*>([\s\S]*?)<\/remarks>/i.exec(xml);
+    var miss = ['version', 'uid', 'type', 'time', 'start', 'stale', 'how'].filter(function (k) { return ea[k] === undefined; });
+    var pmiss = ['lat', 'lon', 'hae', 'ce', 'le'].filter(function (k) { return pa[k] === undefined; });
+    if (miss.length) throw err('E_XML', 'event is missing attribute(s): ' + miss.join(', ') + '.');
+    if (pmiss.length) throw err('E_XML', 'point is missing attribute(s): ' + pmiss.join(', ') + ' (use 9999999.0 for unknown hae/ce/le rather than leaving them out).');
+    var num = function (v, k) { var x = Number(v); if (!isFinite(x) || /^\s*$/.test(v)) throw err('E_XML', 'point ' + k + '="' + v + '" is not a number.'); return x; };
+    return { version: ea.version, uid: ea.uid, type: ea.type, how: ea.how, time: parseIso(ea.time, 'time'), start: parseIso(ea.start, 'start'), stale: parseIso(ea.stale, 'stale'),
+      lat: num(pa.lat, 'lat'), lon: num(pa.lon, 'lon'), hae: num(pa.hae, 'hae'), ce: num(pa.ce, 'ce'), le: num(pa.le, 'le'), callsign: cs ? (attrs(cs[1]).callsign || null) : null, remarks: rm ? xmlUnesc(rm[1]) : null };
+  }
+  function cotSidc(o) {
+    var mode = o.mode === undefined ? 'build' : o.mode, warnings = [], sid = null, c, typeSource;
+    if (o.sidc !== undefined && o.sidc !== null && o.sidc !== '') {
+      if (o.legacy2525C && String(o.sidc).replace(/\s+/g, '').length === 15) {
+        sid = { sidc: String(o.sidc).replace(/\s+/g, '').toUpperCase(), legacy: true, cotType: legacyToCot(o.sidc) };
+        warnings.push('Legacy 15-character 2525B/C SIDC: decoded for its CoT atom only; 2525D uses a 20-digit numeric SIDC.');
+      } else { sid = decodeSidc(o.sidc); warnings = warnings.concat(sid.warnings); }
+    }
+    if (mode === 'parse') {
+      c = cotParse(o.xml); c.allowCancel = true; typeSource = 'xml';
+      if (c.version !== '2.0') warnings.push('event version is "' + c.version + '", not "2.0".');
+      checkCotFields(c, warnings);
+    } else if (mode === 'build') {
+      var t = parseIso(o.time, 'time'), st = o.start === undefined || o.start === null ? t : parseIso(o.start, 'start');
+      var stale = o.stale !== undefined && o.stale !== null ? parseIso(o.stale, 'stale') : st + 1000 * needNum(o.staleSeconds === undefined ? 300 : o.staleSeconds, 'staleSeconds', 1, 31536000);
+      var type = o.type;
+      if (type === undefined || type === null || type === '') { if (!sid || !sid.cotType) throw err('E_MISSING', 'Give a CoT type (e.g. a-f-G-U-C) or a SIDC that maps to one.'); type = sid.cotType; typeSource = 'sidc'; }
+      else { typeSource = 'type'; if (sid && sid.cotType && type.indexOf(sid.cotType) !== 0 && sid.cotType.indexOf(type) !== 0) warnings.push('type "' + type + '" does not match the SIDC-derived atom "' + sid.cotType + '".'); }
+      var unknownFields = [];
+      var hae = o.hae, ce = o.ce, le = o.le;
+      if (hae === undefined || hae === null) { hae = UNKNOWN; unknownFields.push('hae'); }
+      if (ce === undefined || ce === null) { ce = UNKNOWN; unknownFields.push('ce'); }
+      if (le === undefined || le === null) { le = UNKNOWN; unknownFields.push('le'); }
+      if (unknownFields.length) warnings.push('Not given, set to the 9999999 "unknown" sentinel: ' + unknownFields.join(', ') + '.');
+      c = { uid: o.uid, type: type, how: o.how === undefined ? 'h-e' : o.how, time: t, start: st, stale: stale, lat: o.lat, lon: o.lon, hae: hae, ce: ce, le: le,
+        callsign: o.callsign || null, remarks: o.remarks || null, allowCancel: !!o.allowCancel };
+      checkCotFields(c, warnings);
+    } else throw err('E_VALUE', 'mode must be "build" or "parse".');
+    var xml = cotXml(c);
+    return { mode: mode, xml: xml, event: { version: '2.0', uid: c.uid, type: c.type, how: c.how, time: isoZ(c.time), start: isoZ(c.start), stale: isoZ(c.stale),
+      lat: c.lat, lon: c.lon, hae: c.hae, ce: c.ce, le: c.le, callsign: c.callsign || null, remarks: c.remarks || null }, typeSource: typeSource || 'xml',
+      unknown: { hae: c.hae === UNKNOWN, ce: c.ce === UNKNOWN, le: c.le === UNKNOWN }, staleAfterSeconds: (c.stale - c.start) / 1000,
+      sidc: sid ? (sid.legacy ? { sidc: sid.sidc, legacy2525C: true, cotType: sid.cotType, fields: null, names: null, entityKnown: false } :
+        { sidc: sid.sidc, legacy2525C: false, cotType: sid.cotType, fields: sid.fields, names: sid.names, entityKnown: sid.entityKnown }) : null,
+      warnings: warnings };
+  }
+
+  /* ================================================================== Chain: 1 -> 2 -> 3 -> 4 -> 5 */
+  function chain(o) {
+    var steps = {};
+    /* 1. Waypoints: MGRS -> lat/lon, leg distance */
+    var a = gridConvert({ from: 'mgrs', mgrs: o.txMgrs, to: o.rxMgrs });
+    var b = gridConvert({ from: 'mgrs', mgrs: o.rxMgrs });
+    var txLat = a.cell.center.lat, txLon = a.cell.center.lon, rxLat = b.cell.center.lat, rxLon = b.cell.center.lon;
+    steps.grid = { tx: { mgrs: a.mgrs.text, lat: txLat, lon: txLon }, rx: { mgrs: b.mgrs.text, lat: rxLat, lon: rxLon }, legDistance_m: a.leg.distance, legAzimuth_deg: a.leg.azimuth1 };
+    /* 2. Terrain + diffraction */
+    var tr;
+    if (o.hgtBytes) tr = terrainLos({ bytes: o.hgtBytes, tileName: o.tileName, byteOrder: o.byteOrder, diffractionMethod: o.diffractionMethod, txLat: txLat, txLon: txLon, rxLat: rxLat, rxLon: rxLon, txMast: o.txMast, rxMast: o.rxMast, freqMHz: o.freqMHz, kFactor: o.kFactor, samples: o.samples });
+    else tr = terrainLos({ profile: [o.txGround_m || 0, o.rxGround_m || 0], distance: a.leg.distance, diffractionMethod: o.diffractionMethod, txMast: o.txMast, rxMast: o.rxMast, freqMHz: o.freqMHz, kFactor: o.kFactor });
+    steps.terrain = { source: tr.source, distance_m: tr.distance, txGround_m: tr.txGround, rxGround_m: tr.rxGround, grade_pct: tr.grade, classification: tr.classification, mainEdgeLoss_dB: tr.mainEdge ? tr.mainEdge.loss : 0, diffractionLoss_dB: tr.diffractionLoss, warnings: tr.warnings };
+    /* 3. Link budget */
+    var lb = linkBudget({ txPower_dBm: o.txPower_dBm, txGain_dBi: o.txGain_dBi, rxGain_dBi: o.rxGain_dBi, txLoss_dB: o.txLoss_dB, rxLoss_dB: o.rxLoss_dB, freqMHz: o.freqMHz,
+      distance_km: tr.distance / 1000, diffractionLoss_dB: tr.diffractionLoss, otherLoss_dB: o.otherLoss_dB, noiseFigure_dB: o.noiseFigure_dB, bitRate_bps: o.bitRate_bps, requiredEbN0_dB: o.requiredEbN0_dB,
+      implementationLoss_dB: o.implementationLoss_dB, targetMargin_dB: o.targetMargin_dB });
+    steps.link = { receivedPower_dBm: lb.receivedPower, ebn0_dB: lb.ebn0, margin_dB: lb.margin, minTxPower_W: lb.minTxPower_W, warnings: lb.warnings };
+    /* 4. Pandolf + battery: march the leg at the terrain grade */
+    var pb = pandolfBattery({ bodyMass_kg: o.bodyMass_kg, load_kg: o.load_kg, speed_mps: o.speed_mps, grade_pct: tr.grade, terrain: o.terrain, terrainFactor: o.terrainFactor, snowFootprintDepth_cm: o.snowFootprintDepth_cm,
+      downhillCorrection: o.downhillCorrection, spareBatteries: o.spareBatteries, legDistance_m: tr.distance, batteryWh: o.batteryWh, batteryMode: o.batteryMode, batteryCount: o.batteryCount, derating: o.derating,
+      txDraw_W: o.txDraw_W, rxDraw_W: o.rxDraw_W, standbyDraw_W: o.standbyDraw_W, txDuty_pct: o.txDuty_pct, rxDuty_pct: o.rxDuty_pct, radioInputVoltage_V: o.radioInputVoltage_V, missionHours: o.missionHours });
+    steps.load = { metabolic_W: pb.metabolic_W, metabolic_kcal_per_h: pb.metabolic_kcal_per_h, marchTime_h: pb.marchTime_h, marchEnergy_kcal: pb.marchEnergy_kcal, endurance_h: pb.endurance_h, batteriesForMission: pb.batteriesForMission, warnings: pb.warnings };
+    /* 5. CoT marker at the RX waypoint. SRTM heights are orthometric (EGM96 geoid), so hae = H + N only if the geoid
+       undulation N is supplied; otherwise hae is the 9999999 unknown sentinel. */
+    var hae = null;
+    if (tr.source === 'hgt' && o.geoidUndulation_m !== undefined && o.geoidUndulation_m !== null) hae = tr.rxGround + needNum(o.geoidUndulation_m, 'geoidUndulation_m', -120, 120);
+    var cot = cotSidc({ mode: 'build', uid: o.uid || 'finister-soldier-rx', type: o.type, sidc: o.sidc, how: o.how || 'h-e', time: o.time, staleSeconds: o.staleSeconds, lat: rxLat, lon: rxLon, hae: hae,
+      ce: b.cell.size_m / 2 * Math.SQRT2, le: null, callsign: o.callsign, remarks: 'Planned waypoint ' + b.mgrs.text + '. Link margin ' + rnd(lb.margin, 1) + ' dB. Planning aid only.' });
+    steps.cot = { xml: cot.xml, type: cot.event.type, haeUnknown: cot.unknown.hae, warnings: cot.warnings };
+    return steps;
+  }
+
+  root.FinisterSoldierEngine = {
+    version: '1.0.0',
+    constants: { A_WGS: A_WGS, F_WGS: F_WGS, UTM_K0: UTM_K0, UPS_K0: UPS_K0, C_LIGHT: C_LIGHT, K_BOLTZ: K_BOLTZ, T0: T0, FSPL_CONST: FSPL_CONST, UNKNOWN: UNKNOWN },
+    tmForward: tmForward, tmInverse: tmInverse, utmFromLatLon: utmFromLatLon, latLonFromUtm: latLonFromUtm, upsFromLatLon: upsFromLatLon, latLonFromUps: latLonFromUps,
+    zoneOf: zoneOf, bandOf: bandOf, parseMgrs: parseMgrs, vincentyInverse: vincentyInverse, gridConvert: gridConvert,
+    parseTileName: parseTileName, parseHgt: parseHgt, knifeJ: knifeJ, bullington: bullington, analyseProfile: analyseProfile, terrainLos: terrainLos, makeHgt: makeHgt,
+    fspl: fspl, linkBudget: linkBudget, pandolfParts: pandolfParts, santeeCF: santeeCF, pandolfBattery: pandolfBattery,
+    decodeSidc: decodeSidc, legacyToCot: legacyToCot, cotSidc: cotSidc, cotParse: cotParse, chain: chain
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script id="finister-soldier-ui">
+(function () {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  try {
+    var SE = window.FinisterSoldierEngine;
+    var $ = function (id) { return document.getElementById(id); };
+    function el(tag, attrs, kids) {
+      var e = document.createElement(tag), k;
+      for (k in (attrs || {})) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'html') e.innerHTML = attrs[k]; else e.setAttribute(k, attrs[k]); }
+      (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+      return e;
+    }
+    function fmt(x, d) { if (x === null || x === undefined) return 'n/a'; if (typeof x !== 'number') return String(x); if (!isFinite(x)) return 'n/a'; return x.toFixed(d === undefined ? 3 : d); }
+    /* Build a form: fields [{name, label, type, value, options, step}] -> grid of labelled inputs with id input-<name>. */
+    function form(container, fields) {
+      var g = el('div', { 'class': 'grid' });
+      fields.forEach(function (f) {
+        var id = 'input-' + f.name, inp;
+        if (f.type === 'select') { inp = el('select', { id: id }); f.options.forEach(function (o) { var op = el('option', { value: o, text: o }); if (o === f.value) op.selected = true; inp.appendChild(op); }); }
+        else if (f.type === 'file') inp = el('input', { id: id, type: 'file', accept: '.hgt,.HGT' });
+        else if (f.type === 'checkbox') { inp = el('input', { id: id, type: 'checkbox' }); inp.checked = !!f.value; }
+        else inp = el('input', { id: id, type: f.type === 'text' ? 'text' : 'number', step: f.step || 'any', value: f.value === undefined ? '' : f.value });
+        g.appendChild(el('label', { 'for': id }, [el('span', { text: f.label }), inp]));
+      });
+      container.appendChild(g); return g;
+    }
+    function val(name) { var e = $('input-' + name); if (!e) return undefined; if (e.type === 'checkbox') return e.checked; if (e.type === 'number') { return e.value === '' ? undefined : Number(e.value); } return e.value === '' ? undefined : e.value; }
+    /* Readouts: [{name, label}] -> rows with id output-<name>. */
+    function readouts(container, rows) {
+      var t = el('div', { 'class': 'outs' });
+      rows.forEach(function (r) { t.appendChild(el('div', { 'class': 'out' }, [el('span', { 'class': 'k', text: r.label }), el('output', { id: 'output-' + r.name, text: '-' })])); });
+      container.appendChild(t); return t;
+    }
+    function put(name, v) { var e = $('output-' + name); if (e) e.textContent = v; }
+    function showErr(prefix, e) { put(prefix + '-status', 'Error ' + (e.code || '') + ': ' + (e.message || e)); }
+    function showWarn(prefix, w) { put(prefix + '-warnings', (w && w.length) ? w.join(' | ') : 'none'); }
+    function section(id, title, blurb) { var s = el('section', { id: id, 'class': 'card' }, [el('h2', { text: title }), el('p', { 'class': 'muted', text: blurb })]); $('tools').appendChild(s); return s; }
+    function button(container, id, label, fn) { var b = el('button', { id: id, type: 'button', text: label }); b.addEventListener('click', function () { try { fn(); } catch (e) { showErr(id.replace(/^btn-/, ''), e); } }); container.appendChild(b); return b; }
+    var fileBytes = {};
+    function readFile(name, cb) {
+      var inp = $('input-' + name); if (!inp || !inp.files || !inp.files[0]) { cb(null); return; }
+      var f = inp.files[0], r = new FileReader();
+      if (f.size > 30 * 1024 * 1024) { cb(null, new Error('File larger than 30 MB; not an SRTM tile.')); return; }
+      r.onload = function () { cb({ bytes: new Uint8Array(r.result), name: f.name }); };
+      r.onerror = function () { cb(null, r.error || new Error('Could not read file.')); };
+      r.readAsArrayBuffer(f.slice(0, f.size));
+    }
+
+    /* ---------------- 1. MGRS / UTM / UPS */
+    var s1 = section('tool-grid', '1. MGRS, UTM & UPS grid converter', 'Lat/lon, UTM, UPS or MGRS in; every form out. MGRS is truncated to the south-west corner of its cell, never rounded.');
+    form(s1, [
+      { name: 'grid-from', label: 'Input form', type: 'select', options: ['latlon', 'mgrs', 'utm', 'ups'], value: 'mgrs' },
+      { name: 'grid-mgrs', label: 'MGRS [text]', type: 'text', value: '31U DQ 48251 11932' },
+      { name: 'grid-lat', label: 'Latitude [deg]', value: 48.8582 }, { name: 'grid-lon', label: 'Longitude [deg]', value: 2.2945 },
+      { name: 'grid-zone', label: 'UTM zone [1-60]', value: 31 }, { name: 'grid-hemisphere', label: 'Hemisphere [N/S]', type: 'select', options: ['N', 'S'], value: 'N' },
+      { name: 'grid-easting', label: 'Easting [m]', value: 448251 }, { name: 'grid-northing', label: 'Northing [m]', value: 5411932 },
+      { name: 'grid-precision', label: 'MGRS digits per axis [0-5]', value: 5, step: 1 }, { name: 'grid-to', label: 'Leg to MGRS (optional) [text]', type: 'text', value: '' }
+    ]);
+    button(s1, 'btn-grid', 'Convert', function () {
+      var r = SE.gridConvert({ from: val('grid-from'), mgrs: val('grid-mgrs'), lat: val('grid-lat'), lon: val('grid-lon'), zone: val('grid-zone'), hemisphere: val('grid-hemisphere'),
+        easting: val('grid-easting'), northing: val('grid-northing'), precision: val('grid-precision'), to: val('grid-to') });
+      put('grid-status', 'OK'); put('grid-mgrs', r.mgrs.text); put('grid-latlon', fmt(r.lat, 7) + ', ' + fmt(r.lon, 7));
+      put('grid-utm', r.system === 'UTM' ? (r.zone + r.hemisphere + ' ' + fmt(r.easting, 3) + ' E ' + fmt(r.northing, 3) + ' N') : ('UPS ' + r.hemisphere + ' ' + fmt(r.easting, 3) + ' E ' + fmt(r.northing, 3) + ' N'));
+      put('grid-sw', fmt(r.cell.sw.easting, 0) + ' E ' + fmt(r.cell.sw.northing, 0) + ' N (' + fmt(r.cell.sw.lat, 7) + ', ' + fmt(r.cell.sw.lon, 7) + ')');
+      put('grid-box', 'E ' + r.cell.gridBox.minEasting + '..' + r.cell.gridBox.maxEasting + ', N ' + r.cell.gridBox.minNorthing + '..' + r.cell.gridBox.maxNorthing + ' (cell ' + r.cell.size_m + ' m)');
+      put('grid-convergence', fmt(r.convergence, 6)); put('grid-scale', fmt(r.scale, 8));
+      put('grid-leg', r.leg ? fmt(r.leg.distance, 1) + ' m at ' + fmt(r.leg.azimuth1, 2) + ' deg' : 'n/a'); showWarn('grid', r.warnings);
+    });
+    readouts(s1, [{ name: 'grid-status', label: 'Status' }, { name: 'grid-mgrs', label: 'MGRS (SW corner)' }, { name: 'grid-latlon', label: 'Lat, lon [deg]' }, { name: 'grid-utm', label: 'UTM / UPS [m]' },
+      { name: 'grid-sw', label: 'Cell SW corner [m]' }, { name: 'grid-box', label: 'Cell box [m]' }, { name: 'grid-convergence', label: 'Grid convergence [deg]' }, { name: 'grid-scale', label: 'Point scale [ratio]' },
+      { name: 'grid-leg', label: 'Leg distance [m] / azimuth [deg]' }, { name: 'grid-warnings', label: 'Warnings' }]);
+
+    /* ---------------- 2. SRTM + knife edge */
+    function demoTile() { return SE.makeHgt(121, function (r, c) { return 900 + 400 * Math.exp(-Math.pow((r - 60) / 6, 2)) + 30 * Math.sin(c / 9); }); }
+    var s2 = section('tool-terrain', '2. SRTM .hgt terrain profile & knife-edge LOS', 'Load a NxxEyyy.hgt tile (read on this device, never uploaded), set the two ends, and get distance, slope, Fresnel clearance and ITU-R P.526 / Bullington diffraction loss.');
+    form(s2, [
+      { name: 'terrain-hgt', label: '.hgt tile [file]', type: 'file' }, { name: 'terrain-tile', label: 'Tile name (SW corner) [text]', type: 'text', value: 'N36W117' },
+      { name: 'terrain-txlat', label: 'TX latitude [deg]', value: 36.05 }, { name: 'terrain-txlon', label: 'TX longitude [deg]', value: -116.5 },
+      { name: 'terrain-rxlat', label: 'RX latitude [deg]', value: 36.95 }, { name: 'terrain-rxlon', label: 'RX longitude [deg]', value: -116.5 },
+      { name: 'terrain-txmast', label: 'TX mast [m]', value: 10 }, { name: 'terrain-rxmast', label: 'RX mast [m]', value: 10 },
+      { name: 'terrain-freq', label: 'Frequency [MHz]', value: 300 }, { name: 'terrain-k', label: 'Earth radius factor k [ratio]', value: 1.3333333 },
+      { name: 'terrain-byteorder', label: 'Byte order [SRTM = big]', type: 'select', options: ['big', 'little'], value: 'big' }
+    ]);
+    function runTerrain(bytes, name) {
+      var r = SE.terrainLos({ bytes: bytes, tileName: name || val('terrain-tile'), byteOrder: val('terrain-byteorder'), txLat: val('terrain-txlat'), txLon: val('terrain-txlon'), rxLat: val('terrain-rxlat'), rxLon: val('terrain-rxlon'),
+        txMast: val('terrain-txmast'), rxMast: val('terrain-rxmast'), freqMHz: val('terrain-freq'), kFactor: val('terrain-k') });
+      put('terrain-status', 'OK (' + (r.tile ? r.tile.kind : r.source) + ')'); put('terrain-distance', fmt(r.distance, 1)); put('terrain-grade', fmt(r.grade, 3) + ' (max segment ' + fmt(r.maxSegmentSlope, 2) + ')');
+      put('terrain-class', r.classification); put('terrain-fresnel', fmt(r.fresnelMinClearanceRatio, 3) + (r.fresnel60Clear ? ' (60% F1 clear)' : ' (below 60% F1)'));
+      put('terrain-nu', r.mainEdge ? fmt(r.mainEdge.nu, 3) + ' at ' + fmt(r.mainEdge.distanceFromTx, 0) + ' m' : 'n/a'); put('terrain-mainloss', r.mainEdge ? fmt(r.mainEdge.loss, 2) : '0');
+      put('terrain-loss', fmt(r.diffractionLoss, 2) + ' (' + r.bullington.case + ')'); showWarn('terrain', r.warnings);
+    }
+    button(s2, 'btn-terrain', 'Analyse path', function () {
+      readFile('terrain-hgt', function (f, e) { try { if (e) throw e; if (!f) throw new Error('Choose a .hgt file first, or use the demo tile.'); runTerrain(f.bytes, f.name); } catch (x) { showErr('terrain', x); } });
+    });
+    button(s2, 'btn-terrain-demo', 'Use synthetic demo tile', function () {
+      $('input-terrain-tile').value = 'N36W117'; runTerrain(demoTile(), 'N36W117');
+    });
+    readouts(s2, [{ name: 'terrain-status', label: 'Status' }, { name: 'terrain-distance', label: 'Path distance [m]' }, { name: 'terrain-grade', label: 'Grade TX to RX [%]' },
+      { name: 'terrain-class', label: 'Line of sight' }, { name: 'terrain-fresnel', label: 'Min clearance / F1 [ratio]' }, { name: 'terrain-nu', label: 'Main edge v [unitless]' },
+      { name: 'terrain-mainloss', label: 'Main knife-edge loss [dB]' }, { name: 'terrain-loss', label: 'Bullington diffraction loss [dB]' }, { name: 'terrain-warnings', label: 'Warnings' }]);
+
+    /* ---------------- 3. Link budget */
+    var s3 = section('tool-link', '3. ITU-R P.525 link budget, noise & Eb/N0 margin', 'Free-space loss, received power, kT0 noise plus noise figure, Eb/N0 margin and the TX power needed for a target margin. Every loss is counted once.');
+    form(s3, [
+      { name: 'link-ptx', label: 'TX power [dBm]', value: 37 }, { name: 'link-gt', label: 'TX antenna gain [dBi]', value: 2 }, { name: 'link-gr', label: 'RX antenna gain [dBi]', value: 2 },
+      { name: 'link-lt', label: 'TX feeder loss [dB]', value: 1 }, { name: 'link-lr', label: 'RX feeder loss [dB]', value: 1 }, { name: 'link-freq', label: 'Frequency [MHz]', value: 300 },
+      { name: 'link-dist', label: 'Distance [km]', value: 10 }, { name: 'link-diff', label: 'Diffraction loss [dB]', value: 6 }, { name: 'link-other', label: 'Other loss [dB]', value: 0 },
+      { name: 'link-nf', label: 'Noise figure [dB]', value: 6 }, { name: 'link-rb', label: 'Bit rate [bps]', value: 16000 }, { name: 'link-ebn0', label: 'Required Eb/N0 [dB]', value: 10 },
+      { name: 'link-impl', label: 'Implementation loss [dB]', value: 2 }, { name: 'link-target', label: 'Target margin [dB]', value: 10 }
+    ]);
+    button(s3, 'btn-link', 'Compute budget', function () {
+      var r = SE.linkBudget({ txPower_dBm: val('link-ptx'), txGain_dBi: val('link-gt'), rxGain_dBi: val('link-gr'), txLoss_dB: val('link-lt'), rxLoss_dB: val('link-lr'), freqMHz: val('link-freq'), distance_km: val('link-dist'),
+        diffractionLoss_dB: val('link-diff'), otherLoss_dB: val('link-other'), noiseFigure_dB: val('link-nf'), bitRate_bps: val('link-rb'), requiredEbN0_dB: val('link-ebn0'), implementationLoss_dB: val('link-impl'), targetMargin_dB: val('link-target') });
+      put('link-status', 'OK'); put('link-fspl', fmt(r.freeSpaceLoss, 2)); put('link-prx', fmt(r.receivedPower, 2)); put('link-n0', fmt(r.noiseDensity, 2)); put('link-h', fmt(r.noiseFloorInBitRate, 2));
+      put('link-ebn0out', fmt(r.ebn0, 2)); put('link-margin', fmt(r.margin, 2)); put('link-pmin', fmt(r.minTxPower_W, 4) + ' W (' + fmt(r.minTxPower_dBm, 2) + ' dBm)'); showWarn('link', r.warnings);
+    });
+    readouts(s3, [{ name: 'link-status', label: 'Status' }, { name: 'link-fspl', label: 'Free-space loss [dB]' }, { name: 'link-prx', label: 'Received power [dBm]' }, { name: 'link-n0', label: 'Noise density [dBm/Hz]' },
+      { name: 'link-h', label: 'Noise in bit-rate bandwidth [dBm]' }, { name: 'link-ebn0out', label: 'Achieved Eb/N0 [dB]' }, { name: 'link-margin', label: 'Margin [dB]' }, { name: 'link-pmin', label: 'Min TX power for target [W]' }, { name: 'link-warnings', label: 'Warnings' }]);
+
+    /* ---------------- 4. Pandolf + BB-2590/U */
+    var s4 = section('tool-load', '4. Pandolf load carriage & BB-2590/U endurance', 'Walking metabolic rate with Pandolf (1977) and terrain factors, plus radio battery endurance from stored energy (Wh), which is the same in 12 V and 24 V modes.');
+    form(s4, [
+      { name: 'load-w', label: 'Body mass W [kg]', value: 80 }, { name: 'load-l', label: 'Load L [kg]', value: 35 }, { name: 'load-v', label: 'Speed V [m/s]', value: 1.34 }, { name: 'load-g', label: 'Grade G [%]', value: 3 },
+      { name: 'load-terrain', label: 'Terrain', type: 'select', options: ['blacktop', 'dirt-road', 'light-brush', 'heavy-brush', 'swamp', 'loose-sand', 'snow'], value: 'dirt-road' },
+      { name: 'load-snow', label: 'Snow footprint depth [cm]', value: 15 }, { name: 'load-downhill', label: 'Downhill correction', type: 'select', options: ['none', 'santee2001'], value: 'none' },
+      { name: 'load-spares', label: 'Spare batteries [count]', value: 2, step: 1 }, { name: 'load-leg', label: 'Leg distance [m]', value: 8000 },
+      { name: 'load-wh', label: 'Battery energy [Wh]', value: 298 }, { name: 'load-mode', label: 'Battery mode', type: 'select', options: ['series', 'parallel'], value: 'series' },
+      { name: 'load-count', label: 'Batteries in use [count]', value: 1, step: 1 }, { name: 'load-derate', label: 'Usable fraction [0-1]', value: 0.8 },
+      { name: 'load-tx', label: 'TX draw [W]', value: 50 }, { name: 'load-rx', label: 'RX draw [W]', value: 8 }, { name: 'load-sb', label: 'Standby draw [W]', value: 4 },
+      { name: 'load-txduty', label: 'TX duty [%]', value: 10 }, { name: 'load-rxduty', label: 'RX duty [%]', value: 10 }, { name: 'load-radiov', label: 'Radio input voltage [V]', value: 28 }, { name: 'load-mission', label: 'Mission length [h]', value: 24 }
+    ]);
+    button(s4, 'btn-load', 'Estimate', function () {
+      var r = SE.pandolfBattery({ bodyMass_kg: val('load-w'), load_kg: val('load-l'), speed_mps: val('load-v'), grade_pct: val('load-g'), terrain: val('load-terrain'), snowFootprintDepth_cm: val('load-snow'),
+        downhillCorrection: val('load-downhill'), spareBatteries: val('load-spares'), legDistance_m: val('load-leg'), batteryWh: val('load-wh'), batteryMode: val('load-mode'), batteryCount: val('load-count'), derating: val('load-derate'),
+        txDraw_W: val('load-tx'), rxDraw_W: val('load-rx'), standbyDraw_W: val('load-sb'), txDuty_pct: val('load-txduty'), rxDuty_pct: val('load-rxduty'), radioInputVoltage_V: val('load-radiov'), missionHours: val('load-mission') });
+      put('load-status', 'OK (eta ' + fmt(r.terrainFactor, 3) + ')'); put('load-m', fmt(r.metabolic_W, 1)); put('load-kcal', fmt(r.metabolic_kcal_per_h, 1)); put('load-spare', fmt(r.spareBatteryPenalty_W, 1));
+      put('load-time', fmt(r.marchTime_h, 3)); put('load-avg', fmt(r.averageLoad_W, 2)); put('load-endurance', fmt(r.endurance_h, 2)); put('load-batts', r.batteriesForMission === null ? 'n/a' : String(r.batteriesForMission)); showWarn('load', r.warnings);
+    });
+    readouts(s4, [{ name: 'load-status', label: 'Status' }, { name: 'load-m', label: 'Metabolic rate [W]' }, { name: 'load-kcal', label: 'Metabolic rate [kcal/h]' }, { name: 'load-spare', label: 'Spare-battery penalty [W]' },
+      { name: 'load-time', label: 'March time [h]' }, { name: 'load-avg', label: 'Average radio draw [W]' }, { name: 'load-endurance', label: 'Battery endurance [h]' }, { name: 'load-batts', label: 'Batteries for mission [count]' }, { name: 'load-warnings', label: 'Warnings' }]);
+
+    /* ---------------- 5. CoT + SIDC */
+    var s5 = section('tool-cot', '5. Cursor on Target 2.0 & MIL-STD-2525D SIDC', 'Builds or reads a CoT event string and breaks a 20-digit SIDC into its fields. It only makes and checks message text.');
+    form(s5, [
+      { name: 'cot-mode', label: 'Mode', type: 'select', options: ['build', 'parse'], value: 'build' }, { name: 'cot-uid', label: 'uid [text]', type: 'text', value: 'finister-demo-1' },
+      { name: 'cot-sidc', label: '2525D SIDC [20 digits]', type: 'text', value: '10031000141211000000' }, { name: 'cot-type', label: 'CoT type (optional) [text]', type: 'text', value: '' },
+      { name: 'cot-how', label: 'how [text]', type: 'text', value: 'h-e' }, { name: 'cot-time', label: 'time [ISO-8601 UTC]', type: 'text', value: '2026-12-03T17:00:00Z' },
+      { name: 'cot-stale', label: 'Stale after [s]', value: 600 }, { name: 'cot-lat', label: 'Latitude [deg]', value: 36.95 }, { name: 'cot-lon', label: 'Longitude [deg]', value: -116.5 },
+      { name: 'cot-hae', label: 'HAE (blank = unknown) [m]', value: '' }, { name: 'cot-ce', label: 'CE (blank = unknown) [m]', value: 10 }, { name: 'cot-le', label: 'LE (blank = unknown) [m]', value: '' },
+      { name: 'cot-callsign', label: 'Callsign [text]', type: 'text', value: 'DEMO 1' }, { name: 'cot-xml', label: 'XML to parse [text]', type: 'text', value: '' }
+    ]);
+    button(s5, 'btn-cot', 'Build / parse', function () {
+      var r = SE.cotSidc({ mode: val('cot-mode'), xml: val('cot-xml'), uid: val('cot-uid'), sidc: val('cot-sidc'), type: val('cot-type'), how: val('cot-how'), time: val('cot-time'), staleSeconds: val('cot-stale'),
+        lat: val('cot-lat'), lon: val('cot-lon'), hae: val('cot-hae'), ce: val('cot-ce'), le: val('cot-le'), callsign: val('cot-callsign') });
+      put('cot-status', 'OK'); put('cot-typeout', r.event.type + ' (from ' + r.typeSource + ')'); put('cot-xmlout', r.xml);
+      put('cot-sidcout', r.sidc && r.sidc.names ? [r.sidc.names.version, r.sidc.names.context, r.sidc.names.identity, r.sidc.names.symbolSet, r.sidc.names.status, r.sidc.names.hqtfd, r.sidc.names.amplifier, r.sidc.names.entity || ('entity ' + r.sidc.fields.entity)].join(' / ') : 'n/a');
+      showWarn('cot', r.warnings);
+    });
+    readouts(s5, [{ name: 'cot-status', label: 'Status' }, { name: 'cot-typeout', label: 'CoT type' }, { name: 'cot-sidcout', label: 'SIDC breakdown' }, { name: 'cot-xmlout', label: 'CoT XML' }, { name: 'cot-warnings', label: 'Warnings' }]);
+
+    /* ---------------- Chain */
+    var sc = section('chain', 'Chain: waypoints -> terrain -> link -> load & power -> CoT', 'Two MGRS waypoints become a path; the terrain profile gives distance, grade and diffraction loss; the link budget uses both; the march uses the grade and distance; a CoT marker is built for the RX waypoint. Without a .hgt file the path is smooth earth.');
+    form(sc, [
+      { name: 'chain-tx', label: 'TX waypoint [MGRS]', type: 'text', value: '11S NA 40351 28409' }, { name: 'chain-rx', label: 'RX waypoint [MGRS]', type: 'text', value: '11S NA 44795 36196' },
+      { name: 'chain-hgt', label: '.hgt tile (optional) [file]', type: 'file' }, { name: 'chain-demo', label: 'No file: use synthetic demo tile N36W117', type: 'checkbox', value: true }, { name: 'chain-geoid', label: 'Geoid undulation N (optional) [m]', value: '' },
+      { name: 'chain-txmast', label: 'TX mast [m]', value: 10 }, { name: 'chain-rxmast', label: 'RX mast [m]', value: 10 }, { name: 'chain-freq', label: 'Frequency [MHz]', value: 300 },
+      { name: 'chain-ptx', label: 'TX power [dBm]', value: 37 }, { name: 'chain-rb', label: 'Bit rate [bps]', value: 16000 }, { name: 'chain-ebn0', label: 'Required Eb/N0 [dB]', value: 10 },
+      { name: 'chain-w', label: 'Body mass [kg]', value: 80 }, { name: 'chain-l', label: 'Load [kg]', value: 35 }, { name: 'chain-v', label: 'Speed [m/s]', value: 1.34 },
+      { name: 'chain-wh', label: 'Battery energy [Wh]', value: 298 }, { name: 'chain-time', label: 'CoT time [ISO-8601 UTC]', type: 'text', value: '2026-12-03T17:00:00Z' }, { name: 'chain-sidc', label: 'SIDC [20 digits]', type: 'text', value: '10031000141211000000' }
+    ]);
+    function chainInput(f) {
+      return { txMgrs: val('chain-tx'), rxMgrs: val('chain-rx'), hgtBytes: f ? f.bytes : null, tileName: f ? f.name : null, geoidUndulation_m: val('chain-geoid'), txMast: val('chain-txmast'), rxMast: val('chain-rxmast'),
+        freqMHz: val('chain-freq'), txPower_dBm: val('chain-ptx'), bitRate_bps: val('chain-rb'), requiredEbN0_dB: val('chain-ebn0'), bodyMass_kg: val('chain-w'), load_kg: val('chain-l'), speed_mps: val('chain-v'),
+        batteryWh: val('chain-wh'), time: val('chain-time'), sidc: val('chain-sidc'), missionHours: 24 };
+    }
+    var shown = { grid: function (s) { return s.tx.mgrs + ' (' + fmt(s.tx.lat, 6) + ', ' + fmt(s.tx.lon, 6) + ') to ' + s.rx.mgrs + ': ' + fmt(s.legDistance_m, 1) + ' m at ' + fmt(s.legAzimuth_deg, 2) + ' deg'; },
+      terrain: function (s) { return fmt(s.distance_m, 1) + ' m, grade ' + fmt(s.grade_pct, 2) + ' %, ' + s.classification + ', diffraction ' + fmt(s.diffractionLoss_dB, 2) + ' dB'; },
+      link: function (s) { return 'Prx ' + fmt(s.receivedPower_dBm, 2) + ' dBm, Eb/N0 ' + fmt(s.ebn0_dB, 2) + ' dB, margin ' + fmt(s.margin_dB, 2) + ' dB, min TX ' + fmt(s.minTxPower_W, 4) + ' W'; },
+      load: function (s) { return fmt(s.metabolic_W, 1) + ' W (' + fmt(s.metabolic_kcal_per_h, 0) + ' kcal/h), march ' + fmt(s.marchTime_h, 2) + ' h, battery ' + fmt(s.endurance_h, 1) + ' h'; },
+      cot: function (s) { return s.xml; } };
+    var order = ['grid', 'terrain', 'link', 'load', 'cot'];
+    function runChain(upto) {
+      readFile('chain-hgt', function (f, e) {
+        try { if (e) throw e;
+          if (!f && val('chain-demo')) f = { bytes: demoTile(), name: 'N36W117' };
+          var r = SE.chain(chainInput(f));
+          order.forEach(function (k, i) { if (i <= upto) put('chain-' + k, shown[k](r[k])); });
+          put('chain-status', 'OK through step ' + (upto + 1));
+        } catch (x) { showErr('chain', x); }
+      });
+    }
+    var bar = el('div', { 'class': 'row' }); sc.appendChild(bar);
+    order.forEach(function (k, i) { button(bar, 'btn-chain-' + k, 'Step ' + (i + 1) + ': ' + k, function () { runChain(i); }); });
+    button(bar, 'btn-chain-all', 'Run all 5', function () { runChain(4); });
+    readouts(sc, [{ name: 'chain-status', label: 'Status' }, { name: 'chain-grid', label: '1. Waypoints [m, deg]' }, { name: 'chain-terrain', label: '2. Terrain [m, %, dB]' }, { name: 'chain-link', label: '3. Link [dBm, dB, W]' },
+      { name: 'chain-load', label: '4. Load & power [W, h]' }, { name: 'chain-cot', label: '5. CoT marker [XML]' }]);
+  } catch (e) {
+    try { var m = document.getElementById('ui-error'); if (m) m.textContent = 'Page error: ' + (e && e.message ? e.message : e); } catch (_) { /* nothing more to do */ }
+  }
+})();
+
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": null,
+ "setName": "Finister Soldier",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-node-finister-soldier-5f29hc/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.soldier.mgrs-utm-ups",
+   "name": "MGRS, UTM & UPS Grid Converter (SW-corner truncation)",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Soldier",
+   "description": "Converts between latitude/longitude, UTM, UPS and MGRS on WGS 84, truncating MGRS to the south-west corner of its cell (never rounding). Uses an order-n^6 Krueger transverse Mercator series (k0 0.9996), polar stereographic for UPS (k0 0.994, north of 84N and south of 80S), latitude bands C-X with band X 72-84N, the Norway 32V and Svalbard 31X/33X/35X/37X exceptions, and rejects 32X/34X/36X, I/O letters, odd digit counts and 100 km squares that do not reach their band or zone. Also returns the cell bounding box, grid convergence, point scale and an optional geodesic leg to a second MGRS point. Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.",
+   "specs": [
+    "NGA.SIG.0012_2.0.0_UTMUPS (UTM/UPS/MGRS)",
+    "Karney (2011) Transverse Mercator with an accuracy of a few nanometers, J. Geodesy 85",
+    "Snyder (1987) USGS PP 1395 polar stereographic",
+    "Vincenty (1975) geodesic inverse"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "string",
+      "enum": [
+       "latlon",
+       "mgrs",
+       "utm",
+       "ups"
+      ],
+      "description": "Which input form to read. Defaults to mgrs when mgrs is given, else latlon when lat/lon are given."
+     },
+     "lat": {
+      "type": "number",
+      "description": "Latitude [deg], WGS 84, -90..90 (from = latlon)."
+     },
+     "lon": {
+      "type": "number",
+      "description": "Longitude [deg], WGS 84, -180..180 (from = latlon)."
+     },
+     "mgrs": {
+      "type": "string",
+      "description": "MGRS reference with 0-10 digits, spaces optional, e.g. \"31U DQ 48251 11932\"; polar form without zone, e.g. \"ZAH0000000000\" (from = mgrs)."
+     },
+     "zone": {
+      "type": "integer",
+      "description": "UTM zone 1-60 (from = utm)."
+     },
+     "hemisphere": {
+      "type": "string",
+      "enum": [
+       "N",
+       "S"
+      ],
+      "description": "Hemisphere N or S (from = utm or ups). Not a latitude band."
+     },
+     "band": {
+      "type": "string",
+      "description": "MGRS latitude band letter C-X instead of hemisphere (from = utm). Band S is 32N-40N."
+     },
+     "easting": {
+      "type": "number",
+      "description": "Easting [m] (from = utm or ups)."
+     },
+     "northing": {
+      "type": "number",
+      "description": "Northing [m] (from = utm or ups)."
+     },
+     "precision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5,
+      "default": 5,
+      "description": "MGRS digits per coordinate for output: 5 = 1 m, 4 = 10 m, 3 = 100 m, 2 = 1 km, 1 = 10 km, 0 = 100 km [digits]."
+     },
+     "to": {
+      "type": "string",
+      "description": "Optional second MGRS point; returns the geodesic leg distance [m] and azimuth [deg] between cell centres."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true,
+      "description": "true on success."
+     },
+     "system": {
+      "type": "string",
+      "enum": [
+       "UTM",
+       "UPS"
+      ],
+      "description": "Grid used for this point."
+     },
+     "zone": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "UTM zone, null for UPS."
+     },
+     "band": {
+      "type": "string",
+      "description": "MGRS latitude band (C-X) or UPS band (A, B, Y, Z)."
+     },
+     "hemisphere": {
+      "type": "string",
+      "enum": [
+       "N",
+       "S"
+      ],
+      "description": "Hemisphere."
+     },
+     "lat": {
+      "type": "number",
+      "description": "Latitude [deg] of the point (for MGRS input: the SW corner of the cell)."
+     },
+     "lon": {
+      "type": "number",
+      "description": "Longitude [deg]."
+     },
+     "easting_m": {
+      "type": "number",
+      "description": "Easting [m], unrounded."
+     },
+     "northing_m": {
+      "type": "number",
+      "description": "Northing [m], unrounded (UTM south includes the 10,000,000 m false northing)."
+     },
+     "convergence_deg": {
+      "type": "number",
+      "description": "Grid convergence [deg]: bearing of grid north clockwise from true north."
+     },
+     "scale": {
+      "type": "number",
+      "description": "Point scale factor [unitless]."
+     },
+     "mgrs": {
+      "type": "string",
+      "description": "MGRS reference, spaced, truncated to the SW corner."
+     },
+     "mgrsCompact": {
+      "type": "string",
+      "description": "MGRS reference without spaces."
+     },
+     "precision": {
+      "type": "integer",
+      "description": "Digits per coordinate in the reference."
+     },
+     "cell": {
+      "type": "object",
+      "properties": {
+       "size_m": {
+        "type": "number",
+        "description": "Cell size [m]."
+       },
+       "sw": {
+        "type": "object",
+        "properties": {
+         "easting_m": {
+          "type": "number",
+          "description": "Easting [m]."
+         },
+         "northing_m": {
+          "type": "number",
+          "description": "Northing [m]."
+         },
+         "lat": {
+          "type": "number",
+          "description": "Latitude [deg], WGS 84."
+         },
+         "lon": {
+          "type": "number",
+          "description": "Longitude [deg], WGS 84."
+         }
+        },
+        "required": [
+         "easting_m",
+         "northing_m",
+         "lat",
+         "lon"
+        ],
+        "additionalProperties": false,
+        "description": "South-west corner of the cell."
+       },
+       "center": {
+        "type": "object",
+        "properties": {
+         "easting_m": {
+          "type": "number",
+          "description": "Easting [m]."
+         },
+         "northing_m": {
+          "type": "number",
+          "description": "Northing [m]."
+         },
+         "lat": {
+          "type": "number",
+          "description": "Latitude [deg], WGS 84."
+         },
+         "lon": {
+          "type": "number",
+          "description": "Longitude [deg], WGS 84."
+         }
+        },
+        "required": [
+         "easting_m",
+         "northing_m",
+         "lat",
+         "lon"
+        ],
+        "additionalProperties": false,
+        "description": "Centre of the cell."
+       },
+       "gridBox_m": {
+        "type": "object",
+        "properties": {
+         "minEasting": {
+          "type": "number",
+          "description": "[m]"
+         },
+         "minNorthing": {
+          "type": "number",
+          "description": "[m]"
+         },
+         "maxEasting": {
+          "type": "number",
+          "description": "[m]"
+         },
+         "maxNorthing": {
+          "type": "number",
+          "description": "[m]"
+         }
+        },
+        "required": [
+         "minEasting",
+         "minNorthing",
+         "maxEasting",
+         "maxNorthing"
+        ],
+        "additionalProperties": false,
+        "description": "Cell bounding box in grid metres [m]."
+       },
+       "latLonBox": {
+        "type": "object",
+        "properties": {
+         "south": {
+          "type": "number",
+          "description": "[deg]"
+         },
+         "north": {
+          "type": "number",
+          "description": "[deg]"
+         },
+         "west": {
+          "type": "number",
+          "description": "[deg]"
+         },
+         "east": {
+          "type": "number",
+          "description": "[deg]"
+         }
+        },
+        "required": [
+         "south",
+         "north",
+         "west",
+         "east"
+        ],
+        "additionalProperties": false,
+        "description": "Lat/lon box of the cell corners [deg]."
+       }
+      },
+      "required": [
+       "size_m",
+       "sw",
+       "center",
+       "gridBox_m",
+       "latLonBox"
+      ],
+      "additionalProperties": false,
+      "description": "The MGRS cell the reference names."
+     },
+     "zoneLonRange_deg": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "number"
+      },
+      "description": "Longitude span of the UTM grid zone [deg], including Norway/Svalbard exceptions; null for UPS."
+     },
+     "roundingWouldDiffer": {
+      "type": "boolean",
+      "description": "true when a rounding converter would have printed a different (wrong) cell."
+     },
+     "decoded": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "system": {
+          "type": "string",
+          "description": "UTM or UPS."
+         },
+         "zone": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Zone."
+         },
+         "band": {
+          "type": "string",
+          "description": "Band."
+         },
+         "square": {
+          "type": "string",
+          "description": "100 km square letters."
+         },
+         "precision": {
+          "type": "integer",
+          "description": "Digits per coordinate."
+         },
+         "squareClippedByZone": {
+          "type": "boolean",
+          "description": "The 100 km square is cut by the zone edge."
+         },
+         "cellClippedByZone": {
+          "type": "boolean",
+          "description": "The cell straddles the zone edge."
+         }
+        },
+        "required": [
+         "system",
+         "zone",
+         "band",
+         "square",
+         "precision",
+         "squareClippedByZone",
+         "cellClippedByZone"
+        ],
+        "additionalProperties": false
+       }
+      ],
+      "description": "Parsed MGRS input, or null."
+     },
+     "leg": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "to": {
+          "type": "string",
+          "description": "Second MGRS point."
+         },
+         "toLat": {
+          "type": "number",
+          "description": "[deg]"
+         },
+         "toLon": {
+          "type": "number",
+          "description": "[deg]"
+         },
+         "distance_m": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Geodesic distance [m], null if Vincenty did not converge."
+         },
+         "azimuth_deg": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Initial azimuth [deg] true."
+         },
+         "finalAzimuth_deg": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Final azimuth [deg] true."
+         },
+         "note": {
+          "type": "string",
+          "description": "Method note."
+         }
+        },
+        "required": [
+         "to",
+         "toLat",
+         "toLon",
+         "distance_m",
+         "azimuth_deg",
+         "finalAzimuth_deg",
+         "note"
+        ],
+        "additionalProperties": false
+       }
+      ],
+      "description": "Leg to the \"to\" point, or null."
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Plain-English warnings about validity limits and likely mistakes."
+     },
+     "notice": {
+      "type": "string",
+      "const": "Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.",
+      "description": "Planning-aid notice."
+     }
+    },
+    "required": [
+     "ok",
+     "system",
+     "zone",
+     "band",
+     "hemisphere",
+     "lat",
+     "lon",
+     "easting_m",
+     "northing_m",
+     "convergence_deg",
+     "scale",
+     "mgrs",
+     "mgrsCompact",
+     "precision",
+     "cell",
+     "zoneLonRange_deg",
+     "roundingWouldDiffer",
+     "decoded",
+     "leg",
+     "warnings",
+     "notice"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "from": "latlon",
+     "lat": 48.8582,
+     "lon": 2.2945,
+     "precision": 5,
+     "to": "31U DQ 50000 15000"
+    },
+    "output": {
+     "ok": true,
+     "system": "UTM",
+     "zone": 31,
+     "band": "U",
+     "hemisphere": "N",
+     "lat": 48.8582,
+     "lon": 2.2945,
+     "easting_m": 448251.7952059538,
+     "northing_m": 5411932.677669735,
+     "convergence_deg": -0.5313122085867797,
+     "scale": 0.9996328974298713,
+     "mgrs": "31U DQ 48251 11932",
+     "mgrsCompact": "31UDQ4825111932",
+     "precision": 5,
+     "cell": {
+      "size_m": 1,
+      "sw": {
+       "easting_m": 448251,
+       "northing_m": 5411932,
+       "lat": 48.85819383792176,
+       "lon": 2.294489245230156
+      },
+      "center": {
+       "easting_m": 448251.5,
+       "northing_m": 5411932.5,
+       "lat": 48.8581983772081,
+       "lon": 2.294495998141515
+      },
+      "gridBox_m": {
+       "minEasting": 448251,
+       "minNorthing": 5411932,
+       "maxEasting": 448252,
+       "maxNorthing": 5411933
+      },
+      "latLonBox": {
+       "south": 48.85819383792176,
+       "north": 48.858202916494065,
+       "west": 2.2944891188108008,
+       "east": 2.294502877471012
+      }
+     },
+     "zoneLonRange_deg": [
+      0,
+      6
+     ],
+     "roundingWouldDiffer": true,
+     "decoded": null,
+     "leg": {
+      "to": "31U DQ 50000 15000",
+      "toLat": 48.88593901702233,
+      "toLon": 2.317963853535591,
+      "distance_m": 3532.5189268132654,
+      "azimuth_deg": 29.15236680802434,
+      "finalAzimuth_deg": 29.170040788465656,
+      "note": "Geodesic (Vincenty, WGS 84) from the input point to the centre of the \"to\" cell."
+     },
+     "warnings": [
+      "A converter that rounds instead of truncating would print a different reference here (the neighbouring cell). MGRS truncates to the SW corner."
+     ],
+     "notice": "Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.soldier.srtm-knife-edge-los",
+   "name": "SRTM .hgt Terrain Profile & ITU-R P.526 Knife-Edge LOS",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Soldier",
+   "description": "Reads a headerless SRTM .hgt tile (big-endian 16-bit, first row = north edge, file name = south-west corner, -32768 = void), samples a great-circle profile between two points with bilinear interpolation, adds effective-earth curvature (k = 4/3 by default) and reports distance, slope, optical and first-Fresnel-zone clearance, the main knife edge (Fresnel parameter v and J(v) per ITU-R P.526) and the Bullington diffraction loss as written in ITU-R P.1812 section 4.3.1. Catches byte-swapped files, voids and optical-LOS-but-Fresnel-obstructed paths. You may give a height profile instead of a tile. Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.",
+   "specs": [
+    "ITU-R P.526-15 (knife-edge J(v))",
+    "ITU-R P.1812-6 section 4.3.1 (Bullington construction)",
+    "NASA SRTM .hgt format (SRTM Topography, USGS/JPL)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "hgtBase64": {
+      "type": "string",
+      "description": "The .hgt tile bytes as base64. Real tiles are 1201x1201 (SRTM3) or 3601x3601 (SRTM1); any n x n grid is accepted for tests."
+     },
+     "tileName": {
+      "type": "string",
+      "description": "Tile name giving its SW corner, e.g. N36W117 or N36W117.hgt."
+     },
+     "byteOrder": {
+      "type": "string",
+      "enum": [
+       "big",
+       "little"
+      ],
+      "default": "big",
+      "description": "Sample byte order. SRTM is big-endian; use little only for a file you know was byte-swapped."
+     },
+     "txLat": {
+      "type": "number",
+      "description": "TX latitude [deg]."
+     },
+     "txLon": {
+      "type": "number",
+      "description": "TX longitude [deg]."
+     },
+     "rxLat": {
+      "type": "number",
+      "description": "RX latitude [deg]."
+     },
+     "rxLon": {
+      "type": "number",
+      "description": "RX longitude [deg]."
+     },
+     "profile": {
+      "type": "array",
+      "items": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "description": "Alternative to a tile: equally spaced ground heights [m] from TX to RX; null or -32768 marks a void."
+     },
+     "distance_m": {
+      "type": "number",
+      "description": "Path length [m] when a profile is given."
+     },
+     "txMast_m": {
+      "type": "number",
+      "minimum": 0,
+      "default": 2,
+      "description": "TX antenna height above ground [m]."
+     },
+     "rxMast_m": {
+      "type": "number",
+      "minimum": 0,
+      "default": 2,
+      "description": "RX antenna height above ground [m]."
+     },
+     "freq_MHz": {
+      "type": "number",
+      "description": "Frequency [MHz]."
+     },
+     "kFactor": {
+      "type": "number",
+      "default": 1.3333333333333333,
+      "description": "Effective earth radius factor k [unitless], default 4/3."
+     },
+     "samples": {
+      "type": "integer",
+      "description": "Number of profile samples (3-10001) when reading a tile; default follows the tile spacing."
+     },
+     "includeProfile": {
+      "type": "boolean",
+      "default": false,
+      "description": "Return the sampled profile points."
+     },
+     "diffractionMethod": {
+      "type": "string",
+      "enum": [
+       "bullington-p1812",
+       "bullington-knife-edge",
+       "main-edge"
+      ],
+      "default": "bullington-p1812",
+      "description": "Loss passed on as diffractionLoss_dB: P.1812 Bullington with its terrain correction (default, conservative for real terrain), the bare Bullington knife-edge J(v), or the single highest-v edge J(v) [method]."
+     }
+    },
+    "required": [
+     "freq_MHz"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true,
+      "description": "true on success."
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "hgt",
+       "profile"
+      ],
+      "description": "Where the heights came from."
+     },
+     "tile": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "description": "Tile name."
+         },
+         "swLat": {
+          "type": "number",
+          "description": "[deg]"
+         },
+         "swLon": {
+          "type": "number",
+          "description": "[deg]"
+         },
+         "samplesPerSide": {
+          "type": "integer",
+          "description": "Samples per side."
+         },
+         "kind": {
+          "type": "string",
+          "description": "SRTM1/SRTM3/nonstandard."
+         },
+         "voidSamplesInTile": {
+          "type": "integer",
+          "description": "Voids in the whole tile."
+         }
+        },
+        "required": [
+         "name",
+         "swLat",
+         "swLon",
+         "samplesPerSide",
+         "kind",
+         "voidSamplesInTile"
+        ],
+        "additionalProperties": false
+       }
+      ],
+      "description": "Tile details or null."
+     },
+     "distance_m": {
+      "type": "number",
+      "description": "Path length [m]."
+     },
+     "samples": {
+      "type": "integer",
+      "description": "Profile samples."
+     },
+     "voidSamples": {
+      "type": "integer",
+      "description": "Profile samples that touched voids (filled)."
+     },
+     "txGround_m": {
+      "type": "number",
+      "description": "Ground at TX [m] (SRTM: above the EGM96 geoid)."
+     },
+     "rxGround_m": {
+      "type": "number",
+      "description": "Ground at RX [m]."
+     },
+     "txAntenna_m": {
+      "type": "number",
+      "description": "TX antenna height above datum [m]."
+     },
+     "rxAntenna_m": {
+      "type": "number",
+      "description": "RX antenna height above datum [m]."
+     },
+     "wavelength_m": {
+      "type": "number",
+      "description": "Wavelength [m]."
+     },
+     "effectiveEarthRadius_m": {
+      "type": "number",
+      "description": "k x 6371 km [m]."
+     },
+     "kFactor": {
+      "type": "number",
+      "description": "Effective earth radius factor."
+     },
+     "grade_pct": {
+      "type": "number",
+      "description": "End-to-end ground grade, RX minus TX over distance [%]."
+     },
+     "maxSegmentSlope_pct": {
+      "type": "number",
+      "description": "Steepest sample-to-sample slope [%]."
+     },
+     "meanAbsSlope_pct": {
+      "type": "number",
+      "description": "Mean absolute sample-to-sample slope [%]."
+     },
+     "opticalLos": {
+      "type": "boolean",
+      "description": "true when no terrain rises above the straight radio line."
+     },
+     "classification": {
+      "type": "string",
+      "description": "clear / Fresnel-obstructed / obstructed, in words."
+     },
+     "fresnelMinClearanceRatio": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Smallest clearance divided by the first Fresnel radius [unitless]; negative = blocked."
+     },
+     "fresnel60Clear": {
+      "type": "boolean",
+      "description": "true when clearance >= 0.6 F1 everywhere."
+     },
+     "mainEdge": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "index": {
+          "type": "integer",
+          "description": "Sample index."
+         },
+         "distanceFromTx_m": {
+          "type": "number",
+          "description": "[m]"
+         },
+         "heightAboveLos_m": {
+          "type": "number",
+          "description": "Height above the TX-RX line [m]."
+         },
+         "nu": {
+          "type": "number",
+          "description": "Fresnel-Kirchhoff parameter v."
+         },
+         "fresnel1Radius_m": {
+          "type": "number",
+          "description": "[m]"
+         },
+         "loss_dB": {
+          "type": "number",
+          "description": "J(v) [dB]."
+         }
+        },
+        "required": [
+         "index",
+         "distanceFromTx_m",
+         "heightAboveLos_m",
+         "nu",
+         "fresnel1Radius_m",
+         "loss_dB"
+        ],
+        "additionalProperties": false
+       }
+      ],
+      "description": "The single highest-v edge."
+     },
+     "bullington": {
+      "type": "object",
+      "properties": {
+       "case": {
+        "type": "string",
+        "enum": [
+         "line-of-sight",
+         "trans-horizon"
+        ],
+        "description": "P.1812 case."
+       },
+       "nu": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "v of the Bullington edge."
+       },
+       "bullingtonPoint_km": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Distance of the Bullington point from TX [km] (trans-horizon only)."
+       },
+       "knifeEdgeLoss_dB": {
+        "type": "number",
+        "description": "Luc [dB]."
+       },
+       "loss_dB": {
+        "type": "number",
+        "description": "Lbull [dB]."
+       }
+      },
+      "required": [
+       "case",
+       "nu",
+       "bullingtonPoint_km",
+       "knifeEdgeLoss_dB",
+       "loss_dB"
+      ],
+      "additionalProperties": false,
+      "description": "Bullington result."
+     },
+     "diffractionMethod": {
+      "type": "string",
+      "enum": [
+       "bullington-p1812",
+       "bullington-knife-edge",
+       "main-edge"
+      ],
+      "description": "Method behind diffractionLoss_dB."
+     },
+     "diffractionLoss_dB": {
+      "type": "number",
+      "description": "Diffraction loss carried to the link budget, by diffractionMethod [dB]."
+     },
+     "profile": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "object",
+       "properties": {
+        "d_m": {
+         "type": "number",
+         "description": "[m]"
+        },
+        "ground_m": {
+         "type": "number",
+         "description": "[m]"
+        },
+        "bulge_m": {
+         "type": "number",
+         "description": "Earth bulge [m]"
+        },
+        "los_m": {
+         "type": "number",
+         "description": "Radio line height [m]"
+        },
+        "clearance_m": {
+         "type": "number",
+         "description": "Clearance below the line [m]"
+        },
+        "nu": {
+         "type": [
+          "number",
+          "null"
+         ],
+         "description": "v"
+        },
+        "fresnel1_m": {
+         "type": [
+          "number",
+          "null"
+         ],
+         "description": "F1 [m]"
+        }
+       },
+       "required": [
+        "d_m",
+        "ground_m",
+        "bulge_m",
+        "los_m",
+        "clearance_m",
+        "nu",
+        "fresnel1_m"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Profile points if requested."
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Plain-English warnings about validity limits and likely mistakes."
+     },
+     "notice": {
+      "type": "string",
+      "const": "Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.",
+      "description": "Planning-aid notice."
+     }
+    },
+    "required": [
+     "ok",
+     "source",
+     "tile",
+     "distance_m",
+     "samples",
+     "voidSamples",
+     "txGround_m",
+     "rxGround_m",
+     "txAntenna_m",
+     "rxAntenna_m",
+     "wavelength_m",
+     "effectiveEarthRadius_m",
+     "kFactor",
+     "grade_pct",
+     "maxSegmentSlope_pct",
+     "meanAbsSlope_pct",
+     "opticalLos",
+     "classification",
+     "fresnelMinClearanceRatio",
+     "fresnel60Clear",
+     "mainEdge",
+     "bullington",
+     "diffractionMethod",
+     "diffractionLoss_dB",
+     "profile",
+     "warnings",
+     "notice"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "hgtBase64": "AGQAZABkAGQAZABkAGQAZABkAGQAtAC0ALQAtAC0AGQAZABkAGQAZABkAGQAZABkAGQ=",
+     "tileName": "N36W117",
+     "txLat": 36.05,
+     "txLon": -116.5,
+     "rxLat": 36.95,
+     "rxLon": -116.5,
+     "txMast_m": 10,
+     "rxMast_m": 10,
+     "freq_MHz": 300,
+     "samples": 101
+    },
+    "output": {
+     "ok": true,
+     "source": "hgt",
+     "tile": {
+      "name": "N36W117",
+      "swLat": 36,
+      "swLon": -117,
+      "samplesPerSide": 5,
+      "kind": "nonstandard 5x5 grid (accepted for tests; real SRTM tiles are 1201 or 3601 samples square)",
+      "voidSamplesInTile": 0
+     },
+     "distance_m": 99871.47254125797,
+     "samples": 101,
+     "voidSamples": 0,
+     "txGround_m": 100,
+     "rxGround_m": 100,
+     "txAntenna_m": 110,
+     "rxAntenna_m": 110,
+     "wavelength_m": 0.9993081933333333,
+     "effectiveEarthRadius_m": 8494666.666666666,
+     "kFactor": 1.3333333333333333,
+     "grade_pct": 0,
+     "maxSegmentSlope_pct": 0.28837063544996777,
+     "meanAbsSlope_pct": 0.16020590858305175,
+     "opticalLos": false,
+     "classification": "obstructed (terrain above the radio line of sight)",
+     "fresnelMinClearanceRatio": -1.372350384492022,
+     "fresnel60Clear": false,
+     "mainEdge": {
+      "index": 50,
+      "distanceFromTx_m": 49935.73627062898,
+      "heightAboveLos_m": 216.77313747192977,
+      "nu": 1.9407965260765494,
+      "fresnel1Radius_m": 157.95757404343115,
+      "loss_dB": 18.80039300555567
+     },
+     "bullington": {
+      "case": "trans-horizon",
+      "nu": 2.0510873666808616,
+      "bullingtonPoint_km": 49.935736270628986,
+      "knifeEdgeLoss_dB": 19.2473797346415,
+      "loss_dB": 30.759614088930334
+     },
+     "diffractionMethod": "bullington-p1812",
+     "diffractionLoss_dB": 30.759614088930334,
+     "profile": null,
+     "warnings": [
+      "Tile is a nonstandard 5x5 grid (accepted for tests; real SRTM tiles are 1201 or 3601 samples square)."
+     ],
+     "notice": "Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.soldier.link-budget",
+   "name": "ITU-R P.525 Link Budget, Thermal Noise & Eb/N0 Margin",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Soldier",
+   "description": "Computes free-space loss per ITU-R P.525 (exact 32.45 dB constant; P.525 prints 32.4), EIRP, received power, kT0 noise density (-173.98 dBm/Hz at 290 K) plus noise figure, C/N0, Eb/N0, margin over the required Eb/N0 plus implementation loss, the minimum TX power for a target margin and the free-space range at that margin. Each loss is counted once. Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.",
+   "specs": [
+    "ITU-R P.525-4 (free-space attenuation)",
+    "ITU-R P.372 / IEEE noise reference T0 = 290 K",
+    "SI 2019 Boltzmann constant"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "txPower_dBm": {
+      "type": "number",
+      "description": "Transmitter power at the PA output [dBm]."
+     },
+     "txGain_dBi": {
+      "type": "number",
+      "default": 0,
+      "description": "TX antenna gain [dBi]."
+     },
+     "rxGain_dBi": {
+      "type": "number",
+      "default": 0,
+      "description": "RX antenna gain [dBi]."
+     },
+     "txLoss_dB": {
+      "type": "number",
+      "default": 0,
+      "description": "TX feeder/connector loss [dB]."
+     },
+     "rxLoss_dB": {
+      "type": "number",
+      "default": 0,
+      "description": "RX feeder/connector loss [dB]."
+     },
+     "freq_MHz": {
+      "type": "number",
+      "description": "Frequency [MHz]."
+     },
+     "distance_km": {
+      "type": "number",
+      "description": "Path length [km]."
+     },
+     "diffractionLoss_dB": {
+      "type": "number",
+      "default": 0,
+      "description": "Terrain diffraction loss from the LOS tool [dB]."
+     },
+     "otherLoss_dB": {
+      "type": "number",
+      "default": 0,
+      "description": "Other path losses, e.g. foliage or body [dB]."
+     },
+     "noiseFigure_dB": {
+      "type": "number",
+      "default": 5,
+      "description": "Receiver noise figure [dB]."
+     },
+     "bitRate_bps": {
+      "type": "number",
+      "description": "Information bit rate [bps]."
+     },
+     "requiredEbN0_dB": {
+      "type": "number",
+      "description": "Required Eb/N0 for the target error rate [dB]."
+     },
+     "implementationLoss_dB": {
+      "type": "number",
+      "default": 0,
+      "description": "Modem implementation loss, added to the required Eb/N0 [dB]."
+     },
+     "targetMargin_dB": {
+      "type": "number",
+      "default": 10,
+      "description": "Fade margin wanted [dB]."
+     },
+     "bandwidth_Hz": {
+      "type": "number",
+      "description": "Optional receiver noise bandwidth [Hz] for a C/N readout."
+     }
+    },
+    "required": [
+     "txPower_dBm",
+     "freq_MHz",
+     "distance_km",
+     "bitRate_bps",
+     "requiredEbN0_dB"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true,
+      "description": "true on success."
+     },
+     "wavelength_m": {
+      "type": "number",
+      "description": "[m]"
+     },
+     "fsplConstant_dB": {
+      "type": "number",
+      "description": "20 log10(4 pi 1e9 / c) [dB]."
+     },
+     "freeSpaceLoss_dB": {
+      "type": "number",
+      "description": "Free-space basic transmission loss [dB]."
+     },
+     "freeSpaceLossP525Rounded_dB": {
+      "type": "number",
+      "description": "Same with P.525 rounded 32.4 [dB]."
+     },
+     "eirp_dBm": {
+      "type": "number",
+      "description": "[dBm]"
+     },
+     "receivedPower_dBm": {
+      "type": "number",
+      "description": "[dBm]"
+     },
+     "receivedPower_W": {
+      "type": "number",
+      "description": "[W]"
+     },
+     "noiseDensity_dBmHz": {
+      "type": "number",
+      "description": "N0 = kT0 + NF [dBm/Hz]."
+     },
+     "noiseFloorInBitRate_dBm": {
+      "type": "number",
+      "description": "N0 + 10 log Rb [dBm]."
+     },
+     "noiseFloorInBandwidth_dBm": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "N0 + 10 log B [dBm], null if no bandwidth."
+     },
+     "cn_dB": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "C/N in the bandwidth [dB], null if no bandwidth."
+     },
+     "cn0_dBHz": {
+      "type": "number",
+      "description": "C/N0 [dB-Hz]."
+     },
+     "ebn0_dB": {
+      "type": "number",
+      "description": "Achieved Eb/N0 [dB]."
+     },
+     "requiredEbN0WithImplementation_dB": {
+      "type": "number",
+      "description": "[dB]"
+     },
+     "margin_dB": {
+      "type": "number",
+      "description": "Achieved minus required Eb/N0 [dB]."
+     },
+     "targetMargin_dB": {
+      "type": "number",
+      "description": "[dB]"
+     },
+     "minTxPower_dBm": {
+      "type": "number",
+      "description": "TX power for the target margin [dBm]."
+     },
+     "minTxPower_W": {
+      "type": "number",
+      "description": "[W]"
+     },
+     "maxFreeSpaceDistance_km": {
+      "type": "number",
+      "description": "Distance at which the margin equals the target, other losses unchanged [km]."
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Plain-English warnings about validity limits and likely mistakes."
+     },
+     "notice": {
+      "type": "string",
+      "const": "Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.",
+      "description": "Planning-aid notice."
+     }
+    },
+    "required": [
+     "ok",
+     "wavelength_m",
+     "fsplConstant_dB",
+     "freeSpaceLoss_dB",
+     "freeSpaceLossP525Rounded_dB",
+     "eirp_dBm",
+     "receivedPower_dBm",
+     "receivedPower_W",
+     "noiseDensity_dBmHz",
+     "noiseFloorInBitRate_dBm",
+     "noiseFloorInBandwidth_dBm",
+     "cn_dB",
+     "cn0_dBHz",
+     "ebn0_dB",
+     "requiredEbN0WithImplementation_dB",
+     "margin_dB",
+     "targetMargin_dB",
+     "minTxPower_dBm",
+     "minTxPower_W",
+     "maxFreeSpaceDistance_km",
+     "warnings",
+     "notice"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "txPower_dBm": 37,
+     "txGain_dBi": 2,
+     "rxGain_dBi": 2,
+     "txLoss_dB": 1,
+     "rxLoss_dB": 1,
+     "freq_MHz": 300,
+     "distance_km": 10,
+     "diffractionLoss_dB": 6,
+     "noiseFigure_dB": 6,
+     "bitRate_bps": 16000,
+     "requiredEbN0_dB": 10,
+     "implementationLoss_dB": 2,
+     "targetMargin_dB": 10
+    },
+    "output": {
+     "ok": true,
+     "wavelength_m": 0.9993081933333333,
+     "fsplConstant_dB": 32.44778322188337,
+     "freeSpaceLoss_dB": 101.99020831627661,
+     "freeSpaceLossP525Rounded_dB": 101.94242509439324,
+     "eirp_dBm": 38,
+     "receivedPower_dBm": -68.99020831627661,
+     "receivedPower_W": 1.2617670104715408e-10,
+     "noiseDensity_dBmHz": -167.97518719422808,
+     "noiseFloorInBitRate_dBm": -125.93398736766883,
+     "noiseFloorInBandwidth_dBm": null,
+     "cn_dB": null,
+     "cn0_dBHz": 98.98497887795148,
+     "ebn0_dB": 56.943779051392234,
+     "requiredEbN0WithImplementation_dB": 12,
+     "margin_dB": 44.943779051392234,
+     "targetMargin_dB": 10,
+     "minTxPower_dBm": 2.0562209486077663,
+     "minTxPower_W": 0.0016055435672291153,
+     "maxFreeSpaceDistance_km": 558.7132264625714,
+     "warnings": [],
+     "notice": "Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.soldier.pandolf-bb2590",
+   "name": "Pandolf Load-Carriage Metabolic Rate & BB-2590/U Endurance",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Soldier",
+   "description": "Estimates walking metabolic rate with Pandolf et al. (1977), M = 1.5W + 2.0(W+L)(L/W)^2 + eta(W+L)(1.5V^2 + 0.35VG), with terrain factors (blacktop 1.0 to loose sand 2.1; snow 1.30 + 0.082 x footprint depth in cm), an optional Santee et al. (2001) downhill correction, and the extra cost of carrying spare batteries. Battery endurance comes from energy: usable Wh (rated Wh x count x derating) / average radio draw from TX/RX/standby duty cycles; BB-2590/U stores the same Wh in its 12 V (parallel) and 24 V (series) modes, and the tool flags a radio voltage that does not fit the chosen mode. Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.",
+   "specs": [
+    "Pandolf, Givoni & Goldman (1977) J Appl Physiol 43:577-581",
+    "Pandolf, Haisman & Goldman (1976) Ergonomics 19:683-690 (snow)",
+    "Santee et al. (2001) Aviat Space Environ Med 72:562-566 (downhill)",
+    "BB-2590/U maker data (e.g. Bren-Tronics BT-70791 series)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "bodyMass_kg": {
+      "type": "number",
+      "description": "Body mass W [kg]."
+     },
+     "load_kg": {
+      "type": "number",
+      "default": 0,
+      "description": "Carried load L, excluding spare batteries [kg]."
+     },
+     "speed_mps": {
+      "type": "number",
+      "description": "Walking speed V [m/s]."
+     },
+     "grade_pct": {
+      "type": "number",
+      "default": 0,
+      "description": "Grade G [%], negative downhill."
+     },
+     "terrain": {
+      "type": "string",
+      "enum": [
+       "blacktop",
+       "treadmill",
+       "dirt-road",
+       "light-brush",
+       "heavy-brush",
+       "swamp",
+       "loose-sand",
+       "snow",
+       "custom"
+      ],
+      "default": "dirt-road",
+      "description": "Terrain class for eta."
+     },
+     "terrainFactor": {
+      "type": "number",
+      "description": "eta when terrain = custom [unitless]."
+     },
+     "snowFootprintDepth_cm": {
+      "type": "number",
+      "description": "Footprint depth when terrain = snow [cm]."
+     },
+     "downhillCorrection": {
+      "type": "string",
+      "enum": [
+       "none",
+       "santee2001"
+      ],
+      "default": "none",
+      "description": "Apply the Santee (2001) correction for G < 0."
+     },
+     "spareBatteries": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "Spare batteries carried (added to load) [count]."
+     },
+     "batteryMass_kg": {
+      "type": "number",
+      "default": 1.41,
+      "description": "Mass per battery [kg] (BB-2590/U about 1.4 kg)."
+     },
+     "legDistance_m": {
+      "type": "number",
+      "description": "Optional march distance [m] for time and energy."
+     },
+     "batteryWh": {
+      "type": "number",
+      "default": 250,
+      "description": "Rated energy per battery [Wh]; BB-2590/U variants are about 216-298 Wh."
+     },
+     "batteryMode": {
+      "type": "string",
+      "enum": [
+       "parallel",
+       "series"
+      ],
+      "default": "series",
+      "description": "parallel = 12 V mode (14.4 V nominal), series = 24 V mode (28.8 V nominal)."
+     },
+     "batteryCount": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1,
+      "description": "Batteries used in turn [count]."
+     },
+     "derating": {
+      "type": "number",
+      "default": 0.8,
+      "description": "Usable fraction of rated energy (cold, age, cut-off) [0-1]."
+     },
+     "txDraw_W": {
+      "type": "number",
+      "default": 50,
+      "description": "Radio draw while transmitting [W]."
+     },
+     "rxDraw_W": {
+      "type": "number",
+      "default": 8,
+      "description": "Draw while receiving [W]."
+     },
+     "standbyDraw_W": {
+      "type": "number",
+      "default": 4,
+      "description": "Draw on standby [W]."
+     },
+     "txDuty_pct": {
+      "type": "number",
+      "default": 10,
+      "description": "Transmit share of time [%]."
+     },
+     "rxDuty_pct": {
+      "type": "number",
+      "default": 10,
+      "description": "Receive share of time [%]."
+     },
+     "standbyDuty_pct": {
+      "type": "number",
+      "description": "Standby share [%]; defaults to the remainder."
+     },
+     "radioInputVoltage_V": {
+      "type": "number",
+      "description": "Optional radio nominal input voltage [V], checked against the battery mode."
+     },
+     "missionHours": {
+      "type": "number",
+      "description": "Optional mission length [h] for a battery count."
+     }
+    },
+    "required": [
+     "bodyMass_kg",
+     "speed_mps"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true,
+      "description": "true on success."
+     },
+     "terrain": {
+      "type": "string",
+      "description": "Terrain class."
+     },
+     "terrainFactor": {
+      "type": "number",
+      "description": "eta [unitless]."
+     },
+     "terrainNote": {
+      "type": "string",
+      "description": "Source of eta."
+     },
+     "totalLoad_kg": {
+      "type": "number",
+      "description": "Load including spares [kg]."
+     },
+     "loadRatio": {
+      "type": "number",
+      "description": "L/W [unitless]."
+     },
+     "standing_W": {
+      "type": "number",
+      "description": "1.5W [W]."
+     },
+     "loadStanding_W": {
+      "type": "number",
+      "description": "2.0(W+L)(L/W)^2 [W]."
+     },
+     "walking_W": {
+      "type": "number",
+      "description": "eta(W+L)(1.5V^2+0.35VG) [W]."
+     },
+     "downhillCorrection_W": {
+      "type": "number",
+      "description": "Santee correction added [W] (0 if not applied)."
+     },
+     "metabolic_W": {
+      "type": "number",
+      "description": "Metabolic rate [W]."
+     },
+     "metabolic_kcal_per_h": {
+      "type": "number",
+      "description": "[kcal/h], 1 kcal = 4184 J."
+     },
+     "metabolicWithoutSpares_W": {
+      "type": "number",
+      "description": "[W]"
+     },
+     "spareBatteryPenalty_W": {
+      "type": "number",
+      "description": "Extra cost of spare batteries [W]."
+     },
+     "marchTime_h": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Leg time [h] or null."
+     },
+     "marchEnergy_kcal": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Leg energy [kcal] or null."
+     },
+     "batteryMode": {
+      "type": "string",
+      "description": "Mode in words."
+     },
+     "modeNominalVoltage_V": {
+      "type": "number",
+      "description": "[V]"
+     },
+     "modeCapacity_Ah": {
+      "type": "number",
+      "description": "Wh / nominal V in this mode [Ah]."
+     },
+     "usableWh": {
+      "type": "number",
+      "description": "[Wh]"
+     },
+     "averageLoad_W": {
+      "type": "number",
+      "description": "[W]"
+     },
+     "endurance_h": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Usable Wh / average W [h], null if draw is 0."
+     },
+     "modeMismatch": {
+      "type": "boolean",
+      "description": "Radio voltage does not fit the chosen mode."
+     },
+     "batteriesForMission": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Batteries for missionHours [count] or null."
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Plain-English warnings about validity limits and likely mistakes."
+     },
+     "notice": {
+      "type": "string",
+      "const": "Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.",
+      "description": "Planning-aid notice."
+     }
+    },
+    "required": [
+     "ok",
+     "terrain",
+     "terrainFactor",
+     "terrainNote",
+     "totalLoad_kg",
+     "loadRatio",
+     "standing_W",
+     "loadStanding_W",
+     "walking_W",
+     "downhillCorrection_W",
+     "metabolic_W",
+     "metabolic_kcal_per_h",
+     "metabolicWithoutSpares_W",
+     "spareBatteryPenalty_W",
+     "marchTime_h",
+     "marchEnergy_kcal",
+     "batteryMode",
+     "modeNominalVoltage_V",
+     "modeCapacity_Ah",
+     "usableWh",
+     "averageLoad_W",
+     "endurance_h",
+     "modeMismatch",
+     "batteriesForMission",
+     "warnings",
+     "notice"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "bodyMass_kg": 80,
+     "load_kg": 35,
+     "speed_mps": 1.34,
+     "grade_pct": 3,
+     "terrain": "dirt-road",
+     "spareBatteries": 2,
+     "legDistance_m": 8000,
+     "batteryWh": 298,
+     "batteryMode": "series",
+     "batteryCount": 1,
+     "derating": 0.8,
+     "txDraw_W": 50,
+     "rxDraw_W": 8,
+     "standbyDraw_W": 4,
+     "txDuty_pct": 10,
+     "rxDuty_pct": 10,
+     "radioInputVoltage_V": 28,
+     "missionHours": 24
+    },
+    "output": {
+     "ok": true,
+     "terrain": "dirt-road",
+     "terrainFactor": 1.1,
+     "terrainNote": "Soule & Goldman (1972) / Pandolf et al. (1977) terrain factor.",
+     "totalLoad_kg": 37.82,
+     "loadRatio": 0.47275,
+     "standing_W": 120,
+     "loadStanding_W": 52.6637874275,
+     "walking_W": 531.4200408,
+     "downhillCorrection_W": 0,
+     "metabolic_W": 704.0838282275,
+     "metabolic_kcal_per_h": 605.808265205306,
+     "metabolicWithoutSpares_W": 682.7240375000001,
+     "spareBatteryPenalty_W": 21.3597907274999,
+     "marchTime_h": 1.658374792703151,
+     "marchEnergy_kcal": 1004.6571562277048,
+     "batteryMode": "24 V mode (two sections in series, 28.8 V nominal)",
+     "modeNominalVoltage_V": 28.8,
+     "modeCapacity_Ah": 10.347222222222221,
+     "usableWh": 238.4,
+     "averageLoad_W": 9,
+     "endurance_h": 26.48888888888889,
+     "modeMismatch": false,
+     "batteriesForMission": 1,
+     "warnings": [],
+     "notice": "Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.soldier.cot-sidc",
+   "name": "Cursor on Target 2.0 Event & MIL-STD-2525D SIDC Compiler",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Soldier",
+   "description": "Builds or parses a CoT 2.0 <event> with <point lat lon hae ce le/> (9999999 marks an unknown height or error), checks ISO-8601 time/start/stale (stale before start is a cancel and is refused unless allowCancel), and decodes a 20-digit MIL-STD-2525D SIDC into version, context, standard identity, symbol set, status, HQ/TF/dummy, amplifier, entity and modifiers, mapping it to a CoT \"a-\" type atom where clear. Recognises legacy 15-character 2525B/C SIDCs. Entity names are a partial land-unit table. It only builds and reads message strings. Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.",
+   "specs": [
+    "MITRE Cursor on Target (CoT) 2.0 event schema; Butler (2005) Developer's Guide to CoT",
+    "MIL-STD-2525D Joint Military Symbology (20-digit SIDC)",
+    "MIL-STD-2525B/C (legacy 15-character SIDC)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "mode": {
+      "type": "string",
+      "enum": [
+       "build",
+       "parse"
+      ],
+      "default": "build",
+      "description": "Build a new event or parse xml."
+     },
+     "xml": {
+      "type": "string",
+      "description": "CoT XML to parse (mode = parse)."
+     },
+     "uid": {
+      "type": "string",
+      "description": "Unique id of the object."
+     },
+     "type": {
+      "type": "string",
+      "description": "CoT type atom, e.g. a-f-G-U-C-I; optional when a SIDC maps to one."
+     },
+     "sidc": {
+      "type": "string",
+      "description": "20-digit MIL-STD-2525D SIDC, e.g. 10031000001211000000; or a 15-character 2525C SIDC with legacy2525C true."
+     },
+     "legacy2525C": {
+      "type": "boolean",
+      "default": false,
+      "description": "Accept a 15-character 2525B/C SIDC."
+     },
+     "how": {
+      "type": "string",
+      "default": "h-e",
+      "description": "How the position was obtained, e.g. m-g (machine GPS), h-e (human estimate)."
+     },
+     "time": {
+      "type": "string",
+      "description": "Event time, ISO-8601 with zone, e.g. 2026-12-03T17:00:00Z."
+     },
+     "start": {
+      "type": "string",
+      "description": "Start of validity (default = time)."
+     },
+     "stale": {
+      "type": "string",
+      "description": "Stale time; or use staleSeconds."
+     },
+     "staleSeconds": {
+      "type": "number",
+      "default": 300,
+      "description": "Stale time after start [s] when stale is not given."
+     },
+     "lat": {
+      "type": "number",
+      "description": "Latitude [deg] WGS 84."
+     },
+     "lon": {
+      "type": "number",
+      "description": "Longitude [deg] WGS 84."
+     },
+     "hae": {
+      "type": "number",
+      "description": "Height above the WGS 84 ellipsoid [m]; omit for unknown (9999999)."
+     },
+     "ce": {
+      "type": "number",
+      "description": "Circular error [m]; omit for unknown (9999999)."
+     },
+     "le": {
+      "type": "number",
+      "description": "Linear (vertical) error [m]; omit for unknown (9999999)."
+     },
+     "callsign": {
+      "type": "string",
+      "description": "Optional contact callsign."
+     },
+     "remarks": {
+      "type": "string",
+      "description": "Optional remarks text."
+     },
+     "allowCancel": {
+      "type": "boolean",
+      "default": false,
+      "description": "Allow stale before start (a deliberate cancel)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true,
+      "description": "true on success."
+     },
+     "mode": {
+      "type": "string",
+      "description": "build or parse."
+     },
+     "xml": {
+      "type": "string",
+      "description": "CoT 2.0 XML."
+     },
+     "event": {
+      "type": "object",
+      "properties": {
+       "version": {
+        "type": "string",
+        "description": "2.0"
+       },
+       "uid": {
+        "type": "string",
+        "description": "uid"
+       },
+       "type": {
+        "type": "string",
+        "description": "type atom"
+       },
+       "how": {
+        "type": "string",
+        "description": "how"
+       },
+       "time": {
+        "type": "string",
+        "description": "ISO-8601 UTC"
+       },
+       "start": {
+        "type": "string",
+        "description": "ISO-8601 UTC"
+       },
+       "stale": {
+        "type": "string",
+        "description": "ISO-8601 UTC"
+       },
+       "lat": {
+        "type": "number",
+        "description": "[deg]"
+       },
+       "lon": {
+        "type": "number",
+        "description": "[deg]"
+       },
+       "hae": {
+        "type": "number",
+        "description": "[m] or 9999999"
+       },
+       "ce": {
+        "type": "number",
+        "description": "[m] or 9999999"
+       },
+       "le": {
+        "type": "number",
+        "description": "[m] or 9999999"
+       },
+       "callsign": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Callsign or null."
+       },
+       "remarks": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Remarks or null."
+       }
+      },
+      "required": [
+       "version",
+       "uid",
+       "type",
+       "how",
+       "time",
+       "start",
+       "stale",
+       "lat",
+       "lon",
+       "hae",
+       "ce",
+       "le",
+       "callsign",
+       "remarks"
+      ],
+      "additionalProperties": false,
+      "description": "Event fields."
+     },
+     "typeSource": {
+      "type": "string",
+      "enum": [
+       "type",
+       "sidc",
+       "xml"
+      ],
+      "description": "Where the type came from."
+     },
+     "unknown": {
+      "type": "object",
+      "properties": {
+       "hae": {
+        "type": "boolean",
+        "description": "hae is the unknown sentinel."
+       },
+       "ce": {
+        "type": "boolean",
+        "description": "ce is the unknown sentinel."
+       },
+       "le": {
+        "type": "boolean",
+        "description": "le is the unknown sentinel."
+       }
+      },
+      "required": [
+       "hae",
+       "ce",
+       "le"
+      ],
+      "additionalProperties": false,
+      "description": "Unknown-value flags."
+     },
+     "staleAfter_s": {
+      "type": "number",
+      "description": "stale minus start [s]."
+     },
+     "sidc": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "sidc": {
+          "type": "string",
+          "description": "SIDC."
+         },
+         "legacy2525C": {
+          "type": "boolean",
+          "description": "15-character legacy SIDC."
+         },
+         "cotType": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Derived CoT atom."
+         },
+         "fields": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "version": {
+              "type": "string",
+              "description": "digits 1-2"
+             },
+             "context": {
+              "type": "string",
+              "description": "digit 3"
+             },
+             "identity": {
+              "type": "string",
+              "description": "digit 4"
+             },
+             "symbolSet": {
+              "type": "string",
+              "description": "digits 5-6"
+             },
+             "status": {
+              "type": "string",
+              "description": "digit 7"
+             },
+             "hqtfd": {
+              "type": "string",
+              "description": "digit 8"
+             },
+             "amplifier": {
+              "type": "string",
+              "description": "digits 9-10"
+             },
+             "entity": {
+              "type": "string",
+              "description": "digits 11-16"
+             },
+             "modifier1": {
+              "type": "string",
+              "description": "digits 17-18"
+             },
+             "modifier2": {
+              "type": "string",
+              "description": "digits 19-20"
+             }
+            },
+            "required": [
+             "version",
+             "context",
+             "identity",
+             "symbolSet",
+             "status",
+             "hqtfd",
+             "amplifier",
+             "entity",
+             "modifier1",
+             "modifier2"
+            ],
+            "additionalProperties": false
+           }
+          ],
+          "description": "Raw digit fields."
+         },
+         "names": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "version": {
+              "type": "string",
+              "description": ""
+             },
+             "context": {
+              "type": "string",
+              "description": ""
+             },
+             "identity": {
+              "type": "string",
+              "description": ""
+             },
+             "symbolSet": {
+              "type": "string",
+              "description": ""
+             },
+             "status": {
+              "type": "string",
+              "description": ""
+             },
+             "hqtfd": {
+              "type": "string",
+              "description": ""
+             },
+             "amplifier": {
+              "type": "string",
+              "description": ""
+             },
+             "entity": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "Entity name if in the partial table."
+             }
+            },
+            "required": [
+             "version",
+             "context",
+             "identity",
+             "symbolSet",
+             "status",
+             "hqtfd",
+             "amplifier",
+             "entity"
+            ],
+            "additionalProperties": false
+           }
+          ],
+          "description": "Field meanings."
+         },
+         "entityKnown": {
+          "type": "boolean",
+          "description": "Entity found in the partial table."
+         }
+        },
+        "required": [
+         "sidc",
+         "legacy2525C",
+         "cotType",
+         "fields",
+         "names",
+         "entityKnown"
+        ],
+        "additionalProperties": false
+       }
+      ],
+      "description": "SIDC breakdown or null."
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Plain-English warnings about validity limits and likely mistakes."
+     },
+     "notice": {
+      "type": "string",
+      "const": "Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.",
+      "description": "Planning-aid notice."
+     }
+    },
+    "required": [
+     "ok",
+     "mode",
+     "xml",
+     "event",
+     "typeSource",
+     "unknown",
+     "staleAfter_s",
+     "sidc",
+     "warnings",
+     "notice"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "mode": "build",
+     "uid": "finister-demo-1",
+     "sidc": "10031000141211000000",
+     "how": "h-e",
+     "time": "2026-12-03T17:00:00Z",
+     "staleSeconds": 600,
+     "lat": 36.95,
+     "lon": -116.5,
+     "ce": 10,
+     "callsign": "DEMO 1"
+    },
+    "output": {
+     "ok": true,
+     "mode": "build",
+     "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><event version=\"2.0\" uid=\"finister-demo-1\" type=\"a-f-G-U-C-I\" how=\"h-e\" time=\"2026-12-03T17:00:00.000Z\" start=\"2026-12-03T17:00:00.000Z\" stale=\"2026-12-03T17:10:00.000Z\"><point lat=\"36.95\" lon=\"-116.5\" hae=\"9999999.0\" ce=\"10.0\" le=\"9999999.0\"/><detail><contact callsign=\"DEMO 1\"/><\/detail><\/event>",
+     "event": {
+      "version": "2.0",
+      "uid": "finister-demo-1",
+      "type": "a-f-G-U-C-I",
+      "how": "h-e",
+      "time": "2026-12-03T17:00:00.000Z",
+      "start": "2026-12-03T17:00:00.000Z",
+      "stale": "2026-12-03T17:10:00.000Z",
+      "lat": 36.95,
+      "lon": -116.5,
+      "hae": 9999999,
+      "ce": 10,
+      "le": 9999999,
+      "callsign": "DEMO 1",
+      "remarks": null
+     },
+     "typeSource": "sidc",
+     "unknown": {
+      "hae": true,
+      "ce": false,
+      "le": true
+     },
+     "staleAfter_s": 600,
+     "sidc": {
+      "sidc": "10031000141211000000",
+      "legacy2525C": false,
+      "cotType": "a-f-G-U-C-I",
+      "fields": {
+       "version": "10",
+       "context": "0",
+       "identity": "3",
+       "symbolSet": "10",
+       "status": "0",
+       "hqtfd": "0",
+       "amplifier": "14",
+       "entity": "121100",
+       "modifier1": "00",
+       "modifier2": "00"
+      },
+      "names": {
+       "version": "MIL-STD-2525D",
+       "context": "Reality",
+       "identity": "Friend",
+       "symbolSet": "Land Unit",
+       "status": "Present",
+       "hqtfd": "Not applicable",
+       "amplifier": "Platoon/Detachment",
+       "entity": "Infantry"
+      },
+      "entityKnown": true
+     },
+     "warnings": [
+      "Not given, set to the 9999999 \"unknown\" sentinel: hae, le."
+     ],
+     "notice": "Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  /* ---- Finister Soldier link-ready layer. Engine: root.FinisterSoldierEngine (same functions the page uses). ---- */
+  var SE = root.FinisterSoldierEngine;
+  var NOTICE = 'Planning aid only. Not for life-safety, navigation or targeting decisions; check against official sources and equipment.';
+  var P = 'fgt.soldier.';
+  /* Map an engine error (code + message) to the kit's error shape. */
+  function wrap(fn) { return function (input) { try { return fn(input); } catch (e) { throw E(e.code || 'E_VALUE', e.message); } }; }
+  function nn(x) { return (typeof x === 'number' && isFinite(x)) ? x : null; }
+  function numOrNull(o, k) { return o[k] === undefined || o[k] === null ? undefined : typed(o, k, 'number'); }
+  function strOrNull(o, k) { return o[k] === undefined || o[k] === null ? undefined : typed(o, k, 'string'); }
+  function noExtra(o, allowed) { for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k) && allowed.indexOf(k) < 0) throw E('E_INPUT', 'Unknown field "' + k + '".'); }
+  function pt(p) { return { easting_m: p.easting, northing_m: p.northing, lat: p.lat, lon: p.lon }; }
+
+  /* 1. MGRS / UTM / UPS */
+  reg(P + 'mgrs-utm-ups', wrap(function (o) {
+    noExtra(o, ['from', 'lat', 'lon', 'mgrs', 'zone', 'hemisphere', 'band', 'easting', 'northing', 'precision', 'to']);
+    var from = oneOf(o, 'from', ['latlon', 'mgrs', 'utm', 'ups'], o.mgrs !== undefined ? 'mgrs' : (o.lat !== undefined || o.lon !== undefined) ? 'latlon' : undefined);
+    var a = { from: from, precision: opt(o, 'precision', 'integer', 5) };
+    if (from === 'latlon') { a.lat = req(o, 'lat', 'number'); a.lon = req(o, 'lon', 'number'); }
+    if (from === 'mgrs') a.mgrs = req(o, 'mgrs', 'string');
+    if (from === 'utm') { a.zone = req(o, 'zone', 'integer'); a.hemisphere = strOrNull(o, 'hemisphere'); a.band = strOrNull(o, 'band'); a.easting = req(o, 'easting', 'number'); a.northing = req(o, 'northing', 'number'); }
+    if (from === 'ups') { a.hemisphere = oneOf(o, 'hemisphere', ['N', 'S']); a.easting = req(o, 'easting', 'number'); a.northing = req(o, 'northing', 'number'); }
+    a.to = strOrNull(o, 'to');
+    var r = SE.gridConvert(a), c = r.cell;
+    return { system: r.system, zone: r.zone, band: r.band, hemisphere: r.hemisphere, lat: r.lat, lon: r.lon, easting_m: r.easting, northing_m: r.northing,
+      convergence_deg: r.convergence, scale: r.scale, mgrs: r.mgrs.text, mgrsCompact: r.mgrs.compact, precision: r.decoded ? r.decoded.precision : a.precision,
+      cell: { size_m: c.size_m, sw: pt(c.sw), center: pt(c.center), gridBox_m: { minEasting: c.gridBox.minEasting, minNorthing: c.gridBox.minNorthing, maxEasting: c.gridBox.maxEasting, maxNorthing: c.gridBox.maxNorthing }, latLonBox: c.latLonBox },
+      zoneLonRange_deg: r.zoneLonRange || null, roundingWouldDiffer: r.roundingWouldDiffer,
+      decoded: r.decoded ? { system: r.decoded.system, zone: r.decoded.zone, band: r.decoded.band, square: r.decoded.square, precision: r.decoded.precision, squareClippedByZone: !!r.decoded.squareClippedByZone, cellClippedByZone: !!r.decoded.cellClippedByZone } : null,
+      leg: r.leg ? { to: r.leg.toMgrs, toLat: r.leg.toLat, toLon: r.leg.toLon, distance_m: nn(r.leg.distance), azimuth_deg: nn(r.leg.azimuth1), finalAzimuth_deg: nn(r.leg.azimuth2), note: r.leg.note } : null,
+      warnings: r.warnings, notice: NOTICE };
+  }));
+
+  /* 2. SRTM .hgt terrain profile + knife-edge diffraction */
+  reg(P + 'srtm-knife-edge-los', wrap(function (o) {
+    noExtra(o, ['hgtBase64', 'tileName', 'byteOrder', 'txLat', 'txLon', 'rxLat', 'rxLon', 'profile', 'distance_m', 'txMast_m', 'rxMast_m', 'freq_MHz', 'kFactor', 'samples', 'includeProfile', 'diffractionMethod']);
+    var a = { freqMHz: req(o, 'freq_MHz', 'number'), txMast: opt(o, 'txMast_m', 'number', 2), rxMast: opt(o, 'rxMast_m', 'number', 2), kFactor: opt(o, 'kFactor', 'number', 4 / 3), diffractionMethod: oneOf(o, 'diffractionMethod', ['bullington-p1812', 'bullington-knife-edge', 'main-edge'], 'bullington-p1812') };
+    if (o.hgtBase64 !== undefined && o.hgtBase64 !== null) {
+      a.bytes = b64ToBytes(req(o, 'hgtBase64', 'string'), 'hgtBase64'); a.tileName = req(o, 'tileName', 'string'); a.byteOrder = oneOf(o, 'byteOrder', ['big', 'little'], 'big');
+      a.txLat = req(o, 'txLat', 'number'); a.txLon = req(o, 'txLon', 'number'); a.rxLat = req(o, 'rxLat', 'number'); a.rxLon = req(o, 'rxLon', 'number');
+      if (o.samples !== undefined && o.samples !== null) a.samples = typed(o, 'samples', 'integer');
+    } else if (o.profile !== undefined && o.profile !== null) {
+      var pr = typed(o, 'profile', 'array'); if (pr.length > 20000) throw E('E_VALUE', 'profile is limited to 20000 heights.');
+      for (var i = 0; i < pr.length; i++) if (!(typeof pr[i] === 'number' && isFinite(pr[i])) && pr[i] !== null) throw E('E_TYPE', 'profile[' + i + '] must be a number (metres) or null/-32768 for a void.');
+      a.profile = pr; a.distance = req(o, 'distance_m', 'number');
+    } else throw E('E_MISSING', 'Give hgtBase64 + tileName + txLat/txLon/rxLat/rxLon, or profile + distance_m.');
+    var r = SE.terrainLos(a), withP = opt(o, 'includeProfile', 'boolean', false);
+    return { source: r.source, tile: r.tile ? { name: r.tile.name, swLat: r.tile.swLat, swLon: r.tile.swLon, samplesPerSide: r.tile.samplesPerSide, kind: r.tile.kind, voidSamplesInTile: r.tile.voidSamplesInTile } : null,
+      distance_m: r.distance, samples: r.samples, voidSamples: r.voidSamples, txGround_m: r.txGround, rxGround_m: r.rxGround, txAntenna_m: r.txAntenna, rxAntenna_m: r.rxAntenna,
+      wavelength_m: r.wavelength, effectiveEarthRadius_m: r.effectiveEarthRadius, kFactor: r.kFactor, grade_pct: r.grade, maxSegmentSlope_pct: r.maxSegmentSlope, meanAbsSlope_pct: r.meanAbsSlope,
+      opticalLos: r.opticalLos, classification: r.classification, fresnelMinClearanceRatio: nn(r.fresnelMinClearanceRatio), fresnel60Clear: r.fresnel60Clear,
+      mainEdge: r.mainEdge ? { index: r.mainEdge.index, distanceFromTx_m: r.mainEdge.distanceFromTx, heightAboveLos_m: r.mainEdge.heightAboveLos, nu: r.mainEdge.nu, fresnel1Radius_m: r.mainEdge.fresnel1Radius, loss_dB: r.mainEdge.loss } : null,
+      bullington: { case: r.bullington.case, nu: nn(r.bullington.nu), bullingtonPoint_km: nn(r.bullington.bullingtonPointKm), knifeEdgeLoss_dB: r.bullington.knifeEdgeLoss, loss_dB: r.bullington.loss },
+      diffractionMethod: r.diffractionMethod, diffractionLoss_dB: r.diffractionLoss,
+      profile: withP ? r.profile.map(function (p) { return { d_m: p.d, ground_m: p.ground, bulge_m: p.bulge, los_m: p.los, clearance_m: p.clearance, nu: nn(p.nu), fresnel1_m: nn(p.fresnel1) }; }) : null,
+      warnings: r.warnings, notice: NOTICE };
+  }));
+
+  /* 3. Link budget */
+  reg(P + 'link-budget', wrap(function (o) {
+    var keys = ['txPower_dBm', 'txGain_dBi', 'rxGain_dBi', 'txLoss_dB', 'rxLoss_dB', 'freq_MHz', 'distance_km', 'diffractionLoss_dB', 'otherLoss_dB', 'noiseFigure_dB', 'bitRate_bps', 'requiredEbN0_dB', 'implementationLoss_dB', 'targetMargin_dB', 'bandwidth_Hz'];
+    noExtra(o, keys);
+    var a = { txPower_dBm: req(o, 'txPower_dBm', 'number'), freqMHz: req(o, 'freq_MHz', 'number'), distance_km: req(o, 'distance_km', 'number'), bitRate_bps: req(o, 'bitRate_bps', 'number'), requiredEbN0_dB: req(o, 'requiredEbN0_dB', 'number') };
+    ['txGain_dBi', 'rxGain_dBi', 'txLoss_dB', 'rxLoss_dB', 'diffractionLoss_dB', 'otherLoss_dB', 'noiseFigure_dB', 'implementationLoss_dB', 'targetMargin_dB', 'bandwidth_Hz'].forEach(function (k) { var v = numOrNull(o, k); if (v !== undefined) a[k] = v; });
+    var r = SE.linkBudget(a);
+    return { wavelength_m: r.wavelength, fsplConstant_dB: r.fsplConstant, freeSpaceLoss_dB: r.freeSpaceLoss, freeSpaceLossP525Rounded_dB: r.freeSpaceLossP525Rounded, eirp_dBm: r.eirp,
+      receivedPower_dBm: r.receivedPower, receivedPower_W: r.receivedPower_W, noiseDensity_dBmHz: r.noiseDensity, noiseFloorInBitRate_dBm: r.noiseFloorInBitRate, noiseFloorInBandwidth_dBm: nn(r.noiseFloorInBandwidth),
+      cn_dB: nn(r.cn), cn0_dBHz: r.cn0, ebn0_dB: r.ebn0, requiredEbN0WithImplementation_dB: r.requiredEbN0WithImplementation, margin_dB: r.margin, targetMargin_dB: r.targetMargin,
+      minTxPower_dBm: r.minTxPower_dBm, minTxPower_W: r.minTxPower_W, maxFreeSpaceDistance_km: r.maxFreeSpaceDistance_km, warnings: r.warnings, notice: NOTICE };
+  }));
+
+  /* 4. Pandolf + BB-2590/U */
+  reg(P + 'pandolf-bb2590', wrap(function (o) {
+    var nums = ['bodyMass_kg', 'load_kg', 'speed_mps', 'grade_pct', 'terrainFactor', 'snowFootprintDepth_cm', 'batteryMass_kg', 'legDistance_m', 'batteryWh', 'derating', 'txDraw_W', 'rxDraw_W', 'standbyDraw_W', 'txDuty_pct', 'rxDuty_pct', 'standbyDuty_pct', 'radioInputVoltage_V', 'missionHours'];
+    noExtra(o, nums.concat(['terrain', 'downhillCorrection', 'spareBatteries', 'batteryMode', 'batteryCount']));
+    var a = { bodyMass_kg: req(o, 'bodyMass_kg', 'number'), speed_mps: req(o, 'speed_mps', 'number') };
+    nums.forEach(function (k) { if (k !== 'bodyMass_kg' && k !== 'speed_mps') { var v = numOrNull(o, k); if (v !== undefined) a[k] = v; } });
+    a.terrain = oneOf(o, 'terrain', ['blacktop', 'treadmill', 'dirt-road', 'light-brush', 'heavy-brush', 'swamp', 'loose-sand', 'snow', 'custom'], 'dirt-road');
+    a.downhillCorrection = oneOf(o, 'downhillCorrection', ['none', 'santee2001'], 'none');
+    a.batteryMode = oneOf(o, 'batteryMode', ['parallel', 'series'], 'series');
+    a.spareBatteries = opt(o, 'spareBatteries', 'integer', 0); a.batteryCount = opt(o, 'batteryCount', 'integer', 1);
+    var r = SE.pandolfBattery(a);
+    return { terrain: r.terrain, terrainFactor: r.terrainFactor, terrainNote: r.terrainNote, totalLoad_kg: r.totalLoad_kg, loadRatio: r.loadRatio,
+      standing_W: r.standing_W, loadStanding_W: r.loadStanding_W, walking_W: r.walking_W, downhillCorrection_W: r.downhillCorrection_W,
+      metabolic_W: r.metabolic_W, metabolic_kcal_per_h: r.metabolic_kcal_per_h, metabolicWithoutSpares_W: r.metabolicWithoutSpares_W, spareBatteryPenalty_W: r.spareBatteryPenalty_W,
+      marchTime_h: nn(r.marchTime_h), marchEnergy_kcal: nn(r.marchEnergy_kcal), batteryMode: r.batteryMode, modeNominalVoltage_V: r.modeNominalVoltage_V, modeCapacity_Ah: r.modeCapacity_Ah,
+      usableWh: r.usableWh, averageLoad_W: r.averageLoad_W, endurance_h: nn(r.endurance_h), modeMismatch: r.modeMismatch, batteriesForMission: r.batteriesForMission === null ? null : r.batteriesForMission,
+      warnings: r.warnings, notice: NOTICE };
+  }));
+
+  /* 5. CoT 2.0 + MIL-STD-2525D SIDC */
+  reg(P + 'cot-sidc', wrap(function (o) {
+    noExtra(o, ['mode', 'xml', 'uid', 'type', 'sidc', 'legacy2525C', 'how', 'time', 'start', 'stale', 'staleSeconds', 'lat', 'lon', 'hae', 'ce', 'le', 'callsign', 'remarks', 'allowCancel']);
+    var mode = oneOf(o, 'mode', ['build', 'parse'], 'build');
+    var a = { mode: mode, sidc: strOrNull(o, 'sidc'), legacy2525C: opt(o, 'legacy2525C', 'boolean', false) };
+    if (mode === 'parse') a.xml = req(o, 'xml', 'string');
+    else {
+      a.uid = req(o, 'uid', 'string'); a.time = req(o, 'time', 'string'); a.lat = req(o, 'lat', 'number'); a.lon = req(o, 'lon', 'number');
+      a.type = strOrNull(o, 'type'); a.how = opt(o, 'how', 'string', 'h-e'); a.start = strOrNull(o, 'start'); a.stale = strOrNull(o, 'stale'); a.staleSeconds = numOrNull(o, 'staleSeconds');
+      a.hae = numOrNull(o, 'hae'); a.ce = numOrNull(o, 'ce'); a.le = numOrNull(o, 'le'); a.callsign = strOrNull(o, 'callsign'); a.remarks = strOrNull(o, 'remarks'); a.allowCancel = opt(o, 'allowCancel', 'boolean', false);
+    }
+    var r = SE.cotSidc(a);
+    return { mode: r.mode, xml: r.xml, event: r.event, typeSource: r.typeSource, unknown: r.unknown, staleAfter_s: r.staleAfterSeconds, sidc: r.sidc, warnings: r.warnings, notice: NOTICE };
+  }));
+
+})();
+</script>
+</body>
+</html>

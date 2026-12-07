@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite113 Engines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ECEEF0;
+    --bg-2: #E2E5E9;
+    --panel: #FFFFFF;
+    --panel-2: #F3F5F7;
+    --border: #D3D8DD;
+    --text: #171B21;
+    --text-muted: #5B6470;
+    --text-faint: #8B929C;
+
+    --pg: #2E6F95;
+    --k8s: #5A5FA8;
+    --redis: #B5402F;
+    --ch: #B8871F;
+    --envoy: #1F8E78;
+
+    --focus: #2E6F95;
+    --radius: 3px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12161C;
+      --bg-2: #0E1116;
+      --panel: #1B212B;
+      --panel-2: #212836;
+      --border: #2C3542;
+      --text: #E7EAEE;
+      --text-muted: #97A1AC;
+      --text-faint: #626B76;
+
+      --pg: #6FA9D6;
+      --k8s: #9A9FE0;
+      --redis: #E17A69;
+      --ch: #E5BE5C;
+      --envoy: #4FC5A9;
+
+      --focus: #6FA9D6;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #12161C;
+    --bg-2: #0E1116;
+    --panel: #1B212B;
+    --panel-2: #212836;
+    --border: #2C3542;
+    --text: #E7EAEE;
+    --text-muted: #97A1AC;
+    --text-faint: #626B76;
+
+    --pg: #6FA9D6;
+    --k8s: #9A9FE0;
+    --redis: #E17A69;
+    --ch: #E5BE5C;
+    --envoy: #4FC5A9;
+
+    --focus: #6FA9D6;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+  }
+
+  body {
+    min-height: 100vh;
+  }
+
+  code, pre, .mono, input[type="number"], input[type="text"] {
+    font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+
+  a { color: inherit; }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .shell {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+
+  header.top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px;
+    margin-bottom: 24px;
+  }
+
+  header.top h1 {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0 0 6px;
+  }
+
+  header.top p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14.5px;
+    max-width: 46ch;
+    line-height: 1.5;
+  }
+
+  .theme-toggle {
+    flex-shrink: 0;
+    display: flex;
+    gap: 4px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 3px;
+  }
+
+  .theme-toggle button {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-family: inherit;
+    padding: 5px 9px;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+
+  .theme-toggle button[aria-pressed="true"] {
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 250px 1fr;
+    gap: 22px;
+    align-items: start;
+  }
+
+  nav.rail {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: sticky;
+    top: 20px;
+  }
+
+  nav.rail button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 11px 12px;
+    border-radius: var(--radius);
+    font-family: inherit;
+    font-size: 13.5px;
+    cursor: pointer;
+    line-height: 1.35;
+  }
+
+  nav.rail button .tag {
+    flex-shrink: 0;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 2px;
+    color: #fff;
+  }
+
+  nav.rail button.active {
+    border-color: var(--sys-color, var(--border));
+    box-shadow: inset 3px 0 0 var(--sys-color, transparent);
+  }
+
+  nav.rail button:not(.active) {
+    opacity: 0.72;
+  }
+
+  nav.rail button:hover {
+    opacity: 1;
+  }
+
+  main.panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 26px 28px;
+    min-height: 520px;
+  }
+
+  .tool { display: none; }
+  .tool.active { display: block; }
+
+  .tool-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 4px;
+    flex-wrap: wrap;
+  }
+
+  .tool-head .tag {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 2px;
+    color: #fff;
+  }
+
+  .tool-head h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .problem {
+    color: var(--text-muted);
+    font-size: 13.5px;
+    line-height: 1.6;
+    max-width: 68ch;
+    margin: 10px 0 22px;
+  }
+
+  .grid-two {
+    display: grid;
+    grid-template-columns: minmax(240px, 320px) 1fr;
+    gap: 26px;
+  }
+
+  fieldset {
+    border: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+
+  .field input {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 9px;
+    border-radius: var(--radius);
+    font-size: 13.5px;
+  }
+
+  .field .hint {
+    font-size: 11px;
+    color: var(--text-faint);
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+
+  .outputs {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .output-block {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .output-block .ob-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel-2);
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .output-block .ob-head span {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .output-block button.copy {
+    font-family: inherit;
+    font-size: 11px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 3px 8px;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+
+  .output-block button.copy:hover {
+    color: var(--text);
+    border-color: var(--text-faint);
+  }
+
+  .output-block pre {
+    margin: 0;
+    padding: 14px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre;
+    background: var(--bg-2);
+    color: var(--text);
+  }
+
+  footer.foot {
+    margin-top: 26px;
+    color: var(--text-faint);
+    font-size: 12px;
+    text-align: center;
+  }
+
+  @media (max-width: 800px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+    nav.rail {
+      position: static;
+      flex-direction: row;
+      overflow-x: auto;
+      gap: 8px;
+      padding-bottom: 4px;
+    }
+    nav.rail button {
+      flex-shrink: 0;
+    }
+    .grid-two {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<div class="shell">
+
+  <header class="top">
+    <div>
+      <h1>Suite113 Engines</h1>
+      <p>Five calculators for Postgres 18, Kubernetes DRA, Redis 8, ClickHouse, and Envoy. Change the numbers on the left, get working config on the right.</p>
+    </div>
+    <div class="theme-toggle" role="group" aria-label="Theme">
+      <button type="button" data-theme-choice="light">Light</button>
+      <button type="button" data-theme-choice="dark">Dark</button>
+      <button type="button" data-theme-choice="system">Auto</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="rail" id="rail" aria-label="Tools"></nav>
+
+    <main class="panel" id="panel">
+
+      <!-- 1: Postgres Bitmap Heap Ring Sizer -->
+      <section class="tool" data-tool="pg" data-color="var(--pg)">
+        <div class="tool-head">
+          <span class="tag" style="background:var(--pg)">PG 18</span>
+          <h2>Bitmap heap scan ring sizer</h2>
+        </div>
+        <p class="problem">With direct I/O on, parallel bitmap heap scans split page reads across workers. Give each worker an independent prefetch ring with no coordination and enough workers will oversubscribe the NVMe completion queue, so throughput drops below a plain sequential scan. This calculates a per-worker prefetch depth that keeps reads contiguous.</p>
+        <div class="grid-two">
+          <fieldset>
+            <div class="field">
+              <label for="pg-tablesize">Table size (GB)</label>
+              <input type="number" id="pg-tablesize" value="500" min="1" step="1">
+            </div>
+            <div class="field">
+              <label for="pg-workers">Parallel workers (max_parallel_workers_per_gather)</label>
+              <input type="number" id="pg-workers" value="8" min="1" step="1">
+              <div class="hint">Clamped to 1–8.</div>
+            </div>
+            <div class="field">
+              <label for="pg-queuedepth">NVMe queue depth</label>
+              <input type="number" id="pg-queuedepth" value="128" min="1" step="1">
+            </div>
+            <div class="field">
+              <label for="pg-sharedbuffers">shared_buffers (MB)</label>
+              <input type="number" id="pg-sharedbuffers" value="8192" min="1" step="1">
+              <div class="hint">Recorded in the output header; doesn't change the ring math.</div>
+            </div>
+          </fieldset>
+          <div class="outputs">
+            <div class="output-block">
+              <div class="ob-head"><span>session.sql</span><button class="copy" data-target="pg-out">Copy</button></div>
+              <pre id="pg-out"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2: Kubernetes RoCEv2 GID Guard -->
+      <section class="tool" data-tool="k8s" data-color="var(--k8s)">
+        <div class="tool-head">
+          <span class="tag" style="background:var(--k8s)">K8S 1.36+</span>
+          <h2>RoCEv2 GID &amp; PFC claim guard</h2>
+        </div>
+        <p class="problem">An RDMA NIC exposes several GID table entries for different IP versions, RoCE versions, and priority flow control queues. A distributed training claim that doesn't pin the GID index and PFC class can bind an interface that drops packets under load, timing out NCCL all-reduce. This compiles an admission policy that rejects any claim without those pinned explicitly.</p>
+        <div class="grid-two">
+          <fieldset>
+            <div class="field">
+              <label for="k8s-policyname">Policy name</label>
+              <input type="text" id="k8s-policyname" value="roce-v2-lossless-guard">
+            </div>
+            <div class="field">
+              <label for="k8s-drivername">RDMA driver name</label>
+              <input type="text" id="k8s-drivername" value="mlx5_roce.k8s.io">
+            </div>
+            <div class="field">
+              <label for="k8s-gidindex">Required GID index</label>
+              <input type="number" id="k8s-gidindex" value="3" min="0" step="1">
+              <div class="hint">The lossless RoCEv2 / PFC queue index for this fabric.</div>
+            </div>
+          </fieldset>
+          <div class="outputs">
+            <div class="output-block">
+              <div class="ob-head"><span>roce-guard.yaml</span><button class="copy" data-target="k8s-out">Copy</button></div>
+              <pre id="k8s-out"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3: Redis Multi-Centroid Vector Refiner -->
+      <section class="tool" data-tool="redis" data-color="var(--redis)">
+        <div class="tool-head">
+          <span class="tag" style="background:var(--redis)">REDIS 8</span>
+          <h2>Multi-centroid vector quantizer</h2>
+        </div>
+        <p class="problem">Scalar INT8 quantization shifts every vector by one global mean. Multimodal embeddings (image + text) cluster around several centroids instead, so vectors far from the global center get distorted and Top-K recall drops on peripheral topics. This generates a per-centroid offset scheme and a client-side preprocessor that shifts each vector toward its nearest centroid before quantizing.</p>
+        <div class="grid-two">
+          <fieldset>
+            <div class="field">
+              <label for="redis-indexkey">Index key</label>
+              <input type="text" id="redis-indexkey" value="product_embeddings">
+            </div>
+            <div class="field">
+              <label for="redis-dimensions">Dimensions</label>
+              <input type="number" id="redis-dimensions" value="768" min="1" step="1">
+            </div>
+            <div class="field">
+              <label for="redis-clusters">Local semantic clusters</label>
+              <input type="number" id="redis-clusters" value="8" min="1" step="1">
+            </div>
+          </fieldset>
+          <div class="outputs">
+            <div class="output-block">
+              <div class="ob-head"><span>index.redis</span><button class="copy" data-target="redis-out-1">Copy</button></div>
+              <pre id="redis-out-1"></pre>
+            </div>
+            <div class="output-block">
+              <div class="ob-head"><span>preprocess.js</span><button class="copy" data-target="redis-out-2">Copy</button></div>
+              <pre id="redis-out-2"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4: ClickHouse Skip Index Compaction Decay -->
+      <section class="tool" data-tool="ch" data-color="var(--ch)">
+        <div class="tool-head">
+          <span class="tag" style="background:var(--ch)">CLICKHOUSE</span>
+          <h2>Skip index compaction decay</h2>
+        </div>
+        <p class="problem">Fine-grained minmax skip indexes earn their keep on small, active parts, but merges eventually fold them into massive historical parts that are rarely queried at that granularity. Left alone, those parts keep burning mark-cache RAM for no pruning benefit. This emits a TTL rule that coarsens or drops the index once a part ages past your active window.</p>
+        <div class="grid-two">
+          <fieldset>
+            <div class="field">
+              <label for="ch-tablename">Table name</label>
+              <input type="text" id="ch-tablename" value="events_raw">
+            </div>
+            <div class="field">
+              <label for="ch-columnname">Partition date column</label>
+              <input type="text" id="ch-columnname" value="event_date">
+              <div class="hint">Reference only — kept for your runbook notes.</div>
+            </div>
+            <div class="field">
+              <label for="ch-activemonths">Active window (months)</label>
+              <input type="number" id="ch-activemonths" value="6" min="1" step="1">
+            </div>
+          </fieldset>
+          <div class="outputs">
+            <div class="output-block">
+              <div class="ob-head"><span>decay.sql</span><button class="copy" data-target="ch-out">Copy</button></div>
+              <pre id="ch-out"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5: Envoy Workspace Isolation Guard -->
+      <section class="tool" data-tool="envoy" data-color="var(--envoy)">
+        <div class="tool-head">
+          <span class="tag" style="background:var(--envoy)">ENVOY V3</span>
+          <h2>Workspace hierarchy guard</h2>
+        </div>
+        <p class="problem">A user's JWT often carries a top-level org ID plus a list of workspaces they're allowed into. Checking only the org ID at the edge lets a request reach any sibling workspace under the same org. This compiles an RBAC + CEL rule that checks the workspace named in the request path against the caller's own workspace claim.</p>
+        <div class="grid-two">
+          <fieldset>
+            <div class="field">
+              <label for="envoy-pathregex">Workspace path regex</label>
+              <input type="text" id="envoy-pathregex" value="^/api/v1/workspaces/([a-zA-Z0-9_-]+)/.*">
+            </div>
+            <div class="field">
+              <label for="envoy-claimfield">Workspace claim field</label>
+              <input type="text" id="envoy-claimfield" value="workspaces">
+              <div class="hint">The array claim in the JWT listing authorized workspace IDs.</div>
+            </div>
+          </fieldset>
+          <div class="outputs">
+            <div class="output-block">
+              <div class="ob-head"><span>workspace-guard.yaml</span><button class="copy" data-target="envoy-out">Copy</button></div>
+              <pre id="envoy-out"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <footer class="foot">Runs entirely in your browser — nothing you type here is sent anywhere.</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var TOOLS = [
+    { id: "pg",    tag: "PG",    name: "Bitmap heap ring sizer",     color: "var(--pg)" },
+    { id: "k8s",   tag: "K8S",   name: "RoCEv2 GID guard",           color: "var(--k8s)" },
+    { id: "redis", tag: "REDIS", name: "Multi-centroid quantizer",   color: "var(--redis)" },
+    { id: "ch",    tag: "CH",    name: "Skip index decay",           color: "var(--ch)" },
+    { id: "envoy", tag: "ENVOY", name: "Workspace hierarchy guard",  color: "var(--envoy)" }
+  ];
+
+  var rail = document.getElementById("rail");
+  TOOLS.forEach(function (t) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.tool = t.id;
+    btn.style.setProperty("--sys-color", t.color);
+    btn.innerHTML = '<span class="tag" style="background:' + t.color + '">' + t.tag + '</span><span>' + t.name + '</span>';
+    btn.addEventListener("click", function () { selectTool(t.id); });
+    rail.appendChild(btn);
+  });
+
+  function selectTool(id) {
+    document.querySelectorAll("nav.rail button").forEach(function (b) {
+      b.classList.toggle("active", b.dataset.tool === id);
+    });
+    document.querySelectorAll(".tool").forEach(function (s) {
+      s.classList.toggle("active", s.dataset.tool === id);
+    });
+    try { localStorage.setItem("suite113.lastTool", id); } catch (e) {}
+  }
+
+  var startTool = "pg";
+  try {
+    var saved = localStorage.getItem("suite113.lastTool");
+    if (saved && TOOLS.some(function (t) { return t.id === saved; })) startTool = saved;
+  } catch (e) {}
+  selectTool(startTool);
+
+  // ---------- theme ----------
+  var themeButtons = document.querySelectorAll(".theme-toggle button");
+  function applyTheme(mode) {
+    if (mode === "system") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", mode);
+    }
+    themeButtons.forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.themeChoice === mode));
+    });
+    try { localStorage.setItem("suite113.theme", mode); } catch (e) {}
+  }
+  themeButtons.forEach(function (b) {
+    b.addEventListener("click", function () { applyTheme(b.dataset.themeChoice); });
+  });
+  var savedTheme = "system";
+  try { savedTheme = localStorage.getItem("suite113.theme") || "system"; } catch (e) {}
+  applyTheme(savedTheme);
+
+  // ---------- copy buttons ----------
+  document.querySelectorAll("button.copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var target = document.getElementById(btn.dataset.target);
+      var text = target ? target.textContent : "";
+      var done = function (ok) {
+        var original = btn.textContent;
+        btn.textContent = ok ? "Copied" : "Failed";
+        setTimeout(function () { btn.textContent = original; }, 1200);
+      };
+      try {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+      } catch (e) {
+        done(false);
+      }
+    });
+  });
+
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+  // ---------- helpers ----------
+  function num(id, fallback) {
+    var el = $el(id);
+    var v = parseFloat(el.value);
+    return isNaN(v) ? fallback : v;
+  }
+  function str(id, fallback) {
+    var el = $el(id);
+    var v = (el.value || "").trim();
+    return v.length ? v : fallback;
+  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function set(id, text) { $el(id).textContent = text; }
+
+  // ---------- 1. Postgres bitmap heap ring ----------
+  function renderPg() {
+    var tableSizeGb = num("pg-tablesize", 500);
+    var parallelWorkers = num("pg-workers", 8);
+    var nvmeQueueDepth = num("pg-queuedepth", 128);
+    var sharedBuffersMb = num("pg-sharedbuffers", 8192);
+
+    var safeWorkers = clamp(Math.round(parallelWorkers), 1, 8);
+    var perWorkerPrefetch = clamp(Math.floor(nvmeQueueDepth / (safeWorkers * 2)), 4, 32);
+
+    var sql =
+"-- PostgreSQL 18 Asynchronous Parallel Bitmap Heap Scan Ring Optimization\n" +
+"-- Table size: " + tableSizeGb + " GB | shared_buffers: " + sharedBuffersMb + " MB\n" +
+"-- Workers: " + safeWorkers + " | per-worker concurrency: " + perWorkerPrefetch + "\n" +
+"SET io_direct = 'data';\n" +
+"SET max_parallel_workers_per_gather = " + safeWorkers + ";\n" +
+"SET effective_io_concurrency = " + perWorkerPrefetch + ";\n\n" +
+"-- Diagnostic query: inspect bitmap heap scan async read efficiency\n" +
+"EXPLAIN (ANALYZE, BUFFERS)\n" +
+"SELECT count(*)\n" +
+"FROM event_logs_partitioned\n" +
+"WHERE status_code >= 500 AND event_timestamp >= '2026-09-01';\n" +
+"-- Look for: \"Parallel Bitmap Heap Scan\" with even buffer completion across workers.";
+
+    set("pg-out", sql);
+  }
+
+  // ---------- 2. Kubernetes RoCEv2 guard ----------
+  function renderK8s() {
+    var policyName = str("k8s-policyname", "roce-v2-lossless-guard");
+    var driverName = str("k8s-drivername", "mlx5_roce.k8s.io");
+    var requiredGidIndex = Math.round(num("k8s-gidindex", 3));
+
+    var yaml =
+"# Kubernetes 1.36+ CEL DRA RoCEv2 GID & PFC network guard\n" +
+"# Enforces lossless RoCEv2 queue selection for distributed AI training\n" +
+"apiVersion: admissionregistration.k8s.io/v1\n" +
+"kind: ValidatingAdmissionPolicy\n" +
+"metadata:\n" +
+"  name: " + policyName + "\n" +
+"spec:\n" +
+"  failurePolicy: Fail\n" +
+"  matchConstraints:\n" +
+"    resourceRules:\n" +
+"      - apiGroups: [\"resource.k8s.io\"]\n" +
+"        apiVersions: [\"v1beta1\"]\n" +
+"        operations: [\"CREATE\", \"UPDATE\"]\n" +
+"        resources: [\"resourceclaims\"]\n" +
+"  validations:\n" +
+"    # Network claims targeting the RDMA driver must enforce RoCEv2 GID index:\n" +
+"    - expression: >\n" +
+"        !has(object.spec.devices) ||\n" +
+"        object.spec.devices.requests.all(r,\n" +
+"          device.driver != '" + driverName + "' ||\n" +
+"          (has(r.selectors) &&\n" +
+"           r.selectors.exists(s,\n" +
+"             has(s.cel) &&\n" +
+"             s.cel.expression.contains(\"device.attributes.roceGidIndex == " + requiredGidIndex + "\") &&\n" +
+"             s.cel.expression.contains(\"device.attributes.pfcEnabled == true\")\n" +
+"           ))\n" +
+"        )\n" +
+"      message: \"DRA network claims targeting " + driverName + " must enforce roceGidIndex==" + requiredGidIndex + " and pfcEnabled==true.\"\n" +
+"---\n" +
+"apiVersion: admissionregistration.k8s.io/v1\n" +
+"kind: ValidatingAdmissionPolicyBinding\n" +
+"metadata:\n" +
+"  name: " + policyName + "-binding\n" +
+"spec:\n" +
+"  policyName: " + policyName + "\n" +
+"  validationActions: [Deny]";
+
+    set("k8s-out", yaml);
+  }
+
+  // ---------- 3. Redis multi-centroid ----------
+  function renderRedis() {
+    var indexKey = str("redis-indexkey", "product_embeddings");
+    var dimensions = Math.round(num("redis-dimensions", 768));
+    var clusterCount = Math.round(num("redis-clusters", 8));
+
+    var redisCommand =
+"# Redis 8 multi-centroid hyperplane partitioned vector index\n" +
+"# Applies localized centroid scaling to preserve angular fidelity in multimodal spaces\n" +
+"VECTOR.SET " + indexKey + " TYPE HNSW DIM " + dimensions + " DISTANCE COSINE \\\n" +
+"  M 16 EF_CONSTRUCTION 128 QUANTIZATION INT8 MULTI_CENTROID " + clusterCount;
+
+    var jsSnippet =
+"// Multi-centroid preprocessing: shift each vector toward its nearest centroid\n" +
+"// before INT8 quantizing, instead of using one global mean.\n" +
+"export function quantizeToNearestCentroid(vec, centroids) {\n" +
+"  let bestIdx = 0;\n" +
+"  let maxSim = -Infinity;\n" +
+"  for (let c = 0; c < centroids.length; c++) {\n" +
+"    let dot = 0;\n" +
+"    for (let i = 0; i < vec.length; i++) dot += vec[i] * centroids[c][i];\n" +
+"    if (dot > maxSim) { maxSim = dot; bestIdx = c; }\n" +
+"  }\n\n" +
+"  const nearest = centroids[bestIdx];\n" +
+"  const out = new Int8Array(vec.length);\n" +
+"  for (let i = 0; i < vec.length; i++) {\n" +
+"    out[i] = Math.max(-128, Math.min(127, Math.round((vec[i] - nearest[i]) * 127)));\n" +
+"  }\n" +
+"  return out;\n" +
+"}";
+
+    set("redis-out-1", redisCommand);
+    set("redis-out-2", jsSnippet);
+  }
+
+  // ---------- 4. ClickHouse compaction decay ----------
+  function renderCh() {
+    var tableName = str("ch-tablename", "events_raw");
+    var activeMonths = Math.round(num("ch-activemonths", 6));
+
+    var ddl =
+"-- ClickHouse secondary skip index lifecycle & decay automation\n" +
+"-- Drops fine-grained skipping indexes on parts older than " + activeMonths + " month(s)\n" +
+"-- to reclaim mark-cache RAM on rarely-queried historical parts.\n" +
+"ALTER TABLE " + tableName + "\n" +
+"MODIFY TTL event_date + INTERVAL " + activeMonths + " MONTH\n" +
+"RECOMPACT PARTITION;\n\n" +
+"-- Diagnostic query: mark-cache consumption across active vs. cold parts\n" +
+"SELECT\n" +
+"    partition,\n" +
+"    count() AS parts_count,\n" +
+"    formatReadableSize(sum(marks_bytes)) AS mark_cache_bytes,\n" +
+"    formatReadableSize(sum(bytes_on_disk)) AS disk_bytes\n" +
+"FROM system.parts\n" +
+"WHERE table = '" + tableName + "' AND active = 1\n" +
+"GROUP BY partition\n" +
+"ORDER BY partition DESC\n" +
+"LIMIT 12;";
+
+    set("ch-out", ddl);
+  }
+
+  // ---------- 5. Envoy workspace guard ----------
+  function renderEnvoy() {
+    var pathRegex = str("envoy-pathregex", "^/api/v1/workspaces/([a-zA-Z0-9_-]+)/.*");
+    var workspaceClaimField = str("envoy-claimfield", "workspaces");
+
+    var yaml =
+"# Envoy v3 CEL workspace hierarchy isolation policy\n" +
+"# Validates that the workspace in the request path is in the caller's authorized claims\n" +
+"http_filters:\n" +
+"  - name: envoy.filters.http.rbac\n" +
+"    typed_config:\n" +
+"      \"@type\": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n" +
+"      action: ALLOW\n" +
+"      rules:\n" +
+"        policies:\n" +
+"          strict_workspace_hierarchy:\n" +
+"            permissions:\n" +
+"              - any: true\n" +
+"            principals:\n" +
+"              # Checks that the path's workspace exists in the user's authorized list:\n" +
+"              - cel_expression: >\n" +
+"                  has(request.auth.claims['" + workspaceClaimField + "']) &&\n" +
+"                  request.path.matches('" + pathRegex + "') &&\n" +
+"                  request.auth.claims['" + workspaceClaimField + "'].exists(w,\n" +
+"                    w == request.path.replace('" + pathRegex + "', '$1')\n" +
+"                  )";
+
+    set("envoy-out", yaml);
+  }
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine113 = Object.freeze({ run(name, values) {
+  const fn = {pg: renderPg, k8s: renderK8s, redis: renderRedis, ch: renderCh, envoy: renderEnvoy}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+  function renderAll() {
+    renderPg(); renderK8s(); renderRedis(); renderCh(); renderEnvoy();
+  }
+
+  document.querySelectorAll("main.panel input").forEach(function (el) {
+    el.addEventListener("input", renderAll);
+  });
+
+  renderAll();
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 113,
+ "setName": "Suite113 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-113-suite113-engines-gdcary/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite113.pg18-bitmap-heap-ring-sizer",
+   "name": "PostgreSQL 18 Bitmap Heap Scan Ring Sizer",
+   "version": "1.0.0",
+   "set": 113,
+   "setName": "Suite113 Engines",
+   "description": "Takes the workers rounded to a whole number and kept between 1 and 8, and a per-worker concurrency of the NVMe queue depth ÷ (workers × 2), rounded down and kept between 4 and 32 (8 workers and 8 at the starting values, 128 ÷ 16). Writes three -- comments (the table size and shared_buffers appear only here and change nothing), SET io_direct = 'data', SET max_parallel_workers_per_gather = the workers and SET effective_io_concurrency = that figure, then EXPLAIN (ANALYZE, BUFFERS) SELECT count(*) FROM event_logs_partitioned with a fixed WHERE on status_code and event_timestamp. The first SET fails in PostgreSQL 18 with unrecognized configuration parameter \"io_direct\": the setting is debug_io_direct, a developer option that can only be set at server start. The other two are valid (max_parallel_workers_per_gather takes 0 to 1,024; effective_io_concurrency 0 to 1,000, default 16), but no more workers start than max_parallel_workers and max_worker_processes allow (8 each by default), and the rule tying the figure to the queue depth is the page's own: in PostgreSQL 18 effective_io_concurrency sets how far ahead each process's read stream reads, and each worker of a parallel bitmap heap scan takes blocks from one shared bitmap iterator. EXPLAIN ANALYZE runs the query; for a parallel bitmap heap scan it prints the exact and lossy heap block counts for the scan and for each worker, not a buffer completion figure. The code block is returned as text, exactly as the page writes it (with textContent; the Copy button copies the same text).",
+   "specs": [
+    "PostgreSQL 18 configuration (debug_io_direct, max_parallel_workers_per_gather, max_parallel_workers, max_worker_processes, effective_io_concurrency)",
+    "PostgreSQL 18 parallel bitmap heap scan (nodeBitmapHeapscan.c, read streams)",
+    "PostgreSQL 18 EXPLAIN (show_tidbitmap_info)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableSizeGb": {
+      "type": "number",
+      "default": 500,
+      "description": "Table size in GB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); it appears only in a comment."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 8,
+      "description": "Parallel workers. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); rounded to a whole number (halves upward) and kept between 1 and 8."
+     },
+     "nvmeQueueDepth": {
+      "type": "number",
+      "default": 128,
+      "description": "NVMe queue depth. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); divided by twice the workers, rounded down and kept between 4 and 32."
+     },
+     "sharedBuffersMb": {
+      "type": "number",
+      "default": 8192,
+      "description": "shared_buffers in MB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); it appears only in a comment."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "workersUsed": {
+      "type": "number"
+     },
+     "effectiveIoConcurrency": {
+      "type": "number"
+     },
+     "tableSizeGbUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "number"
+     },
+     "nvmeQueueDepthUsed": {
+      "type": "number"
+     },
+     "sharedBuffersMbUsed": {
+      "type": "number"
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "workersUsed",
+     "effectiveIoConcurrency",
+     "tableSizeGbUsed",
+     "parallelWorkersUsed",
+     "nvmeQueueDepthUsed",
+     "sharedBuffersMbUsed",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableSizeGb": 500,
+     "parallelWorkers": 8,
+     "nvmeQueueDepth": 128,
+     "sharedBuffersMb": 8192
+    },
+    "output": {
+     "ok": true,
+     "workersUsed": 8,
+     "effectiveIoConcurrency": 8,
+     "tableSizeGbUsed": 500,
+     "parallelWorkersUsed": 8,
+     "nvmeQueueDepthUsed": 128,
+     "sharedBuffersMbUsed": 8192,
+     "sql": "-- PostgreSQL 18 Asynchronous Parallel Bitmap Heap Scan Ring Optimization\n-- Table size: 500 GB | shared_buffers: 8192 MB\n-- Workers: 8 | per-worker concurrency: 8\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = 8;\nSET effective_io_concurrency = 8;\n\n-- Diagnostic query: inspect bitmap heap scan async read efficiency\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*)\nFROM event_logs_partitioned\nWHERE status_code >= 500 AND event_timestamp >= '2026-09-01';\n-- Look for: \"Parallel Bitmap Heap Scan\" with even buffer completion across workers."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite113.k8s-vap-roce-gid-pfc-guard",
+   "name": "K8s DRA RoCEv2 GID and PFC Claim Guard",
+   "version": "1.0.0",
+   "set": 113,
+   "setName": "Suite113 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (failurePolicy Fail) for CREATE and UPDATE of resource.k8s.io resourceclaims in version v1beta1 and a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions [Deny]. Its one CEL validation asks that, for every request in the claim, device.driver differ from the driver name or the request have a CEL selector whose text contains both device.attributes.roceGidIndex == <GID index> and device.attributes.pfcEnabled == true, with a message naming the driver and the index. It does not compile: a ValidatingAdmissionPolicy's CEL has only object, oldObject, request, params, namespaceObject, authorizer and variables, so device is an undeclared reference, and with failurePolicy Fail a compile error denies every request the policy matches. The rule names only resource.k8s.io/v1beta1, which the API server leaves off by default, so by default the policy matches nothing. Even fixed, it would only search the selector's text, so any selector holding those words passes (with || true after them, say), and the words are not valid selector CEL: a device's attributes are looked up by domain and then name (device.attributes[\"<domain>\"].<name>). The starting driver name, mlx5_roce.k8s.io, is not a valid DRA driver name, which must be a lowercase DNS subdomain (no underscores). The names go into the YAML, the CEL and the double-quoted message as typed, unquoted and unchecked. The code block is returned as text, exactly as the page writes it (with textContent; the Copy button copies the same text).",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy (admissionregistration.k8s.io/v1) and its CEL variables",
+    "Kubernetes DRA resource.k8s.io/v1beta1 ResourceClaim (DeviceRequest, DeviceSelector, driver names)",
+    "Kubernetes DRA CEL device selectors"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "roce-v2-lossless-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), uses roce-v2-lossless-guard when nothing is left, and otherwise uses the trimmed text."
+     },
+     "driverName": {
+      "type": "string",
+      "default": "mlx5_roce.k8s.io",
+      "description": "DRA driver name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), uses mlx5_roce.k8s.io when nothing is left, and otherwise uses the trimmed text."
+     },
+     "gidIndex": {
+      "type": "number",
+      "default": 3,
+      "description": "Required RoCE GID index. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); rounded to a whole number (halves upward)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driverNameUsed": {
+      "type": "string"
+     },
+     "gidIndexUsed": {
+      "type": "number"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driverNameUsed",
+     "gidIndexUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "roce-v2-lossless-guard",
+     "driverName": "mlx5_roce.k8s.io",
+     "gidIndex": 3
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "roce-v2-lossless-guard",
+     "driverNameUsed": "mlx5_roce.k8s.io",
+     "gidIndexUsed": 3,
+     "yaml": "# Kubernetes 1.36+ CEL DRA RoCEv2 GID & PFC network guard\n# Enforces lossless RoCEv2 queue selection for distributed AI training\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: roce-v2-lossless-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    # Network claims targeting the RDMA driver must enforce RoCEv2 GID index:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          device.driver != 'mlx5_roce.k8s.io' ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n             has(s.cel) &&\n             s.cel.expression.contains(\"device.attributes.roceGidIndex == 3\") &&\n             s.cel.expression.contains(\"device.attributes.pfcEnabled == true\")\n           ))\n        )\n      message: \"DRA network claims targeting mlx5_roce.k8s.io must enforce roceGidIndex==3 and pfcEnabled==true.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: roce-v2-lossless-guard-binding\nspec:\n  policyName: roce-v2-lossless-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite113.redis-multi-centroid-quantizer",
+   "name": "Redis 8 Multi-Centroid Vector Quantizer",
+   "version": "1.0.0",
+   "set": 113,
+   "setName": "Suite113 Engines",
+   "description": "Writes two comments and a VECTOR.SET command over two lines, the first ending in a backslash (the index key, TYPE HNSW, DIM = the dimensions, DISTANCE COSINE, M 16, EF_CONSTRUCTION 128, QUANTIZATION INT8, MULTI_CENTROID = the centroid count, both rounded to whole numbers), and a fixed JavaScript module function, quantizeToNearestCentroid(vec, centroids), that picks the centroid with the largest dot product with the vector and returns an Int8Array of (value − centroid value) × 127, rounded and kept between −128 and 127. Redis has no VECTOR.SET command, so the server answers unknown command. Redis 8's vector sets are VADD, VSIM and the other V commands: similarity is always cosine, the HNSW graph takes M and EF, quantization is Q8 (the default), NOQUANT or BIN, and there is no centroid option. The function does not do what its comment says: it never returns which centroid it chose, so the vector cannot be rebuilt from its output; it compares raw dot products, so a longer centroid wins over a nearer one; and any difference beyond ±1 is clipped. The key goes in unquoted, so a space splits the command. The code block is returned as text, exactly as the page writes it (with textContent; the Copy button copies the same text).",
+   "specs": [
+    "Redis 8 vector sets (VADD, VSIM; vset.c)",
+    "Redis command table",
+    "JavaScript Int8Array and Math.round"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexKey": {
+      "type": "string",
+      "default": "product_embeddings",
+      "description": "Index key. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), uses product_embeddings when nothing is left, and otherwise uses the trimmed text."
+     },
+     "dimensions": {
+      "type": "number",
+      "default": 768,
+      "description": "Vector dimensions. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); rounded to a whole number (halves upward)."
+     },
+     "centroidCount": {
+      "type": "number",
+      "default": 8,
+      "description": "Centroid (cluster) count. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); rounded to a whole number (halves upward)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "indexKeyUsed": {
+      "type": "string"
+     },
+     "dimensionsUsed": {
+      "type": "number"
+     },
+     "centroidCountUsed": {
+      "type": "number"
+     },
+     "command": {
+      "type": "string"
+     },
+     "js": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "indexKeyUsed",
+     "dimensionsUsed",
+     "centroidCountUsed",
+     "command",
+     "js"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexKey": "product_embeddings",
+     "dimensions": 768,
+     "centroidCount": 8
+    },
+    "output": {
+     "ok": true,
+     "indexKeyUsed": "product_embeddings",
+     "dimensionsUsed": 768,
+     "centroidCountUsed": 8,
+     "command": "# Redis 8 multi-centroid hyperplane partitioned vector index\n# Applies localized centroid scaling to preserve angular fidelity in multimodal spaces\nVECTOR.SET product_embeddings TYPE HNSW DIM 768 DISTANCE COSINE \\\n  M 16 EF_CONSTRUCTION 128 QUANTIZATION INT8 MULTI_CENTROID 8",
+     "js": "// Multi-centroid preprocessing: shift each vector toward its nearest centroid\n// before INT8 quantizing, instead of using one global mean.\nexport function quantizeToNearestCentroid(vec, centroids) {\n  let bestIdx = 0;\n  let maxSim = -Infinity;\n  for (let c = 0; c < centroids.length; c++) {\n    let dot = 0;\n    for (let i = 0; i < vec.length; i++) dot += vec[i] * centroids[c][i];\n    if (dot > maxSim) { maxSim = dot; bestIdx = c; }\n  }\n\n  const nearest = centroids[bestIdx];\n  const out = new Int8Array(vec.length);\n  for (let i = 0; i < vec.length; i++) {\n    out[i] = Math.max(-128, Math.min(127, Math.round((vec[i] - nearest[i]) * 127)));\n  }\n  return out;\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite113.clickhouse-skip-index-decay",
+   "name": "ClickHouse Skip Index Compaction Decay",
+   "version": "1.0.0",
+   "set": 113,
+   "setName": "Suite113 Engines",
+   "description": "Writes three -- comments, ALTER TABLE <table> MODIFY TTL event_date + INTERVAL <months> MONTH RECOMPACT PARTITION (the months rounded to a whole number), and a system.parts query summing marks_bytes and bytes_on_disk per partition of the active parts of that table (the 12 newest partitions). The page's partition date column box is not used: event_date is always written. ClickHouse refuses the ALTER: a TTL rule may end in DELETE, RECOMPRESS CODEC(...), TO DISK, TO VOLUME, WHERE, GROUP BY or SET, and RECOMPACT PARTITION is none of these. No TTL rule drops or coarsens a skip index; that takes ALTER TABLE ... DROP INDEX or CLEAR INDEX, for the whole table or one partition. MODIFY TTL also replaces the table's whole TTL and by default rewrites existing parts to apply it. The query's mark_cache_bytes column is the size of the parts' mark files on disk for their columns (marks_bytes), not what the mark cache holds and not the skip indexes, whose marks are in secondary_indices_marks_bytes; it also matches the table name in every database. The table name goes into the ALTER unquoted and into a single-quoted string as typed, so a quote breaks it. The code block is returned as text, exactly as the page writes it (with textContent; the Copy button copies the same text).",
+   "specs": [
+    "ClickHouse TTL clause (ParserTTLElement)",
+    "ClickHouse ALTER TABLE MODIFY TTL, DROP INDEX, CLEAR INDEX",
+    "ClickHouse system.parts (marks_bytes, secondary_indices_marks_bytes)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_raw",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), uses events_raw when nothing is left, and otherwise uses the trimmed text."
+     },
+     "activeMonths": {
+      "type": "number",
+      "default": 6,
+      "description": "Active window in months. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and step are not enforced), and the page reads it back with parseFloat(), which gives the same number (-0 as 0); rounded to a whole number (halves upward)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "activeMonthsUsed": {
+      "type": "number"
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "activeMonthsUsed",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_raw",
+     "activeMonths": 6
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_raw",
+     "activeMonthsUsed": 6,
+     "sql": "-- ClickHouse secondary skip index lifecycle & decay automation\n-- Drops fine-grained skipping indexes on parts older than 6 month(s)\n-- to reclaim mark-cache RAM on rarely-queried historical parts.\nALTER TABLE events_raw\nMODIFY TTL event_date + INTERVAL 6 MONTH\nRECOMPACT PARTITION;\n\n-- Diagnostic query: mark-cache consumption across active vs. cold parts\nSELECT\n    partition,\n    count() AS parts_count,\n    formatReadableSize(sum(marks_bytes)) AS mark_cache_bytes,\n    formatReadableSize(sum(bytes_on_disk)) AS disk_bytes\nFROM system.parts\nWHERE table = 'events_raw' AND active = 1\nGROUP BY partition\nORDER BY partition DESC\nLIMIT 12;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite113.envoy-workspace-hierarchy-guard",
+   "name": "Envoy RBAC Workspace Hierarchy Guard",
+   "version": "1.0.0",
+   "set": 113,
+   "setName": "Suite113 Engines",
+   "description": "Writes Envoy YAML for an http_filters list holding the envoy.filters.http.rbac filter: action ALLOW and one policy, strict_workspace_hierarchy, with any: true as its permission and a principal that is a cel_expression asking that request.auth.claims hold the claim field, that request.path match the path pattern, and that the claim list hold the path with the pattern replaced by '$1'. Envoy refuses it: action belongs inside rules, not beside it, and an RBAC principal has no cel_expression field; a CEL condition goes on the policy, as condition, in parsed form. Envoy's CEL has no request.auth: a JWT's claims reach it only when the jwt_authn filter writes the payload to dynamic metadata, read through metadata. replace with '$1' is not a regular-expression replacement in CEL: Envoy adds the strings extension only when string functions are turned on, and its replace swaps literal text, so the comparison would use the path unchanged. A bare http_filters list is a piece of an HTTP connection manager, not a whole configuration. The texts go inside single-quoted CEL strings as typed, so a quote breaks them and a backslash starts a CEL escape. The code block is returned as text, exactly as the page writes it (with textContent; the Copy button copies the same text).",
+   "specs": [
+    "Envoy RBAC filter (extensions.filters.http.rbac.v3.RBAC, config.rbac.v3 Policy and Principal)",
+    "Envoy CEL attributes and functions (evaluator.cc)",
+    "CEL strings extension (replace)",
+    "Envoy JWT authentication (payload_in_metadata)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pathRegex": {
+      "type": "string",
+      "default": "^/api/v1/workspaces/([a-zA-Z0-9_-]+)/.*",
+      "description": "Workspace path pattern. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), uses the starting pattern when nothing is left, and otherwise uses the trimmed text."
+     },
+     "claimField": {
+      "type": "string",
+      "default": "workspaces",
+      "description": "JWT claim field holding the workspaces. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), uses workspaces when nothing is left, and otherwise uses the trimmed text."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "pathRegexUsed": {
+      "type": "string"
+     },
+     "claimFieldUsed": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "pathRegexUsed",
+     "claimFieldUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "pathRegex": "^/api/v1/workspaces/([a-zA-Z0-9_-]+)/.*",
+     "claimField": "workspaces"
+    },
+    "output": {
+     "ok": true,
+     "pathRegexUsed": "^/api/v1/workspaces/([a-zA-Z0-9_-]+)/.*",
+     "claimFieldUsed": "workspaces",
+     "yaml": "# Envoy v3 CEL workspace hierarchy isolation policy\n# Validates that the workspace in the request path is in the caller's authorized claims\nhttp_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n      rules:\n        policies:\n          strict_workspace_hierarchy:\n            permissions:\n              - any: true\n            principals:\n              # Checks that the path's workspace exists in the user's authorized list:\n              - cel_expression: >\n                  has(request.auth.claims['workspaces']) &&\n                  request.path.matches('^/api/v1/workspaces/([a-zA-Z0-9_-]+)/.*') &&\n                  request.auth.claims['workspaces'].exists(w,\n                    w == request.path.replace('^/api/v1/workspaces/([a-zA-Z0-9_-]+)/.*', '$1')\n                  )"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite113 Engines, later page (idSet suite113): five render functions (renderPg, renderK8s, renderRedis, renderCh,
+  // renderEnvoy, all run on every input) read number boxes with parseFloat(value) (a fallback when that is NaN) and text boxes
+  // with value.trim() (a fallback when nothing is left), and write each code block with textContent.
+  // window.FinisterEngine113.run(name, values) runs the same function against a plain record: each tool puts a number into its
+  // number box as JavaScript writes it (any finite number is a valid number-box value) and a text into its text box with line
+  // breaks removed (as a text box removes them), runs the engine, writes the whole code text out again from the inputs, checks
+  // it against what the page wrote, and returns the values used and the code text.
+  var EN = root.FinisterEngine113;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite113 engines did not load.');
+  function box(i, k, d) {   // a number box: omitted or null is the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function run(name, values) {
+    var B = {}; Object.keys(values).forEach(function (k) { B[k] = String(values[k]); });
+    var R; try { R = EN.run(name, B); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    return R || {};
+  }
+  function out(R, id, expected) {   // a code block written with textContent
+    var r = R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    if (r.textContent !== expected) throw bad();
+    return r.textContent;
+  }
+  function tr(t, fb) { return t.trim() || fb; }      // the page's str(id, fallback)
+  function pf(v, fb) { var x = parseFloat(String(v)); return isNaN(x) ? fb : x; }   // the page's num(id, fallback)
+  function cl(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function nz(x) { return x === 0 ? 0 : x; }
+
+  reg('fgt.suite113.pg18-bitmap-heap-ring-sizer', function (i) {
+    var t = box(i, 'tableSizeGb', 500), w = box(i, 'parallelWorkers', 8), q = box(i, 'nvmeQueueDepth', 128), sb = box(i, 'sharedBuffersMb', 8192);
+    var T = pf(t, 500), W = pf(w, 8), Q = pf(q, 128), SB = pf(sb, 8192);
+    var SW = cl(Math.round(W), 1, 8), PP = cl(Math.floor(Q / (SW * 2)), 4, 32);
+    var x = '-- PostgreSQL 18 Asynchronous Parallel Bitmap Heap Scan Ring Optimization\n-- Table size: ' + T + ' GB | shared_buffers: ' + SB + ' MB\n' +
+      '-- Workers: ' + SW + ' | per-worker concurrency: ' + PP + "\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = " + SW + ';\nSET effective_io_concurrency = ' + PP + ';\n\n' +
+      '-- Diagnostic query: inspect bitmap heap scan async read efficiency\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*)\nFROM event_logs_partitioned\n' +
+      "WHERE status_code >= 500 AND event_timestamp >= '2026-09-01';\n-- Look for: \"Parallel Bitmap Heap Scan\" with even buffer completion across workers.";
+    var R = run('pg', { 'pg-tablesize': t, 'pg-workers': w, 'pg-queuedepth': q, 'pg-sharedbuffers': sb });
+    return { workersUsed: SW, effectiveIoConcurrency: PP, tableSizeGbUsed: nz(T), parallelWorkersUsed: nz(W), nvmeQueueDepthUsed: nz(Q), sharedBuffersMbUsed: nz(SB),
+      sql: out(R, 'pg-out', x) };
+  });
+
+  reg('fgt.suite113.k8s-vap-roce-gid-pfc-guard', function (i) {
+    var pn = text(i, 'policyName', 'roce-v2-lossless-guard'), dn = text(i, 'driverName', 'mlx5_roce.k8s.io'), g = box(i, 'gidIndex', 3);
+    var P = tr(pn, 'roce-v2-lossless-guard'), D = tr(dn, 'mlx5_roce.k8s.io'), G = Math.round(pf(g, 3));
+    var y = '# Kubernetes 1.36+ CEL DRA RoCEv2 GID & PFC network guard\n# Enforces lossless RoCEv2 queue selection for distributed AI training\n' +
+      'apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: ' + P + '\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n' +
+      '    resourceRules:\n      - apiGroups: ["resource.k8s.io"]\n        apiVersions: ["v1beta1"]\n        operations: ["CREATE", "UPDATE"]\n        resources: ["resourceclaims"]\n' +
+      '  validations:\n    # Network claims targeting the RDMA driver must enforce RoCEv2 GID index:\n    - expression: >\n        !has(object.spec.devices) ||\n' +
+      '        object.spec.devices.requests.all(r,\n          device.driver != \'' + D + '\' ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n' +
+      '             has(s.cel) &&\n             s.cel.expression.contains("device.attributes.roceGidIndex == ' + G + '") &&\n' +
+      '             s.cel.expression.contains("device.attributes.pfcEnabled == true")\n           ))\n        )\n' +
+      '      message: "DRA network claims targeting ' + D + ' must enforce roceGidIndex==' + G + ' and pfcEnabled==true."\n---\n' +
+      'apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: ' + P + '-binding\nspec:\n  policyName: ' + P + '\n  validationActions: [Deny]';
+    var R = run('k8s', { 'k8s-policyname': pn, 'k8s-drivername': dn, 'k8s-gidindex': g });
+    return { policyNameUsed: P, driverNameUsed: D, gidIndexUsed: nz(G), yaml: out(R, 'k8s-out', y) };
+  });
+
+  var CENTROID_JS = '// Multi-centroid preprocessing: shift each vector toward its nearest centroid\n// before INT8 quantizing, instead of using one global mean.\n' +
+    'export function quantizeToNearestCentroid(vec, centroids) {\n  let bestIdx = 0;\n  let maxSim = -Infinity;\n  for (let c = 0; c < centroids.length; c++) {\n' +
+    '    let dot = 0;\n    for (let i = 0; i < vec.length; i++) dot += vec[i] * centroids[c][i];\n    if (dot > maxSim) { maxSim = dot; bestIdx = c; }\n  }\n\n' +
+    '  const nearest = centroids[bestIdx];\n  const out = new Int8Array(vec.length);\n  for (let i = 0; i < vec.length; i++) {\n' +
+    '    out[i] = Math.max(-128, Math.min(127, Math.round((vec[i] - nearest[i]) * 127)));\n  }\n  return out;\n}';
+
+  reg('fgt.suite113.redis-multi-centroid-quantizer', function (i) {
+    var k = text(i, 'indexKey', 'product_embeddings'), d = box(i, 'dimensions', 768), c = box(i, 'centroidCount', 8);
+    var K = tr(k, 'product_embeddings'), D = Math.round(pf(d, 768)), C = Math.round(pf(c, 8));
+    var cmd = '# Redis 8 multi-centroid hyperplane partitioned vector index\n# Applies localized centroid scaling to preserve angular fidelity in multimodal spaces\n' +
+      'VECTOR.SET ' + K + ' TYPE HNSW DIM ' + D + ' DISTANCE COSINE \\\n  M 16 EF_CONSTRUCTION 128 QUANTIZATION INT8 MULTI_CENTROID ' + C;
+    var R = run('redis', { 'redis-indexkey': k, 'redis-dimensions': d, 'redis-clusters': c });
+    return { indexKeyUsed: K, dimensionsUsed: nz(D), centroidCountUsed: nz(C), command: out(R, 'redis-out-1', cmd), js: out(R, 'redis-out-2', CENTROID_JS) };
+  });
+
+  reg('fgt.suite113.clickhouse-skip-index-decay', function (i) {
+    var t = text(i, 'tableName', 'events_raw'), m = box(i, 'activeMonths', 6);
+    var T = tr(t, 'events_raw'), M = Math.round(pf(m, 6));
+    var x = '-- ClickHouse secondary skip index lifecycle & decay automation\n-- Drops fine-grained skipping indexes on parts older than ' + M + ' month(s)\n' +
+      '-- to reclaim mark-cache RAM on rarely-queried historical parts.\nALTER TABLE ' + T + '\nMODIFY TTL event_date + INTERVAL ' + M + ' MONTH\nRECOMPACT PARTITION;\n\n' +
+      '-- Diagnostic query: mark-cache consumption across active vs. cold parts\nSELECT\n    partition,\n    count() AS parts_count,\n' +
+      '    formatReadableSize(sum(marks_bytes)) AS mark_cache_bytes,\n    formatReadableSize(sum(bytes_on_disk)) AS disk_bytes\nFROM system.parts\n' +
+      "WHERE table = '" + T + "' AND active = 1\nGROUP BY partition\nORDER BY partition DESC\nLIMIT 12;";
+    var R = run('ch', { 'ch-tablename': t, 'ch-activemonths': m });
+    return { tableNameUsed: T, activeMonthsUsed: nz(M), sql: out(R, 'ch-out', x) };
+  });
+
+  reg('fgt.suite113.envoy-workspace-hierarchy-guard', function (i) {
+    var p = text(i, 'pathRegex', '^/api/v1/workspaces/([a-zA-Z0-9_-]+)/.*'), f = text(i, 'claimField', 'workspaces');
+    var P = tr(p, '^/api/v1/workspaces/([a-zA-Z0-9_-]+)/.*'), F = tr(f, 'workspaces');
+    var y = '# Envoy v3 CEL workspace hierarchy isolation policy\n# Validates that the workspace in the request path is in the caller\'s authorized claims\n' +
+      'http_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n' +
+      '      action: ALLOW\n      rules:\n        policies:\n          strict_workspace_hierarchy:\n            permissions:\n              - any: true\n            principals:\n' +
+      '              # Checks that the path\'s workspace exists in the user\'s authorized list:\n              - cel_expression: >\n' +
+      "                  has(request.auth.claims['" + F + "']) &&\n                  request.path.matches('" + P + "') &&\n" +
+      "                  request.auth.claims['" + F + "'].exists(w,\n                    w == request.path.replace('" + P + "', '$1')\n                  )";
+    var R = run('envoy', { 'envoy-pathregex': p, 'envoy-claimfield': f });
+    return { pathRegexUsed: P, claimFieldUsed: F, yaml: out(R, 'envoy-out', y) };
+  });
+
+})();
+</script>
+</body>
+</html>

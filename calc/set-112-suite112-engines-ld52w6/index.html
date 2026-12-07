@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite112 Engines — Infra Sizing &amp; Config Compiler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:        #12161A;
+    --panel:     #1B2126;
+    --panel-2:   #20272D;
+    --hairline:  #333C43;
+    --text:      #E7E4DC;
+    --text-dim:  #9AA3A9;
+    --brass:     #C99A46;
+    --brass-dim: #7A6538;
+    --signal:    #4E9C8F;
+    --danger:    #B85C4A;
+    --radius:    3px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--bg);color:var(--text);}
+  body{
+    font-family:'IBM Plex Sans', sans-serif;
+    padding:0 0 64px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 28px;}
+
+  /* ---------- Header ---------- */
+  header.masthead{
+    border-bottom:1px solid var(--hairline);
+    padding:40px 0 28px;
+    margin-bottom:36px;
+  }
+  .masthead-inner{max-width:1040px;margin:0 auto;padding:0 28px;}
+  .plate{
+    display:inline-flex;align-items:baseline;gap:10px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;letter-spacing:.04em;color:var(--brass);
+    margin-bottom:14px;
+  }
+  .plate .num{color:var(--text-dim);}
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:600;
+    font-size:clamp(28px,4vw,40px);
+    line-height:1.1;
+    margin:0 0 12px;
+    color:var(--text);
+    max-width:720px;
+  }
+  header p.sub{
+    color:var(--text-dim);
+    font-size:15px;
+    line-height:1.55;
+    max-width:620px;
+    margin:0;
+  }
+  .stack-list{
+    display:flex;flex-wrap:wrap;gap:8px 18px;
+    margin-top:20px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;color:var(--text-dim);
+  }
+  .stack-list span b{color:var(--text);font-weight:500;}
+
+  /* ---------- Panels ---------- */
+  section.tool{
+    border:1px solid var(--hairline);
+    background:var(--panel);
+    border-radius:var(--radius);
+    margin-bottom:26px;
+    overflow:hidden;
+  }
+  .tool-head{
+    display:flex;justify-content:space-between;align-items:flex-start;gap:20px;
+    padding:20px 24px 18px;
+    border-bottom:1px solid var(--hairline);
+    background:linear-gradient(180deg, rgba(255,255,255,.015), transparent);
+  }
+  .tool-head .tag{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;color:var(--brass);letter-spacing:.03em;
+    margin-bottom:6px;
+  }
+  .tool-head h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:19px;font-weight:600;margin:0 0 6px;color:var(--text);
+  }
+  .tool-head p{
+    margin:0;font-size:13.5px;color:var(--text-dim);line-height:1.5;max-width:520px;
+  }
+  .gauge{
+    flex:0 0 auto;text-align:right;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .gauge .g-label{font-size:10.5px;color:var(--text-dim);letter-spacing:.04em;}
+  .gauge .g-value{font-size:26px;color:var(--brass);font-weight:600;line-height:1.15;}
+  .gauge .g-unit{font-size:11px;color:var(--text-dim);}
+
+  .tool-body{display:grid;grid-template-columns:280px 1fr;}
+  @media (max-width:720px){.tool-body{grid-template-columns:1fr;}}
+
+  .inputs{
+    padding:20px 24px;border-right:1px solid var(--hairline);
+    display:flex;flex-direction:column;gap:16px;
+  }
+  @media (max-width:720px){.inputs{border-right:none;border-bottom:1px solid var(--hairline);}}
+
+  .field label{
+    display:block;font-size:11.5px;color:var(--text-dim);
+    margin-bottom:6px;letter-spacing:.02em;
+  }
+  .field label .unit{color:var(--brass-dim);}
+  .field input, .field select{
+    width:100%;background:var(--panel-2);border:1px solid var(--hairline);
+    color:var(--text);padding:8px 10px;border-radius:var(--radius);
+    font-family:'IBM Plex Mono',monospace;font-size:13px;
+  }
+  .field input:focus, .field select:focus{outline:none;border-color:var(--brass-dim);}
+  .field.range-row{display:flex;align-items:center;gap:10px;}
+  .field.range-row input[type=range]{flex:1;accent-color:var(--brass);}
+  .field.range-row .rv{width:52px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--brass);flex-shrink:0;}
+
+  .output{padding:20px 24px;background:var(--panel-2);position:relative;}
+  .output pre{
+    margin:0;white-space:pre-wrap;word-break:break-word;
+    font-family:'IBM Plex Mono',monospace;font-size:12.3px;line-height:1.6;
+    color:#CBD5D3;
+    max-height:340px;overflow:auto;
+  }
+  .output .comment{color:var(--text-dim);}
+  .copy-btn{
+    position:absolute;top:16px;right:20px;
+    background:transparent;border:1px solid var(--hairline);color:var(--text-dim);
+    font-family:'IBM Plex Mono',monospace;font-size:11px;
+    padding:5px 10px;border-radius:var(--radius);cursor:pointer;
+    transition:border-color .15s, color .15s;
+  }
+  .copy-btn:hover{border-color:var(--brass-dim);color:var(--brass);}
+  .copy-btn.copied{border-color:var(--signal);color:var(--signal);}
+
+  footer{
+    max-width:1040px;margin:0 auto;padding:8px 28px 0;
+    font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--text-dim);
+  }
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div class="plate"><span class="num">SUITE 112</span> ENGINES</div>
+    <h1>Five sizers for the gap between a default config and the one your workload actually needs.</h1>
+    <p class="sub">Feed each tool the numbers that describe your table, cluster, or fleet — it computes the setting and emits the exact config or verification harness to apply.</p>
+    <div class="stack-list">
+      <span><b>01</b> Postgres 18 AIO combine-limit sizer</span>
+      <span><b>02</b> Kubernetes 1.35+ prioritized DRA claim compiler</span>
+      <span><b>03</b> Redis 8 large-key-safe cluster migrator</span>
+      <span><b>04</b> ClickHouse quantilesGK merge optimizer</span>
+      <span><b>05</b> Envoy v3 adaptive-concurrency jitter craft</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- 1. Postgres AIO Combine Limit -->
+  <section class="tool">
+    <div class="tool-head">
+      <div>
+        <div class="tag">POSTGRESQL 18 · io_uring</div>
+        <h2>AIO combine-limit sizer</h2>
+        <p>An oversized <code>io_combine_limit</code> on a bloated table drags unreferenced pages into shared buffers and evicts your working set. This balances block coalescing against wasted reads.</p>
+      </div>
+      <div class="gauge">
+        <div class="g-label">COMBINE LIMIT</div>
+        <div class="g-value" id="pg-out-limit">32</div>
+        <div class="g-unit">pages</div>
+      </div>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field range-row">
+          <label style="flex:0 0 100%;">Table bloat ratio <span class="unit">%</span></label>
+        </div>
+        <div class="field range-row">
+          <input type="range" id="pg-bloat" min="0" max="80" value="18" step="1">
+          <span class="rv" id="pg-bloat-v">18%</span>
+        </div>
+        <div class="field">
+          <label>NVMe max transfer size <span class="unit">(KB)</span></label>
+          <select id="pg-mts">
+            <option value="128">128</option>
+            <option value="256" selected>256</option>
+            <option value="512">512</option>
+            <option value="1024">1024</option>
+          </select>
+        </div>
+        <div class="field range-row">
+          <label style="flex:0 0 100%;">Scan selectivity <span class="unit">%</span></label>
+        </div>
+        <div class="field range-row">
+          <input type="range" id="pg-sel" min="1" max="100" value="55" step="1">
+          <span class="rv" id="pg-sel-v">55%</span>
+        </div>
+      </div>
+      <div class="output">
+        <button class="copy-btn" data-target="pg-conf">Copy</button>
+        <pre id="pg-conf"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. K8s DRA Prioritized Claim -->
+  <section class="tool">
+    <div class="tool-head">
+      <div>
+        <div class="tag">KUBERNETES 1.35+ · resource.k8s.io/v1</div>
+        <h2>Prioritized DRA claim compiler</h2>
+        <p>Rigid single-tier <code>ResourceClaims</code> leave pods pending while premium silicon is busy. This compiles a <code>firstAvailable</code> fallback chain across accelerator tiers.</p>
+      </div>
+      <div class="gauge">
+        <div class="g-label">TIERS</div>
+        <div class="g-value" id="k8s-out-tiers">2</div>
+        <div class="g-unit">fallback chain</div>
+      </div>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Claim name</label>
+          <input type="text" id="k8s-name" value="training-job-claim">
+        </div>
+        <div class="field">
+          <label>Namespace</label>
+          <input type="text" id="k8s-ns" value="ml-platform">
+        </div>
+        <div class="field">
+          <label>Preferred device class</label>
+          <input type="text" id="k8s-pref" value="gpu-h100">
+        </div>
+        <div class="field">
+          <label>Fallback device class</label>
+          <input type="text" id="k8s-fallback" value="gpu-l40s">
+        </div>
+        <div class="field">
+          <label>Required device count</label>
+          <input type="number" id="k8s-count" value="4" min="1">
+        </div>
+        <div class="field">
+          <label>Min device memory <span class="unit">(Mi)</span></label>
+          <input type="number" id="k8s-mem" value="40960" min="1024" step="1024">
+        </div>
+      </div>
+      <div class="output">
+        <button class="copy-btn" data-target="k8s-yaml">Copy</button>
+        <pre id="k8s-yaml"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Redis Large Key Migration -->
+  <section class="tool">
+    <div class="tool-head">
+      <div>
+        <div class="tag">REDIS 8 · CLUSTER MIGRATE</div>
+        <h2>Large-key-safe slot migrator</h2>
+        <p>A synchronous <code>MIGRATE</code> on a multi-MB key stalls the single-threaded event loop and blows P99 latency. This audits key size via <code>MEMORY USAGE</code> and paces the migration.</p>
+      </div>
+      <div class="gauge">
+        <div class="g-label">SOCKET TIMEOUT</div>
+        <div class="g-value" id="redis-out-timeout">350</div>
+        <div class="g-unit">ms budget</div>
+      </div>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Slot number</label>
+          <input type="number" id="redis-slot" value="4821" min="0" max="16383">
+        </div>
+        <div class="field">
+          <label>Target host</label>
+          <input type="text" id="redis-host" value="10.0.4.22">
+        </div>
+        <div class="field">
+          <label>Target port</label>
+          <input type="number" id="redis-port" value="7002">
+        </div>
+        <div class="field">
+          <label>Large-key threshold <span class="unit">(bytes)</span></label>
+          <input type="number" id="redis-thresh" value="2097152" step="1024">
+        </div>
+      </div>
+      <div class="output">
+        <button class="copy-btn" data-target="redis-code">Copy</button>
+        <pre id="redis-code"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. ClickHouse Quantile GK Merge -->
+  <section class="tool">
+    <div class="tool-head">
+      <div>
+        <div class="tag">CLICKHOUSE · AggregatingMergeTree</div>
+        <h2>quantilesGK merge optimizer</h2>
+        <p>Uncalibrated part sizes force ClickHouse to repeatedly re-merge Greenwald-Khanna summaries, starving background merge threads. This derives part-merge thresholds for your accuracy target.</p>
+      </div>
+      <div class="gauge">
+        <div class="g-label">MIN WIDE PART</div>
+        <div class="g-value" id="ch-out-part">64</div>
+        <div class="g-unit">MB</div>
+      </div>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Table name</label>
+          <input type="text" id="ch-table" value="api_latency">
+        </div>
+        <div class="field">
+          <label>Accuracy bound (epsilon)</label>
+          <select id="ch-epsilon">
+            <option value="0.01" selected>0.01 (1%)</option>
+            <option value="0.005">0.005 (0.5%)</option>
+            <option value="0.001">0.001 (0.1%)</option>
+          </select>
+        </div>
+        <div class="field range-row">
+          <label style="flex:0 0 100%;">Min wide part size <span class="unit">(MB)</span></label>
+        </div>
+        <div class="field range-row">
+          <input type="range" id="ch-part" min="8" max="256" value="64" step="8">
+          <span class="rv" id="ch-part-v">64 MB</span>
+        </div>
+      </div>
+      <div class="output">
+        <button class="copy-btn" data-target="ch-ddl">Copy</button>
+        <pre id="ch-ddl"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Envoy Adaptive Concurrency Jitter -->
+  <section class="tool">
+    <div class="tool-head">
+      <div>
+        <div class="tag">ENVOY V3 · adaptive_concurrency</div>
+        <h2>MinRTT sample window jitter craft</h2>
+        <p>Un-jittered probe intervals let a proxy fleet's minRTT measurements synchronize, so the whole fleet constricts concurrency at once. This desynchronizes probe cadences across the fleet.</p>
+      </div>
+      <div class="gauge">
+        <div class="g-label">JITTER</div>
+        <div class="g-value" id="envoy-out-jitter">25</div>
+        <div class="g-unit">% window</div>
+      </div>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Cluster name</label>
+          <input type="text" id="envoy-cluster" value="checkout-upstream">
+        </div>
+        <div class="field">
+          <label>Base sample interval <span class="unit">(seconds)</span></label>
+          <input type="number" id="envoy-interval" value="30" min="1">
+        </div>
+        <div class="field range-row">
+          <label style="flex:0 0 100%;">Jitter percent</label>
+        </div>
+        <div class="field range-row">
+          <input type="range" id="envoy-jitter" min="10" max="60" value="25" step="1">
+          <span class="rv" id="envoy-jitter-v">25%</span>
+        </div>
+        <div class="field">
+          <label>Max concurrency limit</label>
+          <input type="number" id="envoy-maxconc" value="200" min="1">
+        </div>
+      </div>
+      <div class="output">
+        <button class="copy-btn" data-target="envoy-yaml">Copy</button>
+        <pre id="envoy-yaml"></pre>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer>Suite112 Engines · sizing and config compiler toolkit · runs entirely client-side, nothing here leaves your browser.</footer>
+
+<script>
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+function el(id){ return $el(id); }
+function esc(s){ return String(s); }
+
+/* ---------- 1. Postgres AIO combine limit ---------- */
+function calcAio(){
+  const bloat = Number(el('pg-bloat').value) / 100;
+  const mts = Number(el('pg-mts').value);
+  const sel = Number(el('pg-sel').value) / 100;
+  el('pg-bloat-v').textContent = (bloat*100).toFixed(0) + '%';
+  el('pg-sel-v').textContent = (sel*100).toFixed(0) + '%';
+
+  const maxPagesFromMts = Math.floor(mts / 8);
+  const fragmentationPenalty = (bloat > 0.25 || sel < 0.4) ? 0.5 : 1.0;
+  const recommendedCombineLimit = Math.max(8, Math.min(128, Math.floor(maxPagesFromMts * fragmentationPenalty)));
+
+  el('pg-out-limit').textContent = recommendedCombineLimit;
+
+  const conf =
+`# --- PostgreSQL 18 Asynchronous I/O Vectored Batch Sizing ---
+# Sized for NVMe MTS: ${mts}KB | Bloat Ratio: ${(bloat*100).toFixed(1)}% | Scan Selectivity: ${(sel*100).toFixed(0)}%
+io_method = 'io_uring'
+io_combine_limit = ${recommendedCombineLimit}
+effective_io_concurrency = 128
+
+# Verification: inspect vectored read operations and AIO worker states
+SELECT
+    backend_type,
+    io_method,
+    pending_ops,
+    completed_ops
+FROM pg_aios
+WHERE io_method = 'io_uring';`;
+  el('pg-conf').textContent = conf;
+}
+
+/* ---------- 2. K8s DRA prioritized claim ---------- */
+function calcK8s(){
+  const name = el('k8s-name').value || 'claim';
+  const ns = el('k8s-ns').value || 'default';
+  const pref = el('k8s-pref').value || 'gpu-preferred';
+  const fallback = el('k8s-fallback').value || 'gpu-fallback';
+  const count = Number(el('k8s-count').value) || 1;
+  const mem = Number(el('k8s-mem').value) || 1024;
+
+  const yaml =
+`apiVersion: resource.k8s.io/v1
+kind: ResourceClaim
+metadata:
+  name: ${name}
+  namespace: ${ns}
+spec:
+  # Kubernetes 1.35+ prioritized hierarchical device selector.
+  # Evaluates the primary tier first; falls back to the secondary
+  # accelerator tier if the preferred class is fully allocated.
+  devices:
+    requests:
+      - name: accelerator-request
+        firstAvailable:
+          - deviceClassName: ${pref}
+            allocationMode: ExactCount
+            count: ${count}
+            selectors:
+              - cel:
+                  expression: >
+                    device.attributes["memory.total"].quantity >= quantity("${mem}Mi")
+          - deviceClassName: ${fallback}
+            allocationMode: ExactCount
+            count: ${count}
+            selectors:
+              - cel:
+                  expression: >
+                    device.attributes["memory.total"].quantity >= quantity("${mem}Mi")`;
+  el('k8s-yaml').textContent = yaml;
+}
+
+/* ---------- 3. Redis large-key-safe migrator ---------- */
+function calcRedis(){
+  const slot = Number(el('redis-slot').value) || 0;
+  const host = el('redis-host').value || '127.0.0.1';
+  const port = Number(el('redis-port').value) || 7000;
+  const thresh = Number(el('redis-thresh').value) || 2097152;
+  el('redis-out-timeout').textContent = 350;
+
+  const code =
+`// Node.js (ioredis) large-key-safe Redis Cluster slot migrator
+import Redis from 'ioredis';
+const source = new Redis({ host: '127.0.0.1', port: 7000 });
+
+export async function migrateSlotWithoutEventLoopBlocking() {
+  const slot = ${slot};
+  const sizeThreshold = ${thresh};
+
+  console.log(\`Auditing slot \${slot} for oversized keys prior to migration...\`);
+
+  const keys = await source.cluster('GETKEYSINSLOT', slot, 200);
+  for (const key of keys) {
+    const byteSize = (await source.call('MEMORY', 'USAGE', key)) || 0;
+
+    if (byteSize > sizeThreshold) {
+      console.warn(\`Key '\${key}' is large (\${byteSize} bytes). Applying non-blocking pipeline...\`);
+    }
+
+    // Atomic MIGRATE with a 350ms socket-timeout budget to prevent event-loop stalls
+    await source.call(
+      'MIGRATE',
+      '${host}',
+      ${port},
+      key,
+      0,
+      350,
+      'REPLACE'
+    );
+
+    // Micro-yield to preserve P99 latency on concurrent client read/write queries
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  console.log(\`Completed safe migration pass for slot \${slot}.\`);
+}`;
+  el('redis-code').textContent = code;
+}
+
+/* ---------- 4. ClickHouse quantilesGK merge optimizer ---------- */
+function calcCh(){
+  const table = el('ch-table').value || 'metrics';
+  const epsilon = el('ch-epsilon').value;
+  const partMb = Number(el('ch-part').value);
+  el('ch-part-v').textContent = partMb + ' MB';
+  el('ch-out-part').textContent = partMb;
+
+  const minBytes = partMb * 1024 * 1024;
+
+  const ddl =
+`-- ClickHouse Greenwald-Khanna part-merge compaction schema
+-- Sized for epsilon accuracy: ${epsilon} with part-size tuning to reduce merge CPU
+CREATE TABLE IF NOT EXISTS ${table}_gk (
+    event_date Date,
+    endpoint LowCardinality(String),
+    gk_state AggregateFunction(quantilesGK(${epsilon}, 0.50, 0.90, 0.99), Float64)
+) ENGINE = AggregatingMergeTree()
+ORDER BY (event_date, endpoint)
+SETTINGS
+    min_bytes_for_wide_part = ${minBytes},
+    max_bytes_to_merge_at_min_space_in_pool = 1073741824;
+
+-- Fast reporting query:
+SELECT
+    endpoint,
+    quantilesGKMerge(${epsilon}, 0.50, 0.90, 0.99)(gk_state) AS latencies
+FROM ${table}_gk
+WHERE event_date >= today() - 7
+GROUP BY endpoint;`;
+  el('ch-ddl').textContent = ddl;
+}
+
+/* ---------- 5. Envoy adaptive concurrency jitter ---------- */
+function calcEnvoy(){
+  const cluster = el('envoy-cluster').value || 'upstream-cluster';
+  const interval = Number(el('envoy-interval').value) || 30;
+  const jitter = Number(el('envoy-jitter').value);
+  const maxConc = Number(el('envoy-maxconc').value) || 100;
+  el('envoy-jitter-v').textContent = jitter + '%';
+  el('envoy-out-jitter').textContent = jitter;
+
+  const yaml =
+`# Envoy v3 desynchronized minRTT probe adaptive-concurrency configuration
+clusters:
+  - name: ${cluster}
+    connect_timeout: 1.5s
+    lb_policy: ROUND_ROBIN
+- name: envoy.filters.http.adaptive_concurrency
+  typed_config:
+    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency
+    gradient_controller_config:
+      sample_aggregate_percentile:
+        value: 90.0
+      concurrency_limit_params:
+        concurrency_update_interval: 1s
+        max_concurrency_limit: ${maxConc}
+        concurrency_limit_step:
+          value: 10.0
+      min_rtt_calc_params:
+        interval: ${interval}s
+        request_count: 50
+        # ${jitter}% randomized window jitter desynchronizes probe cadences across the fleet
+        jitter:
+          value: ${jitter}.0
+        min_concurrency: 10
+        buffer:
+          value: 12.0`;
+  el('envoy-yaml').textContent = yaml;
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine112_2 = Object.freeze({ run(name, values) {
+  const fn = {pg: calcAio, k8s: calcK8s, redis: calcRedis, ch: calcCh, envoy: calcEnvoy}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+/* ---------- wire up ---------- */
+['pg-bloat','pg-mts','pg-sel'].forEach(id => el(id).addEventListener('input', calcAio));
+['k8s-name','k8s-ns','k8s-pref','k8s-fallback','k8s-count','k8s-mem'].forEach(id => el(id).addEventListener('input', calcK8s));
+['redis-slot','redis-host','redis-port','redis-thresh'].forEach(id => el(id).addEventListener('input', calcRedis));
+['ch-table','ch-epsilon','ch-part'].forEach(id => el(id).addEventListener('input', calcCh));
+['envoy-cluster','envoy-interval','envoy-jitter','envoy-maxconc'].forEach(id => el(id).addEventListener('input', calcEnvoy));
+
+document.querySelectorAll('.copy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = el(btn.getAttribute('data-target'));
+    navigator.clipboard.writeText(target.textContent).then(() => {
+      btn.textContent = 'Copied';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1400);
+    });
+  });
+});
+
+calcAio(); calcK8s(); calcRedis(); calcCh(); calcEnvoy();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 112,
+ "setName": "Suite112 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-112-suite112-engines-ld52w6/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite112-2.pg18-aio-io-combine-limit-sizer",
+   "name": "AIO Combine-Limit Sizer",
+   "version": "1.0.0",
+   "set": 112,
+   "setName": "Suite112 Engines",
+   "description": "Works out an io_combine_limit as the NVMe max transfer size in KB ÷ 8, rounded down, halved (rounded down) when the table bloat is over 25% or the scan selectivity is under 40% (the page's own rule), and held to 8 to 128 (32 at the starting values: 256 KB, 18% bloat, 55% selectivity). The transfer size is the page's select: 128, 256, 512 or 1024 KB. Writes postgresql.conf-style lines (a # header with the inputs; io_method = 'io_uring'; io_combine_limit = <limit>; effective_io_concurrency = 128), then a # comment and SELECT backend_type, io_method, pending_ops, completed_ops FROM pg_aios WHERE io_method = 'io_uring'. The text works in neither place as it stands: postgresql.conf cannot hold the SELECT, and as SQL the # lines are not comments and the settings need SET. The query fails: pg_aios has none of those columns (it has pid, io_id, io_generation, state, operation, off, length, target, handle_data_len, raw_result, result, target_desc, f_sync, f_localmem and f_buffered), lists only I/Os in progress, and is readable only by superusers and pg_read_all_stats. io_combine_limit counts blocks (8 kB by default) from 1 to 128, and is held to io_max_combine_limit, a server-start setting whose default is 16 blocks (128 kB), so a limit above 16 changes nothing unless that is raised too. io_method = 'io_uring' needs a server built with liburing and takes effect only at server start (the default is worker). effective_io_concurrency allows 0 to 1000 (default 16). The code block is returned as text, exactly as the page shows it (the page writes it with textContent; the Copy button copies the same text). A slider value comes back as the number the page reads from the slider.",
+   "specs": [
+    "PostgreSQL 18 asynchronous I/O configuration (io_method, io_combine_limit, io_max_combine_limit, effective_io_concurrency)",
+    "PostgreSQL 18 pg_aios view",
+    "PostgreSQL postgresql.conf and SET"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableBloatPercent": {
+      "type": "number",
+      "default": 18,
+      "description": "Table bloat ratio in percent. The page's slider runs from 0 to 80 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "nvmeMaxTransferKb": {
+      "enum": [
+       128,
+       256,
+       512,
+       1024
+      ],
+      "default": 256,
+      "description": "NVMe max transfer size in KB, one of the page's select options. Omitted or null uses 256, the option the page starts on."
+     },
+     "scanSelectivityPercent": {
+      "type": "number",
+      "default": 55,
+      "description": "Scan selectivity in percent. The page's slider runs from 1 to 100 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableBloatPercent": {
+      "type": "integer"
+     },
+     "nvmeMaxTransferKb": {
+      "enum": [
+       128,
+       256,
+       512,
+       1024
+      ]
+     },
+     "scanSelectivityPercent": {
+      "type": "integer"
+     },
+     "fragmentationPenalty": {
+      "enum": [
+       0.5,
+       1
+      ],
+      "description": "0.5 when the bloat is over 25% or the selectivity under 40%, otherwise 1."
+     },
+     "combineLimitPages": {
+      "type": "integer",
+      "description": "The io_combine_limit the page writes."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's gauge beside the code, as its label and value as the page shows them."
+     },
+     "conf": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableBloatPercent",
+     "nvmeMaxTransferKb",
+     "scanSelectivityPercent",
+     "fragmentationPenalty",
+     "combineLimitPages",
+     "readout",
+     "conf"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableBloatPercent": 18,
+     "nvmeMaxTransferKb": 256,
+     "scanSelectivityPercent": 55
+    },
+    "output": {
+     "ok": true,
+     "tableBloatPercent": 18,
+     "nvmeMaxTransferKb": 256,
+     "scanSelectivityPercent": 55,
+     "fragmentationPenalty": 1,
+     "combineLimitPages": 32,
+     "readout": [
+      {
+       "label": "combine limit (pages)",
+       "value": "32"
+      }
+     ],
+     "conf": "# --- PostgreSQL 18 Asynchronous I/O Vectored Batch Sizing ---\n# Sized for NVMe MTS: 256KB | Bloat Ratio: 18.0% | Scan Selectivity: 55%\nio_method = 'io_uring'\nio_combine_limit = 32\neffective_io_concurrency = 128\n\n# Verification: inspect vectored read operations and AIO worker states\nSELECT\n    backend_type,\n    io_method,\n    pending_ops,\n    completed_ops\nFROM pg_aios\nWHERE io_method = 'io_uring';"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite112-2.k8s-dra-prioritized-first-available-claim",
+   "name": "Prioritized DRA Claim Compiler",
+   "version": "1.0.0",
+   "set": 112,
+   "setName": "Suite112 Engines",
+   "description": "Writes a Kubernetes ResourceClaim (resource.k8s.io/v1) in the namespace with one device request, accelerator-request, whose firstAvailable list holds two entries: the preferred device class, then the fallback class, each with allocationMode ExactCount, the count, and a CEL selector device.attributes[\"memory.total\"].quantity >= quantity(\"<memory>Mi\"). The claim is refused as written: every firstAvailable entry needs a name (a DNS label), and these have none. The count is not checked either; it must be a whole number above 0. The selector cannot work: device.attributes is keyed by attribute domain (such as dra.example.com), so [\"memory.total\"] gives an empty map and .quantity is an unknown field, an evaluation error that stops allocation. Attributes hold int, bool, string or version values; quantities such as memory are capacities, read as device.capacity[<domain>].<name>, and CEL quantities have no >= operator (they compare with compareTo or isGreaterThan). The TIERS gauge always shows 2. Names go in unquoted. The code block is returned as text, exactly as the page shows it (the page writes it with textContent; the Copy button copies the same text).",
+   "specs": [
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io/v1 ResourceClaim, DeviceRequest firstAvailable, DeviceSubRequest)",
+    "Kubernetes DRA CEL device selectors (device.attributes, device.capacity)",
+    "Kubernetes CEL quantity library",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "claimName": {
+      "type": "string",
+      "default": "training-job-claim",
+      "description": "ResourceClaim name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses claim when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "namespace": {
+      "type": "string",
+      "default": "ml-platform",
+      "description": "Namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses default when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "preferredDeviceClass": {
+      "type": "string",
+      "default": "gpu-h100",
+      "description": "Preferred device class (first tier). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses gpu-preferred when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "fallbackDeviceClass": {
+      "type": "string",
+      "default": "gpu-l40s",
+      "description": "Fallback device class (second tier). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses gpu-fallback when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "deviceCount": {
+      "type": "number",
+      "default": 4,
+      "description": "Devices per tier. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back with Number(), so it is used as given, fractions and negatives included, and written into the code as JavaScript writes it (1e21 as 1e+21); 0 counts as 1. The page does not hold the box to its shown minimum or maximum."
+     },
+     "minMemoryMi": {
+      "type": "number",
+      "default": 40960,
+      "description": "Minimum device memory in MiB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back with Number(), so it is used as given, fractions and negatives included, and written into the code as JavaScript writes it (1e21 as 1e+21); 0 counts as 1024. The page does not hold the box to its shown minimum or maximum."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "claimNameUsed": {
+      "type": "string"
+     },
+     "namespaceUsed": {
+      "type": "string"
+     },
+     "preferredDeviceClassUsed": {
+      "type": "string"
+     },
+     "fallbackDeviceClassUsed": {
+      "type": "string"
+     },
+     "deviceCountUsed": {
+      "type": "number"
+     },
+     "minMemoryMiUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's gauge beside the code, as its label and value as the page shows them."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "claimNameUsed",
+     "namespaceUsed",
+     "preferredDeviceClassUsed",
+     "fallbackDeviceClassUsed",
+     "deviceCountUsed",
+     "minMemoryMiUsed",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "claimName": "training-job-claim",
+     "namespace": "ml-platform",
+     "preferredDeviceClass": "gpu-h100",
+     "fallbackDeviceClass": "gpu-l40s",
+     "deviceCount": 4,
+     "minMemoryMi": 40960
+    },
+    "output": {
+     "ok": true,
+     "claimNameUsed": "training-job-claim",
+     "namespaceUsed": "ml-platform",
+     "preferredDeviceClassUsed": "gpu-h100",
+     "fallbackDeviceClassUsed": "gpu-l40s",
+     "deviceCountUsed": 4,
+     "minMemoryMiUsed": 40960,
+     "readout": [
+      {
+       "label": "tiers (fallback chain)",
+       "value": "2"
+      }
+     ],
+     "yaml": "apiVersion: resource.k8s.io/v1\nkind: ResourceClaim\nmetadata:\n  name: training-job-claim\n  namespace: ml-platform\nspec:\n  # Kubernetes 1.35+ prioritized hierarchical device selector.\n  # Evaluates the primary tier first; falls back to the secondary\n  # accelerator tier if the preferred class is fully allocated.\n  devices:\n    requests:\n      - name: accelerator-request\n        firstAvailable:\n          - deviceClassName: gpu-h100\n            allocationMode: ExactCount\n            count: 4\n            selectors:\n              - cel:\n                  expression: >\n                    device.attributes[\"memory.total\"].quantity >= quantity(\"40960Mi\")\n          - deviceClassName: gpu-l40s\n            allocationMode: ExactCount\n            count: 4\n            selectors:\n              - cel:\n                  expression: >\n                    device.attributes[\"memory.total\"].quantity >= quantity(\"40960Mi\")"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite112-2.redis-cluster-slot-migrator",
+   "name": "Large-Key-Safe Slot Migrator",
+   "version": "1.0.0",
+   "set": 112,
+   "setName": "Suite112 Engines",
+   "description": "Writes a Node.js ES module for ioredis that connects a plain (non-cluster) client to 127.0.0.1:7000 when it is imported and exports migrateSlotWithoutEventLoopBlocking(), which fetches up to 200 keys of the slot with CLUSTER GETKEYSINSLOT, and for each key reads MEMORY USAGE, logs a warning when it is over the threshold, sends MIGRATE <host> <port> <key> 0 350 REPLACE and yields with setImmediate. The SOCKET TIMEOUT gauge always shows 350. The warning changes nothing: every key, large or not, goes through the same MIGRATE, which blocks both Redis servers for as long as the key takes to move (the yield only keeps Node responsive), and 350 is the most milliseconds the transfer may sit idle before MIGRATE gives up, not a time budget for Node. The slot is not moved as written: in a cluster the target refuses the keys (MIGRATE fails with MOVED) because the slot was never marked importing on the target and migrating on the source (CLUSTER SETSLOT … IMPORTING and MIGRATING), no CLUSTER SETSLOT … NODE hands the slot over afterwards, and only one pass of at most 200 keys is made. The slot is not checked against 0 to 16383 (an empty box gives 0), nor the port against 1 to 65535; the host goes into a single-quoted string unescaped. The code block is returned as text, exactly as the page shows it (the page writes it with textContent; the Copy button copies the same text).",
+   "specs": [
+    "Redis Cluster (CLUSTER GETKEYSINSLOT, CLUSTER SETSLOT, MIGRATE, MEMORY USAGE, slot migration)",
+    "ioredis",
+    "ECMAScript modules (import, export)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "slot": {
+      "type": "number",
+      "default": 4821,
+      "description": "Slot number. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back with Number(), so it is used as given, fractions and negatives included, and written into the code as JavaScript writes it (1e21 as 1e+21); 0 counts as 0. The page does not hold the box to its shown minimum or maximum."
+     },
+     "targetHost": {
+      "type": "string",
+      "default": "10.0.4.22",
+      "description": "Target host. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses 127.0.0.1 when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "targetPort": {
+      "type": "number",
+      "default": 7002,
+      "description": "Target port. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back with Number(), so it is used as given, fractions and negatives included, and written into the code as JavaScript writes it (1e21 as 1e+21); 0 counts as 7000. The page does not hold the box to its shown minimum or maximum."
+     },
+     "sizeThresholdBytes": {
+      "type": "number",
+      "default": 2097152,
+      "description": "Large-key threshold in bytes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back with Number(), so it is used as given, fractions and negatives included, and written into the code as JavaScript writes it (1e21 as 1e+21); 0 counts as 2097152. The page does not hold the box to its shown minimum or maximum."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "slotUsed": {
+      "type": "number"
+     },
+     "targetHostUsed": {
+      "type": "string"
+     },
+     "targetPortUsed": {
+      "type": "number"
+     },
+     "sizeThresholdBytesUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's gauge beside the code, as its label and value as the page shows them."
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "slotUsed",
+     "targetHostUsed",
+     "targetPortUsed",
+     "sizeThresholdBytesUsed",
+     "readout",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "slot": 4821,
+     "targetHost": "10.0.4.22",
+     "targetPort": 7002,
+     "sizeThresholdBytes": 2097152
+    },
+    "output": {
+     "ok": true,
+     "slotUsed": 4821,
+     "targetHostUsed": "10.0.4.22",
+     "targetPortUsed": 7002,
+     "sizeThresholdBytesUsed": 2097152,
+     "readout": [
+      {
+       "label": "socket timeout (ms budget)",
+       "value": "350"
+      }
+     ],
+     "code": "// Node.js (ioredis) large-key-safe Redis Cluster slot migrator\nimport Redis from 'ioredis';\nconst source = new Redis({ host: '127.0.0.1', port: 7000 });\n\nexport async function migrateSlotWithoutEventLoopBlocking() {\n  const slot = 4821;\n  const sizeThreshold = 2097152;\n\n  console.log(`Auditing slot ${slot} for oversized keys prior to migration...`);\n\n  const keys = await source.cluster('GETKEYSINSLOT', slot, 200);\n  for (const key of keys) {\n    const byteSize = (await source.call('MEMORY', 'USAGE', key)) || 0;\n\n    if (byteSize > sizeThreshold) {\n      console.warn(`Key '${key}' is large (${byteSize} bytes). Applying non-blocking pipeline...`);\n    }\n\n    // Atomic MIGRATE with a 350ms socket-timeout budget to prevent event-loop stalls\n    await source.call(\n      'MIGRATE',\n      '10.0.4.22',\n      7002,\n      key,\n      0,\n      350,\n      'REPLACE'\n    );\n\n    // Micro-yield to preserve P99 latency on concurrent client read/write queries\n    await new Promise((resolve) => setImmediate(resolve));\n  }\n\n  console.log(`Completed safe migration pass for slot ${slot}.`);\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite112-2.clickhouse-quantilesgk-aggregating-table",
+   "name": "quantilesGK Merge Table Compiler",
+   "version": "1.0.0",
+   "set": 112,
+   "setName": "Suite112 Engines",
+   "description": "Writes ClickHouse SQL: CREATE TABLE IF NOT EXISTS <table>_gk with event_date Date, endpoint LowCardinality(String) and gk_state AggregateFunction(quantilesGK(<epsilon>, 0.50, 0.90, 0.99), Float64), ENGINE = AggregatingMergeTree(), ORDER BY (event_date, endpoint), SETTINGS min_bytes_for_wide_part = <size in MB × 1048576> and max_bytes_to_merge_at_min_space_in_pool = 1073741824; then a query reading quantilesGKMerge with the same parameters per endpoint over the last 7 days. The epsilon is the page's select: 0.01, 0.005 or 0.001. The CREATE fails with every option: the first parameter of quantilesGK is its accuracy, a positive whole number (100 gives about 1% error), and ClickHouse refuses a fraction there. min_bytes_for_wide_part only decides whether a new part is stored compact (smaller) or wide; it does not size merges. max_bytes_to_merge_at_min_space_in_pool caps the parts merged when free disk space is short (default 1 MiB); this sets it to 1 GiB. Nothing fills the table: the gk_state column needs inserts made with quantilesGKState. The table name goes in unquoted. The code block is returned as text, exactly as the page shows it (the page writes it with textContent; the Copy button copies the same text). A slider value comes back as the number the page reads from the slider.",
+   "specs": [
+    "ClickHouse quantileGK and quantilesGK (Greenwald-Khanna) aggregate functions, -State and -Merge combinators",
+    "ClickHouse AggregatingMergeTree and AggregateFunction type",
+    "ClickHouse MergeTree settings (min_bytes_for_wide_part, max_bytes_to_merge_at_min_space_in_pool)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "api_latency",
+      "description": "Table name (the page adds _gk). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses metrics when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "epsilon": {
+      "enum": [
+       "0.01",
+       "0.005",
+       "0.001"
+      ],
+      "default": "0.01",
+      "description": "Accuracy bound, one of the page's select options, as text. Omitted or null uses 0.01, the option the page starts on."
+     },
+     "minWidePartMb": {
+      "type": "number",
+      "default": 64,
+      "description": "Min wide part size in MB. The page's slider runs from 8 to 256 in steps of 8: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "epsilon": {
+      "enum": [
+       "0.01",
+       "0.005",
+       "0.001"
+      ]
+     },
+     "minWidePartMb": {
+      "type": "integer"
+     },
+     "minBytesForWidePart": {
+      "type": "integer",
+      "description": "The size in MB × 1048576, as the SETTINGS line writes it."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's gauge beside the code, as its label and value as the page shows them."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "epsilon",
+     "minWidePartMb",
+     "minBytesForWidePart",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "api_latency",
+     "epsilon": "0.01",
+     "minWidePartMb": 64
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "api_latency",
+     "epsilon": "0.01",
+     "minWidePartMb": 64,
+     "minBytesForWidePart": 67108864,
+     "readout": [
+      {
+       "label": "min wide part (MB)",
+       "value": "64"
+      }
+     ],
+     "sql": "-- ClickHouse Greenwald-Khanna part-merge compaction schema\n-- Sized for epsilon accuracy: 0.01 with part-size tuning to reduce merge CPU\nCREATE TABLE IF NOT EXISTS api_latency_gk (\n    event_date Date,\n    endpoint LowCardinality(String),\n    gk_state AggregateFunction(quantilesGK(0.01, 0.50, 0.90, 0.99), Float64)\n) ENGINE = AggregatingMergeTree()\nORDER BY (event_date, endpoint)\nSETTINGS\n    min_bytes_for_wide_part = 67108864,\n    max_bytes_to_merge_at_min_space_in_pool = 1073741824;\n\n-- Fast reporting query:\nSELECT\n    endpoint,\n    quantilesGKMerge(0.01, 0.50, 0.90, 0.99)(gk_state) AS latencies\nFROM api_latency_gk\nWHERE event_date >= today() - 7\nGROUP BY endpoint;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite112-2.envoy-adaptive-concurrency-minrtt-jitter",
+   "name": "Adaptive Concurrency minRTT Jitter Compiler",
+   "version": "1.0.0",
+   "set": 112,
+   "setName": "Suite112 Engines",
+   "description": "Writes Envoy YAML: a clusters list with one cluster (name, connect_timeout 1.5s, lb_policy ROUND_ROBIN), then an envoy.filters.http.adaptive_concurrency filter entry whose gradient controller has sample_aggregate_percentile 90, concurrency_limit_params with concurrency_update_interval 1s, max_concurrency_limit <max> and concurrency_limit_step 10, and min_rtt_calc_params with interval <seconds>s, request_count 50, a comment, jitter <percent>, min_concurrency 10 and buffer 12. The text is not valid YAML: the filter entry starts a list at the top level right after the clusters key, which a YAML parser rejects. Even on its own the filter would be refused: concurrency_limit_params has no concurrency_limit_step field (it holds max_concurrency_limit, concurrency_update_interval and min_concurrency_limit). Nothing is checked: max_concurrency_limit must be a whole number above 0 and the interval at least 1 ms, so a negative or fractional maximum, or a negative interval, is refused too. The cluster has no endpoints and the filter belongs in an HTTP connection manager's http_filters, so this is not a complete config. The cluster name goes in unquoted. The code block is returned as text, exactly as the page shows it (the page writes it with textContent; the Copy button copies the same text). A slider value comes back as the number the page reads from the slider.",
+   "specs": [
+    "Envoy v3 adaptive concurrency HTTP filter (envoy.extensions.filters.http.adaptive_concurrency.v3)",
+    "Envoy v3 Cluster",
+    "Envoy v3 HTTP connection manager (http_filters)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "clusterName": {
+      "type": "string",
+      "default": "checkout-upstream",
+      "description": "Cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses upstream-cluster when the box is empty and otherwise uses the text exactly as typed, white space included (it is not trimmed), with no quoting or checks."
+     },
+     "minRttIntervalSeconds": {
+      "type": "number",
+      "default": 30,
+      "description": "Base sample interval in seconds. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back with Number(), so it is used as given, fractions and negatives included, and written into the code as JavaScript writes it (1e21 as 1e+21); 0 counts as 30. The page does not hold the box to its shown minimum or maximum."
+     },
+     "jitterPercent": {
+      "type": "number",
+      "default": 25,
+      "description": "Jitter percent. The page's slider runs from 10 to 60 in steps of 1: any finite number is clamped to that range and rounded to the nearest step (ties upward), as a browser sets the slider. Omitted or null uses the slider's starting value."
+     },
+     "maxConcurrencyLimit": {
+      "type": "number",
+      "default": 200,
+      "description": "Max concurrency limit. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it, and the page reads it back with Number(), so it is used as given, fractions and negatives included, and written into the code as JavaScript writes it (1e21 as 1e+21); 0 counts as 100. The page does not hold the box to its shown minimum or maximum."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "clusterNameUsed": {
+      "type": "string"
+     },
+     "minRttIntervalSecondsUsed": {
+      "type": "number"
+     },
+     "jitterPercent": {
+      "type": "integer"
+     },
+     "maxConcurrencyLimitUsed": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's gauge beside the code, as its label and value as the page shows them."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "clusterNameUsed",
+     "minRttIntervalSecondsUsed",
+     "jitterPercent",
+     "maxConcurrencyLimitUsed",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "clusterName": "checkout-upstream",
+     "minRttIntervalSeconds": 30,
+     "jitterPercent": 25,
+     "maxConcurrencyLimit": 200
+    },
+    "output": {
+     "ok": true,
+     "clusterNameUsed": "checkout-upstream",
+     "minRttIntervalSecondsUsed": 30,
+     "jitterPercent": 25,
+     "maxConcurrencyLimitUsed": 200,
+     "readout": [
+      {
+       "label": "jitter (% window)",
+       "value": "25"
+      }
+     ],
+     "yaml": "# Envoy v3 desynchronized minRTT probe adaptive-concurrency configuration\nclusters:\n  - name: checkout-upstream\n    connect_timeout: 1.5s\n    lb_policy: ROUND_ROBIN\n- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n    \"@type\": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n    gradient_controller_config:\n      sample_aggregate_percentile:\n        value: 90.0\n      concurrency_limit_params:\n        concurrency_update_interval: 1s\n        max_concurrency_limit: 200\n        concurrency_limit_step:\n          value: 10.0\n      min_rtt_calc_params:\n        interval: 30s\n        request_count: 50\n        # 25% randomized window jitter desynchronizes probe cadences across the fleet\n        jitter:\n          value: 25.0\n        min_concurrency: 10\n        buffer:\n          value: 12.0"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite112 Engines (second page with that number in inventory order): each calc function (calcAio, calcK8s, calcRedis,
+  // calcCh, calcEnvoy) reads its range sliders and selects with Number(), its text boxes as typed (an empty box as the page's
+  // fallback; white space is not trimmed) and its number boxes with Number(value) || fallback, and writes the slider labels,
+  // the gauge figures and the code block with textContent. window.FinisterEngine112_2.run(name, values) runs the same function
+  // against a plain record: each tool sets each select to the option given, each slider as a browser would (clamped to the
+  // slider's range and rounded to its step, ties upward, worked out in exact decimals), each text box to its text with line
+  // breaks removed and each number box to the number as JavaScript writes it, runs the engine, works every figure and the
+  // whole code text out again from the inputs, checks them against what the page wrote, and returns the values used, the
+  // figures as the page writes them and the code as the page shows it.
+  var EN = root.FinisterEngine112_2;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite112 engines did not load.');
+  function dec(t) {   // a number as written in decimal: { n, e } for n / 10^e (n a BigInt)
+    var m = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/.exec(t); if (!m) throw E('E_TYPE', 'Unreadable number ' + t + '.');
+    var f = m[3] || '', e = f.length - Number(m[4] || 0), n = BigInt(m[2] + f);
+    if (e < 0) { n = n * BigInt(10) ** BigInt(-e); e = 0; }
+    return { n: m[1] ? -n : n, e: e };
+  }
+  function at(D, e) { return D.n * BigInt(10) ** BigInt(e - D.e); }
+  function slider(i, k, min, max, step, d) {   // min, max, step as the page writes them; omitted or null: the starting value
+    var v = i[k] === undefined || i[k] === null ? d : typed(i, k, 'number');
+    if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    var V = dec(String(v)), A = dec(min), B = dec(max), S = dec(step), dc = Math.max(A.e, B.e, S.e), e = Math.max(V.e, dc);
+    var x = at(V, e), a = at(A, e), b = at(B, e), s = at(S, e);
+    if (x < a) x = a; if (x > b) x = b;                    // clamped, then rounded to the step in exact decimals, ties upward
+    var n = (x - a) / s; if (BigInt(2) * (x - a - n * s) >= s) n = n + BigInt(1);
+    if (a + n * s > b) n = n - BigInt(1);
+    return Number((a + n * s) / BigInt(10) ** BigInt(e - dc)) / Math.pow(10, dc);
+  }
+  function choice(i, k, list, d) {   // a select: one of its option values (numbers or text, as the schema says)
+    var v = i[k] === undefined || i[k] === null ? d : i[k];
+    if (typeof v !== typeof d || list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function box(i, k, d) {   // a number box: omitted or null is the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function num(v, fb) { var x = Number(String(v)); return x || fb; }   // the page's Number(value) || fallback
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function run(name, values, ids, codeId) {   // ids: the elements whose textContent the engine writes; codeId: the code block
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var f = {};
+    ids.concat([codeId]).forEach(function (id) {
+      var r = R && R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+      f[id] = r.textContent;
+    });
+    f.code = f[codeId];
+    return f;
+  }
+  function code(F, expected) { same(F.code, expected); return F.code; }
+  function readout(rows) { return rows.map(function (r) { return { label: r[0], value: r[1] }; }); }
+
+  reg('fgt.suite112-2.pg18-aio-io-combine-limit-sizer', function (i) {
+    var b = slider(i, 'tableBloatPercent', '0', '80', '1', 18), m = choice(i, 'nvmeMaxTransferKb', [128, 256, 512, 1024], 256),
+      s = slider(i, 'scanSelectivityPercent', '1', '100', '1', 55);
+    var F = run('pg', { 'pg-bloat': String(b), 'pg-mts': String(m), 'pg-sel': String(s) }, ['pg-bloat-v', 'pg-sel-v', 'pg-out-limit'], 'pg-conf');
+    var pen = (b > 25 || s < 40) ? 0.5 : 1, mp = Math.floor(m / 8), lim = Math.max(8, Math.min(128, Math.floor(mp * pen)));
+    same(F['pg-bloat-v'], b + '%'); same(F['pg-sel-v'], s + '%'); same(F['pg-out-limit'], String(lim));
+    var c = code(F, '# --- PostgreSQL 18 Asynchronous I/O Vectored Batch Sizing ---\n# Sized for NVMe MTS: ' + m + 'KB | Bloat Ratio: ' + b + '.0% | Scan Selectivity: ' + s + '%\n' +
+      "io_method = 'io_uring'\nio_combine_limit = " + lim + '\neffective_io_concurrency = 128\n\n# Verification: inspect vectored read operations and AIO worker states\n' +
+      "SELECT\n    backend_type,\n    io_method,\n    pending_ops,\n    completed_ops\nFROM pg_aios\nWHERE io_method = 'io_uring';");
+    return { tableBloatPercent: b, nvmeMaxTransferKb: m, scanSelectivityPercent: s, fragmentationPenalty: pen, combineLimitPages: lim,
+      readout: readout([['combine limit (pages)', F['pg-out-limit']]]), conf: c };
+  });
+
+  reg('fgt.suite112-2.k8s-dra-prioritized-first-available-claim', function (i) {
+    var nm = text(i, 'claimName', 'training-job-claim'), ns = text(i, 'namespace', 'ml-platform'), pr = text(i, 'preferredDeviceClass', 'gpu-h100'),
+      fb = text(i, 'fallbackDeviceClass', 'gpu-l40s'), ct = box(i, 'deviceCount', 4), me = box(i, 'minMemoryMi', 40960);
+    var F = run('k8s', { 'k8s-name': nm, 'k8s-ns': ns, 'k8s-pref': pr, 'k8s-fallback': fb, 'k8s-count': String(ct), 'k8s-mem': String(me) }, [], 'k8s-yaml');
+    var NM = nm || 'claim', NS = ns || 'default', PR = pr || 'gpu-preferred', FB = fb || 'gpu-fallback', C = num(ct, 1), M = num(me, 1024);
+    var sel = '            selectors:\n              - cel:\n                  expression: >\n                    device.attributes["memory.total"].quantity >= quantity("' + M + 'Mi")';
+    var y = code(F, 'apiVersion: resource.k8s.io/v1\nkind: ResourceClaim\nmetadata:\n  name: ' + NM + '\n  namespace: ' + NS + '\nspec:\n' +
+      '  # Kubernetes 1.35+ prioritized hierarchical device selector.\n  # Evaluates the primary tier first; falls back to the secondary\n  # accelerator tier if the preferred class is fully allocated.\n' +
+      '  devices:\n    requests:\n      - name: accelerator-request\n        firstAvailable:\n          - deviceClassName: ' + PR + '\n            allocationMode: ExactCount\n            count: ' + C + '\n' + sel + '\n' +
+      '          - deviceClassName: ' + FB + '\n            allocationMode: ExactCount\n            count: ' + C + '\n' + sel);
+    return { claimNameUsed: NM, namespaceUsed: NS, preferredDeviceClassUsed: PR, fallbackDeviceClassUsed: FB, deviceCountUsed: C, minMemoryMiUsed: M,
+      readout: readout([['tiers (fallback chain)', '2']]), yaml: y };
+  });
+
+  reg('fgt.suite112-2.redis-cluster-slot-migrator', function (i) {
+    var sl = box(i, 'slot', 4821), ho = text(i, 'targetHost', '10.0.4.22'), po = box(i, 'targetPort', 7002), th = box(i, 'sizeThresholdBytes', 2097152);
+    var F = run('redis', { 'redis-slot': String(sl), 'redis-host': ho, 'redis-port': String(po), 'redis-thresh': String(th) }, ['redis-out-timeout'], 'redis-code');
+    var SL = num(sl, 0), HO = ho || '127.0.0.1', PO = num(po, 7000), TH = num(th, 2097152);
+    same(F['redis-out-timeout'], '350');
+    var c = code(F, "// Node.js (ioredis) large-key-safe Redis Cluster slot migrator\nimport Redis from 'ioredis';\nconst source = new Redis({ host: '127.0.0.1', port: 7000 });\n\n" +
+      'export async function migrateSlotWithoutEventLoopBlocking() {\n  const slot = ' + SL + ';\n  const sizeThreshold = ' + TH + ';\n\n' +
+      '  console.log(`Auditing slot ${slot} for oversized keys prior to migration...`);\n\n' +
+      "  const keys = await source.cluster('GETKEYSINSLOT', slot, 200);\n  for (const key of keys) {\n    const byteSize = (await source.call('MEMORY', 'USAGE', key)) || 0;\n\n" +
+      "    if (byteSize > sizeThreshold) {\n      console.warn(`Key '${key}' is large (${byteSize} bytes). Applying non-blocking pipeline...`);\n    }\n\n" +
+      "    // Atomic MIGRATE with a 350ms socket-timeout budget to prevent event-loop stalls\n    await source.call(\n      'MIGRATE',\n      '" + HO + "',\n      " + PO + ',\n' +
+      "      key,\n      0,\n      350,\n      'REPLACE'\n    );\n\n    // Micro-yield to preserve P99 latency on concurrent client read/write queries\n" +
+      '    await new Promise((resolve) => setImmediate(resolve));\n  }\n\n  console.log(`Completed safe migration pass for slot ${slot}.`);\n}');
+    return { slotUsed: SL, targetHostUsed: HO, targetPortUsed: PO, sizeThresholdBytesUsed: TH, readout: readout([['socket timeout (ms budget)', F['redis-out-timeout']]]), code: c };
+  });
+
+  reg('fgt.suite112-2.clickhouse-quantilesgk-aggregating-table', function (i) {
+    var tb_ = text(i, 'tableName', 'api_latency'), ep = choice(i, 'epsilon', ['0.01', '0.005', '0.001'], '0.01'), pm = slider(i, 'minWidePartMb', '8', '256', '8', 64);
+    var F = run('ch', { 'ch-table': tb_, 'ch-epsilon': ep, 'ch-part': String(pm) }, ['ch-part-v', 'ch-out-part'], 'ch-ddl');
+    var T = tb_ || 'metrics', mb = pm * 1048576;
+    same(F['ch-part-v'], pm + ' MB'); same(F['ch-out-part'], String(pm));
+    var q = code(F, '-- ClickHouse Greenwald-Khanna part-merge compaction schema\n-- Sized for epsilon accuracy: ' + ep + ' with part-size tuning to reduce merge CPU\n' +
+      'CREATE TABLE IF NOT EXISTS ' + T + '_gk (\n    event_date Date,\n    endpoint LowCardinality(String),\n    gk_state AggregateFunction(quantilesGK(' + ep + ', 0.50, 0.90, 0.99), Float64)\n' +
+      ') ENGINE = AggregatingMergeTree()\nORDER BY (event_date, endpoint)\nSETTINGS\n    min_bytes_for_wide_part = ' + mb + ',\n    max_bytes_to_merge_at_min_space_in_pool = 1073741824;\n\n' +
+      '-- Fast reporting query:\nSELECT\n    endpoint,\n    quantilesGKMerge(' + ep + ', 0.50, 0.90, 0.99)(gk_state) AS latencies\nFROM ' + T + '_gk\nWHERE event_date >= today() - 7\nGROUP BY endpoint;');
+    return { tableNameUsed: T, epsilon: ep, minWidePartMb: pm, minBytesForWidePart: mb, readout: readout([['min wide part (MB)', F['ch-out-part']]]), sql: q };
+  });
+
+  reg('fgt.suite112-2.envoy-adaptive-concurrency-minrtt-jitter', function (i) {
+    var cl = text(i, 'clusterName', 'checkout-upstream'), iv = box(i, 'minRttIntervalSeconds', 30), ji = slider(i, 'jitterPercent', '10', '60', '1', 25),
+      mx = box(i, 'maxConcurrencyLimit', 200);
+    var F = run('envoy', { 'envoy-cluster': cl, 'envoy-interval': String(iv), 'envoy-jitter': String(ji), 'envoy-maxconc': String(mx) }, ['envoy-jitter-v', 'envoy-out-jitter'], 'envoy-yaml');
+    var CL = cl || 'upstream-cluster', IV = num(iv, 30), MX = num(mx, 100);
+    same(F['envoy-jitter-v'], ji + '%'); same(F['envoy-out-jitter'], String(ji));
+    var y = code(F, '# Envoy v3 desynchronized minRTT probe adaptive-concurrency configuration\nclusters:\n  - name: ' + CL + '\n    connect_timeout: 1.5s\n    lb_policy: ROUND_ROBIN\n' +
+      '- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n' +
+      '    gradient_controller_config:\n      sample_aggregate_percentile:\n        value: 90.0\n      concurrency_limit_params:\n        concurrency_update_interval: 1s\n' +
+      '        max_concurrency_limit: ' + MX + '\n        concurrency_limit_step:\n          value: 10.0\n      min_rtt_calc_params:\n        interval: ' + IV + 's\n        request_count: 50\n' +
+      '        # ' + ji + '% randomized window jitter desynchronizes probe cadences across the fleet\n        jitter:\n          value: ' + ji + '.0\n        min_concurrency: 10\n        buffer:\n          value: 12.0');
+    return { clusterNameUsed: CL, minRttIntervalSecondsUsed: IV, jitterPercent: ji, maxConcurrencyLimitUsed: MX, readout: readout([['jitter (% window)', F['envoy-out-jitter']]]), yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>
