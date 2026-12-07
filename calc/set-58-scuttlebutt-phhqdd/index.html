@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta data-finister-csp http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-vC4gosMHGmm6Wxo3R04rTC+UekRvZfY2iq2se8fIfyE=' 'sha256-vIq3OKNkkdFBGir/c7i5QAw5UxeKqBHyoEbKrZqMRrg='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'none'; connect-src 'self' https://br-sweet-glade-bdk1d7x0-guard.compute.c-8.us-east-2.aws.neon.tech; worker-src 'none'; frame-src 'none'; manifest-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests">
+<meta data-finister-csp name="referrer" content="same-origin">
+<script data-finister-csp src="/Finister-tools/csp-report.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dev Utility Engines Set 58 — Scuttlebutt</title>
+<meta name="description" content="Five in-browser developer tools: CBOR diagnostic decoder, Protobuf wire decoder, WebSocket frame inspector, HTTP content negotiation and Plus Codes. A Finister Global Trust tool.">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://finister.app/#marque-finister","name":"Marque Treyvaughn Finister","url":"https://finister.app/about"},{"@type":"Organization","@id":"https://finister.app/#finister-global-trust","name":"Finister Global Trust","url":"https://finister.app","founder":{"@id":"https://finister.app/#marque-finister"},"member":[{"@type":"Person","@id":"https://finister.app/#billy-bell-jr","name":"Billy Earl Bell Junior"},{"@type":"Person","@id":"https://finister.app/#gretta-marshall","name":"Gretta Janeen Marshall"},{"@type":"Person","@id":"https://finister.app/#vandre-pendergrass","name":"Vandre Lequan Pendergrass"},{"@type":"Person","@id":"https://finister.app/#markayla-wheat-finister","name":"Mar'Kayla Jataun Wheat-Finister"},{"@type":"Person","@id":"https://finister.app/#alonzo-coleman-jr","name":"Alonzo James Coleman Junior"}]}]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a ship's message board, plain and exact
+   IDEA: the scuttlebutt cask where wire messages are read out
+   PICTURE: a byte ribbon decoded into fields, live
+   COLOUR and TYPE: sea #bfe3ee, ink #13242e, route magenta #d6127e; Overpass
+   LAYOUT: tool tabs, inputs left, live result right, stacking under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#132a35);--ink:light-dark(#13242e,#e6f0f3);--soft:light-dark(#4b5d66,#a7bcc4);--sea:light-dark(#bfe3ee,#173a48);--rule:light-dark(#cfdbe0,#24475a);--acc:#d6127e;--ok:light-dark(#0b7a4b,#5fd39c);--bad:light-dark(#b3261e,#ff8a80);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px)}
+.top{background:var(--sea)}
+.top h1{font:800 clamp(32px,6vw,52px)/1.05 Overpass,sans-serif;margin:0 0 6px;text-wrap:balance}
+.top p{margin:0;max-width:66ch;color:var(--soft)}
+.ribbon{display:flex;flex-wrap:wrap;gap:4px;margin-top:18px;font:600 13px 'Overpass Mono',monospace}
+.ribbon span{background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:3px 6px}
+.ribbon span.k{background:var(--acc);border-color:var(--acc);color:#fff}
+nav.tabs{display:flex;gap:6px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg);position:sticky;top:0;z-index:2}
+nav.tabs button{flex:none;min-height:44px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:6px;padding:8px 14px;font:600 15px Overpass,sans-serif;cursor:pointer}
+nav.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tool{display:none}.tool.on{display:block}
+.tool h2{font:800 30px/1.1 Overpass,sans-serif;margin:0 0 4px}
+.tool .d{color:var(--soft);margin:0 0 4px;max-width:75ch}
+.specs{font-size:13px;color:var(--soft);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px}
+label{display:block;font-weight:600;font-size:14px;margin:0 0 4px}
+.f{margin-bottom:12px}
+input[type=text],textarea,select{width:100%;font:16px 'Overpass Mono',monospace;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:10px}
+textarea{min-height:96px;resize:vertical}
+.chk{display:flex;gap:8px;align-items:center;font-weight:400}
+.chk input{width:22px;height:22px}
+button.run{min-height:44px;border:0;border-radius:6px;background:var(--acc);color:#fff;font:700 16px Overpass,sans-serif;padding:10px 18px;cursor:pointer}
+button.ghost{min-height:44px;border:1px solid var(--rule);border-radius:6px;background:transparent;color:var(--ink);font:600 15px Overpass,sans-serif;padding:8px 14px;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.res .big{font:600 clamp(18px,2.4vw,24px)/1.35 'Overpass Mono',monospace;overflow-wrap:anywhere;margin:0 0 10px;white-space:pre-wrap}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;margin:0 6px 8px 0}
+.pill.g{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}.pill.r{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.res ul{margin:6px 0 10px;padding-left:20px}.res li{margin:2px 0;overflow-wrap:anywhere}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:32px}
+pre{overflow-x:auto;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:10px;font:13px/1.5 'Overpass Mono',monospace;margin:8px 0 0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 10px}th,td{border-bottom:1px solid var(--rule);padding:6px 8px;text-align:left}td.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+footer{border-top:3px solid var(--ink);font-size:14px;color:var(--soft)}
+footer h2{font:800 22px Overpass,sans-serif;color:var(--ink);margin:0 0 6px}
+footer .bless{font-style:italic;color:var(--ink);max-width:80ch}
+.small{font-size:13px;color:var(--soft)}
+@media (prefers-reduced-motion:no-preference){.res{transition:opacity .15s}}
+</style>
+<script type="application/json" id="finister-tools-manifest">{"name":"Dev Utility Engines Set 58, Scuttlebutt","set":58,"setName":"Scuttlebutt","publisher":"Finister Global Trust","credit":"Finister Global Trust, founder Marque Treyvaughn Finister","tools":[{"id":"fgt.set58.cbor-diagnostic","name":"CBOR diagnostic decoder","version":"1.0.0","set":58,"setName":"Scuttlebutt","description":"Decodes CBOR bytes to RFC 8949 diagnostic notation, checks well-formedness, UTF-8 and duplicate keys, and lists every departure from core deterministic encoding.","specs":["RFC 8949 Concise Binary Object Representation (CBOR), §3, §4.2.1, §8, Appendix A","RFC 8742 CBOR Sequences"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Input for CBOR diagnostic decoder.","type":"object","properties":{"hex":{"type":"string","description":"Bytes as hexadecimal; spaces, colons and 0x prefixes are ignored."},"base64":{"type":"string","description":"Bytes as standard or URL-safe base64; used instead of hex when present."},"sequence":{"type":"boolean","description":"Read the input as a CBOR sequence (RFC 8742) of several top-level items."}}},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Output of CBOR diagnostic decoder; errors replace the other fields when ok is false.","required":["ok"],"type":"object","properties":{"ok":{"type":"boolean","description":"True when the bytes decoded."},"diagnostic":{"type":"string","description":"RFC 8949 §8 diagnostic notation of the item(s)."},"items":{"type":"integer","description":"Number of top-level items."},"bytes":{"type":"integer","description":"Input length in bytes."},"dataItems":{"type":"integer","description":"Total data items, nested ones and string chunks included."},"maxDepth":{"type":"integer","description":"Deepest nesting level."},"deterministic":{"type":"boolean","description":"True when the encoding meets RFC 8949 §4.2.1 core deterministic encoding and has no warnings."},"deterministicIssues":{"type":"array","description":"Each departure from preferred serialization, definite lengths or sorted map keys.","items":{"type":"string"}},"warnings":{"type":"array","description":"Validity problems such as duplicate map keys, invalid UTF-8 or mis-typed tag content.","items":{"type":"string"}},"tags":{"type":"array","description":"Tags seen, with their registered meaning.","items":{"type":"object"}},"errors":{"type":"array","description":"Present when ok is false: one or more {code, message} errors.","items":{"type":"object","properties":{"code":{"type":"string","description":"Machine-readable error code."},"message":{"type":"string","description":"Human-readable explanation."}}}}}},"example":{"input":{"hex":"a26161016162820203"},"output":{"ok":true,"diagnostic":"{\"a\": 1, \"b\": [2, 3]}","items":1,"bytes":9,"dataItems":7,"maxDepth":2,"deterministic":true,"deterministicIssues":[],"warnings":[],"tags":[]}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister"},{"id":"fgt.set58.protobuf-wire","name":"Protobuf wire decoder","version":"1.0.0","set":58,"setName":"Scuttlebutt","description":"Decodes a Protocol Buffers message without a schema, showing every field number, wire type and the readings each value allows, with nested messages, packed fields and groups.","specs":["Protocol Buffers Encoding (protobuf.dev/programming-guides/encoding): varints, wire types 0-5, ZigZag, packed repeated fields"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Input for Protobuf wire decoder.","type":"object","properties":{"hex":{"type":"string","description":"Bytes as hexadecimal; spaces, colons and 0x prefixes are ignored."},"base64":{"type":"string","description":"Bytes as standard or URL-safe base64; used instead of hex when present."}}},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Output of Protobuf wire decoder; errors replace the other fields when ok is false.","required":["ok"],"type":"object","properties":{"ok":{"type":"boolean","description":"True when the bytes parsed as a message."},"bytes":{"type":"integer","description":"Input length in bytes."},"fields":{"type":"array","description":"Top-level fields in wire order. Each has field, wireType, offset and readings: uint/int/sint/bool for VARINT; fixed32/sfixed32/float for I32; fixed64/sfixed64/double for I64; for LEN the candidates list, the likeliest reading in as, and string, message, packedVarints or packedFixed32 where they parse.","items":{"type":"object"}},"repeatedFields":{"type":"array","description":"Field numbers that occur more than once.","items":{"type":"integer"}},"outline":{"type":"string","description":"Indented text outline of the decoded message."},"notes":{"type":"array","description":"Reading notes.","items":{"type":"string"}},"errors":{"type":"array","description":"Present when ok is false: one or more {code, message} errors.","items":{"type":"object","properties":{"code":{"type":"string","description":"Machine-readable error code."},"message":{"type":"string","description":"Human-readable explanation."}}}}}},"example":{"input":{"hex":"089601120774657374696e67"},"output":{"ok":true,"bytes":12,"fields":[{"field":1,"wireType":"VARINT","offset":0,"uint":"150","int":"150","sint":"75"},{"field":2,"wireType":"LEN","offset":3,"length":7,"hex":"74657374696e67","candidates":["string","packed varints","bytes"],"as":"string","string":"testing","packedVarints":["116","101","115","116","105","110","103"]}],"repeatedFields":[],"outline":"1 VARINT: 150\n2 LEN: \"testing\"","notes":["Without a .proto schema, each value lists every reading the wire type allows; \"as\" is the likeliest."]}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister"},{"id":"fgt.set58.websocket-frames","name":"WebSocket handshake and frame inspector","version":"1.0.0","set":58,"setName":"Scuttlebutt","description":"Computes Sec-WebSocket-Accept from a key, decodes and unmasks frames with fragmentation, control-frame and close-code checks, and builds frames from a payload.","specs":["RFC 6455 The WebSocket Protocol, §1.3, §4, §5, §7.4","RFC 7692 Compression Extensions for WebSocket (RSV1)","FIPS 180-4 SHA-1"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Input for WebSocket handshake and frame inspector.","type":"object","properties":{"key":{"type":"string","description":"Sec-WebSocket-Key from the client handshake."},"accept":{"type":"string","description":"Sec-WebSocket-Accept the server sent, to verify."},"frames":{"type":"string","description":"One or more frames back to back, as hex."},"direction":{"type":"string","description":"Who sent the frames: client-to-server (must be masked) or server-to-client (must not be).","enum":["client-to-server","server-to-client"]},"permessageDeflate":{"type":"boolean","description":"Whether permessage-deflate was negotiated, which allows RSV1 on the first frame of a data message."},"build":{"type":"object","description":"Build one frame.","properties":{"payload":{"type":"string","description":"Payload text, or hex when payloadHex is true."},"payloadHex":{"type":"boolean","description":"Treat payload as hex."},"opcode":{"type":"integer","description":"Opcode: 0 continuation, 1 text, 2 binary, 8 close, 9 ping, 10 pong. Default 1."},"fin":{"type":"boolean","description":"FIN bit; default true."},"maskKey":{"type":"string","description":"Four-byte masking key as hex; omit for an unmasked server frame."}}}}},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Output of WebSocket handshake and frame inspector; errors replace the other fields when ok is false.","required":["ok"],"type":"object","properties":{"ok":{"type":"boolean","description":"True when the input could be read."},"valid":{"type":"boolean","description":"True when no protocol problems were found."},"handshake":{"type":"object","description":"key, computed accept, and given/matches when an accept value was supplied."},"built":{"type":"object","description":"hex, bytes and masked for a built frame."},"frames":{"type":"array","description":"Each frame: offset, fin, rsv1-3, opcode, type, masked, maskKey, lengthForm, payloadLength, payloadHex, and text or close details.","items":{"type":"object"}},"messages":{"type":"array","description":"Reassembled data messages: type, frames, length, hex and text.","items":{"type":"object"}},"direction":{"type":"string","description":"Direction the frames were checked against."},"problems":{"type":"array","description":"Protocol violations as {code, message}.","items":{"type":"object"}},"errors":{"type":"array","description":"Present when ok is false: one or more {code, message} errors.","items":{"type":"object","properties":{"code":{"type":"string","description":"Machine-readable error code."},"message":{"type":"string","description":"Human-readable explanation."}}}}}},"example":{"input":{"key":"dGhlIHNhbXBsZSBub25jZQ==","frames":"818537fa213d7f9f4d5158","direction":"client-to-server"},"output":{"ok":true,"problems":[],"handshake":{"key":"dGhlIHNhbXBsZSBub25jZQ==","accept":"s3pPLMBiTxaQ9kYGzzhZRbK+xOo="},"frames":[{"offset":0,"fin":true,"rsv1":false,"rsv2":false,"rsv3":false,"opcode":1,"type":"text","masked":true,"maskKey":"37fa213d","lengthForm":"7-bit","payloadLength":5,"payloadHex":"48656c6c6f"}],"messages":[{"type":"text","frames":1,"length":5,"hex":"48656c6c6f","text":"Hello"}],"direction":"client-to-server","valid":true}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister"},{"id":"fgt.set58.content-negotiation","name":"HTTP content negotiation","version":"1.0.0","set":58,"setName":"Scuttlebutt","description":"Scores the representations a server offers against Accept, Accept-Language and Accept-Encoding by RFC 9110 precedence rules, picks the winner, and gives the Vary header.","specs":["RFC 9110 HTTP Semantics §12.4.2 (qvalues), §12.5.1 Accept, §12.5.3 Accept-Encoding, §12.5.4 Accept-Language, §12.5.5 Vary","RFC 4647 Matching of Language Tags §2.1, §3.3.1, §3.4"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Input for HTTP content negotiation.","type":"object","properties":{"accept":{"type":"string","description":"Accept request header."},"offerTypes":{"type":"array","description":"Media types the server can send, in server preference order.","items":{"type":"string"}},"acceptLanguage":{"type":"string","description":"Accept-Language request header."},"offerLanguages":{"type":"array","description":"Language tags the server can send.","items":{"type":"string"}},"acceptEncoding":{"type":"string","description":"Accept-Encoding request header; an empty string means only identity."},"offerEncodings":{"type":"array","description":"Content codings the server can apply.","items":{"type":"string"}}}},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Output of HTTP content negotiation; errors replace the other fields when ok is false.","required":["ok"],"type":"object","properties":{"ok":{"type":"boolean","description":"True when negotiation ran."},"media":{"type":"object","description":"choice, note and scores [{offer, q, matchedBy, order}] for media types."},"language":{"type":"object","description":"choice (RFC 4647 basic filtering by most specific range), lookupChoice (RFC 4647 lookup) and scores."},"encoding":{"type":"object","description":"choice and scores for content codings, identity included."},"vary":{"type":"string","description":"Vary header value to send with the response."},"problems":{"type":"array","description":"Header syntax problems found.","items":{"type":"string"}},"errors":{"type":"array","description":"Present when ok is false: one or more {code, message} errors.","items":{"type":"object","properties":{"code":{"type":"string","description":"Machine-readable error code."},"message":{"type":"string","description":"Human-readable explanation."}}}}}},"example":{"input":{"accept":"text/*;q=0.3, text/plain;q=0.7, text/plain;format=flowed, text/plain;format=fixed;q=0.4, */*;q=0.5","offerTypes":["text/html","text/plain","image/jpeg"]},"output":{"ok":true,"media":{"choice":"text/plain","scores":[{"offer":"text/html","q":0.3,"matchedBy":"text/*;q=0.3","order":0},{"offer":"text/plain","q":0.7,"matchedBy":"text/plain;q=0.7","order":1},{"offer":"image/jpeg","q":0.5,"matchedBy":"*/*;q=0.5","order":2}]},"vary":"Accept","problems":[]}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister"},{"id":"fgt.set58.plus-codes","name":"Plus Codes (Open Location Code)","version":"1.0.0","set":58,"setName":"Scuttlebutt","description":"Encodes latitude and longitude to a Plus Code at any length from 2 to 15 digits, decodes a code to its area, shortens a code near a reference point and recovers the nearest full code from a short one.","specs":["Open Location Code specification (github.com/google/open-location-code/blob/main/Documentation/Specification/specification.md)"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Input for Plus Codes (Open Location Code).","type":"object","properties":{"latitude":{"type":"number","description":"Latitude in degrees (to encode), or the reference latitude for a short code."},"longitude":{"type":"number","description":"Longitude in degrees (to encode), or the reference longitude for a short code."},"codeLength":{"type":"integer","description":"Digits to encode: 2, 4, 6, 8, 10 or 11 to 15. Default 10."},"code":{"type":"string","description":"A full or short Plus Code to decode or recover."},"refLatitude":{"type":"number","description":"Reference latitude to shorten a newly encoded code."},"refLongitude":{"type":"number","description":"Reference longitude to shorten a newly encoded code."}}},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Output of Plus Codes (Open Location Code); errors replace the other fields when ok is false.","required":["ok"],"type":"object","properties":{"ok":{"type":"boolean","description":"True on success."},"code":{"type":"string","description":"The encoded or given code."},"valid":{"type":"boolean","description":"Code is valid."},"short":{"type":"boolean","description":"Code is a short code."},"full":{"type":"boolean","description":"Code is a full code."},"recovered":{"type":"string","description":"Nearest full code recovered from a short code."},"shortened":{"type":"string","description":"Code shortened against the reference point."},"area":{"type":"object","description":"latitudeLo, longitudeLo, latitudeHi, longitudeHi, latitudeCenter, longitudeCenter and codeLength of the decoded area."},"heightMeters":{"type":"number","description":"Approximate area height in meters."},"widthMeters":{"type":"number","description":"Approximate area width in meters."},"notes":{"type":"array","description":"Clipping or normalization notes.","items":{"type":"string"}},"errors":{"type":"array","description":"Present when ok is false: one or more {code, message} errors.","items":{"type":"object","properties":{"code":{"type":"string","description":"Machine-readable error code."},"message":{"type":"string","description":"Human-readable explanation."}}}}}},"example":{"input":{"latitude":47.0000625,"longitude":8.0000625,"codeLength":10},"output":{"ok":true,"code":"8FVC2222+22","area":{"latitudeLo":47,"longitudeLo":8,"latitudeHi":47.000125,"longitudeHi":8.000125,"codeLength":10,"latitudeCenter":47.0000625,"longitudeCenter":8.0000625},"notes":[]}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister"}]}</script>
+</head>
+<body>
+<header class="band top">
+  <h1>Scuttlebutt</h1>
+  <p>Dev Utility Engines Set 58. Five wire and web decoders that run entirely in this tab: nothing you paste leaves the page.</p>
+  <div class="ribbon" aria-hidden="true"><span class="k">a2</span><span>61</span><span>61</span><span>01</span><span>61</span><span>62</span><span class="k">82</span><span>02</span><span>03</span><span>→</span><span>{"a": 1, "b": [2, 3]}</span></div>
+</header>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Tools"></nav>
+<main id="tools"></main>
+<footer class="band">
+  <h2>A Finister Global Trust tool</h2>
+  <p>Founder Marque Treyvaughn Finister. Trust members Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar'Kayla Jataun Wheat-Finister and Alonzo James Coleman Junior.</p>
+  <p class="bless">GOD has the Bible explain and Holy Spirit breathe life into in Jesus Christ the Christ name amen And GOD is able to make all grace abound toward you, that you,always having sufficiency in all things, may have abundance for every good work.</p>
+  <p class="small">Link-ready: every tool is window.FinisterTools["fgt.set58.…"].run(input) with JSON in and JSON out; the manifest is in script#finister-tools-manifest. Plus Code sizes in meters are approximate.</p>
+</footer>
+<script>/* Finister Global Trust · Dev Utility Engines Set 58 · Scuttlebutt · pure tool functions (no DOM) */
+(function (root) {
+'use strict';
+var SET = 58, SETNAME = 'Scuttlebutt';
+function E(code, message) { return { ok: false, errors: [{ code: code, message: message }] }; }
+function hexToBytes(s) {
+  var h = String(s).replace(/0x/gi, '').replace(/[\s,:_-]/g, '');
+  if (h.length % 2 || /[^0-9a-f]/i.test(h)) return null;
+  var out = new Uint8Array(h.length / 2);
+  for (var i = 0; i < out.length; i++) out[i] = parseInt(h.substr(i * 2, 2), 16);
+  return out;
+}
+function bytesToHex(b, sep) { var a = []; for (var i = 0; i < b.length; i++) a.push((b[i] < 16 ? '0' : '') + b[i].toString(16)); return a.join(sep || ''); }
+var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function b64ToBytes(s) {
+  var t = String(s).replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+  if (/[^A-Za-z0-9+/]/.test(t) || t.length % 4 === 1) return null;
+  var out = [], buf = 0, bits = 0;
+  for (var i = 0; i < t.length; i++) { buf = (buf << 6) | B64.indexOf(t[i]); bits += 6; if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 255); } }
+  return new Uint8Array(out);
+}
+function bytesToB64(b) {
+  var s = '', i;
+  for (i = 0; i + 2 < b.length; i += 3) { var n = (b[i] << 16) | (b[i + 1] << 8) | b[i + 2]; s += B64[n >> 18] + B64[(n >> 12) & 63] + B64[(n >> 6) & 63] + B64[n & 63]; }
+  var r = b.length - i;
+  if (r === 1) { var m = b[i] << 16; s += B64[m >> 18] + B64[(m >> 12) & 63] + '=='; }
+  else if (r === 2) { var p = (b[i] << 16) | (b[i + 1] << 8); s += B64[p >> 18] + B64[(p >> 12) & 63] + B64[(p >> 6) & 63] + '='; }
+  return s;
+}
+function readBytes(input) {
+  if (input.base64 != null && String(input.base64).trim() !== '') return b64ToBytes(input.base64);
+  if (input.hex != null) return hexToBytes(input.hex);
+  return null;
+}
+function utf8Decode(bytes) {
+  try { return { ok: true, text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }; }
+  catch (e) { return { ok: false }; }
+}
+function utf8Encode(s) { return new TextEncoder().encode(s); }
+
+/* ======================= 1. CBOR diagnostic decoder (RFC 8949) ======================= */
+function halfToFloat(h) {
+  var s = (h & 0x8000) ? -1 : 1, e = (h >> 10) & 0x1f, f = h & 0x3ff;
+  if (e === 0) return s * f * Math.pow(2, -24);
+  if (e === 31) return f ? NaN : s * Infinity;
+  return s * (1 + f / 1024) * Math.pow(2, e - 15);
+}
+function fmtFloat(x) {
+  if (Number.isNaN(x)) return 'NaN';
+  if (x === Infinity) return 'Infinity';
+  if (x === -Infinity) return '-Infinity';
+  if (Object.is(x, -0)) return '-0.0';
+  var s = String(x);
+  if (/e/.test(s)) { if (!/\./.test(s.split('e')[0])) s = s.replace('e', '.0e'); return s; }
+  if (!/\./.test(s)) s += '.0';
+  return s;
+}
+function fitsFloat32(x) { if (Number.isNaN(x) || !isFinite(x)) return true; return Math.fround(x) === x; }
+function fitsHalf(x) {
+  if (Number.isNaN(x) || !isFinite(x)) return true;
+  if (x === 0) return true;
+  // try encode to half exactly
+  var a = Math.abs(x), e = Math.floor(Math.log2(a));
+  if (e > 15) return false;
+  if (e >= -14) { var m = a / Math.pow(2, e) - 1; var f = m * 1024; return Number.isInteger(f) && f < 1024; }
+  var g = a / Math.pow(2, -24); return Number.isInteger(g) && g < 1024;
+}
+function jsonStr(s) {
+  return '"' + s.replace(/[\\"\u0000-\u001f\u007f]/g, function (c) {
+    if (c === '"') return '\\"'; if (c === '\\') return '\\\\';
+    if (c === '\n') return '\\n'; if (c === '\r') return '\\r'; if (c === '\t') return '\\t';
+    return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4);
+  }) + '"';
+}
+function cmpBytes(a, b) { for (var i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i]; return a.length - b.length; }
+var CBOR_TAGS = { 0: 'standard date/time string', 1: 'epoch-based date/time', 2: 'unsigned bignum', 3: 'negative bignum', 4: 'decimal fraction', 5: 'bigfloat', 21: 'expected base64url', 22: 'expected base64', 23: 'expected base16', 24: 'encoded CBOR data item', 32: 'URI', 33: 'base64url', 34: 'base64', 36: 'MIME message', 55799: 'self-described CBOR' };
+function cborRun(input) {
+  input = input || {};
+  var bytes = readBytes(input);
+  if (!bytes) return E('BAD_INPUT', 'Give the CBOR bytes as hex (field hex) or base64 (field base64).');
+  if (!bytes.length) return E('EMPTY', 'No bytes to decode.');
+  var pos = 0, warnings = [], det = [], tagsSeen = {}, depthMax = 0, itemCount = 0;
+  function fail(code, msg) { var e = new Error(msg); e.code = code; throw e; }
+  function need(n) { if (pos + n > bytes.length) fail('TRUNCATED', 'Input ends early at byte ' + pos + ' (needs ' + n + ' more).'); }
+  function u(n) { need(n); var v = 0n; for (var i = 0; i < n; i++) v = (v << 8n) | BigInt(bytes[pos + i]); pos += n; return v; }
+  function argument(ai, start, allowIndef) {
+    if (ai < 24) return BigInt(ai);
+    if (ai === 24) { var v = u(1); if (v < 24n) det.push('Byte ' + start + ': value ' + v + ' uses a 1-byte argument but fits in the initial byte (not preferred serialization).'); return v; }
+    if (ai === 25) { var w = u(2); if (w < 256n) det.push('Byte ' + start + ': value ' + w + ' uses a 2-byte argument where 1 byte fits.'); return w; }
+    if (ai === 26) { var x = u(4); if (x < 65536n) det.push('Byte ' + start + ': value ' + x + ' uses a 4-byte argument where fewer fit.'); return x; }
+    if (ai === 27) { var y = u(8); if (y < 4294967296n) det.push('Byte ' + start + ': value ' + y + ' uses an 8-byte argument where fewer fit.'); return y; }
+    if (ai === 31) { if (allowIndef) return null; fail('NOT_WELL_FORMED', 'Byte ' + start + ': indefinite length (31) is not allowed for this major type.'); }
+    fail('NOT_WELL_FORMED', 'Byte ' + start + ': additional information ' + ai + ' is reserved (28-30).');
+  }
+  function item(depth) {
+    if (depth > 256) fail('TOO_DEEP', 'Nesting deeper than 256 levels.');
+    depthMax = Math.max(depthMax, depth); itemCount++;
+    need(1);
+    var start = pos, ib = bytes[pos++], mt = ib >> 5, ai = ib & 31, n, parts, i;
+    switch (mt) {
+      case 0: return String(argument(ai, start, false));
+      case 1: return String(-1n - argument(ai, start, false));
+      case 2: case 3:
+        n = argument(ai, start, true);
+        if (n === null) {
+          det.push('Byte ' + start + ': indefinite-length ' + (mt === 2 ? 'byte' : 'text') + ' string (not allowed in deterministic encoding).');
+          parts = [];
+          for (;;) {
+            need(1);
+            if (bytes[pos] === 0xff) { pos++; break; }
+            var cb = bytes[pos];
+            if ((cb >> 5) !== mt || (cb & 31) === 31) fail('NOT_WELL_FORMED', 'Byte ' + pos + ': chunk of an indefinite-length string must be a definite-length string of the same major type.');
+            itemCount++;
+            parts.push(strChunk(mt, argument(cb & 31, pos++, false)));
+          }
+          return '(_ ' + parts.join(', ') + ')';
+        }
+        return strChunk(mt, n);
+      case 4:
+        n = argument(ai, start, true); parts = [];
+        if (n === null) {
+          det.push('Byte ' + start + ': indefinite-length array.');
+          for (;;) { need(1); if (bytes[pos] === 0xff) { pos++; break; } parts.push(item(depth + 1)); }
+          return '[_ ' + parts.join(', ') + ']';
+        }
+        if (n > BigInt(bytes.length - pos)) fail('TRUNCATED', 'Byte ' + start + ': array claims ' + n + ' items but only ' + (bytes.length - pos) + ' bytes remain.');
+        for (i = 0n; i < n; i++) parts.push(item(depth + 1));
+        return '[' + parts.join(', ') + ']';
+      case 5:
+        n = argument(ai, start, true); parts = []; var keys = [], indef = n === null;
+        if (indef) det.push('Byte ' + start + ': indefinite-length map.');
+        if (!indef && n * 2n > BigInt(bytes.length - pos)) fail('TRUNCATED', 'Byte ' + start + ': map claims ' + n + ' pairs but too few bytes remain.');
+        for (i = 0n; indef || i < n; i++) {
+          need(1);
+          if (indef && bytes[pos] === 0xff) { pos++; break; }
+          var ks = pos, k = item(depth + 1), kb = bytes.slice(ks, pos);
+          if (indef) { need(1); if (bytes[pos] === 0xff) fail('NOT_WELL_FORMED', 'Byte ' + pos + ': map ended after a key with no value.'); }
+          var v = item(depth + 1);
+          keys.push({ b: kb, d: k });
+          parts.push(k + ': ' + v);
+        }
+        for (var a = 0; a < keys.length; a++) {
+          for (var b2 = a + 1; b2 < keys.length; b2++) if (cmpBytes(keys[a].b, keys[b2].b) === 0) warnings.push('Duplicate map key ' + keys[a].d + ' (map at byte ' + start + '): not a valid CBOR map; decoders may keep either value.');
+          if (a > 0 && cmpBytes(keys[a - 1].b, keys[a].b) > 0) det.push('Map at byte ' + start + ': keys not in bytewise lexicographic order of their encodings (' + keys[a - 1].d + ' before ' + keys[a].d + ').');
+        }
+        return (indef ? '{_ ' : '{') + parts.join(', ') + '}';
+      case 6:
+        n = argument(ai, start, false); tagsSeen[String(n)] = CBOR_TAGS[Number(n)] || 'unregistered here';
+        var inner = item(depth + 1);
+        if (n === 0n && !/^"/.test(inner)) warnings.push('Tag 0 at byte ' + start + ' should wrap a text string.');
+        if ((n === 2n || n === 3n) && !/^h'/.test(inner)) warnings.push('Tag ' + n + ' at byte ' + start + ' should wrap a byte string.');
+        return String(n) + '(' + inner + ')';
+      case 7:
+        if (ai < 20) return 'simple(' + ai + ')';
+        if (ai === 20) return 'false'; if (ai === 21) return 'true'; if (ai === 22) return 'null'; if (ai === 23) return 'undefined';
+        if (ai === 24) { var sv = Number(u(1)); if (sv < 32) fail('NOT_WELL_FORMED', 'Byte ' + start + ': simple value ' + sv + ' must not use the 1-byte form (values below 32 are invalid there).'); return 'simple(' + sv + ')'; }
+        if (ai === 25) { var h = Number(u(2)), fh = halfToFloat(h); return fmtFloat(fh) + floatNote(fh, 2, start); }
+        if (ai === 26) { need(4); var dv = new DataView(bytes.buffer, bytes.byteOffset + pos, 4), f32 = dv.getFloat32(0); pos += 4; if (fitsHalf(f32)) det.push('Byte ' + start + ': float ' + fmtFloat(f32) + ' is single precision but fits half precision exactly.'); return fmtFloat(f32) + floatNote(f32, 4, start); }
+        if (ai === 27) { need(8); var dv8 = new DataView(bytes.buffer, bytes.byteOffset + pos, 8), f64 = dv8.getFloat64(0); pos += 8; if (fitsHalf(f64)) det.push('Byte ' + start + ': float ' + fmtFloat(f64) + ' is double precision but fits half precision exactly.'); else if (fitsFloat32(f64)) det.push('Byte ' + start + ': float ' + fmtFloat(f64) + ' is double precision but fits single precision exactly.'); return fmtFloat(f64) + floatNote(f64, 8, start); }
+        if (ai === 31) fail('NOT_WELL_FORMED', 'Byte ' + start + ': "break" (0xff) outside an indefinite-length item.');
+        fail('NOT_WELL_FORMED', 'Byte ' + start + ': additional information ' + ai + ' is reserved in major type 7.');
+    }
+  }
+  function floatNote() { return ''; }
+  function strChunk(mt, n) {
+    if (n > BigInt(bytes.length - pos)) fail('TRUNCATED', 'String at byte ' + pos + ' claims ' + n + ' bytes but only ' + (bytes.length - pos) + ' remain.');
+    var len = Number(n), s = bytes.slice(pos, pos + len); pos += len;
+    if (mt === 2) return "h'" + bytesToHex(s) + "'";
+    var d = utf8Decode(s);
+    if (!d.ok) { warnings.push('Text string at byte ' + (pos - len) + ' is not valid UTF-8 (CBOR requires it); shown as bytes.'); return "h'" + bytesToHex(s) + "' /invalid UTF-8/"; }
+    return jsonStr(d.text);
+  }
+  var items = [];
+  try {
+    var multi = !!input.sequence;
+    do { items.push(item(0)); } while (multi && pos < bytes.length);
+    if (pos < bytes.length) return E('TRAILING_BYTES', 'One CBOR item ends at byte ' + pos + ' but ' + (bytes.length - pos) + ' bytes follow. Set sequence:true to read a CBOR sequence (RFC 8742).');
+  } catch (e) { if (e.code) return E(e.code, e.message); throw e; }
+  return { ok: true, diagnostic: items.join(', '), items: items.length, bytes: bytes.length, dataItems: itemCount, maxDepth: depthMax,
+    deterministic: det.length === 0 && warnings.length === 0, deterministicIssues: det, warnings: warnings,
+    tags: Object.keys(tagsSeen).map(function (t) { return { tag: Number(t), meaning: tagsSeen[t] }; }) };
+}
+
+/* ======================= 2. Protocol Buffers wire decoder ======================= */
+var WT = { 0: 'VARINT', 1: 'I64', 2: 'LEN', 3: 'SGROUP', 4: 'EGROUP', 5: 'I32' };
+function pbParse(bytes, depth, endGroupField) {
+  var pos = 0, fields = [];
+  function varint() {
+    var v = 0n, shift = 0n, start = pos;
+    for (var i = 0; i < 10; i++) {
+      if (pos >= bytes.length) throw { code: 'TRUNCATED', message: 'Varint at byte ' + start + ' runs past the end.' };
+      var b = bytes[pos++]; v |= BigInt(b & 0x7f) << shift; shift += 7n;
+      if (!(b & 0x80)) { if (i === 9 && b > 1) throw { code: 'BAD_VARINT', message: 'Varint at byte ' + start + ' overflows 64 bits.' }; return { v: v, len: pos - start, overlong: i > 0 && b === 0 }; }
+    }
+    throw { code: 'BAD_VARINT', message: 'Varint at byte ' + start + ' is longer than 10 bytes.' };
+  }
+  while (pos < bytes.length) {
+    var at = pos, key = varint(), fnum = key.v >> 3n, wt = Number(key.v & 7n);
+    if (fnum === 0n) throw { code: 'BAD_FIELD', message: 'Field number 0 at byte ' + at + ' is invalid.' };
+    if (fnum > 536870911n) throw { code: 'BAD_FIELD', message: 'Field number ' + fnum + ' at byte ' + at + ' exceeds 2^29-1.' };
+    if (!(wt in WT)) throw { code: 'BAD_WIRE_TYPE', message: 'Wire type ' + wt + ' at byte ' + at + ' is not defined (6 and 7 are invalid).' };
+    var f = { field: Number(fnum), wireType: WT[wt], offset: at };
+    if (wt === 0) {
+      var r = varint(), v = r.v, s64 = BigInt.asIntN(64, v);
+      f.uint = v.toString(); f.int = s64.toString();
+      f.sint = ((v >> 1n) ^ -(v & 1n)).toString();
+      if (v <= 1n) f.bool = v === 1n;
+      if (r.overlong) f.note = 'non-minimal varint encoding';
+    } else if (wt === 1) {
+      if (pos + 8 > bytes.length) throw { code: 'TRUNCATED', message: 'I64 field at byte ' + at + ' runs past the end.' };
+      var dv = new DataView(bytes.buffer, bytes.byteOffset + pos, 8);
+      f.fixed64 = dv.getBigUint64(0, true).toString(); f.sfixed64 = dv.getBigInt64(0, true).toString(); f.double = dv.getFloat64(0, true); f.hex = bytesToHex(bytes.slice(pos, pos + 8)); pos += 8;
+    } else if (wt === 5) {
+      if (pos + 4 > bytes.length) throw { code: 'TRUNCATED', message: 'I32 field at byte ' + at + ' runs past the end.' };
+      var d4 = new DataView(bytes.buffer, bytes.byteOffset + pos, 4);
+      f.fixed32 = d4.getUint32(0, true); f.sfixed32 = d4.getInt32(0, true); f.float = d4.getFloat32(0, true); f.hex = bytesToHex(bytes.slice(pos, pos + 4)); pos += 4;
+    } else if (wt === 2) {
+      var ln = varint();
+      if (ln.v > BigInt(bytes.length - pos)) throw { code: 'TRUNCATED', message: 'LEN field ' + fnum + ' at byte ' + at + ' claims ' + ln.v + ' bytes but only ' + (bytes.length - pos) + ' remain.' };
+      var sub = bytes.slice(pos, pos + Number(ln.v)); pos += Number(ln.v);
+      f.length = sub.length; f.hex = bytesToHex(sub);
+      Object.assign(f, interpretLen(sub, depth));
+    } else if (wt === 3) {
+      var g = pbParse(bytes.slice(pos), depth + 1, Number(fnum));
+      if (!g.closed) throw { code: 'UNCLOSED_GROUP', message: 'Group ' + fnum + ' at byte ' + at + ' has no matching EGROUP.' };
+      f.group = g.fields; pos += g.consumed; f.note = 'groups are deprecated (proto2)';
+    } else if (wt === 4) {
+      if (endGroupField !== Number(fnum)) throw { code: 'STRAY_EGROUP', message: 'EGROUP for field ' + fnum + ' at byte ' + at + ' does not close an open group.' };
+      return { fields: fields, consumed: pos, closed: true };
+    }
+    fields.push(f);
+  }
+  return { fields: fields, consumed: pos, closed: false };
+}
+function isPrintable(t) { return t.length > 0 && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufffd]/.test(t); }
+function interpretLen(sub, depth) {
+  var out = { candidates: [] };
+  var t = utf8Decode(sub), msg = null, packed = null;
+  if (depth < 32 && sub.length) { try { var p = pbParse(sub, depth + 1, null); if (!p.closed) msg = p.fields; } catch (e) { msg = null; } }
+  if (sub.length) { try { var vals = [], q = 0; while (q < sub.length) { var v = 0n, s = 0n, k = 0, b; do { if (q >= sub.length || k >= 10) throw 0; b = sub[q++]; v |= BigInt(b & 127) << s; s += 7n; k++; } while (b & 128); vals.push(v.toString()); } packed = vals; } catch (e) { packed = null; } }
+  if (t.ok && isPrintable(t.text)) out.candidates.push('string');
+  if (msg && msg.length) out.candidates.push('message');
+  if (packed) out.candidates.push('packed varints');
+  out.candidates.push('bytes');
+  out.as = out.candidates[0];
+  if (t.ok) out.string = t.text;
+  if (msg && msg.length) out.message = msg;
+  if (packed) out.packedVarints = packed;
+  if (sub.length % 4 === 0 && sub.length) { var f = []; for (var i = 0; i < sub.length; i += 4) f.push(new DataView(sub.buffer, sub.byteOffset + i, 4).getUint32(0, true)); out.packedFixed32 = f; }
+  if (!sub.length) { out.as = 'empty'; out.candidates = ['empty']; out.string = ''; }
+  return out;
+}
+function pbRun(input) {
+  input = input || {};
+  var bytes = readBytes(input);
+  if (!bytes) return E('BAD_INPUT', 'Give the message bytes as hex (field hex) or base64 (field base64).');
+  try {
+    var r = pbParse(bytes, 0, null);
+    if (r.closed) return E('STRAY_EGROUP', 'Unexpected EGROUP at top level.');
+    var counts = {}; r.fields.forEach(function (f) { counts[f.field] = (counts[f.field] || 0) + 1; });
+    var repeated = Object.keys(counts).filter(function (k) { return counts[k] > 1; }).map(Number);
+    var outline = [];
+    (function walk(fs, ind) { fs.forEach(function (f) {
+      var val = f.wireType === 'VARINT' ? f.uint + (f.int !== f.uint ? ' (int64 ' + f.int + ')' : '')
+        : f.wireType === 'I32' ? f.fixed32 + ' / float ' + f.float : f.wireType === 'I64' ? f.fixed64 + ' / double ' + f.double
+        : f.wireType === 'LEN' ? (f.as === 'string' ? JSON.stringify(f.string) : f.as === 'message' ? '{' : f.as === 'packed varints' ? '[' + f.packedVarints.join(', ') + ']' : f.as === 'empty' ? '""' : "h'" + f.hex + "'") : '{';
+      outline.push(ind + f.field + ' ' + f.wireType + ': ' + val);
+      if (f.wireType === 'LEN' && f.as === 'message') { walk(f.message, ind + '  '); outline.push(ind + '}'); }
+      if (f.group) { walk(f.group, ind + '  '); outline.push(ind + '}'); }
+    }); })(r.fields, '');
+    return { ok: true, bytes: bytes.length, fields: r.fields, repeatedFields: repeated, outline: outline.join('\n'),
+      notes: ['Without a .proto schema, each value lists every reading the wire type allows; "as" is the likeliest.'] };
+  } catch (e) { if (e && e.code) return E(e.code, e.message); throw e; }
+}
+
+/* ======================= 3. WebSocket handshake + frame inspector (RFC 6455) ======================= */
+function sha1(bytes) {
+  var ml = bytes.length, withPad = new Uint8Array(((ml + 9 + 63) >> 6) << 6);
+  withPad.set(bytes); withPad[ml] = 0x80;
+  var bitLen = ml * 8, dv = new DataView(withPad.buffer);
+  dv.setUint32(withPad.length - 4, bitLen >>> 0); dv.setUint32(withPad.length - 8, Math.floor(bitLen / 4294967296));
+  var h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0, w = new Uint32Array(80);
+  for (var off = 0; off < withPad.length; off += 64) {
+    for (var i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+    for (i = 16; i < 80; i++) { var x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]; w[i] = (x << 1) | (x >>> 31); }
+    var a = h0, b = h1, c = h2, d = h3, e = h4;
+    for (i = 0; i < 80; i++) {
+      var f, k;
+      if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999; } else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; } else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; } else { f = b ^ c ^ d; k = 0xCA62C1D6; }
+      var t = (((a << 5) | (a >>> 27)) + f + e + k + w[i]) >>> 0; e = d; d = c; c = (b << 30) | (b >>> 2); b = a; a = t;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
+  }
+  var out = new Uint8Array(20), o = new DataView(out.buffer);
+  [h0, h1, h2, h3, h4].forEach(function (v, j) { o.setUint32(j * 4, v); });
+  return out;
+}
+var WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+var OPC = { 0: 'continuation', 1: 'text', 2: 'binary', 8: 'close', 9: 'ping', 10: 'pong' };
+var CLOSE = { 1000: 'Normal Closure', 1001: 'Going Away', 1002: 'Protocol Error', 1003: 'Unsupported Data', 1004: 'Reserved', 1005: 'No Status Rcvd', 1006: 'Abnormal Closure', 1007: 'Invalid frame payload data', 1008: 'Policy Violation', 1009: 'Message Too Big', 1010: 'Mandatory Ext.', 1011: 'Internal Error', 1012: 'Service Restart', 1013: 'Try Again Later', 1014: 'Bad Gateway', 1015: 'TLS handshake' };
+function wsRun(input) {
+  input = input || {};
+  var out = { ok: true, problems: [] };
+  var did = false;
+  if (input.key != null && String(input.key).trim() !== '') {
+    did = true;
+    var key = String(input.key).trim(), kb = b64ToBytes(key);
+    out.handshake = { key: key, accept: bytesToB64(sha1(utf8Encode(key + WS_GUID))) };
+    if (!kb || kb.length !== 16 || bytesToB64(kb) !== key) out.problems.push({ code: 'BAD_KEY', message: 'Sec-WebSocket-Key must be base64 of exactly 16 bytes (RFC 6455 §4.1); servers may reject this one.' });
+    if (input.accept) { out.handshake.given = String(input.accept).trim(); out.handshake.matches = out.handshake.given === out.handshake.accept; if (!out.handshake.matches) out.problems.push({ code: 'ACCEPT_MISMATCH', message: 'Sec-WebSocket-Accept does not match the key; clients must fail the connection.' }); }
+  }
+  if (input.build && input.build.payload != null) {
+    did = true;
+    var bd = input.build, op = bd.opcode == null ? 1 : Number(bd.opcode), pay = bd.payloadHex ? hexToBytes(bd.payload) : utf8Encode(String(bd.payload));
+    if (!pay) return E('BAD_INPUT', 'build.payload is not valid hex.');
+    if (!(op in OPC)) return E('BAD_OPCODE', 'Opcode ' + op + ' is reserved.');
+    if (op >= 8 && pay.length > 125) return E('CONTROL_TOO_BIG', 'Control frames carry at most 125 payload bytes.');
+    var mk = bd.maskKey ? hexToBytes(bd.maskKey) : null;
+    if (bd.maskKey && (!mk || mk.length !== 4)) return E('BAD_MASK', 'maskKey must be 4 bytes of hex.');
+    var hdr = [(bd.fin === false ? 0 : 0x80) | op], mbit = mk ? 0x80 : 0;
+    if (pay.length < 126) hdr.push(mbit | pay.length);
+    else if (pay.length < 65536) hdr.push(mbit | 126, pay.length >> 8, pay.length & 255);
+    else { hdr.push(mbit | 127); var L = BigInt(pay.length); for (var s = 56n; s >= 0n; s -= 8n) hdr.push(Number((L >> s) & 255n)); }
+    var body = new Uint8Array(pay.length); for (var q = 0; q < pay.length; q++) body[q] = mk ? pay[q] ^ mk[q & 3] : pay[q];
+    out.built = { hex: bytesToHex(hdr) + (mk ? bytesToHex(mk) : '') + bytesToHex(body), bytes: hdr.length + (mk ? 4 : 0) + body.length, masked: !!mk };
+  }
+  if (input.frames != null && String(input.frames).trim() !== '') {
+    did = true;
+    var fb = hexToBytes(input.frames);
+    if (!fb) return E('BAD_INPUT', 'frames must be hex bytes.');
+    var role = input.direction === 'server-to-client' ? 'server' : 'client', deflate = !!input.permessageDeflate;
+    var pos = 0, frames = [], messages = [], cur = null;
+    while (pos < fb.length) {
+      var st = pos, P = function (c, m) { out.problems.push({ code: c, message: 'Frame at byte ' + st + ': ' + m }); };
+      if (pos + 2 > fb.length) { P('TRUNCATED', 'header cut short.'); break; }
+      var b0 = fb[pos], b1 = fb[pos + 1]; pos += 2;
+      var fin = !!(b0 & 0x80), rsv = (b0 >> 4) & 7, opc = b0 & 15, masked = !!(b1 & 0x80), len = b1 & 127, lenForm = '7-bit';
+      if (len === 126) { if (pos + 2 > fb.length) { P('TRUNCATED', 'extended length cut short.'); break; } len = (fb[pos] << 8) | fb[pos + 1]; pos += 2; lenForm = '16-bit'; if (len < 126) P('NON_MINIMAL_LENGTH', 'length ' + len + ' must use the 7-bit form (§5.2).'); }
+      else if (len === 127) { if (pos + 8 > fb.length) { P('TRUNCATED', 'extended length cut short.'); break; } var big = 0n; for (var j = 0; j < 8; j++) big = (big << 8n) | BigInt(fb[pos + j]); pos += 8; lenForm = '64-bit'; if (big >> 63n) P('BAD_LENGTH', 'most significant bit of the 64-bit length must be 0.'); if (big < 65536n) P('NON_MINIMAL_LENGTH', 'length ' + big + ' must use a shorter form (§5.2).'); if (big > BigInt(fb.length)) { P('TRUNCATED', 'claims ' + big + ' payload bytes.'); break; } len = Number(big); }
+      var mkey = null;
+      if (masked) { if (pos + 4 > fb.length) { P('TRUNCATED', 'masking key cut short.'); break; } mkey = fb.slice(pos, pos + 4); pos += 4; }
+      if (pos + len > fb.length) { P('TRUNCATED', 'payload claims ' + len + ' bytes but ' + (fb.length - pos) + ' remain.'); break; }
+      var raw = fb.slice(pos, pos + len), data = new Uint8Array(len); pos += len;
+      for (var z = 0; z < len; z++) data[z] = mkey ? raw[z] ^ mkey[z & 3] : raw[z];
+      var fr = { offset: st, fin: fin, rsv1: !!(rsv & 4), rsv2: !!(rsv & 2), rsv3: !!(rsv & 1), opcode: opc, type: OPC[opc] || 'reserved', masked: masked, maskKey: mkey ? bytesToHex(mkey) : null, lengthForm: lenForm, payloadLength: len, payloadHex: bytesToHex(data) };
+      if (role === 'client' && !masked) P('UNMASKED_CLIENT_FRAME', 'client-to-server frames must be masked (§5.1); the server must close the connection.');
+      if (role === 'server' && masked) P('MASKED_SERVER_FRAME', 'server-to-client frames must not be masked (§5.1).');
+      if (!(opc in OPC)) P('RESERVED_OPCODE', 'opcode 0x' + opc.toString(16) + ' is reserved.');
+      var rsvAllowed = deflate && (rsv === 4) && (opc === 1 || opc === 2);
+      if (rsv && !rsvAllowed) P('RSV_SET', 'RSV bits set without a negotiated extension that defines them' + (deflate ? ' (permessage-deflate allows only RSV1 on the first frame of a data message, RFC 7692)' : '') + '.');
+      if (opc >= 8) {
+        if (!fin) P('FRAGMENTED_CONTROL', 'control frames must not be fragmented.');
+        if (len > 125) P('CONTROL_TOO_BIG', 'control frame payload exceeds 125 bytes.');
+        if (opc === 8) {
+          if (len === 1) P('BAD_CLOSE', 'a close payload of 1 byte is invalid.');
+          if (len >= 2) {
+            var code = (data[0] << 8) | data[1]; fr.closeCode = code; fr.closeMeaning = CLOSE[code] || (code >= 3000 && code <= 3999 ? 'registered by IANA (libraries/frameworks)' : code >= 4000 && code <= 4999 ? 'private use' : 'not valid');
+            if ([1004, 1005, 1006, 1015].indexOf(code) >= 0 || code < 1000 || (code > 1014 && code < 3000) || code > 4999) P('BAD_CLOSE_CODE', 'close code ' + code + ' must not be sent in a close frame.');
+            var rs = utf8Decode(data.slice(2)); if (rs.ok) fr.closeReason = rs.text; else P('BAD_UTF8', 'close reason is not valid UTF-8.');
+          }
+        } else { var pt = utf8Decode(data); if (pt.ok && isPrintable(pt.text)) fr.text = pt.text; }
+      } else if (opc === 1 || opc === 2) {
+        if (cur) P('INTERLEAVED', 'new data frame before the previous fragmented message finished.');
+        cur = { type: OPC[opc], compressed: !!(rsv & 4) && deflate, parts: [data], frames: 1 };
+      } else if (opc === 0) {
+        if (!cur) P('ORPHAN_CONTINUATION', 'continuation frame with no message in progress.'); else { cur.parts.push(data); cur.frames++; }
+      }
+      if ((opc <= 2) && fin && cur) {
+        var tot = cur.parts.reduce(function (n, p) { return n + p.length; }, 0), all = new Uint8Array(tot), o2 = 0;
+        cur.parts.forEach(function (p) { all.set(p, o2); o2 += p.length; });
+        var msg = { type: cur.type, frames: cur.frames, length: tot, hex: bytesToHex(all) };
+        if (cur.compressed) msg.note = 'compressed (permessage-deflate); inflate to read';
+        else if (cur.type === 'text') { var td = utf8Decode(all); if (td.ok) msg.text = td.text; else out.problems.push({ code: 'BAD_UTF8', message: 'Text message ending at byte ' + st + ' is not valid UTF-8; the endpoint must close with 1007.' }); }
+        messages.push(msg); cur = null;
+      }
+      frames.push(fr);
+    }
+    if (cur) out.problems.push({ code: 'INCOMPLETE_MESSAGE', message: 'Input ends inside a fragmented ' + cur.type + ' message (no FIN).' });
+    out.frames = frames; out.messages = messages; out.direction = role + '-to-' + (role === 'client' ? 'server' : 'client');
+  }
+  if (!did) return E('BAD_INPUT', 'Give key (Sec-WebSocket-Key), frames (hex) or build {payload}.');
+  out.valid = out.problems.length === 0;
+  return out;
+}
+
+/* ======================= 4. HTTP content negotiation (RFC 9110 §12) ======================= */
+function splitList(h) { return String(h).split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
+var QRE = /^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/;
+function parseParams(parts, problems, label) {
+  var params = {}, q = 1, qSeen = false;
+  parts.forEach(function (p) {
+    var i = p.indexOf('='); if (i < 0) { problems.push(label + ': parameter "' + p + '" has no value.'); return; }
+    var k = p.slice(0, i).trim().toLowerCase(), v = p.slice(i + 1).trim().replace(/^"(.*)"$/, '$1');
+    if (k === 'q') { qSeen = true; if (!QRE.test(v)) problems.push(label + ': q=' + v + ' is not a valid qvalue (0 to 1, at most 3 decimals); treated as ' + (isNaN(parseFloat(v)) ? 1 : Math.min(1, Math.max(0, parseFloat(v)))) + '.'); q = isNaN(parseFloat(v)) ? 1 : Math.min(1, Math.max(0, parseFloat(v))); }
+    else if (!qSeen) params[k] = v.toLowerCase();
+  });
+  return { params: params, q: q };
+}
+function negotiateMedia(header, offers, problems) {
+  var ranges = splitList(header).map(function (r) {
+    var parts = r.split(';').map(function (s) { return s.trim(); }), mt = parts.shift().toLowerCase(), sl = mt.split('/');
+    if (sl.length !== 2 || !sl[0] || !sl[1]) problems.push('Accept: "' + mt + '" is not type/subtype.');
+    if (sl[0] === '*' && sl[1] !== '*') problems.push('Accept: "' + mt + '" is invalid (only */* may have a wildcard type).');
+    var pp = parseParams(parts, problems, 'Accept ' + mt);
+    return { range: r, type: sl[0], sub: sl[1], params: pp.params, q: pp.q, spec: (sl[0] === '*' ? 0 : sl[1] === '*' ? 1 : 2) * 100 + Object.keys(pp.params).length };
+  });
+  return offers.map(function (o, idx) {
+    var parts = o.split(';').map(function (s) { return s.trim(); }), mt = parts.shift().toLowerCase(), sl = mt.split('/'), op = parseParams(parts, [], '').params;
+    var best = null;
+    ranges.forEach(function (r) {
+      if (r.type !== '*' && r.type !== sl[0]) return;
+      if (r.sub !== '*' && r.sub !== sl[1]) return;
+      for (var k in r.params) if (op[k] !== r.params[k]) return;
+      if (!best || r.spec > best.spec) best = r;
+    });
+    return { offer: o, q: best ? best.q : 0, matchedBy: best ? best.range : null, order: idx };
+  });
+}
+function langMatch(range, tag) { range = range.toLowerCase(); tag = tag.toLowerCase(); return range === '*' || range === tag || tag.indexOf(range + '-') === 0; }
+function negotiateLang(header, offers, problems) {
+  var ranges = splitList(header).map(function (r) {
+    var parts = r.split(';').map(function (s) { return s.trim(); }), tag = parts.shift();
+    if (!/^(\*|[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*)$/.test(tag)) problems.push('Accept-Language: "' + tag + '" is not a valid language range (RFC 4647 §2.1).');
+    return { range: tag, q: parseParams(parts, problems, 'Accept-Language ' + tag).q };
+  });
+  var scored = offers.map(function (o, idx) {
+    var best = null;
+    ranges.forEach(function (r) { if (!langMatch(r.range, o)) return; var sp = r.range === '*' ? -1 : r.range.length; if (!best || sp > best.sp) best = { r: r, sp: sp }; });
+    return { offer: o, q: best ? best.r.q : 0, matchedBy: best ? best.r.range : null, order: idx };
+  });
+  // RFC 4647 §3.4 Lookup: ranges in descending q, progressive truncation
+  var lookup = null, ordered = ranges.filter(function (r) { return r.q > 0 && r.range !== '*'; }).sort(function (a, b) { return b.q - a.q; });
+  outer: for (var i = 0; i < ordered.length; i++) {
+    var rr = ordered[i].range.toLowerCase();
+    while (rr) {
+      for (var j = 0; j < offers.length; j++) if (offers[j].toLowerCase() === rr) { lookup = offers[j]; break outer; }
+      var cut = rr.lastIndexOf('-'); if (cut < 0) break; rr = rr.slice(0, cut); if (/-[a-z0-9]$/.test(rr)) rr = rr.slice(0, -2);
+    }
+  }
+  return { scored: scored, lookup: lookup };
+}
+function negotiateEnc(header, offers, problems) {
+  var ranges = splitList(header).map(function (r) { var parts = r.split(';').map(function (s) { return s.trim(); }), c = parts.shift().toLowerCase(); return { range: c, q: parseParams(parts, problems, 'Accept-Encoding ' + c).q }; });
+  var list = offers.slice(); if (list.map(function (x) { return x.toLowerCase(); }).indexOf('identity') < 0) list.push('identity');
+  return list.map(function (o, idx) {
+    var lo = o.toLowerCase(), exact = ranges.filter(function (r) { return r.range === lo || (lo === 'gzip' && r.range === 'x-gzip') || (lo === 'compress' && r.range === 'x-compress'); })[0], star = ranges.filter(function (r) { return r.range === '*'; })[0], q;
+    if (exact) q = exact.q; else if (star) q = star.q; else q = lo === 'identity' ? 1 : 0;
+    if (String(header).trim() === '') q = lo === 'identity' ? 1 : 0;
+    return { offer: o, q: q, matchedBy: exact ? exact.range : star ? '*' : (lo === 'identity' ? '(identity is acceptable unless excluded)' : null), order: idx };
+  });
+}
+function pick(scored) { var c = scored.filter(function (s) { return s.q > 0; }).sort(function (a, b) { return b.q - a.q || a.order - b.order; }); return c.length ? c[0].offer : null; }
+function negRun(input) {
+  input = input || {};
+  var problems = [], out = { ok: true }, any = false, s;
+  if (input.offerTypes && input.offerTypes.length) {
+    any = true;
+    if (input.accept == null || String(input.accept).trim() === '') { out.media = { choice: input.offerTypes[0], note: 'No Accept header: any media type is acceptable (RFC 9110 §12.5.1).', scores: [] }; }
+    else { s = negotiateMedia(input.accept, input.offerTypes, problems); out.media = { choice: pick(s), scores: s }; if (!out.media.choice) out.media.note = 'Nothing acceptable: respond 406 Not Acceptable, or ignore the header and send a default.'; }
+  }
+  if (input.offerLanguages && input.offerLanguages.length) {
+    any = true;
+    if (input.acceptLanguage == null || String(input.acceptLanguage).trim() === '') out.language = { choice: input.offerLanguages[0], note: 'No Accept-Language header: any language is acceptable.', scores: [] };
+    else { var L = negotiateLang(input.acceptLanguage, input.offerLanguages, problems); out.language = { choice: pick(L.scored), lookupChoice: L.lookup, scores: L.scored }; }
+  }
+  if (input.offerEncodings && input.offerEncodings.length) {
+    any = true;
+    if (input.acceptEncoding == null) out.encoding = { choice: input.offerEncodings[0], note: 'No Accept-Encoding header: any content coding is acceptable.', scores: [] };
+    else { s = negotiateEnc(input.acceptEncoding, input.offerEncodings, problems); out.encoding = { choice: pick(s), scores: s }; if (!out.encoding.choice) out.encoding.note = 'Even identity is excluded: RFC 9110 §12.5.3 lets the server send without a coding anyway, or answer 406.'; }
+  }
+  if (!any) return E('BAD_INPUT', 'Give offerTypes, offerLanguages or offerEncodings with the matching Accept headers.');
+  out.vary = [out.media && input.accept != null ? 'Accept' : null, out.language && input.acceptLanguage != null ? 'Accept-Language' : null, out.encoding && input.acceptEncoding != null ? 'Accept-Encoding' : null].filter(Boolean).join(', ');
+  out.problems = problems;
+  return out;
+}
+
+/* ======================= 5. Open Location Code (Plus Codes) ======================= */
+var OLC_A = '23456789CFGHJMPQRVWX', SEP = '+', SEP_POS = 8, PAD = '0', PAIR_LEN = 10, MAX_DIGITS = 15, GR = 5, GC = 4;
+var LAT_MULT = 8000 * 3125, LNG_MULT = 8000 * 1024, PAIR_RES = [20.0, 1.0, .05, .0025, .000125];
+function olcValid(code) {
+  if (!code || typeof code !== 'string') return false;
+  if (code.indexOf(SEP) === -1 || code.indexOf(SEP) !== code.lastIndexOf(SEP)) return false;
+  if (code.length === 1) return false;
+  var sp = code.indexOf(SEP);
+  if (sp > SEP_POS || sp % 2 === 1) return false;
+  var pi = code.indexOf(PAD);
+  if (pi > -1) {
+    if (sp < SEP_POS) return false;
+    if (pi === 0) return false;
+    var pad = code.match(new RegExp('(' + PAD + '+)', 'g'));
+    if (pad.length > 1 || pad[0].length % 2 === 1 || pad[0].length > SEP_POS - 2) return false;
+    if (code.charAt(code.length - 1) !== SEP) return false;
+  }
+  if (code.length - sp - 1 === 1) return false;
+  var c = code.replace(new RegExp('\\' + SEP + '+'), '').replace(new RegExp(PAD + '+'), '');
+  for (var i = 0; i < c.length; i++) { var ch = c.charAt(i).toUpperCase(); if (ch !== SEP && OLC_A.indexOf(ch) === -1) return false; }
+  return true;
+}
+function olcShort(code) { return olcValid(code) && code.indexOf(SEP) >= 0 && code.indexOf(SEP) < SEP_POS; }
+function olcFull(code) {
+  if (!olcValid(code) || olcShort(code)) return false;
+  var a = OLC_A.indexOf(code.charAt(0).toUpperCase()) * 20; if (a >= 180) return false;
+  if (code.length > 1) { var b = OLC_A.indexOf(code.charAt(1).toUpperCase()) * 20; if (b >= 360) return false; }
+  return true;
+}
+function clipLat(l) { return Math.min(90, Math.max(-90, l)); }
+function normLng(l) { while (l < -180) l += 360; while (l >= 180) l -= 360; return l; }
+function olcEncode(lat, lng, len) {
+  if (len == null) len = PAIR_LEN;
+  if (len < 2 || (len < PAIR_LEN && len % 2 === 1)) throw { code: 'BAD_LENGTH', message: 'Code length must be 2, 4, 6, 8, 10 or 11 to 15.' };
+  len = Math.min(len, MAX_DIGITS);
+  var latVal = Math.floor(Math.round(lat * LAT_MULT * 1e6) / 1e6) + 90 * LAT_MULT;
+  if (latVal < 0) latVal = 0; else if (latVal >= 180 * LAT_MULT) latVal = 180 * LAT_MULT - 1;
+  var lngVal = Math.floor(Math.round(lng * LNG_MULT * 1e6) / 1e6) + 180 * LNG_MULT;
+  if (lngVal < 0) lngVal = (lngVal % (360 * LNG_MULT)) + 360 * LNG_MULT; else if (lngVal >= 360 * LNG_MULT) lngVal = lngVal % (360 * LNG_MULT);
+  var code = '', i;
+  if (len > PAIR_LEN) { for (i = 0; i < MAX_DIGITS - PAIR_LEN; i++) { var nd = (latVal % GR) * GC + (lngVal % GC); code = OLC_A.charAt(nd) + code; latVal = Math.floor(latVal / GR); lngVal = Math.floor(lngVal / GC); } }
+  else { latVal = Math.floor(latVal / Math.pow(GR, 5)); lngVal = Math.floor(lngVal / Math.pow(GC, 5)); }
+  for (i = 0; i < PAIR_LEN / 2; i++) { code = OLC_A.charAt(lngVal % 20) + code; code = OLC_A.charAt(latVal % 20) + code; latVal = Math.floor(latVal / 20); lngVal = Math.floor(lngVal / 20); }
+  code = code.substr(0, SEP_POS) + SEP + code.substr(SEP_POS);
+  if (len >= SEP_POS) return code.substr(0, len + 1);
+  return code.substr(0, len) + Array(SEP_POS - len + 1).join(PAD) + SEP;
+}
+function r14(x) { return Math.round(x * 1e14) / 1e14; }
+function olcDecode(code) {
+  if (!olcFull(code)) throw { code: 'NOT_FULL', message: 'Decoding needs a full code; "' + code + '" is not one (recover a short code first).' };
+  var c = code.replace('+', '').replace(/0/g, '').toUpperCase();
+  var nLat = -90 * 8000, nLng = -180 * 8000, gLat = 0, gLng = 0, digits = Math.min(c.length, PAIR_LEN), pv = 160000, i;
+  for (i = 0; i < digits; i += 2) { nLat += OLC_A.indexOf(c.charAt(i)) * pv; nLng += OLC_A.indexOf(c.charAt(i + 1)) * pv; if (i < digits - 2) pv /= 20; }
+  var latP = pv / 8000, lngP = pv / 8000;
+  if (c.length > PAIR_LEN) {
+    var rpv = 625, cpv = 256; digits = Math.min(c.length, MAX_DIGITS);
+    for (i = PAIR_LEN; i < digits; i++) { var dv = OLC_A.indexOf(c.charAt(i)); gLat += Math.floor(dv / GC) * rpv; gLng += (dv % GC) * cpv; if (i < digits - 1) { rpv /= GR; cpv /= GC; } }
+    latP = rpv / LAT_MULT; lngP = cpv / LNG_MULT;
+  }
+  var lat = nLat / 8000 + gLat / LAT_MULT, lng = nLng / 8000 + gLng / LNG_MULT;
+  var lo = r14(lat), w = r14(lng), hi = r14(lat + latP), e = r14(lng + lngP);
+  return { latitudeLo: lo, longitudeLo: w, latitudeHi: hi, longitudeHi: e, codeLength: Math.min(c.length, MAX_DIGITS),
+    latitudeCenter: Math.min(lo + (hi - lo) / 2, 90), longitudeCenter: Math.min(w + (e - w) / 2, 180) };
+}
+function olcShorten(code, lat, lng) {
+  if (!olcFull(code)) throw { code: 'NOT_FULL', message: 'Only full codes can be shortened.' };
+  if (code.indexOf(PAD) !== -1) throw { code: 'PADDED', message: 'Padded codes cannot be shortened.' };
+  code = code.toUpperCase(); var a = olcDecode(code);
+  if (a.codeLength < 6) throw { code: 'TOO_SHORT', message: 'Codes shorter than 6 digits cannot be shortened.' };
+  lat = clipLat(lat); lng = normLng(lng);
+  var range = Math.max(Math.abs(a.latitudeCenter - lat), Math.abs(a.longitudeCenter - lng));
+  for (var i = PAIR_RES.length - 2; i >= 1; i--) if (range < PAIR_RES[i] * 0.3) return code.substring((i + 1) * 2);
+  return code;
+}
+function olcRecover(short, lat, lng) {
+  if (!olcShort(short)) { if (olcFull(short)) return short.toUpperCase(); throw { code: 'INVALID', message: '"' + short + '" is not a valid code.' }; }
+  lat = clipLat(lat); lng = normLng(lng); short = short.toUpperCase();
+  var padLen = SEP_POS - short.indexOf(SEP), res = Math.pow(20, 2 - padLen / 2), half = res / 2;
+  var a = olcDecode(olcEncode(lat, lng).substr(0, padLen) + short), cLat = a.latitudeCenter, cLng = a.longitudeCenter;
+  if (lat + half < cLat && cLat - res >= -90) cLat -= res; else if (lat - half > cLat && cLat + res <= 90) cLat += res;
+  if (lng + half < cLng) cLng -= res; else if (lng - half > cLng) cLng += res;
+  return olcEncode(cLat, cLng, a.codeLength);
+}
+function olcRun(input) {
+  input = input || {};
+  try {
+    var out = { ok: true }, hasLL = input.latitude != null && input.longitude != null && input.latitude !== '' && input.longitude !== '';
+    var lat = Number(input.latitude), lng = Number(input.longitude), notes = [];
+    if (hasLL && (!isFinite(lat) || !isFinite(lng))) return E('BAD_INPUT', 'latitude and longitude must be numbers.');
+    if (hasLL && (lat > 90 || lat < -90)) notes.push('Latitude ' + lat + ' was clipped to the range -90 to 90.');
+    if (hasLL && (lng >= 180 || lng < -180)) notes.push('Longitude ' + lng + ' was normalized into -180 to 180.');
+    if (input.code) {
+      var code = String(input.code).trim(); out.code = code; out.valid = olcValid(code); out.short = olcShort(code); out.full = olcFull(code);
+      if (!out.valid) return E('INVALID_CODE', '"' + code + '" is not a valid Open Location Code.');
+      if (out.short) { if (!hasLL) return E('NEED_REFERENCE', 'A short code needs a reference latitude and longitude to recover the full code.'); out.recovered = olcRecover(code, lat, lng); out.area = olcDecode(out.recovered); }
+      else { out.area = olcDecode(code); if (hasLL && code.indexOf(PAD) === -1 && out.area.codeLength >= 6) { out.shortened = olcShorten(code, lat, lng); } }
+      var a = out.area; out.heightMeters = Math.round((a.latitudeHi - a.latitudeLo) * 111320 * 100) / 100;
+      out.widthMeters = Math.round((a.longitudeHi - a.longitudeLo) * 111320 * Math.cos(a.latitudeCenter * Math.PI / 180) * 100) / 100;
+    } else if (hasLL) {
+      var len = input.codeLength == null ? 10 : Number(input.codeLength);
+      out.code = olcEncode(lat, lng, len); out.area = olcDecode(out.code);
+      if (input.refLatitude != null && input.refLongitude != null && len >= 6 && len <= 15) out.shortened = olcShorten(out.code, Number(input.refLatitude), Number(input.refLongitude));
+    } else return E('BAD_INPUT', 'Give latitude and longitude to encode, or code to decode (plus a reference point for short codes).');
+    out.notes = notes;
+    return out;
+  } catch (e) { if (e && e.code) return E(e.code, e.message); throw e; }
+}
+
+var TOOLS = {
+  'fgt.set58.cbor-diagnostic': { id: 'fgt.set58.cbor-diagnostic', run: cborRun },
+  'fgt.set58.protobuf-wire': { id: 'fgt.set58.protobuf-wire', run: pbRun },
+  'fgt.set58.websocket-frames': { id: 'fgt.set58.websocket-frames', run: wsRun },
+  'fgt.set58.content-negotiation': { id: 'fgt.set58.content-negotiation', run: negRun },
+  'fgt.set58.plus-codes': { id: 'fgt.set58.plus-codes', run: olcRun }
+};
+function safe(fn) { return function (input) { try { return fn(input); } catch (e) { return E('INTERNAL', String(e && e.message || e)); } }; }
+Object.keys(TOOLS).forEach(function (k) { TOOLS[k].run = safe(TOOLS[k].run); });
+root.FinisterTools = Object.assign(root.FinisterTools || {}, TOOLS);
+if (typeof module !== 'undefined') module.exports = { TOOLS: TOOLS, sha1: sha1, olcEncode: olcEncode, olcDecode: olcDecode, olcShorten: olcShorten, olcRecover: olcRecover, bytesToHex: bytesToHex };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+{
+const UI = [{"slug":"cbor-diagnostic","id":"fgt.set58.cbor-diagnostic","name":"CBOR diagnostic decoder","desc":"Decodes CBOR bytes to RFC 8949 diagnostic notation, checks well-formedness, UTF-8 and duplicate keys, and lists every departure from core deterministic encoding.","specs":["RFC 8949 Concise Binary Object Representation (CBOR), §3, §4.2.1, §8, Appendix A","RFC 8742 CBOR Sequences"],"fields":[["hex","CBOR bytes (hex)","textarea","bf61610161629f0203ffff"],["base64","or base64","text",""],["sequence","Read as a CBOR sequence","checkbox",false]]},{"slug":"protobuf-wire","id":"fgt.set58.protobuf-wire","name":"Protobuf wire decoder","desc":"Decodes a Protocol Buffers message without a schema, showing every field number, wire type and the readings each value allows, with nested messages, packed fields and groups.","specs":["Protocol Buffers Encoding (protobuf.dev/programming-guides/encoding): varints, wire types 0-5, ZigZag, packed repeated fields"],"fields":[["hex","Message bytes (hex)","textarea","08 96 01 12 07 74 65 73 74 69 6e 67 1a 03 08 96 01 32 06 03 8e 02 9e a7 05"],["base64","or base64","text",""]]},{"slug":"websocket-frames","id":"fgt.set58.websocket-frames","name":"WebSocket handshake and frame inspector","desc":"Computes Sec-WebSocket-Accept from a key, decodes and unmasks frames with fragmentation, control-frame and close-code checks, and builds frames from a payload.","specs":["RFC 6455 The WebSocket Protocol, §1.3, §4, §5, §7.4","RFC 7692 Compression Extensions for WebSocket (RSV1)","FIPS 180-4 SHA-1"],"fields":[["key","Sec-WebSocket-Key","text","dGhlIHNhbXBsZSBub25jZQ=="],["accept","Sec-WebSocket-Accept to check (optional)","text",""],["frames","Frames (hex)","textarea","01 03 48 65 6c 89 05 48 65 6c 6c 6f 80 02 6c 6f 88 02 03 e8"],["direction","Sent by","select","server-to-client",["server-to-client","client-to-server"]],["permessageDeflate","permessage-deflate negotiated","checkbox",false]]},{"slug":"content-negotiation","id":"fgt.set58.content-negotiation","name":"HTTP content negotiation","desc":"Scores the representations a server offers against Accept, Accept-Language and Accept-Encoding by RFC 9110 precedence rules, picks the winner, and gives the Vary header.","specs":["RFC 9110 HTTP Semantics §12.4.2 (qvalues), §12.5.1 Accept, §12.5.3 Accept-Encoding, §12.5.4 Accept-Language, §12.5.5 Vary","RFC 4647 Matching of Language Tags §2.1, §3.3.1, §3.4"],"fields":[["accept","Accept","text","text/*;q=0.3, text/plain;q=0.7, text/plain;format=flowed, */*;q=0.5"],["offerTypes","Types you can send (comma list)","list","text/html, text/plain, application/json"],["acceptLanguage","Accept-Language","text","fr-CH, fr;q=0.9, en;q=0.8, *;q=0.5"],["offerLanguages","Languages you can send","list","en-US, fr, de"],["acceptEncoding","Accept-Encoding","text","gzip;q=1.0, br;q=0.9, identity;q=0.5, *;q=0"],["offerEncodings","Codings you can apply","list","br, gzip, zstd"]]},{"slug":"plus-codes","id":"fgt.set58.plus-codes","name":"Plus Codes (Open Location Code)","desc":"Encodes latitude and longitude to a Plus Code at any length from 2 to 15 digits, decodes a code to its area, shortens a code near a reference point and recovers the nearest full code from a short one.","specs":["Open Location Code specification (github.com/google/open-location-code/blob/main/Documentation/Specification/specification.md)"],"fields":[["code","Plus Code (full or short)","text","CJ+2VX"],["latitude","Latitude (to encode, or reference)","text","51.3708675"],["longitude","Longitude","text","-1.217765625"],["codeLength","Code length when encoding","text","10"]]}];
+const $ = id => document.getElementById(id);
+const h = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tabs = $('tabs'), main = $('tools');
+tabs.innerHTML = UI.map((t, i) => `<button role="tab" id="tab-${t.slug}" aria-controls="panel-${t.slug}" aria-selected="${i === 0}">${h(t.name)}</button>`).join('');
+main.innerHTML = UI.map((t, i) => `<section class="band tool${i === 0 ? ' on' : ''}" id="panel-${t.slug}" role="tabpanel" aria-labelledby="tab-${t.slug}">
+ <h2>${h(t.name)}</h2><p class="d">${h(t.desc)}</p><p class="specs">${t.specs.map(h).join(' · ')}</p>
+ <div class="grid"><form class="card" id="form-${t.slug}">
+ ${t.fields.map(([k, lab, type, val, opts]) => type === 'checkbox'
+   ? `<div class="f"><label class="chk"><input type="checkbox" name="${k}" ${val ? 'checked' : ''}> ${h(lab)}</label></div>`
+   : type === 'select' ? `<div class="f"><label for="${t.slug}-${k}">${h(lab)}</label><select id="${t.slug}-${k}" name="${k}">${opts.map(o => `<option${o === val ? ' selected' : ''}>${h(o)}</option>`).join('')}</select></div>`
+   : type === 'textarea' ? `<div class="f"><label for="${t.slug}-${k}">${h(lab)}</label><textarea id="${t.slug}-${k}" name="${k}" spellcheck="false">${h(val)}</textarea></div>`
+   : `<div class="f"><label for="${t.slug}-${k}">${h(lab)}</label><input type="text" id="${t.slug}-${k}" name="${k}" value="${h(val)}" spellcheck="false" autocomplete="off"></div>`).join('')}
+ <div class="row"><button class="run" type="submit">Run</button><button class="ghost" type="button" data-copy="output-${t.slug}">Copy output JSON</button></div>
+ <details><summary>Input JSON (pipe from another tool)</summary><textarea id="input-${t.slug}" spellcheck="false"></textarea><div class="row" style="margin-top:8px"><button class="ghost" type="button" data-runjson="${t.slug}">Run this JSON</button></div></details>
+ </form>
+ <div class="card res" aria-live="polite"><div id="sum-${t.slug}"></div><details><summary>Output JSON</summary><pre id="output-${t.slug}"></pre></details></div></div></section>`).join('');
+function show(slug) {
+  UI.forEach(t => { const on = t.slug === slug; $('panel-' + t.slug).classList.toggle('on', on); $('tab-' + t.slug).setAttribute('aria-selected', on); });
+  if (location.hash.slice(1) !== slug) history.replaceState(null, '', '#' + slug);
+}
+tabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.id.slice(4)); });
+tabs.addEventListener('keydown', e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const i = UI.findIndex(t => $('tab-' + t.slug).getAttribute('aria-selected') === 'true'); const n = UI[(i + (e.key === 'ArrowRight' ? 1 : UI.length - 1)) % UI.length]; show(n.slug); $('tab-' + n.slug).focus(); });
+function formInput(t) {
+  const f = $('form-' + t.slug), o = {};
+  t.fields.forEach(([k, , type]) => {
+    const el = f.elements[k];
+    if (type === 'checkbox') { if (el.checked) o[k] = true; return; }
+    let v = el.value.trim(); if (v === '') return;
+    if (type === 'list') o[k] = v.split(',').map(s => s.trim()).filter(Boolean);
+    else if (['latitude', 'longitude', 'codeLength'].includes(k)) o[k] = Number(v);
+    else o[k] = v;
+  });
+  if (t.slug === 'websocket-frames' && !o.frames) delete o.direction;
+  return o;
+}
+const fmt = {
+  'cbor-diagnostic': r => `<p class="big">${h(r.diagnostic)}</p><span class="pill ${r.deterministic ? 'g' : 'r'}">${r.deterministic ? 'Deterministic encoding' : 'Not deterministic'}</span><span class="pill g">${r.bytes} bytes · ${r.dataItems} items · depth ${r.maxDepth}</span>${list('Deterministic encoding issues', r.deterministicIssues)}${list('Warnings', r.warnings)}${r.tags.length ? list('Tags', r.tags.map(t => t.tag + ': ' + t.meaning)) : ''}`,
+  'protobuf-wire': r => `<pre style="font-size:15px;margin-top:0">${h(r.outline)}</pre>${r.repeatedFields.length ? `<p class="small">Repeated fields: ${r.repeatedFields.join(', ')}</p>` : ''}<p class="small">${h(r.notes[0])}</p>`,
+  'websocket-frames': r => `${r.handshake ? `<p class="small">Sec-WebSocket-Accept</p><p class="big">${h(r.handshake.accept)}</p>${r.handshake.given ? `<span class="pill ${r.handshake.matches ? 'g' : 'r'}">${r.handshake.matches ? 'Accept matches' : 'Accept does not match'}</span>` : ''}` : ''}
+    ${r.messages ? `<span class="pill ${r.valid ? 'g' : 'r'}">${r.valid ? 'No protocol problems' : r.problems.length + ' problem(s)'}</span><div class="scroll"><table><thead><tr><th>Byte</th><th>Frame</th><th>FIN</th><th>Mask</th><th class="n">Len</th><th>Content</th></tr></thead><tbody>${r.frames.map(f => `<tr><td class="n">${f.offset}</td><td>${h(f.type)}</td><td>${f.fin ? 'yes' : 'no'}</td><td>${f.maskKey || 'no'}</td><td class="n">${f.payloadLength}</td><td>${h(f.closeCode ? f.closeCode + ' ' + f.closeMeaning + (f.closeReason ? ' “' + f.closeReason + '”' : '') : f.text != null ? JSON.stringify(f.text) : f.payloadHex.slice(0, 40))}</td></tr>`).join('')}</tbody></table></div>${list('Messages', r.messages.map(m => m.type + ' in ' + m.frames + ' frame(s): ' + (m.text != null ? JSON.stringify(m.text) : m.note || m.hex.slice(0, 60))))}` : ''}${r.built ? `<p class="small">Built frame</p><p class="big">${h(r.built.hex)}</p>` : ''}${list('Problems', r.problems.map(p => p.message))}`,
+  'content-negotiation': r => ['media', 'language', 'encoding'].filter(k => r[k]).map(k => `<p class="small">${k === 'media' ? 'Media type' : k === 'language' ? 'Language' : 'Content coding'}</p><p class="big">${h(r[k].choice || 'nothing acceptable')}</p>${r[k].lookupChoice !== undefined && r[k].lookupChoice !== r[k].choice ? `<p class="small">RFC 4647 lookup would pick ${h(r[k].lookupChoice || 'nothing')}</p>` : ''}${r[k].note ? `<p class="small">${h(r[k].note)}</p>` : ''}${r[k].scores.length ? `<div class="scroll"><table><thead><tr><th>Offer</th><th class="n">q</th><th>Matched by</th></tr></thead><tbody>${r[k].scores.map(s => `<tr><td>${h(s.offer)}</td><td class="n">${s.q}</td><td>${h(s.matchedBy || 'none')}</td></tr>`).join('')}</tbody></table></div>` : ''}`).join('') + (r.vary ? `<p class="small">Send <b>Vary: ${h(r.vary)}</b></p>` : '') + list('Header problems', r.problems),
+  'plus-codes': r => `<p class="big">${h(r.recovered || r.code)}</p>${r.shortened ? `<p class="small">Short form near the reference: <b>${h(r.shortened)}</b></p>` : ''}${r.recovered ? `<p class="small">Recovered from ${h(r.code)}</p>` : ''}<table><tbody><tr><td>Center</td><td class="n">${r.area.latitudeCenter.toFixed(7)}, ${r.area.longitudeCenter.toFixed(7)}</td></tr><tr><td>South-west</td><td class="n">${r.area.latitudeLo}, ${r.area.longitudeLo}</td></tr><tr><td>North-east</td><td class="n">${r.area.latitudeHi}, ${r.area.longitudeHi}</td></tr><tr><td>Digits</td><td class="n">${r.area.codeLength}</td></tr>${r.heightMeters != null ? `<tr><td>Area, about</td><td class="n">${r.heightMeters} × ${r.widthMeters} m</td></tr>` : ''}</tbody></table>${list('Notes', r.notes || [])}`
+};
+function list(title, a) { return a && a.length ? `<p class="small" style="margin:8px 0 0"><b>${h(title)}</b></p><ul>${a.map(x => `<li>${h(x)}</li>`).join('')}</ul>` : ''; }
+function exec(t, input) {
+  $('input-' + t.slug).value = JSON.stringify(input, null, 2);
+  const r = window.FinisterTools[t.id].run(input);
+  $('output-' + t.slug).textContent = JSON.stringify(r, null, 2);
+  let s;
+  if (!r.ok) s = `<span class="pill r">Error</span>${list('', r.errors.map(e => e.code + ': ' + e.message))}`;
+  else { try { s = fmt[t.slug](r); } catch (e) { s = '<p class="small">See output JSON.</p>'; } }
+  $('sum-' + t.slug).innerHTML = s;
+}
+UI.forEach(t => {
+  $('form-' + t.slug).addEventListener('submit', e => { e.preventDefault(); exec(t, formInput(t)); });
+  exec(t, formInput(t));
+});
+main.addEventListener('click', e => {
+  const c = e.target.closest('[data-copy]'), j = e.target.closest('[data-runjson]');
+  if (c) { const txt = $(c.dataset.copy).textContent; navigator.clipboard.writeText(txt).then(() => { c.textContent = 'Copied'; setTimeout(() => c.textContent = 'Copy output JSON', 1400); }, () => { c.textContent = 'Copy blocked'; }); }
+  if (j) { const t = UI.find(u => u.slug === j.dataset.runjson); let inp; try { inp = JSON.parse($('input-' + t.slug).value); } catch (err) { $('sum-' + t.slug).innerHTML = '<span class="pill r">Input JSON does not parse</span>'; return; } const r = window.FinisterTools[t.id].run(inp); $('output-' + t.slug).textContent = JSON.stringify(r, null, 2); $('sum-' + t.slug).innerHTML = r.ok ? fmt[t.slug](r) : list('Errors', r.errors.map(x => x.code + ': ' + x.message)); }
+});
+const start = location.hash.slice(1); if (UI.some(t => t.slug === start)) show(start);
+window.addEventListener('hashchange', () => { const s = location.hash.slice(1); if (UI.some(t => t.slug === s)) show(s); });
+}
+</script>
+</body>
+</html>
