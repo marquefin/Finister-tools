@@ -79,6 +79,10 @@ export function neonSource(env, fetchImpl = fetch) {
     // Checkout (sql/005_checkout.sql): the plans on sale, and making a subscription's key once PayPal says it is ACTIVE.
     checkoutPlans: async () => JSON.parse((await sql(`select public.runner_paypal_checkout_plans()::text j`))[0].j),
     checkoutClaim: async (id, planId, status, buyer) => (await sql(`select state, key, label, plan from public.runner_paypal_claim($1, $2, $3, $4)`, [id, planId, status, buyer]))[0],
+    // Credit packs (sql/007_pack_checkout.sql): what's on sale, whether a label can be topped up, and applying a capture.
+    checkoutPacks: async () => JSON.parse((await sql(`select public.runner_paypal_checkout_packs()::text j`))[0].j),
+    labelOk: async (label) => !!(await sql(`select public.runner_paypal_label_ok($1) j`, [label]))[0].j,
+    packClaim: async (captureId, orderId, status, amount, currency, customId, buyer) => (await sql(`select state, key, label, credits from public.runner_paypal_pack_apply($1, $2, $3, nullif($4, '')::numeric, $5, $6, $7, 'checkout')`, [captureId, orderId, status, amount, currency, customId, buyer]))[0],
     // The runner team (sql/004_runner_team.sql): whether it runs on the hourly tick, the last round, and saving a round.
     team: {
       onTick: async () => { const r = await sql(`select on_tick from public.runner_team_setting where id = 1`); return !!(r[0] && r[0].on_tick); },

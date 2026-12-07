@@ -84,5 +84,78 @@ await t('failed sign-in throws without the secret in the message', async () => {
   await assert.rejects(bad.signIn(), (e) => !String(e.message).includes('sec') && /401/.test(e.message));
 });
 
+// Credit packs: the runner makes the order at the database price and applies what PayPal says about the capture.
+const packs = [{ price: '10', credits: 5000 }];
+const orders = [], caps = { 'ORDER00001A': { order_id: 'ORDER00001A', order_status: 'COMPLETED', capture_id: 'CAP0000001', status: 'COMPLETED', amount: '10.00', currency: 'USD', custom_id: 'finpack:new', buyer: 'b@example.com' },
+  'ORDERPEND01': { order_id: 'ORDERPEND01', order_status: 'COMPLETED', capture_id: 'CAP0000002', status: 'PENDING', amount: '10.00', currency: 'USD', custom_id: 'finpack:new', buyer: '' },
+  'ORDERDECL01': { declined: 'INSTRUMENT_DECLINED' } };
+const packCalls = [], applied = new Map();
+const packClaim = async (capId, orderId, status, amount, currency, customId, buyer) => {
+  packCalls.push({ capId, orderId, status, amount, currency, customId, buyer });
+  if (status !== 'COMPLETED') return { state: 'pending' };
+  if (applied.has(capId)) return { state: 'applied', key: null, label: 'cafe1234', credits: 5000 };
+  applied.set(capId, true);
+  return customId === 'finpack:new' ? { state: 'new', key: 'fin_' + 'p'.repeat(64), label: 'cafe1234', credits: '5000' } : { state: 'topped_up', key: null, label: customId.slice(8), credits: '5000' };
+};
+const pv = { ...verifier, createOrder: async (o) => { orders.push(o); return 'ORDER00001A'; }, captureOrder: async (id) => caps[id] || null };
+const papp = createRunner(store, {}, (o) => logs.push(o), { paypal: { verifier: pv, apply: async () => 'ok' }, checkout: { html, plans: async () => plans, claim, packs: async () => packs, labelOk: async (l) => l === 'beef5678', packClaim } });
+const ppost = (path, body, ip = '5.6.7.8') => papp.fetch(new Request('http://local' + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(body) }));
+await t('config lists the packs', async () => { const j = await (await get(papp, '/v1/checkout/config')).json(); assert.deepStrictEqual(j.packs, packs); });
+await t('pack order uses the database price and asks for a new key', async () => {
+  orders.length = 0;
+  const j = await (await ppost('/v1/checkout/pack-order', { pack: '10', price: '0.01' })).json();
+  assert.equal(j.order_id, 'ORDER00001A'); assert.deepStrictEqual(orders[0], { price: '10', credits: 5000, customId: 'finpack:new' });
+});
+await t('pack order for a top-up names that key', async () => { orders.length = 0; await ppost('/v1/checkout/pack-order', { pack: '10', label: 'BEEF5678' }); assert.equal(orders[0].customId, 'finpack:beef5678'); });
+await t('pack order refuses an unknown pack, a bad label and an inactive key', async () => {
+  orders.length = 0;
+  assert.equal((await ppost('/v1/checkout/pack-order', { pack: '1' })).status, 400);
+  assert.equal((await ppost('/v1/checkout/pack-order', { pack: '10', label: 'fin_beef' })).status, 400);
+  assert.equal((await ppost('/v1/checkout/pack-order', { pack: '10', label: 'deadbeef' })).status, 400);
+  assert.equal(orders.length, 0);
+});
+await t('pack claim takes the payment, hands over the key once and never logs it', async () => {
+  logs.length = 0; packCalls.length = 0;
+  const j = await (await ppost('/v1/checkout/pack-claim', { order_id: 'ORDER00001A' })).json();
+  assert.equal(j.status, 'paid'); assert.match(j.key, /^fin_/); assert.equal(j.credits, 5000);
+  assert.deepStrictEqual(packCalls[0], { capId: 'CAP0000001', orderId: 'ORDER00001A', status: 'COMPLETED', amount: '10.00', currency: 'USD', customId: 'finpack:new', buyer: 'b@example.com' });
+  assert.equal(JSON.stringify(logs).includes('fin_'), false);
+  const again = await (await ppost('/v1/checkout/pack-claim', { order_id: 'ORDER00001A' })).json();
+  assert.equal(again.status, 'paid'); assert.equal(again.key, null); assert.equal(again.already, true);
+});
+await t('pending capture gives no key', async () => { const j = await (await ppost('/v1/checkout/pack-claim', { order_id: 'ORDERPEND01' })).json(); assert.equal(j.status, 'pending'); assert.equal(j.key, undefined); });
+await t('declined payment is a 402 and nothing is applied', async () => { packCalls.length = 0; assert.equal((await ppost('/v1/checkout/pack-claim', { order_id: 'ORDERDECL01' })).status, 402); assert.equal(packCalls.length, 0); });
+await t('unknown order is a 404, bad id a 400', async () => { assert.equal((await ppost('/v1/checkout/pack-claim', { order_id: 'NOSUCHORDER1' })).status, 404); assert.equal((await ppost('/v1/checkout/pack-claim', { order_id: 'x' })).status, 400); });
+await t('pack routes are off without PayPal', async () => {
+  const o = createRunner(store, {}, () => {}, { paypal: { settings: async () => null, apply: async () => 'ok' }, checkout: { html, plans: async () => plans, claim, packs: async () => packs, labelOk: async () => true, packClaim } });
+  assert.equal((await o.fetch(new Request('http://local/v1/checkout/pack-order', { method: 'POST', body: '{"pack":"10"}' }))).status, 503);
+});
+// The PayPal client's order and capture, against a fake PayPal.
+const ocalls = [];
+const ofake = async (url, init = {}) => { ocalls.push({ url, init });
+  if (url.endsWith('/v1/oauth2/token')) return new Response(JSON.stringify({ access_token: 'tok', expires_in: 32400 }));
+  if (url.endsWith('/v2/checkout/orders')) return new Response(JSON.stringify({ id: 'ORDER00001A', status: 'CREATED' }), { status: 201 });
+  const done = { id: 'ORDER00001A', status: 'COMPLETED', payer: { email_address: 'b@example.com' }, purchase_units: [{ custom_id: 'finpack:new', payments: { captures: [{ id: 'CAP0000001', status: 'COMPLETED', amount: { currency_code: 'USD', value: '10.00' }, custom_id: 'finpack:new' }] } }] };
+  if (url.endsWith('/ORDER00001A/capture')) return new Response(JSON.stringify(done), { status: 201 });
+  if (url.endsWith('/ORDERTWICE1/capture')) return new Response(JSON.stringify({ name: 'UNPROCESSABLE_ENTITY', details: [{ issue: 'ORDER_ALREADY_CAPTURED' }] }), { status: 422 });
+  if (url.endsWith('/ORDERTWICE1')) return new Response(JSON.stringify({ ...done, id: 'ORDERTWICE1' }));
+  if (url.endsWith('/ORDERDECL01/capture')) return new Response(JSON.stringify({ name: 'UNPROCESSABLE_ENTITY', details: [{ issue: 'INSTRUMENT_DECLINED' }] }), { status: 422 });
+  return new Response('{}', { status: 404 }); };
+const ov = paypalVerifier({ PAYPAL_CLIENT_ID: 'id', PAYPAL_CLIENT_SECRET: 'sec', PAYPAL_WEBHOOK_ID: 'W', PAYPAL_ENV: 'live' }, ofake);
+await t('client makes a USD order with the pack price and no shipping', async () => {
+  assert.equal(await ov.createOrder({ price: '10', credits: 5000, customId: 'finpack:new' }), 'ORDER00001A');
+  const c = ocalls.find(x => x.url === 'https://api-m.paypal.com/v2/checkout/orders'); const b = JSON.parse(c.init.body);
+  assert.equal(b.intent, 'CAPTURE'); assert.deepStrictEqual(b.purchase_units[0].amount, { currency_code: 'USD', value: '10.00' });
+  assert.equal(b.purchase_units[0].custom_id, 'finpack:new'); assert.equal(b.application_context.shipping_preference, 'NO_SHIPPING');
+  assert.ok(c.init.headers['PayPal-Request-Id']);
+});
+await t('client capture reads the capture', async () => {
+  assert.deepStrictEqual(await ov.captureOrder('ORDER00001A'), { order_id: 'ORDER00001A', order_status: 'COMPLETED', capture_id: 'CAP0000001', status: 'COMPLETED', amount: '10.00', currency: 'USD', custom_id: 'finpack:new', buyer: 'b@example.com' });
+  assert.equal(ocalls.at(-1).init.headers['PayPal-Request-Id'], 'finpack-capture-ORDER00001A');
+});
+await t('client capture of an already captured order reads the order', async () => { const r = await ov.captureOrder('ORDERTWICE1'); assert.equal(r.capture_id, 'CAP0000001'); assert.equal(r.order_id, 'ORDERTWICE1'); });
+await t('client capture reports a decline and an unknown order', async () => { assert.deepStrictEqual(await ov.captureOrder('ORDERDECL01'), { declined: 'INSTRUMENT_DECLINED' }); assert.equal(await ov.captureOrder('NOSUCHORDER1'), null); });
+await t('the page script parses', async () => { for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(m[1]); });
+
 console.log(`checkout: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

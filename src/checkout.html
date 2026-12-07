@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Served by the runner at /checkout so PayPal's Subscribe button can run (claude.ai pages can't load it).
-   Reads plans from /v1/checkout/config and hands over the key from /v1/checkout/claim. */
+   Reads plans from /v1/checkout/config and hands over the key from /v1/checkout/claim.
+   With ?pack=10 it sells a one-time credit pack instead (/v1/checkout/pack-order and /v1/checkout/pack-claim). */
 :root{
   --paper:#EEF1F4; --panel:#FFFFFF; --ink:#1B2B44; --steel:#5B6B7F; --rule:#C9D1DB;
   --caution:#F2B807; --caution-ink:#1B2B44; --grid:rgba(27,43,68,.05); --ok:#2E7D4F; --bad:#B3261E;
@@ -55,6 +56,11 @@ button.copy:hover{background:var(--ink);color:var(--paper)}
 button:focus-visible{outline:3px solid var(--caution);outline-offset:2px}
 [hidden]{display:none!important}
 footer{font-size:.85rem;color:var(--steel)}
+a{color:var(--ink)}
+.field{display:grid;gap:6px}
+.field label{font-weight:600}
+.field input{font:500 1rem/1.4 var(--mono);padding:10px 12px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);max-width:16ch}
+.field input:focus-visible{outline:3px solid var(--caution);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -62,12 +68,18 @@ footer{font-size:.85rem;color:var(--steel)}
   <header>
     <span class="eyebrow">Finister Global Trust</span>
     <h1>Runner checkout</h1>
-    <p class="muted">Pick a monthly plan and subscribe with PayPal. Your key shows here as soon as PayPal confirms.</p>
+    <p class="muted" id="lede">Pick a monthly plan and subscribe with PayPal. Your key shows here as soon as PayPal confirms.</p>
   </header>
 
   <section id="choose" aria-labelledby="choose-h" class="plans">
     <h2 id="choose-h">Choose a plan</h2>
     <div id="plan-list" class="plans" role="radiogroup" aria-label="Plans"></div>
+    <div class="field" id="label-field" hidden>
+      <label for="label">Top up a key you already have (optional)</label>
+      <input id="label" inputmode="text" autocomplete="off" spellcheck="false" maxlength="8" placeholder="8 characters">
+      <p class="muted">Type the 8 letters and digits right after fin_ in your key. Leave it empty to get a new key.</p>
+    </div>
+    <p class="muted" id="switch" hidden></p>
   </section>
 
   <section class="panel" id="pay-panel" aria-live="polite">
@@ -83,7 +95,7 @@ footer{font-size:.85rem;color:var(--steel)}
     <p class="muted" id="key-note"></p>
   </section>
 
-  <footer>Billed monthly by PayPal until you cancel. You can cancel any time from your PayPal account under automatic payments.</footer>
+  <footer id="foot">Billed monthly by PayPal until you cancel. You can cancel any time from your PayPal account under automatic payments.</footer>
 </main>
 
 <script>
@@ -93,6 +105,7 @@ footer{font-size:.85rem;color:var(--steel)}
   var listEl=document.getElementById('plan-list');
   var payEl=document.getElementById('paypal');
   var plans=[]; var chosen=null; var claimed=false;
+  var params=new URLSearchParams(location.search); var packMode=params.has('pack'); var packs=[];
 
   function say(text,tone){statusEl.textContent=text; if(tone){statusEl.setAttribute('data-tone',tone)}else{statusEl.removeAttribute('data-tone')}}
   function el(tag,attrs,kids){var n=document.createElement(tag);for(var k in attrs){if(k==='text'){n.textContent=attrs[k]}else{n.setAttribute(k,attrs[k])}}(kids||[]).forEach(function(c){n.appendChild(c)});return n}
@@ -105,15 +118,15 @@ footer{font-size:.85rem;color:var(--steel)}
 
   function renderPlans(){
     listEl.textContent='';
-    var want=(new URLSearchParams(location.search).get('plan')||'').toLowerCase();
+    var want=(params.get(packMode?'pack':'plan')||'').toLowerCase();
     plans.forEach(function(p,i){
-      var input=el('input',{type:'radio',name:'plan',value:p.plan,'aria-label':p.name+' plan'});
+      var input=el('input',{type:'radio',name:'plan',value:p.plan,'aria-label':p.name+(packMode?'':' plan')});
       if(p.plan===want||(!want&&i===0)){input.checked=true; chosen=p}
       input.addEventListener('change',function(){ if(input.checked){chosen=p; mountButton()} });
       var label=el('label',{'class':'plan'},[
         input,
         el('span',{},[el('b',{text:p.name})]),
-        el('span',{'class':'price'},[document.createTextNode('$'+p.price),el('small',{text:' / month'})])
+        el('span',{'class':'price'},[document.createTextNode('$'+p.price),el('small',{text:packMode?' once':' / month'})])
       ]);
       listEl.appendChild(label);
     });
@@ -123,7 +136,7 @@ footer{font-size:.85rem;color:var(--steel)}
   function loadSdk(clientId){
     return new Promise(function(resolve,reject){
       var s=document.createElement('script');
-      s.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(clientId)+'&vault=true&intent=subscription';
+      s.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(clientId)+(packMode?'&currency=USD&intent=capture':'&vault=true&intent=subscription');
       s.setAttribute('data-sdk-integration-source','button-factory');
       s.onload=resolve; s.onerror=function(){reject(new Error('PayPal could not load'))};
       document.head.appendChild(s);
@@ -133,6 +146,7 @@ footer{font-size:.85rem;color:var(--steel)}
   function mountButton(){
     if(claimed||!chosen||!window.paypal) return;
     payEl.textContent='';
+    if(packMode){ mountPackButton(); return }
     say('Subscribing to '+chosen.name+' for $'+chosen.price+' a month.');
     window.paypal.Buttons({
       style:{shape:'rect',color:'gold',layout:'vertical',label:'subscribe'},
@@ -164,6 +178,52 @@ footer{font-size:.85rem;color:var(--steel)}
       });
   }
 
+  function mountPackButton(){
+    say('Buying '+chosen.name+' for $'+chosen.price+', paid once.');
+    window.paypal.Buttons({
+      style:{shape:'rect',color:'gold',layout:'vertical',label:'pay'},
+      createOrder:function(){
+        var label=document.getElementById('label').value.trim().toLowerCase();
+        return fetchJSON('/v1/checkout/pack-order',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({pack:chosen.plan,label:label||null})})
+          .then(function(r){ return r.order_id },function(e){ say((e.body&&e.body.message)||'The payment could not be started. Nothing was charged.','bad'); throw e });
+      },
+      onApprove:function(data){ packClaim(data.orderID,0) },
+      onCancel:function(){ say('Checkout was cancelled. Nothing was charged.') },
+      onError:function(){ if(statusEl.getAttribute('data-tone')!=='bad') say('PayPal hit a problem. Nothing was charged. Please try again.','bad') }
+    }).render('#paypal');
+  }
+
+  function packClaim(orderId,attempt){
+    claimed=true; payEl.textContent='';
+    say('Payment approved. Adding your credits…');
+    fetchJSON('/v1/checkout/pack-claim',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({order_id:orderId})})
+      .then(function(r){
+        if(r.status==='pending'){
+          if(attempt<10){ setTimeout(function(){packClaim(orderId,attempt+1)},3000); return }
+          say('PayPal is still confirming. Keep this reference and write to us if nothing appears: '+orderId,'bad'); return;
+        }
+        if(r.topped_up){ say(r.credits+' credits were added to your key '+r.label+'. Reference: '+orderId,'ok'); return }
+        if(!r.key){ say('This payment was already applied'+(r.label?' to key '+r.label:'')+'. Reference: '+orderId,'ok'); return }
+        document.getElementById('key').textContent=r.key;
+        document.getElementById('key-note').textContent=r.credits+' credits. Reference: '+orderId;
+        document.getElementById('key-panel').hidden=false;
+        say('Payment complete.','ok');
+      })
+      .catch(function(e){
+        if(e.status===402){ claimed=false; say((e.body&&e.body.message)||'PayPal did not take this payment. Nothing was charged.','bad'); mountButton(); return }
+        if(attempt<3&&(!e.status||e.status>=500)){ setTimeout(function(){packClaim(orderId,attempt+1)},3000); return }
+        say('We could not finish just now. Your reference is '+orderId+'. Keep it and write to us.','bad');
+      });
+  }
+
+  function showSwitch(cfg){
+    var sw=document.getElementById('switch'); sw.textContent='';
+    if(packMode){ sw.appendChild(document.createTextNode('Want monthly credits instead? ')); sw.appendChild(el('a',{href:'/checkout',text:'See the monthly plans'})); }
+    else if(cfg.packs&&cfg.packs.length){ var p=cfg.packs[0]; sw.appendChild(document.createTextNode('Only need credits once? ')); sw.appendChild(el('a',{href:'/checkout?pack='+encodeURIComponent(p.price),text:'Buy a $'+p.price+' credit pack'})); }
+    else return;
+    sw.hidden=false;
+  }
+
   document.getElementById('copy').addEventListener('click',function(){
     var k=document.getElementById('key').textContent;
     var btn=this;
@@ -172,8 +232,18 @@ footer{font-size:.85rem;color:var(--steel)}
 
   fetchJSON('/v1/checkout/config')
     .then(function(cfg){
-      plans=(cfg.plans||[]).filter(function(p){return p&&p.paypal_plan_id&&p.plan&&p.name&&p.price});
-      if(!cfg.client_id||!plans.length){ say('Monthly plans are not on sale yet.'); return }
+      if(packMode){
+        plans=(cfg.packs||[]).filter(function(p){return p&&p.price&&p.credits}).map(function(p){return {plan:String(p.price),name:Number(p.credits).toLocaleString('en-US')+' credits',price:String(p.price)}});
+        document.getElementById('lede').textContent='Buy run credits once with PayPal. No subscription. A new key shows here as soon as PayPal confirms, or the credits go on the key you name.';
+        document.getElementById('choose-h').textContent='Choose a credit pack';
+        document.getElementById('foot').textContent='One payment through PayPal. Nothing renews.';
+        document.getElementById('label-field').hidden=false;
+        if(!cfg.client_id||!plans.length){ say('Credit packs are not on sale yet.'); showSwitch(cfg); return }
+      } else {
+        plans=(cfg.plans||[]).filter(function(p){return p&&p.paypal_plan_id&&p.plan&&p.name&&p.price});
+        if(!cfg.client_id||!plans.length){ say('Monthly plans are not on sale yet.'); showSwitch(cfg); return }
+      }
+      showSwitch(cfg);
       renderPlans();
       return loadSdk(cfg.client_id).then(mountButton);
     })

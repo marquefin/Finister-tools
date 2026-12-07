@@ -99,19 +99,8 @@ begin
     end if;
 
   elsif v_type = 'PAYMENT.CAPTURE.COMPLETED' then
-    v_label := lower(btrim(r ->> 'custom_id'));
-    v_amount := nullif(r #>> '{amount,value}', '')::numeric;
-    if (r #>> '{amount,currency_code}') is distinct from 'USD' then v_result := 'not USD, nothing added';
-    elsif v_label is null or v_label !~ '^[0-9a-f]{8}$' then v_result := 'no key label on the payment, nothing added';
-    else
-      select credits into v_credits from public.runner_paypal_pack where price_usd = v_amount;
-      if v_credits is null then v_result := 'amount matches no credit pack, nothing added';
-      elsif not exists (select 1 from public.runner_buyer_key where label = v_label) then v_result := 'no key with that label, nothing added';
-      else
-        perform public.runner_add_credits(v_label, v_credits, 'PayPal credit pack $' || v_amount, v_res);
-        v_result := 'added ' || v_credits || ' credits to ' || v_label;
-      end if;
-    end if;
+    -- Credit packs (sql/007_pack_checkout.sql): applied once per capture, whether this or the checkout page comes first.
+    v_result := public.runner_paypal_capture_note(r, v_res);
 
   elsif v_type in ('PAYMENT.CAPTURE.REFUNDED', 'PAYMENT.CAPTURE.REVERSED') then
     -- Take back what that capture's pack added, as far as the balance allows. A refund links up to its capture;
