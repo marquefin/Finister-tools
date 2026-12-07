@@ -6,9 +6,20 @@ Content-Security-Policy and referrer policy as `<meta>` tags instead. This tool 
 Run it on a checkout of the gh-pages branch after adding or changing pages, before pushing:
 
 ```
-cd scripts/site-csp && npm install
-node csp-meta.mjs /path/to/gh-pages-checkout          # add or refresh the tags
-node csp-meta.mjs /path/to/gh-pages-checkout --check  # exit 1 if any page is missing them
+node scripts/site-csp/csp-meta.bundle.mjs /path/to/gh-pages-checkout          # add or refresh the tags
+node scripts/site-csp/csp-meta.bundle.mjs /path/to/gh-pages-checkout --check  # exit 1 if any page is missing them
+```
+
+`csp-meta.bundle.mjs` is `csp-meta.mjs` with its three libraries built in, so it needs no `npm install`
+(that is what lets the scheduled build add the header on its own). It writes exactly the same pages as
+`csp-meta.mjs`. Their licences are in `THIRD_PARTY_LICENSES.txt`.
+
+After editing `csp-meta.mjs`, rebuild the bundle (versions pinned in `package-lock.json`):
+
+```
+cd scripts/site-csp && npm ci
+npx --yes esbuild@0.28.2 csp-meta.mjs --bundle --platform=node --format=esm --target=node18 \
+  --legal-comments=inline --outfile=csp-meta.bundle.mjs
 ```
 
 - Each page's policy is built from what the page itself loads: hashes for its own inline
