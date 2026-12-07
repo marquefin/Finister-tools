@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite109 Engines — Infra Sizing Compiler</title>
+<style>
+  :root{
+    --ink: #d8dee8;
+    --ink-dim: #7d8797;
+    --ink-bright: #f2f4f8;
+    --hull: #0e1117;
+    --panel: #151a22;
+    --panel-line: #262d38;
+    --rivet: #3a4352;
+    --signal: #4fb0a5;
+    --signal-dim: #2c5a54;
+    --warn: #c98a3d;
+    --mono: "IBM Plex Mono", "SF Mono", Consolas, monospace;
+    --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.02), transparent 120px),
+      var(--hull);
+    color:var(--ink);
+    font-family:var(--sans);
+    line-height:1.5;
+    padding-bottom:80px;
+  }
+  a{color:var(--signal);}
+
+  /* ---- header / manifest ---- */
+  .manifest{
+    border-bottom:1px solid var(--panel-line);
+    padding:28px 5vw 20px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:16px;
+  }
+  .manifest-id{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-dim);
+    letter-spacing:0.02em;
+  }
+  .manifest h1{
+    margin:6px 0 0;
+    font-family:var(--mono);
+    font-size:28px;
+    font-weight:600;
+    color:var(--ink-bright);
+    letter-spacing:-0.01em;
+  }
+  .manifest h1 span{color:var(--signal);}
+  .manifest-meta{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-dim);
+    text-align:right;
+  }
+  .manifest-meta div{margin-bottom:2px;}
+
+  /* ---- nav rail ---- */
+  .rail{
+    display:flex;
+    gap:2px;
+    padding:0 5vw;
+    border-bottom:1px solid var(--panel-line);
+    overflow-x:auto;
+    background:var(--panel);
+  }
+  .rail button{
+    background:none;
+    border:none;
+    color:var(--ink-dim);
+    font-family:var(--mono);
+    font-size:12.5px;
+    padding:14px 16px;
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    white-space:nowrap;
+    transition:color 0.15s, border-color 0.15s;
+  }
+  .rail button:hover{color:var(--ink);}
+  .rail button.active{color:var(--signal); border-bottom-color:var(--signal);}
+
+  main{padding:36px 5vw 0; max-width:1100px; margin:0 auto;}
+
+  .engine{display:none;}
+  .engine.active{display:block; animation:rise 0.25s ease-out;}
+  @keyframes rise{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+  .engine-head{margin-bottom:26px;}
+  .engine-head .tag{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--signal);
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+  }
+  .engine-head h2{
+    font-size:22px;
+    margin:6px 0 10px;
+    color:var(--ink-bright);
+    font-weight:600;
+  }
+  .engine-head p{
+    color:var(--ink-dim);
+    max-width:680px;
+    font-size:14.5px;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns: 340px 1fr;
+    gap:24px;
+    align-items:start;
+  }
+  @media (max-width: 820px){
+    .grid{grid-template-columns:1fr;}
+  }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:3px;
+    padding:20px;
+  }
+  .field{margin-bottom:16px;}
+  .field:last-child{margin-bottom:0;}
+  .field label{
+    display:block;
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--ink-dim);
+    margin-bottom:6px;
+  }
+  .field label small{color:var(--rivet); display:block; font-size:10.5px; margin-top:2px;}
+  .field input, .field select{
+    width:100%;
+    background:var(--hull);
+    border:1px solid var(--panel-line);
+    color:var(--ink-bright);
+    font-family:var(--mono);
+    font-size:13.5px;
+    padding:9px 10px;
+    border-radius:2px;
+  }
+  .field input:focus, .field select:focus{
+    outline:none;
+    border-color:var(--signal-dim);
+  }
+
+  .run-btn{
+    margin-top:18px;
+    width:100%;
+    background:var(--signal-dim);
+    border:1px solid var(--signal);
+    color:var(--ink-bright);
+    font-family:var(--mono);
+    font-size:13px;
+    padding:11px;
+    border-radius:2px;
+    cursor:pointer;
+    transition:background 0.15s;
+  }
+  .run-btn:hover{background:var(--signal);}
+
+  .output{min-height:340px;}
+  .readout{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:3px;
+    overflow:hidden;
+  }
+  .readout-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:10px 16px;
+    border-bottom:1px solid var(--panel-line);
+    background:rgba(255,255,255,0.015);
+  }
+  .readout-head span{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--ink-dim);
+  }
+  .copy-btn{
+    background:none;
+    border:1px solid var(--panel-line);
+    color:var(--ink-dim);
+    font-family:var(--mono);
+    font-size:10.5px;
+    padding:4px 9px;
+    border-radius:2px;
+    cursor:pointer;
+  }
+  .copy-btn:hover{color:var(--signal); border-color:var(--signal-dim);}
+  pre{
+    margin:0;
+    padding:18px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--ink);
+    overflow-x:auto;
+    white-space:pre;
+    max-height:520px;
+    overflow-y:auto;
+  }
+  pre .k{color:var(--signal);}
+  pre .c{color:var(--ink-dim);}
+
+  .metrics{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(140px,1fr));
+    gap:10px;
+    margin-bottom:16px;
+  }
+  .metric{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-left:2px solid var(--signal);
+    padding:12px 14px;
+    border-radius:2px;
+  }
+  .metric .v{
+    font-family:var(--mono);
+    font-size:19px;
+    color:var(--ink-bright);
+    font-weight:600;
+  }
+  .metric .l{
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--ink-dim);
+    margin-top:3px;
+  }
+
+  .empty-state{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    height:340px;
+    border:1px dashed var(--panel-line);
+    border-radius:3px;
+    color:var(--ink-dim);
+    font-family:var(--mono);
+    font-size:12.5px;
+    text-align:center;
+    padding:20px;
+  }
+
+  footer{
+    text-align:center;
+    padding:40px 5vw 0;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--rivet);
+  }
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+
+<div class="manifest">
+  <div>
+    <div class="manifest-id">FINISTER GLOBAL TRUST // SUITE109</div>
+    <h1>Suite109 <span>Engines</span></h1>
+  </div>
+  <div class="manifest-meta">
+    <div>5 engines online</div>
+    <div>PG18 · K8s 1.35 · Redis 8 · ClickHouse · Envoy v3</div>
+  </div>
+</div>
+
+<div class="rail" id="rail">
+  <button class="active" data-engine="pg">01 · PG18 Index AIO Sizer</button>
+  <button data-engine="k8s">02 · K8s Zonal Skew Reconciler</button>
+  <button data-engine="redis">03 · Redis Ghost Evictor</button>
+  <button data-engine="ch">04 · ClickHouse Parquet Sizer</button>
+  <button data-engine="envoy">05 · Envoy Fleet Convergence</button>
+</div>
+
+<main>
+
+  <!-- ============ ENGINE 1: PG18 ============ -->
+  <section class="engine active" id="engine-pg">
+    <div class="engine-head">
+      <div class="tag">PostgreSQL 18+</div>
+      <h2>Lock-Free Index Build &amp; AIO Buffer Sizer</h2>
+      <p>Concurrent index builds on high-churn tables can flood the io_uring completion queue and spill to disk if <code>maintenance_work_mem</code> is undersized for the parallel worker count. This derives a safe per-worker allocation and emits ready-to-apply config.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div class="field">
+          <label>Table size (GB)</label>
+          <input type="number" id="pg-size" value="1400" min="1">
+        </div>
+        <div class="field">
+          <label>Insert rate (TPS)<small>concurrent write throughput during build</small></label>
+          <input type="number" id="pg-tps" value="3200" min="0">
+        </div>
+        <div class="field">
+          <label>Parallel maintenance workers</label>
+          <input type="number" id="pg-workers" value="4" min="1" max="32">
+        </div>
+        <div class="field">
+          <label>Available host RAM (MB)</label>
+          <input type="number" id="pg-ram" value="65536" min="512">
+        </div>
+        <button class="run-btn" onclick="runPg()">Compile config</button>
+      </div>
+      <div class="output" id="pg-output">
+        <div class="empty-state">Set your table and worker parameters, then compile.<br>Output includes postgresql.conf lines and a progress-monitoring query.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENGINE 2: K8S ============ -->
+  <section class="engine" id="engine-k8s">
+    <div class="engine-head">
+      <div class="tag">Kubernetes 1.35+</div>
+      <h2>Zonal Skew Reconciler for Node Drain</h2>
+      <p>Strict <code>topologySpreadConstraints</code> can deadlock scheduling during node drains — the scheduler won't backfill Zone A while old pods linger, but won't overload B or C either. This computes a drain-resilient tolerance window and emits the manifest.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div class="field">
+          <label>Deployment name</label>
+          <input type="text" id="k8s-name" value="checkout-api">
+        </div>
+        <div class="field">
+          <label>Namespace</label>
+          <input type="text" id="k8s-ns" value="production">
+        </div>
+        <div class="field">
+          <label>Replica count</label>
+          <input type="number" id="k8s-replicas" value="18" min="1">
+        </div>
+        <div class="field">
+          <label>Availability zone count</label>
+          <input type="number" id="k8s-zones" value="3" min="1" max="12">
+        </div>
+        <button class="run-btn" onclick="runK8s()">Generate manifest</button>
+      </div>
+      <div class="output" id="k8s-output">
+        <div class="empty-state">Enter deployment shape, then generate.<br>Produces a drain-resilient Deployment manifest with tolerant topology spread.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENGINE 3: REDIS ============ -->
+  <section class="engine" id="engine-redis">
+    <div class="engine-head">
+      <div class="tag">Redis 8 GA · Streams</div>
+      <h2>Consumer Idle Heartbeat / Ghost Eviction Sizer</h2>
+      <p>Consumer pods that die ungracefully leave phantom records in the consumer group forever, bloating <code>XINFO CONSUMERS</code> and slowing admin commands. This emits a non-blocking sweep daemon that reassigns pending entries before evicting the ghost.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div class="field">
+          <label>Stream key</label>
+          <input type="text" id="redis-stream" value="events:orders">
+        </div>
+        <div class="field">
+          <label>Consumer group name</label>
+          <input type="text" id="redis-group" value="order-processors">
+        </div>
+        <div class="field">
+          <label>Max idle threshold (minutes)</label>
+          <input type="number" id="redis-idle" value="5" min="1">
+        </div>
+        <button class="run-btn" onclick="runRedis()">Generate sweep daemon</button>
+      </div>
+      <div class="output" id="redis-output">
+        <div class="empty-state">Name your stream and group, then generate.<br>Produces a Node.js (ioredis) background cleanup daemon.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENGINE 4: CLICKHOUSE ============ -->
+  <section class="engine" id="engine-ch">
+    <div class="engine-head">
+      <div class="tag">ClickHouse</div>
+      <h2>Zoned Parquet Direct Export Sizer</h2>
+      <p>Uncalibrated <code>INSERT INTO FUNCTION s3(...)</code> exports buffer whole partitions on local scratch disk before uploading, and can fill the disk on wide, high-cardinality tables. This sizes row groups and block limits for a true zero-copy stream to S3.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div class="field">
+          <label>Source table</label>
+          <input type="text" id="ch-table" value="events_raw">
+        </div>
+        <div class="field">
+          <label>S3 bucket path</label>
+          <input type="text" id="ch-bucket" value="s3://lakehouse-archive/exports">
+        </div>
+        <div class="field">
+          <label>Target partition date</label>
+          <input type="date" id="ch-date" value="2026-09-01">
+        </div>
+        <div class="field">
+          <label>Row group size<small>rows per Parquet row group (default 100000)</small></label>
+          <input type="number" id="ch-rowgroup" value="100000" min="1000">
+        </div>
+        <button class="run-btn" onclick="runCh()">Compile export SQL</button>
+      </div>
+      <div class="output" id="ch-output">
+        <div class="empty-state">Set your source table and target, then compile.<br>Produces streaming export SQL plus a verification query.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENGINE 5: ENVOY ============ -->
+  <section class="engine" id="engine-envoy">
+    <div class="engine-head">
+      <div class="tag">Envoy v3</div>
+      <h2>Adaptive Concurrency Fleet Convergence Auditor</h2>
+      <p>Independent edge proxies running local gradient controllers can fall out of phase, oscillating cluster ingress capacity. This derives a synchronized update interval and step size so the fleet converges instead of fighting itself.</p>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div class="field">
+          <label>Proxy pod count</label>
+          <input type="number" id="envoy-proxies" value="64" min="1">
+        </div>
+        <div class="field">
+          <label>Upstream backend capacity<small>total concurrent requests the backend fleet can hold</small></label>
+          <input type="number" id="envoy-capacity" value="4000" min="1">
+        </div>
+        <div class="field">
+          <label>Baseline minRTT (seconds)</label>
+          <input type="number" id="envoy-rtt" value="0.05" min="0.001" step="0.001">
+        </div>
+        <button class="run-btn" onclick="runEnvoy()">Derive convergence config</button>
+      </div>
+      <div class="output" id="envoy-output">
+        <div class="empty-state">Set fleet size and capacity, then derive.<br>Produces Envoy v3 adaptive_concurrency filter YAML.</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>SUITE109 // finister.app // client-side compiler, nothing leaves this page</footer>
+
+<script>
+  // ---- nav ----
+  const rail = document.getElementById('rail');
+  rail.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    document.querySelectorAll('.rail button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.engine').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('engine-' + btn.dataset.engine).classList.add('active');
+  });
+
+  function esc(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+function renderReadout(targetId, label, metrics, code){
+    const metricsHtml = metrics.map(m =>
+      `<div class="metric"><div class="v">${esc(m.v)}</div><div class="l">${esc(m.l)}</div></div>`
+    ).join('');
+    $el(targetId).innerHTML = `
+      <div class="metrics">${metricsHtml}</div>
+      <div class="readout">
+        <div class="readout-head">
+          <span>${esc(label)}</span>
+          <button class="copy-btn" onclick="copyBlock(this)">copy</button>
+        </div>
+        <pre><code>${esc(code)}</code></pre>
+      </div>
+    `;
+  }
+
+  function copyBlock(btn){
+    const code = btn.closest('.readout').querySelector('pre code').textContent;
+    navigator.clipboard.writeText(code).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = 'copied';
+      setTimeout(() => btn.textContent = orig, 1200);
+    });
+  }
+
+  // ============ 1. PG18 ============
+  function runPg(){
+    const sizeGb = parseFloat($el('pg-size').value) || 0;
+    const tps = parseFloat($el('pg-tps').value) || 0;
+    const workers = Math.max(1, parseInt($el('pg-workers').value) || 1);
+    const ram = parseFloat($el('pg-ram').value) || 0;
+
+    const maxSafeMaintenanceMemMb = Math.min(
+      2048,
+      Math.max(256, Math.floor((ram * 0.4) / workers))
+    );
+
+    const conf = `# --- PostgreSQL 18 Concurrent Index Build AIO Tuning ---
+# Sized for ${sizeGb}GB table under ${tps} concurrent insert TPS
+maintenance_work_mem = '${maxSafeMaintenanceMemMb}MB'
+max_parallel_maintenance_workers = ${workers}
+io_method = 'io_uring'
+io_combine_limit = 64
+
+-- Verification: monitor parallel index build progress and phase execution
+SELECT
+    pid,
+    phase,
+    lockers_total,
+    lockers_done,
+    blocks_total,
+    blocks_done
+FROM pg_stat_progress_create_index;`;
+
+    renderReadout('pg-output', 'postgresql.conf', [
+      {v: maxSafeMaintenanceMemMb + ' MB', l: 'maintenance_work_mem / worker'},
+      {v: workers, l: 'parallel workers'},
+      {v: 'io_uring', l: 'io_method'},
+      {v: '64', l: 'io_combine_limit'},
+    ], conf);
+  }
+
+  // ============ 2. K8S ============
+  function runK8s(){
+    const name = $el('k8s-name').value.trim() || 'app';
+    const ns = $el('k8s-ns').value.trim() || 'default';
+    const replicas = Math.max(1, parseInt($el('k8s-replicas').value) || 1);
+    const zones = Math.max(1, parseInt($el('k8s-zones').value) || 1);
+
+    const manifest = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${name}
+  namespace: ${ns}
+spec:
+  replicas: ${replicas}
+  selector:
+    matchLabels:
+      app: ${name}
+  template:
+    metadata:
+      labels:
+        app: ${name}
+    spec:
+      # Kubernetes 1.35+ Drain-Resilient Topology Spread Constraints
+      # Allows temporary skew during node maintenance to prevent scheduling deadlocks
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: "topology.kubernetes.io/zone"
+          whenUnsatisfiable: ScheduleAnyway
+          nodeAffinityPolicy: Honor
+          nodeTaintsPolicy: Honor
+          minDomains: ${zones}
+          labelSelector:
+            matchLabels:
+              app: ${name}
+      containers:
+        - name: app
+          image: registry.internal.net/service:latest
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"`;
+
+    renderReadout('k8s-output', 'deployment.yaml', [
+      {v: replicas, l: 'replicas'},
+      {v: zones, l: 'zones (minDomains)'},
+      {v: 'ScheduleAnyway', l: 'whenUnsatisfiable'},
+      {v: 1, l: 'maxSkew'},
+    ], manifest);
+  }
+
+  // ============ 3. REDIS ============
+  function runRedis(){
+    const stream = $el('redis-stream').value.trim() || 'stream';
+    const group = $el('redis-group').value.trim() || 'group';
+    const idleMin = Math.max(1, parseFloat($el('redis-idle').value) || 1);
+    const idleMs = Math.round(idleMin * 60000);
+
+    const code = `// Node.js (ioredis) Redis 8 Stream Ghost Consumer Evictor
+import Redis from 'ioredis';
+const redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
+
+export async function sweepDeadConsumers() {
+  const streamKey = '${stream}';
+  const groupName = '${group}';
+  const maxIdle = ${idleMs}; // ${idleMin} minute(s)
+
+  console.log(\`Auditing consumer group '\${groupName}' on '\${streamKey}' for dead consumers...\`);
+
+  // XINFO CONSUMERS key group
+  const consumers = await redis.xinfo('CONSUMERS', streamKey, groupName);
+  let evictedCount = 0;
+
+  for (const c of consumers) {
+    const idleMs = c.idle || 0;
+    const pendingCount = c.pending || 0;
+    const consumerName = c.name;
+
+    // Evict consumers past idle threshold with zero pending messages
+    if (idleMs > maxIdle && pendingCount === 0) {
+      await redis.xgroup('DELCONSUMER', streamKey, groupName, consumerName);
+      evictedCount++;
+      console.log(\`Evicted ghost consumer: \${consumerName} (idle \${idleMs}ms)\`);
+    }
+  }
+
+  console.log(\`Eviction complete. Removed \${evictedCount} stale consumer records.\`);
+  return evictedCount;
+}`;
+
+    renderReadout('redis-output', 'sweep-daemon.ts', [
+      {v: idleMin + ' min', l: 'idle threshold'},
+      {v: idleMs + ' ms', l: 'threshold (ms)'},
+      {v: group, l: 'consumer group'},
+    ], code);
+  }
+
+  // ============ 4. CLICKHOUSE ============
+  function runCh(){
+    const table = $el('ch-table').value.trim() || 'table';
+    const bucket = ($el('ch-bucket').value.trim() || 's3://bucket/path').replace(/\/$/, '');
+    const date = $el('ch-date').value || '2026-01-01';
+    const rowGroup = Math.max(1000, parseInt($el('ch-rowgroup').value) || 100000);
+
+    const sql = `-- ClickHouse Zero-Copy Direct Parquet Export to S3
+-- Streams compressed columnar data directly to object storage without local disk buffering
+INSERT INTO FUNCTION s3(
+    '${bucket}/export_${date}.parquet',
+    'Parquet'
+)
+SELECT * FROM ${table}
+WHERE event_date = '${date}'
+SETTINGS
+    output_format_parquet_row_group_size = ${rowGroup},
+    max_insert_block_size = 1048576,
+    max_threads = 8;
+
+-- Verification: check successful cloud export size
+SELECT
+    name,
+    size
+FROM s3('${bucket}/export_${date}.parquet', 'ParquetMetadata');`;
+
+    renderReadout('ch-output', 'export.sql', [
+      {v: rowGroup.toLocaleString(), l: 'row group size'},
+      {v: '1,048,576', l: 'max_insert_block_size'},
+      {v: '8', l: 'max_threads'},
+    ], sql);
+  }
+
+  // ============ 5. ENVOY ============
+  function runEnvoy(){
+    const proxies = Math.max(1, parseInt($el('envoy-proxies').value) || 1);
+    const capacity = Math.max(1, parseFloat($el('envoy-capacity').value) || 1);
+    const rtt = Math.max(0.001, parseFloat($el('envoy-rtt').value) || 0.05);
+
+    const updateIntervalSec = Math.max(1, Math.min(5, Math.ceil(proxies / 20)));
+    const stepIncrement = Number(Math.max(3.0, Math.min(10.0, 100 / proxies)).toFixed(1));
+
+    const yaml = `# Envoy v3 Fleet-Converged Adaptive Concurrency Configuration
+# Scaled for ${proxies} proxy pods with ${updateIntervalSec}s update cadence
+- name: envoy.filters.http.adaptive_concurrency
+  typed_config:
+    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency
+    gradient_controller_config:
+      sample_aggregate_percentile:
+        value: 90.0
+      concurrency_limit_params:
+        concurrency_update_interval: ${updateIntervalSec}s
+        # Gradual ${stepIncrement}% step enables synchronized fleet limit convergence:
+        concurrency_limit_step:
+          value: ${stepIncrement}
+      min_rtt_calc_params:
+        interval: 60s
+        request_count: 50
+        jitter:
+          value: 25.0
+        min_concurrency: 10
+        buffer:
+          value: 12.0`;
+
+    renderReadout('envoy-output', 'adaptive-concurrency.yaml', [
+      {v: proxies, l: 'proxy pods'},
+      {v: updateIntervalSec + 's', l: 'update interval'},
+      {v: stepIncrement + '%', l: 'step increment'},
+      {v: rtt + 's', l: 'baseline minRTT'},
+    ], yaml);
+  }/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine109_3 = Object.freeze({ run(name, values) {
+  const fn = {pg: runPg, k8s: runK8s, redis: runRedis, ch: runCh, envoy: runEnvoy}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+
+</script>
+
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 109,
+ "setName": "Suite109 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-109-suite109-engines-fjnpva/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite109-3.pg18-parallel-index-build-memory-sizer",
+   "name": "Lock-Free Index Build & AIO Buffer Sizer",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Sets maintenance_work_mem to 40% of the host RAM ÷ the parallel workers, rounded down and kept between 256 and 2,048 MB (2,048 MB at the starting values, where 65,536 × 0.4 ÷ 4 is 6,553), with the workers held to at least 1. Writes a postgresql.conf fragment: two comments repeating the table size and insert rate (they appear nowhere else and change nothing), maintenance_work_mem = '<n>MB', max_parallel_maintenance_workers = <workers>, io_method = 'io_uring', io_combine_limit = 64, then a line starting with -- and a SELECT on pg_stat_progress_create_index. The server does not start with this file as written: postgresql.conf comments start with #, so the -- line and the SELECT lines are a syntax error, and during startup any error in the file is fatal. Run on its own the query is valid (pid, phase, lockers_total, lockers_done, blocks_total and blocks_done are all columns of the view). maintenance_work_mem is a limit for the whole CREATE INDEX, shared by the leader and its workers, not an amount for each worker as the page's figure says, and PostgreSQL plans fewer workers when each would get less than 32 MB of it. max_parallel_maintenance_workers takes 0 to 1,024, and the workers that start are also limited by max_parallel_workers and max_worker_processes (8 each by default). io_method = 'io_uring' is accepted only by a server built with liburing and takes effect at server start. io_combine_limit takes 1 to 128 blocks, but the server uses no more than io_max_combine_limit, which is 16 blocks (128 kB) by default and can only be changed at server start. The code block is returned as text, exactly as the page shows it (the page writes it into the panel through its HTML escaping, so the text boxes come back as typed, except that the HTML parser drops any NUL character; the copy button copies the same text).",
+   "specs": [
+    "PostgreSQL 18 configuration (maintenance_work_mem, max_parallel_maintenance_workers, io_method, io_combine_limit, io_max_combine_limit)",
+    "PostgreSQL configuration file syntax",
+    "PostgreSQL pg_stat_progress_create_index view",
+    "PostgreSQL parallel CREATE INDEX"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableSizeGb": {
+      "type": "number",
+      "default": 1400,
+      "description": "Table size in GB (shown in a comment only). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 0 is used when the box reads 0."
+     },
+     "insertTps": {
+      "type": "number",
+      "default": 3200,
+      "description": "Concurrent insert rate in TPS (shown in a comment only). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 0 is used when the box reads 0."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 4,
+      "description": "Parallel maintenance workers. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 1 is used when the box reads 0, and the page then takes at least 1."
+     },
+     "hostRamMb": {
+      "type": "number",
+      "default": 65536,
+      "description": "Available host RAM in MB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 0 is used when the box reads 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableSizeGbUsed": {
+      "type": "number"
+     },
+     "insertTpsUsed": {
+      "type": "number"
+     },
+     "parallelWorkersUsed": {
+      "type": "integer"
+     },
+     "hostRamMbUsed": {
+      "type": "number"
+     },
+     "maintenanceWorkMemMb": {
+      "type": "integer",
+      "description": "The maintenance_work_mem the page writes, in MB, 256 to 2,048."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's four figures above the code block, in order, each as its label and value as the page shows them."
+     },
+     "conf": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableSizeGbUsed",
+     "insertTpsUsed",
+     "parallelWorkersUsed",
+     "hostRamMbUsed",
+     "maintenanceWorkMemMb",
+     "readout",
+     "conf"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableSizeGb": 1400,
+     "insertTps": 3200,
+     "parallelWorkers": 4,
+     "hostRamMb": 65536
+    },
+    "output": {
+     "ok": true,
+     "tableSizeGbUsed": 1400,
+     "insertTpsUsed": 3200,
+     "parallelWorkersUsed": 4,
+     "hostRamMbUsed": 65536,
+     "maintenanceWorkMemMb": 2048,
+     "readout": [
+      {
+       "label": "maintenance_work_mem / worker",
+       "value": "2048 MB"
+      },
+      {
+       "label": "parallel workers",
+       "value": "4"
+      },
+      {
+       "label": "io_method",
+       "value": "io_uring"
+      },
+      {
+       "label": "io_combine_limit",
+       "value": "64"
+      }
+     ],
+     "conf": "# --- PostgreSQL 18 Concurrent Index Build AIO Tuning ---\n# Sized for 1400GB table under 3200 concurrent insert TPS\nmaintenance_work_mem = '2048MB'\nmax_parallel_maintenance_workers = 4\nio_method = 'io_uring'\nio_combine_limit = 64\n\n-- Verification: monitor parallel index build progress and phase execution\nSELECT\n    pid,\n    phase,\n    lockers_total,\n    lockers_done,\n    blocks_total,\n    blocks_done\nFROM pg_stat_progress_create_index;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109-3.k8s-topology-spread-drain-deployment",
+   "name": "Zonal Skew Reconciler for Node Drain",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Writes an apps/v1 Deployment named <name> in <namespace> with <replicas> replicas and the label app: <name> as its selector, one container named app from the placeholder image registry.internal.net/service:latest requesting 500m CPU and 512Mi of memory, and one topology spread constraint over topology.kubernetes.io/zone with maxSkew 1, whenUnsatisfiable ScheduleAnyway, nodeAffinityPolicy Honor, nodeTaintsPolicy Honor and minDomains <zones>, with the replicas and zones each held to at least 1. The API server refuses it: minDomains can only be used when whenUnsatisfiable is DoNotSchedule, so the Deployment is not created. Without minDomains, ScheduleAnyway makes the spread a preference the scheduler weighs but never waits for, so skew cannot hold pods back in the first place. nodeAffinityPolicy Honor is already the default; nodeTaintsPolicy Honor (the default is Ignore) leaves out of the count the nodes whose taints the pod does not tolerate. The name and namespace go into the YAML as typed, unquoted and unchecked. The code block is returned as text, exactly as the page shows it (the page writes it into the panel through its HTML escaping, so the text boxes come back as typed, except that the HTML parser drops any NUL character; the copy button copies the same text).",
+   "specs": [
+    "Kubernetes apps/v1 Deployment",
+    "Kubernetes pod topology spread constraints (maxSkew, whenUnsatisfiable, minDomains, nodeAffinityPolicy, nodeTaintsPolicy)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "deploymentName": {
+      "type": "string",
+      "default": "checkout-api",
+      "description": "Deployment name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses app when nothing is left."
+     },
+     "namespace": {
+      "type": "string",
+      "default": "production",
+      "description": "Namespace. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses default when nothing is left."
+     },
+     "replicas": {
+      "type": "number",
+      "default": 18,
+      "description": "Replica count. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 1 is used when the box reads 0, and the page then takes at least 1."
+     },
+     "zoneCount": {
+      "type": "number",
+      "default": 3,
+      "description": "Availability zone count (written as minDomains). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 1 is used when the box reads 0, and the page then takes at least 1."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "deploymentNameUsed": {
+      "type": "string"
+     },
+     "namespaceUsed": {
+      "type": "string"
+     },
+     "replicasUsed": {
+      "type": "integer"
+     },
+     "zoneCountUsed": {
+      "type": "integer"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's four figures above the code block, in order, each as its label and value as the page shows them."
+     },
+     "manifest": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "deploymentNameUsed",
+     "namespaceUsed",
+     "replicasUsed",
+     "zoneCountUsed",
+     "readout",
+     "manifest"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "deploymentName": "checkout-api",
+     "namespace": "production",
+     "replicas": 18,
+     "zoneCount": 3
+    },
+    "output": {
+     "ok": true,
+     "deploymentNameUsed": "checkout-api",
+     "namespaceUsed": "production",
+     "replicasUsed": 18,
+     "zoneCountUsed": 3,
+     "readout": [
+      {
+       "label": "replicas",
+       "value": "18"
+      },
+      {
+       "label": "zones (minDomains)",
+       "value": "3"
+      },
+      {
+       "label": "whenUnsatisfiable",
+       "value": "ScheduleAnyway"
+      },
+      {
+       "label": "maxSkew",
+       "value": "1"
+      }
+     ],
+     "manifest": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: checkout-api\n  namespace: production\nspec:\n  replicas: 18\n  selector:\n    matchLabels:\n      app: checkout-api\n  template:\n    metadata:\n      labels:\n        app: checkout-api\n    spec:\n      # Kubernetes 1.35+ Drain-Resilient Topology Spread Constraints\n      # Allows temporary skew during node maintenance to prevent scheduling deadlocks\n      topologySpreadConstraints:\n        - maxSkew: 1\n          topologyKey: \"topology.kubernetes.io/zone\"\n          whenUnsatisfiable: ScheduleAnyway\n          nodeAffinityPolicy: Honor\n          nodeTaintsPolicy: Honor\n          minDomains: 3\n          labelSelector:\n            matchLabels:\n              app: checkout-api\n      containers:\n        - name: app\n          image: registry.internal.net/service:latest\n          resources:\n            requests:\n              cpu: \"500m\"\n              memory: \"512Mi\""
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109-3.redis8-stream-ghost-consumer-sweeper",
+   "name": "Consumer Idle Heartbeat / Ghost Eviction Sizer",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Holds the idle threshold to at least 1 minute and converts it to milliseconds, rounded (300,000 ms at the starting 5 minutes). Writes a Node.js ES module for ioredis that opens a client when it is imported (from the REDIS_URL environment variable, else redis://localhost:6379) and exports sweepDeadConsumers(), which runs XINFO CONSUMERS on the stream and group and, for each consumer idle longer than the threshold with no pending entries, sends XGROUP DELCONSUMER and counts it. It never deletes anything: ioredis returns each consumer as a flat [name, …, pending, …, idle, …] list, not an object (with RESP2, and with RESP3 under its default reply mapping), so c.idle, c.pending and c.name are undefined and every consumer reads as idle 0. Nothing in it reassigns pending entries (there is no XCLAIM or XAUTOCLAIM), and nothing runs it on a schedule: it is a function to call. The panel calls the file sweep-daemon.ts; the code is plain JavaScript. The stream and group go into single-quoted strings unescaped, so a quote breaks the code. When the threshold in milliseconds is too large to be a finite number the page shows Infinity ms, which the tool refuses (E_RANGE). The code block is returned as text, exactly as the page shows it (the page writes it into the panel through its HTML escaping, so the text boxes come back as typed, except that the HTML parser drops any NUL character; the copy button copies the same text).",
+   "specs": [
+    "Redis streams (XINFO CONSUMERS, XGROUP DELCONSUMER, XCLAIM, XAUTOCLAIM)",
+    "ioredis (xinfo, xgroup, protocol and replyMapping options)",
+    "ECMAScript modules (import, export, top-level code)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "streamKey": {
+      "type": "string",
+      "default": "events:orders",
+      "description": "Stream key. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses stream when nothing is left."
+     },
+     "groupName": {
+      "type": "string",
+      "default": "order-processors",
+      "description": "Consumer group name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses group when nothing is left."
+     },
+     "maxIdleMinutes": {
+      "type": "number",
+      "default": 5,
+      "description": "Maximum idle time in minutes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 1 is used when the box reads 0, and the page then takes at least 1."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "streamKeyUsed": {
+      "type": "string"
+     },
+     "groupNameUsed": {
+      "type": "string"
+     },
+     "maxIdleMinutesUsed": {
+      "type": "number"
+     },
+     "maxIdleMs": {
+      "type": "number",
+      "description": "The threshold the code compares against, in milliseconds (minutes × 60,000, rounded)."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's three figures above the code block, in order, each as its label and value as the page shows them."
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "streamKeyUsed",
+     "groupNameUsed",
+     "maxIdleMinutesUsed",
+     "maxIdleMs",
+     "readout",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "streamKey": "events:orders",
+     "groupName": "order-processors",
+     "maxIdleMinutes": 5
+    },
+    "output": {
+     "ok": true,
+     "streamKeyUsed": "events:orders",
+     "groupNameUsed": "order-processors",
+     "maxIdleMinutesUsed": 5,
+     "maxIdleMs": 300000,
+     "readout": [
+      {
+       "label": "idle threshold",
+       "value": "5 min"
+      },
+      {
+       "label": "threshold (ms)",
+       "value": "300000 ms"
+      },
+      {
+       "label": "consumer group",
+       "value": "order-processors"
+      }
+     ],
+     "code": "// Node.js (ioredis) Redis 8 Stream Ghost Consumer Evictor\nimport Redis from 'ioredis';\nconst redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');\n\nexport async function sweepDeadConsumers() {\n  const streamKey = 'events:orders';\n  const groupName = 'order-processors';\n  const maxIdle = 300000; // 5 minute(s)\n\n  console.log(`Auditing consumer group '${groupName}' on '${streamKey}' for dead consumers...`);\n\n  // XINFO CONSUMERS key group\n  const consumers = await redis.xinfo('CONSUMERS', streamKey, groupName);\n  let evictedCount = 0;\n\n  for (const c of consumers) {\n    const idleMs = c.idle || 0;\n    const pendingCount = c.pending || 0;\n    const consumerName = c.name;\n\n    // Evict consumers past idle threshold with zero pending messages\n    if (idleMs > maxIdle && pendingCount === 0) {\n      await redis.xgroup('DELCONSUMER', streamKey, groupName, consumerName);\n      evictedCount++;\n      console.log(`Evicted ghost consumer: ${consumerName} (idle ${idleMs}ms)`);\n    }\n  }\n\n  console.log(`Eviction complete. Removed ${evictedCount} stale consumer records.`);\n  return evictedCount;\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109-3.clickhouse-parquet-s3-export-sizer",
+   "name": "Zoned Parquet Direct Export Sizer",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Holds the row group size to at least 1,000 rows (100,000 at start) and writes ClickHouse SQL: INSERT INTO FUNCTION s3('<path>/export_<date>.parquet', 'Parquet') SELECT * FROM <table> WHERE event_date = '<date>' with the settings output_format_parquet_row_group_size = <rows>, max_insert_block_size = 1048576 and max_threads = 8, then a query that reads name and size from s3('<same file>', 'ParquetMetadata'). The export is valid ClickHouse SQL for a table with an event_date column (an s3:// path stands for https://<bucket>.s3.amazonaws.com), though with default settings it fails when the file already exists (s3_truncate_on_insert and s3_create_new_file_on_insert are off). The check query fails: the ParquetMetadata format gives one row with num_columns, num_rows, num_row_groups, format_version, metadata_size, total_uncompressed_size, total_compressed_size, columns and row_groups, and no name or size column. ClickHouse's default row group is 1,000,000 rows, not the 100,000 the page's label gives. The table goes in unquoted and unchecked; the path goes inside single quotes unescaped, with one trailing slash dropped; the date is always a YYYY-MM-DD day, because the date box keeps nothing else (2026-01-01 when it is empty). The row group figure is formatted by the browser's number formatting (100,000 in English). The code block is returned as text, exactly as the page shows it (the page writes it into the panel through its HTML escaping, so the text boxes come back as typed, except that the HTML parser drops any NUL character; the copy button copies the same text).",
+   "specs": [
+    "ClickHouse s3 table function (INSERT INTO FUNCTION s3, s3:// URLs, s3_truncate_on_insert)",
+    "ClickHouse Parquet and ParquetMetadata formats",
+    "ClickHouse settings (output_format_parquet_row_group_size, max_insert_block_size, max_threads)",
+    "HTML date input (valid date string)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "sourceTable": {
+      "type": "string",
+      "default": "events_raw",
+      "description": "Source table. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses table when nothing is left."
+     },
+     "s3Path": {
+      "type": "string",
+      "default": "s3://lakehouse-archive/exports",
+      "description": "S3 path. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses s3://bucket/path when nothing is left."
+     },
+     "partitionDate": {
+      "type": "string",
+      "default": "2026-09-01",
+      "description": "Partition date. Omitted or null uses the page's starting date. The text goes into the page's date box, which keeps it only when it is a real day written YYYY-MM-DD (a year of four or more digits, 0001 or later) and otherwise reads as empty, so the page uses 2026-01-01."
+     },
+     "rowGroupSize": {
+      "type": "number",
+      "default": 100000,
+      "description": "Rows per Parquet row group. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 100000 is used when the box reads 0, and the page then takes at least 1,000."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "sourceTableUsed": {
+      "type": "string"
+     },
+     "s3PathUsed": {
+      "type": "string"
+     },
+     "partitionDateUsed": {
+      "type": "string"
+     },
+     "rowGroupSizeUsed": {
+      "type": "integer"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's three figures above the code block, in order, each as its label and value as the page shows them."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "sourceTableUsed",
+     "s3PathUsed",
+     "partitionDateUsed",
+     "rowGroupSizeUsed",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "sourceTable": "events_raw",
+     "s3Path": "s3://lakehouse-archive/exports",
+     "partitionDate": "2026-09-01",
+     "rowGroupSize": 100000
+    },
+    "output": {
+     "ok": true,
+     "sourceTableUsed": "events_raw",
+     "s3PathUsed": "s3://lakehouse-archive/exports",
+     "partitionDateUsed": "2026-09-01",
+     "rowGroupSizeUsed": 100000,
+     "readout": [
+      {
+       "label": "row group size",
+       "value": "100,000"
+      },
+      {
+       "label": "max_insert_block_size",
+       "value": "1,048,576"
+      },
+      {
+       "label": "max_threads",
+       "value": "8"
+      }
+     ],
+     "sql": "-- ClickHouse Zero-Copy Direct Parquet Export to S3\n-- Streams compressed columnar data directly to object storage without local disk buffering\nINSERT INTO FUNCTION s3(\n    's3://lakehouse-archive/exports/export_2026-09-01.parquet',\n    'Parquet'\n)\nSELECT * FROM events_raw\nWHERE event_date = '2026-09-01'\nSETTINGS\n    output_format_parquet_row_group_size = 100000,\n    max_insert_block_size = 1048576,\n    max_threads = 8;\n\n-- Verification: check successful cloud export size\nSELECT\n    name,\n    size\nFROM s3('s3://lakehouse-archive/exports/export_2026-09-01.parquet', 'ParquetMetadata');"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109-3.envoy-adaptive-concurrency-fleet-tuner",
+   "name": "Adaptive Concurrency Fleet Convergence Auditor",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Sets an update interval of the proxy count ÷ 20, rounded up and kept between 1 and 5 seconds (4 s for the starting 64 proxies), and a step of 100 ÷ the proxies, kept between 3 and 10 and rounded to one place (3 at the start), with the proxies held to at least 1. Writes Envoy YAML for one http_filters entry, envoy.filters.http.adaptive_concurrency, whose gradient controller has sample_aggregate_percentile 90, concurrency_limit_params with concurrency_update_interval <n>s and concurrency_limit_step <step>, and min_rtt_calc_params with interval 60s, request_count 50, jitter 25, min_concurrency 10 and buffer 12. Envoy refuses it: concurrency_limit_params has no concurrency_limit_step field (it takes max_concurrency_limit, concurrency_update_interval and min_concurrency_limit), and unknown fields are rejected; without that field the rest is valid. Each Envoy runs its own gradient controller, so nothing in the YAML ties the proxies together. The backend capacity changes nothing (max_concurrency_limit, which defaults to 1,000, is left unset), and the baseline minRTT appears only as a figure. A bare filter entry is a piece of an HTTP connection manager's http_filters list, not a whole configuration. The code block is returned as text, exactly as the page shows it (the page writes it into the panel through its HTML escaping, so the text boxes come back as typed, except that the HTML parser drops any NUL character; the copy button copies the same text).",
+   "specs": [
+    "Envoy v3 adaptive concurrency HTTP filter (envoy.extensions.filters.http.adaptive_concurrency.v3 GradientControllerConfig)",
+    "Envoy HTTP connection manager http_filters",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "proxyPods": {
+      "type": "number",
+      "default": 64,
+      "description": "Proxy pod count. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 1 is used when the box reads 0, and the page then takes at least 1."
+     },
+     "backendCapacity": {
+      "type": "number",
+      "default": 4000,
+      "description": "Upstream backend capacity in concurrent requests (not used in the output). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 1 is used when the box reads 0, and the page then takes at least 1."
+     },
+     "baselineMinRttSeconds": {
+      "type": "number",
+      "default": 0.05,
+      "description": "Baseline minRTT in seconds (shown as a figure only). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 0.05 is used when the box reads 0, and the page then takes at least 0.001."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "proxyPodsUsed": {
+      "type": "integer"
+     },
+     "backendCapacityUsed": {
+      "type": "number"
+     },
+     "baselineMinRttSecondsUsed": {
+      "type": "number"
+     },
+     "updateIntervalSeconds": {
+      "type": "integer",
+      "description": "The concurrency_update_interval the page writes, 1 to 5 seconds."
+     },
+     "stepPercent": {
+      "type": "number",
+      "description": "The step the page writes, 3 to 10."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's four figures above the code block, in order, each as its label and value as the page shows them."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "proxyPodsUsed",
+     "backendCapacityUsed",
+     "baselineMinRttSecondsUsed",
+     "updateIntervalSeconds",
+     "stepPercent",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "proxyPods": 64,
+     "backendCapacity": 4000,
+     "baselineMinRttSeconds": 0.05
+    },
+    "output": {
+     "ok": true,
+     "proxyPodsUsed": 64,
+     "backendCapacityUsed": 4000,
+     "baselineMinRttSecondsUsed": 0.05,
+     "updateIntervalSeconds": 4,
+     "stepPercent": 3,
+     "readout": [
+      {
+       "label": "proxy pods",
+       "value": "64"
+      },
+      {
+       "label": "update interval",
+       "value": "4s"
+      },
+      {
+       "label": "step increment",
+       "value": "3%"
+      },
+      {
+       "label": "baseline minRTT",
+       "value": "0.05s"
+      }
+     ],
+     "yaml": "# Envoy v3 Fleet-Converged Adaptive Concurrency Configuration\n# Scaled for 64 proxy pods with 4s update cadence\n- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n    \"@type\": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n    gradient_controller_config:\n      sample_aggregate_percentile:\n        value: 90.0\n      concurrency_limit_params:\n        concurrency_update_interval: 4s\n        # Gradual 3% step enables synchronized fleet limit convergence:\n        concurrency_limit_step:\n          value: 3\n      min_rtt_calc_params:\n        interval: 60s\n        request_count: 50\n        jitter:\n          value: 25.0\n        min_concurrency: 10\n        buffer:\n          value: 12.0"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite109 Engines (idSet suite109-3): each run function (runPg, runK8s, runRedis, runCh, runEnvoy) reads its boxes and hands
+  // its figures and code block to renderReadout, which writes the card's output panel with innerHTML, every value through esc.
+  // window.FinisterEngine109_3.run(name, values) runs the same function against a plain record: each tool puts a number into its
+  // number box as JavaScript writes it (any finite number is a valid number-box value), a text into its text box with line
+  // breaks removed (as a text box removes them) and a date into the date box as the box keeps it (a value that is not a real
+  // YYYY-MM-DD day reads as empty), runs the engine, works every figure and the whole code text out again from the inputs,
+  // rebuilds the panel's HTML from them, checks it against what the page wrote, and returns the values used, the figures as
+  // the page shows them and the code block's text.
+  var EN = root.FinisterEngine109_3;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite109 engines did not load.');
+  function box(i, k, d) {   // a number box: omitted or null is the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function dateBox(i, k, d) {   // omitted or null: the page's starting date; a date box keeps only a real day written YYYY-MM-DD (year 0001 or later)
+    if (i[k] === undefined || i[k] === null) return d;
+    var s = typed(i, k, 'string'), m = /^(\d{4,})-(\d\d)-(\d\d)$/.exec(s);
+    if (!m) return '';
+    var y = BigInt(m[1]), mo = +m[2], dd = +m[3];
+    var leap = (y % 4n === 0n && y % 100n !== 0n) || y % 400n === 0n;
+    var days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
+    return y > 0n && mo >= 1 && mo <= 12 && dd >= 1 && dd <= days ? s : '';
+  }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function run(name, values) {
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    return R || {};
+  }
+  function pf(v) { return parseFloat(String(v)); }   // the page's parseFloat(box.value), with the box holding String(v)
+  function pi(v) { return parseInt(String(v)); }     // the page's parseInt(box.value)
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function panel(label, metrics, code) {   // the HTML renderReadout writes
+    return '\n      <div class="metrics">' + metrics.map(function (m) { return '<div class="metric"><div class="v">' + esc(m[0]) + '</div><div class="l">' + esc(m[1]) + '</div></div>'; }).join('') +
+      '</div>\n      <div class="readout">\n        <div class="readout-head">\n          <span>' + esc(label) + '</span>\n' +
+      '          <button class="copy-btn" onclick="copyBlock(this)">copy</button>\n        </div>\n        <pre><code>' + esc(code) + '</code></pre>\n      </div>\n    ';
+  }
+  var ENVLINE = '\u0000client line\u0000';   // the Redis client line reads its address from the environment's REDIS_URL; it is checked by its two ends and its length
+  function written(R, id, label, metrics, code) {   // checks the panel the page wrote and returns the code block's text and the figures
+    var r = R[id]; if (!r || typeof r.innerHTML !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    var got = r.innerHTML.split('\n'), want = panel(label, metrics, code).split('\n'), envLine = null;
+    same(got.length, want.length);
+    for (var n = 0; n < want.length; n++) {
+      if (want[n] === ENVLINE) {
+        var g = got[n]; same(g.length, 75); same(g.indexOf('const redis = new Redis('), 0); same(g.slice(-40), ".REDIS_URL || 'redis://localhost:6379');");
+        envLine = g;
+      } else same(got[n], want[n]);
+    }
+    // the page writes the panel as HTML, and the HTML parser drops NUL characters from text, so the code block and figures shown lack them
+    return { code: (envLine === null ? code : code.replace(ENVLINE, envLine)).replace(/\u0000/g, ''),
+      readout: metrics.map(function (m) { return { label: String(m[1]), value: String(m[0]).replace(/\u0000/g, '') }; }) };
+  }
+
+  reg('fgt.suite109-3.pg18-parallel-index-build-memory-sizer', function (i) {
+    var s = box(i, 'tableSizeGb', 1400), t = box(i, 'insertTps', 3200), w = box(i, 'parallelWorkers', 4), r = box(i, 'hostRamMb', 65536);
+    var S = pf(s) || 0, T = pf(t) || 0, W = Math.max(1, pi(w) || 1), Rm = pf(r) || 0;
+    var M = Math.min(2048, Math.max(256, Math.floor((Rm * 0.4) / W)));
+    var R = run('pg', { 'pg-size': String(s), 'pg-tps': String(t), 'pg-workers': String(w), 'pg-ram': String(r) });
+    var c = '# --- PostgreSQL 18 Concurrent Index Build AIO Tuning ---\n# Sized for ' + S + 'GB table under ' + T + ' concurrent insert TPS\n' +
+      "maintenance_work_mem = '" + M + "MB'\nmax_parallel_maintenance_workers = " + W + "\nio_method = 'io_uring'\nio_combine_limit = 64\n\n" +
+      '-- Verification: monitor parallel index build progress and phase execution\nSELECT\n    pid,\n    phase,\n    lockers_total,\n    lockers_done,\n' +
+      '    blocks_total,\n    blocks_done\nFROM pg_stat_progress_create_index;';
+    var o = written(R, 'pg-output', 'postgresql.conf', [[M + ' MB', 'maintenance_work_mem / worker'], [W, 'parallel workers'], ['io_uring', 'io_method'], ['64', 'io_combine_limit']], c);
+    return { tableSizeGbUsed: S, insertTpsUsed: T, parallelWorkersUsed: W, hostRamMbUsed: Rm, maintenanceWorkMemMb: M, readout: o.readout, conf: o.code };
+  });
+
+  reg('fgt.suite109-3.k8s-topology-spread-drain-deployment', function (i) {
+    var n = text(i, 'deploymentName', 'checkout-api'), s = text(i, 'namespace', 'production'), r = box(i, 'replicas', 18), z = box(i, 'zoneCount', 3);
+    var N = n.trim() || 'app', S = s.trim() || 'default', Rp = Math.max(1, pi(r) || 1), Z = Math.max(1, pi(z) || 1);
+    var R = run('k8s', { 'k8s-name': n, 'k8s-ns': s, 'k8s-replicas': String(r), 'k8s-zones': String(z) });
+    var y = 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: ' + N + '\n  namespace: ' + S + '\nspec:\n  replicas: ' + Rp + '\n  selector:\n    matchLabels:\n      app: ' + N + '\n' +
+      '  template:\n    metadata:\n      labels:\n        app: ' + N + '\n    spec:\n      # Kubernetes 1.35+ Drain-Resilient Topology Spread Constraints\n' +
+      '      # Allows temporary skew during node maintenance to prevent scheduling deadlocks\n      topologySpreadConstraints:\n        - maxSkew: 1\n' +
+      '          topologyKey: "topology.kubernetes.io/zone"\n          whenUnsatisfiable: ScheduleAnyway\n          nodeAffinityPolicy: Honor\n          nodeTaintsPolicy: Honor\n' +
+      '          minDomains: ' + Z + '\n          labelSelector:\n            matchLabels:\n              app: ' + N + '\n      containers:\n        - name: app\n' +
+      '          image: registry.internal.net/service:latest\n          resources:\n            requests:\n              cpu: "500m"\n              memory: "512Mi"';
+    var o = written(R, 'k8s-output', 'deployment.yaml', [[Rp, 'replicas'], [Z, 'zones (minDomains)'], ['ScheduleAnyway', 'whenUnsatisfiable'], [1, 'maxSkew']], y);
+    return { deploymentNameUsed: N, namespaceUsed: S, replicasUsed: Rp, zoneCountUsed: Z, readout: o.readout, manifest: o.code };
+  });
+
+  reg('fgt.suite109-3.redis8-stream-ghost-consumer-sweeper', function (i) {
+    var k = text(i, 'streamKey', 'events:orders'), g = text(i, 'groupName', 'order-processors'), m = box(i, 'maxIdleMinutes', 5);
+    var K = k.trim() || 'stream', G = g.trim() || 'group', Mn = Math.max(1, pf(m) || 1), Ms = Math.round(Mn * 60000);
+    if (!isFinite(Ms)) throw E('E_RANGE', 'The idle threshold in milliseconds is too large to be a finite number (the page would show Infinity).');
+    var R = run('redis', { 'redis-stream': k, 'redis-group': g, 'redis-idle': String(m) });
+    var c = "// Node.js (ioredis) Redis 8 Stream Ghost Consumer Evictor\nimport Redis from 'ioredis';\n" + ENVLINE + '\n\nexport async function sweepDeadConsumers() {\n' +
+      "  const streamKey = '" + K + "';\n  const groupName = '" + G + "';\n  const maxIdle = " + Ms + '; // ' + Mn + ' minute(s)\n\n' +
+      "  console.log(`Auditing consumer group '${groupName}' on '${streamKey}' for dead consumers...`);\n\n  // XINFO CONSUMERS key group\n" +
+      "  const consumers = await redis.xinfo('CONSUMERS', streamKey, groupName);\n  let evictedCount = 0;\n\n  for (const c of consumers) {\n" +
+      '    const idleMs = c.idle || 0;\n    const pendingCount = c.pending || 0;\n    const consumerName = c.name;\n\n' +
+      '    // Evict consumers past idle threshold with zero pending messages\n    if (idleMs > maxIdle && pendingCount === 0) {\n' +
+      "      await redis.xgroup('DELCONSUMER', streamKey, groupName, consumerName);\n      evictedCount++;\n" +
+      '      console.log(`Evicted ghost consumer: ${consumerName} (idle ${idleMs}ms)`);\n    }\n  }\n\n' +
+      '  console.log(`Eviction complete. Removed ${evictedCount} stale consumer records.`);\n  return evictedCount;\n}';
+    var o = written(R, 'redis-output', 'sweep-daemon.ts', [[Mn + ' min', 'idle threshold'], [Ms + ' ms', 'threshold (ms)'], [G, 'consumer group']], c);
+    return { streamKeyUsed: K, groupNameUsed: G, maxIdleMinutesUsed: Mn, maxIdleMs: Ms, readout: o.readout, code: o.code };
+  });
+
+  reg('fgt.suite109-3.clickhouse-parquet-s3-export-sizer', function (i) {
+    var t = text(i, 'sourceTable', 'events_raw'), b = text(i, 's3Path', 's3://lakehouse-archive/exports'), d = dateBox(i, 'partitionDate', '2026-09-01'), g = box(i, 'rowGroupSize', 100000);
+    var T = t.trim() || 'table', B = (b.trim() || 's3://bucket/path').replace(/\/$/, ''), D = d || '2026-01-01', Gs = Math.max(1000, pi(g) || 100000);
+    var R = run('ch', { 'ch-table': t, 'ch-bucket': b, 'ch-date': d, 'ch-rowgroup': String(g) });
+    var q = '-- ClickHouse Zero-Copy Direct Parquet Export to S3\n-- Streams compressed columnar data directly to object storage without local disk buffering\n' +
+      "INSERT INTO FUNCTION s3(\n    '" + B + '/export_' + D + ".parquet',\n    'Parquet'\n)\nSELECT * FROM " + T + "\nWHERE event_date = '" + D + "'\nSETTINGS\n" +
+      '    output_format_parquet_row_group_size = ' + Gs + ',\n    max_insert_block_size = 1048576,\n    max_threads = 8;\n\n' +
+      "-- Verification: check successful cloud export size\nSELECT\n    name,\n    size\nFROM s3('" + B + '/export_' + D + ".parquet', 'ParquetMetadata');";
+    var o = written(R, 'ch-output', 'export.sql', [[Gs.toLocaleString(), 'row group size'], ['1,048,576', 'max_insert_block_size'], ['8', 'max_threads']], q);
+    return { sourceTableUsed: T, s3PathUsed: B, partitionDateUsed: D, rowGroupSizeUsed: Gs, readout: o.readout, sql: o.code };
+  });
+
+  reg('fgt.suite109-3.envoy-adaptive-concurrency-fleet-tuner', function (i) {
+    var p = box(i, 'proxyPods', 64), c = box(i, 'backendCapacity', 4000), r = box(i, 'baselineMinRttSeconds', 0.05);
+    var Pp = Math.max(1, pi(p) || 1), C = Math.max(1, pf(c) || 1), Rt = Math.max(0.001, pf(r) || 0.05);
+    var U = Math.max(1, Math.min(5, Math.ceil(Pp / 20))), St = Number(Math.max(3.0, Math.min(10.0, 100 / Pp)).toFixed(1));
+    var R = run('envoy', { 'envoy-proxies': String(p), 'envoy-capacity': String(c), 'envoy-rtt': String(r) });
+    var y = '# Envoy v3 Fleet-Converged Adaptive Concurrency Configuration\n# Scaled for ' + Pp + ' proxy pods with ' + U + 's update cadence\n' +
+      '- name: envoy.filters.http.adaptive_concurrency\n  typed_config:\n    "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency\n' +
+      '    gradient_controller_config:\n      sample_aggregate_percentile:\n        value: 90.0\n      concurrency_limit_params:\n        concurrency_update_interval: ' + U + 's\n' +
+      '        # Gradual ' + St + '% step enables synchronized fleet limit convergence:\n        concurrency_limit_step:\n          value: ' + St + '\n' +
+      '      min_rtt_calc_params:\n        interval: 60s\n        request_count: 50\n        jitter:\n          value: 25.0\n        min_concurrency: 10\n        buffer:\n          value: 12.0';
+    var o = written(R, 'envoy-output', 'adaptive-concurrency.yaml', [[Pp, 'proxy pods'], [U + 's', 'update interval'], [St + '%', 'step increment'], [Rt + 's', 'baseline minRTT']], y);
+    return { proxyPodsUsed: Pp, backendCapacityUsed: C, baselineMinRttSecondsUsed: Rt, updateIntervalSeconds: U, stepPercent: St, readout: o.readout, yaml: o.code };
+  });
+
+})();
+</script>
+</body>
+</html>

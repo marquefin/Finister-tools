@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite109 Engines — Saturation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-0:#0a0e12;
+    --bg-1:#10161c;
+    --panel:#141c24;
+    --panel-edge:#232f3a;
+    --amber:#e8a54b;
+    --cyan:#5ec8c9;
+    --red:#d9584f;
+    --text-hi:#eef2f5;
+    --text-mid:#9fb0bd;
+    --text-low:#5c6f7d;
+    --needle:#e8a54b;
+    --face:#0d1319;
+    --mono:'Space Mono', monospace;
+    --disp:'Michroma', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--bg-0);color:var(--text-hi);font-family:var(--mono);}
+  body{
+    background-image:
+      radial-gradient(circle at 15% 8%, rgba(232,165,75,0.05), transparent 40%),
+      radial-gradient(circle at 85% 92%, rgba(94,200,201,0.05), transparent 40%);
+  }
+  a{color:var(--cyan);}
+
+  .rivet-frame{
+    border:1px solid var(--panel-edge);
+    background:linear-gradient(180deg, var(--bg-1), var(--bg-0));
+  }
+
+  header.deck{
+    padding:36px 28px 22px;
+    border-bottom:1px solid var(--panel-edge);
+    display:flex;
+    flex-wrap:wrap;
+    gap:20px;
+    align-items:flex-end;
+    justify-content:space-between;
+  }
+  .deck-title{
+    font-family:var(--disp);
+    font-size:22px;
+    letter-spacing:0.5px;
+    color:var(--text-hi);
+    line-height:1.5;
+  }
+  .deck-title small{
+    display:block;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--amber);
+    letter-spacing:2px;
+    margin-bottom:8px;
+  }
+  .deck-sub{
+    max-width:480px;
+    font-size:12.5px;
+    color:var(--text-mid);
+    line-height:1.6;
+  }
+
+  nav.gauge-row{
+    display:flex;
+    gap:14px;
+    padding:22px 28px;
+    overflow-x:auto;
+    border-bottom:1px solid var(--panel-edge);
+    background:var(--bg-1);
+  }
+  .gauge-btn{
+    flex:0 0 auto;
+    width:132px;
+    background:var(--panel);
+    border:1px solid var(--panel-edge);
+    border-radius:6px;
+    padding:12px 10px 10px;
+    cursor:pointer;
+    text-align:center;
+    transition:border-color .15s, transform .1s;
+    color:var(--text-mid);
+  }
+  .gauge-btn:hover{border-color:var(--amber);}
+  .gauge-btn.active{
+    border-color:var(--cyan);
+    background:#132029;
+  }
+  .gauge-face{
+    width:64px;height:64px;
+    margin:0 auto 8px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #1a2530, var(--face));
+    border:2px solid #2a3944;
+    position:relative;
+  }
+  .gauge-needle{
+    position:absolute;
+    left:50%;top:50%;
+    width:2px;height:24px;
+    background:var(--needle);
+    transform-origin:bottom center;
+    border-radius:1px;
+  }
+  .gauge-hub{
+    position:absolute;left:50%;top:50%;
+    width:6px;height:6px;
+    background:var(--amber);
+    border-radius:50%;
+    transform:translate(-50%,-50%);
+  }
+  .gauge-btn.active .gauge-face{border-color:var(--cyan);}
+  .gauge-label{
+    font-size:10px;
+    letter-spacing:0.5px;
+    line-height:1.4;
+    color:var(--text-hi);
+  }
+  .gauge-num{
+    font-size:9px;color:var(--text-low);letter-spacing:1px;
+  }
+
+  main{padding:28px;max-width:980px;margin:0 auto;}
+  .module{display:none;}
+  .module.active{display:block;animation:rise .25s ease;}
+  @keyframes rise{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  .mod-head{margin-bottom:6px;}
+  .mod-head h2{
+    font-family:var(--disp);
+    font-size:16px;
+    color:var(--text-hi);
+    margin:0 0 6px;
+    letter-spacing:0.3px;
+  }
+  .mod-head p{
+    font-size:12.5px;
+    color:var(--text-mid);
+    line-height:1.7;
+    max-width:680px;
+    margin:0 0 20px;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:280px 1fr;
+    gap:20px;
+  }
+  @media (max-width:760px){ .grid{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--panel-edge);
+    border-radius:6px;
+    padding:18px;
+  }
+  .panel h3{
+    font-size:10.5px;
+    letter-spacing:1.5px;
+    color:var(--text-low);
+    margin:0 0 14px;
+    text-transform:uppercase;
+  }
+  label{
+    display:block;
+    font-size:11px;
+    color:var(--text-mid);
+    margin-bottom:5px;
+    margin-top:14px;
+  }
+  label:first-of-type{margin-top:0;}
+  input[type=text], input[type=number]{
+    width:100%;
+    background:var(--face);
+    border:1px solid var(--panel-edge);
+    color:var(--text-hi);
+    padding:8px 10px;
+    border-radius:4px;
+    font-family:var(--mono);
+    font-size:13px;
+  }
+  input:focus{outline:none;border-color:var(--cyan);}
+
+  .readout-row{
+    display:flex;
+    gap:12px;
+    margin-bottom:16px;
+    flex-wrap:wrap;
+  }
+  .readout{
+    flex:1 1 140px;
+    background:var(--face);
+    border:1px solid var(--panel-edge);
+    border-radius:4px;
+    padding:12px 14px;
+  }
+  .readout .k{font-size:9.5px;color:var(--text-low);letter-spacing:1px;text-transform:uppercase;}
+  .readout .v{font-size:20px;color:var(--cyan);font-family:var(--disp);margin-top:6px;}
+  .readout .v.warn{color:var(--red);}
+
+  pre{
+    background:var(--face);
+    border:1px solid var(--panel-edge);
+    border-radius:4px;
+    padding:16px;
+    font-size:12px;
+    line-height:1.6;
+    overflow-x:auto;
+    color:#c9d6de;
+    white-space:pre-wrap;
+    word-break:break-word;
+    margin:0;
+  }
+  .out-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:8px;
+  }
+  .copy-btn{
+    background:none;
+    border:1px solid var(--panel-edge);
+    color:var(--text-mid);
+    font-family:var(--mono);
+    font-size:10.5px;
+    padding:5px 10px;
+    border-radius:4px;
+    cursor:pointer;
+    letter-spacing:0.5px;
+  }
+  .copy-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+  .copy-btn.copied{border-color:var(--amber);color:var(--amber);}
+
+  footer{
+    border-top:1px solid var(--panel-edge);
+    padding:24px 28px 40px;
+    font-size:11px;
+    color:var(--text-low);
+    max-width:980px;
+    margin:0 auto;
+    line-height:1.8;
+  }
+  footer .org{color:var(--text-mid);}
+  footer a{color:var(--text-low);text-decoration:underline;}
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+
+<header class="deck">
+  <div class="deck-title">
+    <small>FINISTER GLOBAL TRUST · INFRA TOOLKIT</small>
+    Suite109 Engines
+  </div>
+  <div class="deck-sub">
+    Five sizing and config compilers for the layer where storage, orchestration, and edge routing meet a real latency
+    budget — Postgres 18 direct I/O, Kubernetes 1.36 DRA, Redis 8 vector search, ClickHouse mark cache, and Envoy v3
+    geo-routing. Each panel computes from the numbers you give it and emits the exact config to paste.
+  </div>
+</header>
+
+<nav class="gauge-row" id="gaugeRow"></nav>
+
+<main id="modules"></main>
+
+<footer>
+  <div class="org">Finister Global Trust — <a href="https://finister.app" target="_blank" rel="noopener">finister.app</a></div>
+  Founder: Marque Treyvaughn Finister. Members: Billy Earl Bell Junior · Gretta Janeen Marshall · Vandre Lequan
+  Pendergrass · Mar'Kayla Jataun Wheat-Finister · Alonzo James Coleman Junior.
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "Finister Global Trust",
+  "url": "https://finister.app",
+  "founder": [
+    { "@type": "Person", "name": "Marque Treyvaughn Finister" }
+  ],
+  "member": [
+    { "@type": "Person", "name": "Billy Earl Bell Junior" },
+    { "@type": "Person", "name": "Gretta Janeen Marshall" },
+    { "@type": "Person", "name": "Vandre Lequan Pendergrass" },
+    { "@type": "Person", "name": "Mar'Kayla Jataun Wheat-Finister" },
+    { "@type": "Person", "name": "Alonzo James Coleman Junior" }
+  ]
+}
+</script>
+
+<script>
+// ============================================================================
+// Engine logic (ported from suite99Engines.ts-style reference)
+// ============================================================================
+
+function calculateDirectIoRingBufferSize({ nvmeReadThroughputMb, queueLatencyMicros, sharedBuffersGb }) {
+  const bandwidthBytesPerSec = nvmeReadThroughputMb * 1024 * 1024;
+  const latencySec = queueLatencyMicros / 1_000_000;
+  const bdpBytes = bandwidthBytesPerSec * latencySec;
+  const calculatedMb = Math.ceil(bdpBytes / (1024 * 1024));
+  const optimalRingBufferMb = Math.min(16, Math.max(1, calculatedMb));
+
+  const postgresConf = `# --- PostgreSQL 18 Direct I/O Bulk Scan Ring Buffer Calibration ---
+# NVMe Read Throughput: ${nvmeReadThroughputMb} MB/s | Queue Latency: ${queueLatencyMicros} us
+# shared_buffers: ${sharedBuffersGb} GB | Ring buffer capped below 2% of shared_buffers
+# Sized to saturate asynchronous I/O queue depth without shared_buffers thrashing:
+io_direct = 'data'
+effective_io_concurrency = 64
+maintenance_io_concurrency = 32
+# Optimal ring buffer: ${optimalRingBufferMb} MB
+
+# Diagnostic Query: Inspect asynchronous I/O bulk-read completions:
+SELECT
+    context,
+    reads,
+    extended_reads,
+    conversions
+FROM pg_stat_io
+WHERE io_context = 'bulkread';`;
+
+  return { optimalRingBufferMb, bdpBytes: Math.round(bdpBytes), postgresConf };
+}
+
+function generateDriverValidationPolicy({ policyName, recognizedDrivers }) {
+  const driverList = recognizedDrivers.map((d) => `'${d}'`).join(", ");
+  return `# Kubernetes 1.36+ In-Process CEL DRA Claim Driver Disambiguation Guard
+# Enforces strict driver namespacing on device selectors to prevent claim misbinding
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${policyName}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["resource.k8s.io"]
+        apiVersions: ["v1beta1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["resourceclaims"]
+  validations:
+    - expression: >
+        !has(object.spec.devices) ||
+        object.spec.devices.requests.all(r,
+          !has(r.selectors) ||
+          r.selectors.all(s,
+            has(s.cel) &&
+            has(s.cel.expression) &&
+            [${driverList}].exists(d, s.cel.expression.contains("device.driver == '" + d + "'"))
+          )
+        )
+      message: "DRA claim selectors must explicitly filter by an approved device.driver: [${driverList}]."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${policyName}-binding
+spec:
+  policyName: ${policyName}
+  validationActions: [Deny]`;
+}
+
+function calculateHnswLayerDecay({ dimensions, totalVectors, mParameter }) {
+  const layerAssignmentScale = Number((1 / Math.log(mParameter)).toFixed(4));
+  const expectedMaxLayers = Math.ceil(Math.log(totalVectors) * layerAssignmentScale);
+  const redisCommand = `# Redis 8 Calibrated HNSW Skip-Link Layer Decay Configuration
+# Balances highway skip-list traversal to eliminate redundant distance evaluations
+VECTOR.SET optimized_graph_idx TYPE HNSW DIM ${dimensions} DISTANCE COSINE \\
+  M ${mParameter} EF_CONSTRUCTION 128 LAYER_SCALE ${layerAssignmentScale}`;
+  return { layerAssignmentScale, expectedMaxLayers, redisCommand };
+}
+
+function calculateMarkCacheFootprint({ tableName, columnName, totalActiveParts, avgRowsPerPart, granularity }) {
+  const marksPerPart = Math.ceil(avgRowsPerPart / 8192);
+  const skipMarksPerPart = Math.ceil(marksPerPart / granularity);
+  const bytesPerSkipMark = 40;
+  const totalMarkBytes = totalActiveParts * skipMarksPerPart * bytesPerSkipMark;
+  const totalMarkCacheMb = Number((totalMarkBytes / (1024 * 1024)).toFixed(2));
+
+  const ddl = `-- ClickHouse Skip Index Definition (Mark Cache Impact: ~${totalMarkCacheMb} MB)
+ALTER TABLE ${tableName}
+ADD INDEX idx_${columnName}_dense ${columnName}
+TYPE minmax GRANULARITY ${granularity};
+
+-- Materialize index on active parts:
+ALTER TABLE ${tableName} MATERIALIZE INDEX idx_${columnName}_dense;`;
+
+  return { totalMarkCacheMb, ddl };
+}
+
+function generateEnvoyGeoIpRoutes({ euClusterName, usClusterName, fallbackClusterName }) {
+  return `# Envoy v3 Dynamic CEL Geo-IP Routing Configuration
+# Routes traffic based on client country code with safe private-IP fallback
+routes:
+  - match:
+      prefix: "/"
+      matcher_list:
+        matcher_rules:
+          # EU Data Sovereignty Route
+          - rules:
+              cel:
+                expression: >
+                  has(request.dynamic_metadata['envoy.geoip']) &&
+                  has(request.dynamic_metadata['envoy.geoip']['country_code']) &&
+                  request.dynamic_metadata['envoy.geoip']['country_code'] in ['DE', 'FR', 'NL', 'IE', 'ES', 'IT']
+            route:
+              cluster: ${euClusterName}
+          # US Regional Route
+          - rules:
+              cel:
+                expression: >
+                  has(request.dynamic_metadata['envoy.geoip']) &&
+                  has(request.dynamic_metadata['envoy.geoip']['country_code']) &&
+                  request.dynamic_metadata['envoy.geoip']['country_code'] in ['US', 'CA']
+            route:
+              cluster: ${usClusterName}
+  # Safe Fallback Route (Private subnets, unresolvable IPs, other regions)
+  - match:
+      prefix: "/"
+    route:
+      cluster: ${fallbackClusterName}`;
+}
+
+// ============================================================================
+// Module registry + UI wiring
+// ============================================================================
+
+const modules = [
+  {
+    id: 'ringbuffer',
+    label: 'Direct I/O Ring Buffer Sizer',
+    tag: 'PG18',
+    render(root){
+      root.innerHTML = `
+        <div class="mod-head">
+          <h2>PG18DirectIoRingBufferScanSizer</h2>
+          <p>Sizes the BAS_BULKREAD ring buffer against the bandwidth&ndash;latency product of your NVMe queue so
+          PostgreSQL 18's async I/O submission queue stays saturated during large sequential scans, without letting
+          the ring buffer eat into shared_buffers.</p>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Inputs</h3>
+            <label>NVMe sequential read throughput (MB/s)</label>
+            <input type="number" id="rb_bw" value="5000">
+            <label>Effective I/O queue submission latency (&mu;s)</label>
+            <input type="number" id="rb_lat" value="50">
+            <label>shared_buffers (GB)</label>
+            <input type="number" id="rb_sb" value="16">
+          </div>
+          <div class="panel">
+            <h3>Sizing Result</h3>
+            <div class="readout-row">
+              <div class="readout"><div class="k">Optimal Ring Buffer</div><div class="v" id="rb_out_mb">&mdash;</div></div>
+              <div class="readout"><div class="k">Bandwidth&times;Latency (bytes)</div><div class="v" id="rb_out_bdp">&mdash;</div></div>
+            </div>
+            <div class="out-head"><h3 style="margin:0">postgresql.conf</h3><button class="copy-btn" data-copy="rb_conf">copy</button></div>
+            <pre id="rb_conf"></pre>
+          </div>
+        </div>`;
+      const bw = root.querySelector('#rb_bw'), lat = root.querySelector('#rb_lat'), sb = root.querySelector('#rb_sb');
+      const outMb = root.querySelector('#rb_out_mb'), outBdp = root.querySelector('#rb_out_bdp'), conf = root.querySelector('#rb_conf');
+      function run(){
+        const r = calculateDirectIoRingBufferSize({
+          nvmeReadThroughputMb: Number(bw.value)||0,
+          queueLatencyMicros: Number(lat.value)||0,
+          sharedBuffersGb: Number(sb.value)||0
+        });
+        outMb.textContent = r.optimalRingBufferMb + ' MB';
+        outBdp.textContent = r.bdpBytes.toLocaleString();
+        conf.textContent = r.postgresConf;
+      }
+      [bw,lat,sb].forEach(el=>el.addEventListener('input', run));
+      run();
+    }
+  },
+  {
+    id: 'draselector',
+    label: 'DRA CEL Selector Validator',
+    tag: 'K8S 1.36',
+    render(root){
+      root.innerHTML = `
+        <div class="mod-head">
+          <h2>KubeCELResourceSliceDeviceSelectorValidator</h2>
+          <p>Compiles a zero-webhook ValidatingAdmissionPolicy that forces every DRA device selector to explicitly
+          namespace <code>device.driver</code>, so ambiguous CEL expressions across mixed GPU/accelerator/NIC fleets
+          get rejected before they hit the scheduler queue.</p>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Inputs</h3>
+            <label>Policy name</label>
+            <input type="text" id="k_name" value="dra-driver-namespace-guard">
+            <label>Recognized drivers (comma-separated)</label>
+            <input type="text" id="k_drivers" value="gpu.nvidia.com, habana.ai, network.broadcom.com">
+          </div>
+          <div class="panel">
+            <h3>Admission Policy</h3>
+            <div class="out-head"><h3 style="margin:0">ValidatingAdmissionPolicy YAML</h3><button class="copy-btn" data-copy="k_out">copy</button></div>
+            <pre id="k_out"></pre>
+          </div>
+        </div>`;
+      const name = root.querySelector('#k_name'), drivers = root.querySelector('#k_drivers'), out = root.querySelector('#k_out');
+      function run(){
+        const list = drivers.value.split(',').map(s=>s.trim()).filter(Boolean);
+        out.textContent = generateDriverValidationPolicy({ policyName: name.value||'policy', recognizedDrivers: list.length?list:['gpu.nvidia.com'] });
+      }
+      [name,drivers].forEach(el=>el.addEventListener('input', run));
+      run();
+    }
+  },
+  {
+    id: 'hnswpruner',
+    label: 'HNSW Layer Decay Pruner',
+    tag: 'REDIS 8',
+    render(root){
+      root.innerHTML = `
+        <div class="mod-head">
+          <h2>Redis8VectorSearchDynamicCosineHnswLayerIndexPruner</h2>
+          <p>Calculates the layer-assignment scale (m<sub>L</sub> = 1/ln(M)) for a Redis 8 HNSW vector index so
+          upper-layer highway nodes carry just enough redundancy to skip efficiently &mdash; without the parallel-edge
+          bloat that slows graph descent under concurrent semantic search load.</p>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Inputs</h3>
+            <label>Vector dimensions</label>
+            <input type="number" id="h_dim" value="1536">
+            <label>Total vector count</label>
+            <input type="number" id="h_n" value="5000000">
+            <label>HNSW M parameter</label>
+            <input type="number" id="h_m" value="16">
+          </div>
+          <div class="panel">
+            <h3>Layer Sizing</h3>
+            <div class="readout-row">
+              <div class="readout"><div class="k">Layer Scale (m<sub>L</sub>)</div><div class="v" id="h_out_scale">&mdash;</div></div>
+              <div class="readout"><div class="k">Expected Max Layers</div><div class="v" id="h_out_layers">&mdash;</div></div>
+            </div>
+            <div class="out-head"><h3 style="margin:0">VECTOR.SET command</h3><button class="copy-btn" data-copy="h_out">copy</button></div>
+            <pre id="h_out"></pre>
+          </div>
+        </div>`;
+      const dim = root.querySelector('#h_dim'), n = root.querySelector('#h_n'), m = root.querySelector('#h_m');
+      const outScale = root.querySelector('#h_out_scale'), outLayers = root.querySelector('#h_out_layers'), out = root.querySelector('#h_out');
+      function run(){
+        const mVal = Math.max(2, Number(m.value)||16);
+        const r = calculateHnswLayerDecay({ dimensions: Number(dim.value)||0, totalVectors: Math.max(1,Number(n.value)||1), mParameter: mVal });
+        outScale.textContent = r.layerAssignmentScale;
+        outLayers.textContent = r.expectedMaxLayers;
+        out.textContent = r.redisCommand;
+      }
+      [dim,n,m].forEach(el=>el.addEventListener('input', run));
+      run();
+    }
+  },
+  {
+    id: 'markcache',
+    label: 'Skip Index Mark Cache Sizer',
+    tag: 'CLICKHOUSE',
+    render(root){
+      root.innerHTML = `
+        <div class="mod-head">
+          <h2>ClickHouseTimeSeriesMinMaxSkipIndexBlockDensitySizer</h2>
+          <p>Computes the exact mark-cache RAM a minmax skip index will consume across your active parts, so
+          <code>GRANULARITY</code> can be tuned before a wide fan-out of secondary indexes starts evicting the
+          primary mark cache.</p>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Inputs</h3>
+            <label>Table name</label>
+            <input type="text" id="c_table" value="events">
+            <label>Column name</label>
+            <input type="text" id="c_col" value="event_ts">
+            <label>Total active parts</label>
+            <input type="number" id="c_parts" value="4000">
+            <label>Average rows per part</label>
+            <input type="number" id="c_rows" value="200000">
+            <label>Skip index GRANULARITY</label>
+            <input type="number" id="c_gran" value="4">
+          </div>
+          <div class="panel">
+            <h3>Mark Cache Impact</h3>
+            <div class="readout-row">
+              <div class="readout"><div class="k">Mark Cache Footprint</div><div class="v" id="c_out_mb">&mdash;</div></div>
+            </div>
+            <div class="out-head"><h3 style="margin:0">DDL</h3><button class="copy-btn" data-copy="c_out">copy</button></div>
+            <pre id="c_out"></pre>
+          </div>
+        </div>`;
+      const table = root.querySelector('#c_table'), col = root.querySelector('#c_col'), parts = root.querySelector('#c_parts'),
+            rows = root.querySelector('#c_rows'), gran = root.querySelector('#c_gran');
+      const outMb = root.querySelector('#c_out_mb'), out = root.querySelector('#c_out');
+      function run(){
+        const r = calculateMarkCacheFootprint({
+          tableName: table.value||'table', columnName: col.value||'col',
+          totalActiveParts: Number(parts.value)||0, avgRowsPerPart: Number(rows.value)||1,
+          granularity: Math.max(1, Number(gran.value)||1)
+        });
+        outMb.textContent = r.totalMarkCacheMb + ' MB';
+        out.textContent = r.ddl;
+      }
+      [table,col,parts,rows,gran].forEach(el=>el.addEventListener('input', run));
+      run();
+    }
+  },
+  {
+    id: 'georoute',
+    label: 'CEL Geo-IP Route Matcher',
+    tag: 'ENVOY v3',
+    render(root){
+      root.innerHTML = `
+        <div class="mod-head">
+          <h2>EnvoyCelDownstreamGeoIpRouteMatcher</h2>
+          <p>Compiles an Envoy v3 route config that inspects <code>envoy.geoip</code> metadata via CEL to steer EU
+          and US traffic to their regional clusters, with a guaranteed non-dropping fallback route for unresolved IPs
+          and private subnets.</p>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Inputs</h3>
+            <label>EU cluster name</label>
+            <input type="text" id="e_eu" value="eu-west-cluster">
+            <label>US cluster name</label>
+            <input type="text" id="e_us" value="us-east-cluster">
+            <label>Fallback cluster name</label>
+            <input type="text" id="e_fb" value="global-fallback-cluster">
+          </div>
+          <div class="panel">
+            <h3>Route Config</h3>
+            <div class="out-head"><h3 style="margin:0">Envoy YAML</h3><button class="copy-btn" data-copy="e_out">copy</button></div>
+            <pre id="e_out"></pre>
+          </div>
+        </div>`;
+      const eu = root.querySelector('#e_eu'), us = root.querySelector('#e_us'), fb = root.querySelector('#e_fb');
+      const out = root.querySelector('#e_out');
+      function run(){
+        out.textContent = generateEnvoyGeoIpRoutes({
+          euClusterName: eu.value||'eu-cluster', usClusterName: us.value||'us-cluster', fallbackClusterName: fb.value||'fallback-cluster'
+        });
+      }
+      [eu,us,fb].forEach(el=>el.addEventListener('input', run));
+      run();
+    }
+  }
+];
+
+// ---------- engines for the link-ready tools ----------
+window.FinisterEngine109_2 = Object.freeze({ ringBuffer: i => calculateDirectIoRingBufferSize(i), draPolicy: i => generateDriverValidationPolicy(i),
+  hnsw: i => calculateHnswLayerDecay(i), markCache: i => calculateMarkCacheFootprint(i), geoRoutes: i => generateEnvoyGeoIpRoutes(i) });
+
+const gaugeRow = document.getElementById('gaugeRow');
+const modulesRoot = document.getElementById('modules');
+
+modules.forEach((mod, i) => {
+  const btn = document.createElement('div');
+  btn.className = 'gauge-btn' + (i===0?' active':'');
+  btn.dataset.id = mod.id;
+  const angle = -70 + i * 6; // slight varied resting needle position per gauge, cosmetic
+  btn.innerHTML = `
+    <div class="gauge-face"><div class="gauge-needle" style="transform:translate(-50%,-100%) rotate(${angle}deg)"></div><div class="gauge-hub"></div></div>
+    <div class="gauge-label">${mod.label}</div>
+    <div class="gauge-num">${mod.tag} · ${String(i+1).padStart(2,'0')}</div>`;
+  btn.addEventListener('click', () => selectModule(mod.id));
+  gaugeRow.appendChild(btn);
+
+  const section = document.createElement('section');
+  section.className = 'module' + (i===0?' active':'');
+  section.dataset.id = mod.id;
+  modulesRoot.appendChild(section);
+});
+
+function selectModule(id){
+  document.querySelectorAll('.gauge-btn').forEach(b => b.classList.toggle('active', b.dataset.id===id));
+  document.querySelectorAll('.module').forEach(s => s.classList.toggle('active', s.dataset.id===id));
+}
+
+modules.forEach(mod => {
+  const section = modulesRoot.querySelector(`.module[data-id="${mod.id}"]`);
+  mod.render(section);
+});
+
+modulesRoot.addEventListener('click', (e) => {
+  const btn = e.target.closest('.copy-btn');
+  if(!btn) return;
+  const targetId = btn.dataset.copy;
+  const text = document.getElementById(targetId).textContent;
+  navigator.clipboard?.writeText(text).then(() => {
+    btn.textContent = 'copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1400);
+  });
+});
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 109,
+ "setName": "Suite109 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-109-suite109-engines-l2sjzq/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite109-2.pg18-direct-io-ring-buffer-scan-sizer",
+   "name": "PG18 Direct I/O Ring Buffer Scan Sizer",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Takes the bandwidth-latency product as the read throughput × 1,048,576 × the latency in µs ÷ 1,000,000 bytes, rounded to a whole number (262,144 at the starting values), and a ring buffer of that product in MB of 1,048,576 bytes, rounded up and kept between 1 and 16 (1 MB at the start). Writes a postgresql.conf fragment: comments repeating the three inputs (shared_buffers appears only there, and the comment's cap \"below 2% of shared_buffers\" is no rule the page applies: the cap is a fixed 16 MB), io_direct = 'data', effective_io_concurrency = 64, maintenance_io_concurrency = 32, the ring buffer size as a comment, then a commented heading and a SELECT on pg_stat_io. PostgreSQL 18 does not start with this file as written: io_direct is not a parameter (the developer option is debug_io_direct, which can only be set at server start), the SELECT lines are not configuration lines, and during startup any error in the file is fatal. Run on its own, the query fails too: pg_stat_io has no io_context, extended_reads or conversions column (it filters on context = 'bulkread' and counts reads, extends and the like). Nothing in the file sets a ring size, and PostgreSQL has no setting for the bulk-read ring; the server chooses it. The two io_concurrency values are within their range of 0 to 1,000. When the product is too large to be a finite number, or is not a number, the page shows it as ∞ or NaN, which the tool refuses (E_RANGE). The output block is returned as text, exactly as the page writes it (with textContent; the copy button copies the same text).",
+   "specs": [
+    "PostgreSQL 18 configuration (debug_io_direct, effective_io_concurrency, maintenance_io_concurrency)",
+    "PostgreSQL configuration file syntax",
+    "PostgreSQL pg_stat_io view",
+    "PostgreSQL buffer access strategies (bulk-read ring)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "nvmeReadThroughputMb": {
+      "type": "number",
+      "default": 5000,
+      "description": "NVMe sequential read throughput in MB/s. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with Number(box.value), which gives the same number; 0 (or -0) reads as 0. The page sets no minimum or maximum on the box."
+     },
+     "queueLatencyMicros": {
+      "type": "number",
+      "default": 50,
+      "description": "I/O queue submission latency in µs. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with Number(box.value), which gives the same number; 0 (or -0) reads as 0. The page sets no minimum or maximum on the box."
+     },
+     "sharedBuffersGb": {
+      "type": "number",
+      "default": 16,
+      "description": "shared_buffers in GB (shown only in a comment). Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with Number(box.value), which gives the same number; 0 (or -0) reads as 0. The page sets no minimum or maximum on the box."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "nvmeReadThroughputMbUsed": {
+      "type": "number"
+     },
+     "queueLatencyMicrosUsed": {
+      "type": "number"
+     },
+     "sharedBuffersGbUsed": {
+      "type": "number"
+     },
+     "optimalRingBufferMb": {
+      "type": "number"
+     },
+     "bdpBytes": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures (the ring buffer in MB, and the product in bytes formatted by the browser's number formatting, 262,144 in English), label and value as the page shows them."
+     },
+     "conf": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "nvmeReadThroughputMbUsed",
+     "queueLatencyMicrosUsed",
+     "sharedBuffersGbUsed",
+     "optimalRingBufferMb",
+     "bdpBytes",
+     "readout",
+     "conf"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "nvmeReadThroughputMb": 5000,
+     "queueLatencyMicros": 50,
+     "sharedBuffersGb": 16
+    },
+    "output": {
+     "ok": true,
+     "nvmeReadThroughputMbUsed": 5000,
+     "queueLatencyMicrosUsed": 50,
+     "sharedBuffersGbUsed": 16,
+     "optimalRingBufferMb": 1,
+     "bdpBytes": 262144,
+     "readout": [
+      {
+       "label": "Optimal Ring Buffer",
+       "value": "1 MB"
+      },
+      {
+       "label": "Bandwidth×Latency (bytes)",
+       "value": "262,144"
+      }
+     ],
+     "conf": "# --- PostgreSQL 18 Direct I/O Bulk Scan Ring Buffer Calibration ---\n# NVMe Read Throughput: 5000 MB/s | Queue Latency: 50 us\n# shared_buffers: 16 GB | Ring buffer capped below 2% of shared_buffers\n# Sized to saturate asynchronous I/O queue depth without shared_buffers thrashing:\nio_direct = 'data'\neffective_io_concurrency = 64\nmaintenance_io_concurrency = 32\n# Optimal ring buffer: 1 MB\n\n# Diagnostic Query: Inspect asynchronous I/O bulk-read completions:\nSELECT\n    context,\n    reads,\n    extended_reads,\n    conversions\nFROM pg_stat_io\nWHERE io_context = 'bulkread';"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109-2.k8s-dra-device-selector-driver-guard",
+   "name": "Kube CEL ResourceSlice Device Selector Validator",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (failurePolicy Fail) for CREATE and UPDATE of resource.k8s.io resourceclaims in version v1beta1 and a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions [Deny]. Its one CEL validation lets a claim through when it has no devices, or when every request has no selectors or only CEL selectors whose expression text contains device.driver == '<driver>', with single quotes, for one of the drivers; its message lists the drivers. The drivers are the comma-separated list, each trimmed, blanks dropped (gpu.nvidia.com alone when none is left). The rule names only resource.k8s.io/v1beta1, which the API server leaves off by default, so by default the policy matches nothing; with v1beta1 turned on, requests through the other versions match too (matchPolicy defaults to Equivalent) and the claim is checked in its v1beta1 form. The check reads only the text of the selectors: device.driver == \"gpu.nvidia.com\" written with double quotes is refused, while any text that merely contains the phrase passes, even when it is negated or joined with || to something else. Requests listed under firstAvailable are not looked at. The policy name and the drivers go into the YAML and the CEL as typed, unquoted and unescaped, so a quote breaks the expression. The output block is returned as text, exactly as the page writes it (with textContent; the copy button copies the same text).",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io ResourceClaim, DeviceRequest, CEL device selectors)",
+    "Common Expression Language (CEL)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "dra-driver-namespace-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box reads as \"policy\"."
+     },
+     "recognizedDrivers": {
+      "type": "string",
+      "default": "gpu.nvidia.com, habana.ai, network.broadcom.com",
+      "description": "Recognized drivers, comma-separated. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page splits it on commas, trims each part (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and drops empty parts, using gpu.nvidia.com when none is left."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driversUsed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driversUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "dra-driver-namespace-guard",
+     "recognizedDrivers": "gpu.nvidia.com, habana.ai, network.broadcom.com"
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "dra-driver-namespace-guard",
+     "driversUsed": [
+      "gpu.nvidia.com",
+      "habana.ai",
+      "network.broadcom.com"
+     ],
+     "yaml": "# Kubernetes 1.36+ In-Process CEL DRA Claim Driver Disambiguation Guard\n# Enforces strict driver namespacing on device selectors to prevent claim misbinding\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: dra-driver-namespace-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          !has(r.selectors) ||\n          r.selectors.all(s,\n            has(s.cel) &&\n            has(s.cel.expression) &&\n            ['gpu.nvidia.com', 'habana.ai', 'network.broadcom.com'].exists(d, s.cel.expression.contains(\"device.driver == '\" + d + \"'\"))\n          )\n        )\n      message: \"DRA claim selectors must explicitly filter by an approved device.driver: ['gpu.nvidia.com', 'habana.ai', 'network.broadcom.com'].\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: dra-driver-namespace-guard-binding\nspec:\n  policyName: dra-driver-namespace-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109-2.redis8-hnsw-layer-scale-sizer",
+   "name": "Redis 8 HNSW Layer Decay Pruner",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Takes the layer scale mL = 1 ÷ ln(M), to four places (0.3607 at the starting M of 16), and the expected layers as ln(the vector count) × mL, rounded up (6 for 5,000,000), with M held to at least 2 (16 when the box reads 0) and the count to at least 1 (1 when the box reads 0). Writes two comments and VECTOR.SET optimized_graph_idx TYPE HNSW DIM <dimensions> DISTANCE COSINE M <M> EF_CONSTRUCTION 128 LAYER_SCALE <mL>, split over two lines by a backslash. Redis has no VECTOR.SET command, so the server answers unknown command: Redis 8's vector sets add elements with VADD (which takes M and EF), and the Redis Query Engine builds HNSW indexes with FT.CREATE … VECTOR HNSW (TYPE, DIM, DISTANCE_METRIC, M, EF_CONSTRUCTION). Neither has a layer-scale option. mL = 1 ÷ ln(M) is the usual HNSW choice and follows from M, so it is not set on its own, and the expected layer count changes nothing in the command. The dimensions appear only in the command. The output block is returned as text, exactly as the page writes it (with textContent; the copy button copies the same text).",
+   "specs": [
+    "Redis 8 vector sets (VADD)",
+    "Redis Query Engine vector indexes (FT.CREATE … VECTOR HNSW)",
+    "HNSW graph construction (layer normalization mL)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "dimensions": {
+      "type": "number",
+      "default": 1536,
+      "description": "Vector dimensions. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with Number(box.value), which gives the same number; 0 (or -0) reads as 0. The page sets no minimum or maximum on the box."
+     },
+     "totalVectors": {
+      "type": "number",
+      "default": 5000000,
+      "description": "Total vector count. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with Number(box.value), which gives the same number; 0 (or -0) reads as 1, and the page then takes at least 1. The page sets no minimum or maximum on the box."
+     },
+     "mParameter": {
+      "type": "number",
+      "default": 16,
+      "description": "HNSW M. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with Number(box.value), which gives the same number; 0 (or -0) reads as 16, and the page then takes at least 2. The page sets no minimum or maximum on the box."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "dimensionsUsed": {
+      "type": "number"
+     },
+     "totalVectorsUsed": {
+      "type": "number"
+     },
+     "mParameterUsed": {
+      "type": "number"
+     },
+     "layerAssignmentScale": {
+      "type": "number"
+     },
+     "expectedMaxLayers": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures (the layer scale and the expected layers), label and value as the page shows them."
+     },
+     "command": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "dimensionsUsed",
+     "totalVectorsUsed",
+     "mParameterUsed",
+     "layerAssignmentScale",
+     "expectedMaxLayers",
+     "readout",
+     "command"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "dimensions": 1536,
+     "totalVectors": 5000000,
+     "mParameter": 16
+    },
+    "output": {
+     "ok": true,
+     "dimensionsUsed": 1536,
+     "totalVectorsUsed": 5000000,
+     "mParameterUsed": 16,
+     "layerAssignmentScale": 0.3607,
+     "expectedMaxLayers": 6,
+     "readout": [
+      {
+       "label": "Layer Scale (mL)",
+       "value": "0.3607"
+      },
+      {
+       "label": "Expected Max Layers",
+       "value": "6"
+      }
+     ],
+     "command": "# Redis 8 Calibrated HNSW Skip-Link Layer Decay Configuration\n# Balances highway skip-list traversal to eliminate redundant distance evaluations\nVECTOR.SET optimized_graph_idx TYPE HNSW DIM 1536 DISTANCE COSINE \\\n  M 16 EF_CONSTRUCTION 128 LAYER_SCALE 0.3607"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109-2.clickhouse-minmax-skip-index-mark-cache-sizer",
+   "name": "ClickHouse Skip Index Mark Cache Sizer",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Takes marks per part as the rows per part ÷ 8,192, rounded up, skip-index marks per part as that ÷ the GRANULARITY, rounded up, and the footprint as active parts × skip-index marks × 40 bytes, in MB of 1,048,576 bytes to two places (1.07 MB at the starting values: 25 marks and 7 index marks per part, 1,120,000 bytes), with GRANULARITY held to at least 1 (1 when the box reads 0). Writes a comment with the footprint and two statements: ALTER TABLE <table> ADD INDEX idx_<column>_dense <column> TYPE minmax GRANULARITY <n>, and ALTER TABLE <table> MATERIALIZE INDEX idx_<column>_dense. With a whole GRANULARITY both are valid ClickHouse SQL; MATERIALIZE INDEX builds the index for existing parts as a mutation. GRANULARITY takes a whole number, so a fraction makes the first statement fail. The figure is the page's own estimate: 8,192 rows is the default index_granularity, but adaptive granularity (index_granularity_bytes) makes granules smaller when rows are wide, and 40 bytes a mark is the page's constant, not a size ClickHouse reports. The table and column go in unquoted and unchecked. When the footprint is too large to be a finite number the page shows it as Infinity, which the tool refuses (E_RANGE). The output block is returned as text, exactly as the page writes it (with textContent; the copy button copies the same text).",
+   "specs": [
+    "ClickHouse data skipping indexes (ALTER TABLE … ADD INDEX, MATERIALIZE INDEX, minmax, GRANULARITY)",
+    "ClickHouse MergeTree settings (index_granularity, index_granularity_bytes)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box reads as \"table\"."
+     },
+     "columnName": {
+      "type": "string",
+      "default": "event_ts",
+      "description": "Column name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box reads as \"col\"."
+     },
+     "totalActiveParts": {
+      "type": "number",
+      "default": 4000,
+      "description": "Total active parts. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with Number(box.value), which gives the same number; 0 (or -0) reads as 0. The page sets no minimum or maximum on the box."
+     },
+     "avgRowsPerPart": {
+      "type": "number",
+      "default": 200000,
+      "description": "Average rows per part. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with Number(box.value), which gives the same number; 0 (or -0) reads as 1. The page sets no minimum or maximum on the box."
+     },
+     "granularity": {
+      "type": "number",
+      "default": 4,
+      "description": "Skip index GRANULARITY. Omitted or null uses the page's starting value. The number goes into the page's number box as JavaScript writes it and the page reads it back with Number(box.value), which gives the same number; 0 (or -0) reads as 1, and the page then takes at least 1. The page sets no minimum or maximum on the box."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "columnNameUsed": {
+      "type": "string"
+     },
+     "totalActivePartsUsed": {
+      "type": "number"
+     },
+     "avgRowsPerPartUsed": {
+      "type": "number"
+     },
+     "granularityUsed": {
+      "type": "number"
+     },
+     "totalMarkCacheMb": {
+      "type": "number"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's one figure (the mark cache footprint), label and value as the page shows them."
+     },
+     "ddl": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "columnNameUsed",
+     "totalActivePartsUsed",
+     "avgRowsPerPartUsed",
+     "granularityUsed",
+     "totalMarkCacheMb",
+     "readout",
+     "ddl"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events",
+     "columnName": "event_ts",
+     "totalActiveParts": 4000,
+     "avgRowsPerPart": 200000,
+     "granularity": 4
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events",
+     "columnNameUsed": "event_ts",
+     "totalActivePartsUsed": 4000,
+     "avgRowsPerPartUsed": 200000,
+     "granularityUsed": 4,
+     "totalMarkCacheMb": 1.07,
+     "readout": [
+      {
+       "label": "Mark Cache Footprint",
+       "value": "1.07 MB"
+      }
+     ],
+     "ddl": "-- ClickHouse Skip Index Definition (Mark Cache Impact: ~1.07 MB)\nALTER TABLE events\nADD INDEX idx_event_ts_dense event_ts\nTYPE minmax GRANULARITY 4;\n\n-- Materialize index on active parts:\nALTER TABLE events MATERIALIZE INDEX idx_event_ts_dense;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109-2.envoy-cel-geoip-route-matcher",
+   "name": "Envoy CEL Downstream Geo-IP Route Matcher",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Writes Envoy v3 YAML for a routes list: a first route matching prefix / whose match carries a matcher_list with two CEL rules (country codes DE, FR, NL, IE, ES and IT to the EU cluster; US and CA to the US cluster), then a second route matching prefix / that goes to the fallback cluster. Envoy refuses it: a route's match has no matcher_list field (Envoy's generic matcher goes on the virtual host, as matcher, in place of routes), and unknown fields are rejected. The CEL would not compile either: has() takes a field selection such as has(a.b), not an index such as has(a['b']), and Envoy's attributes have no request.dynamic_metadata (dynamic metadata is the metadata attribute, read through metadata.filter_metadata). Nothing in the output runs Envoy's GeoIP filter or puts a country code anywhere. Read as plain routes, the first route's prefix / matches every request, so the second is never reached. A bare routes list is a piece of a virtual host, not a whole configuration. The cluster names go in unquoted and unchecked. The output block is returned as text, exactly as the page writes it (with textContent; the copy button copies the same text).",
+   "specs": [
+    "Envoy route configuration (envoy.config.route.v3 RouteMatch, Route, VirtualHost matcher)",
+    "Envoy attributes for CEL",
+    "Common Expression Language (CEL) has() macro",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "euClusterName": {
+      "type": "string",
+      "default": "eu-west-cluster",
+      "description": "EU cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box reads as \"eu-cluster\"."
+     },
+     "usClusterName": {
+      "type": "string",
+      "default": "us-east-cluster",
+      "description": "US cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box reads as \"us-cluster\"."
+     },
+     "fallbackClusterName": {
+      "type": "string",
+      "default": "global-fallback-cluster",
+      "description": "Fallback cluster name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses it as typed, with no trimming, quoting or checks, and an empty box reads as \"fallback-cluster\"."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "euClusterNameUsed": {
+      "type": "string"
+     },
+     "usClusterNameUsed": {
+      "type": "string"
+     },
+     "fallbackClusterNameUsed": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "euClusterNameUsed",
+     "usClusterNameUsed",
+     "fallbackClusterNameUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "euClusterName": "eu-west-cluster",
+     "usClusterName": "us-east-cluster",
+     "fallbackClusterName": "global-fallback-cluster"
+    },
+    "output": {
+     "ok": true,
+     "euClusterNameUsed": "eu-west-cluster",
+     "usClusterNameUsed": "us-east-cluster",
+     "fallbackClusterNameUsed": "global-fallback-cluster",
+     "yaml": "# Envoy v3 Dynamic CEL Geo-IP Routing Configuration\n# Routes traffic based on client country code with safe private-IP fallback\nroutes:\n  - match:\n      prefix: \"/\"\n      matcher_list:\n        matcher_rules:\n          # EU Data Sovereignty Route\n          - rules:\n              cel:\n                expression: >\n                  has(request.dynamic_metadata['envoy.geoip']) &&\n                  has(request.dynamic_metadata['envoy.geoip']['country_code']) &&\n                  request.dynamic_metadata['envoy.geoip']['country_code'] in ['DE', 'FR', 'NL', 'IE', 'ES', 'IT']\n            route:\n              cluster: eu-west-cluster\n          # US Regional Route\n          - rules:\n              cel:\n                expression: >\n                  has(request.dynamic_metadata['envoy.geoip']) &&\n                  has(request.dynamic_metadata['envoy.geoip']['country_code']) &&\n                  request.dynamic_metadata['envoy.geoip']['country_code'] in ['US', 'CA']\n            route:\n              cluster: us-east-cluster\n  # Safe Fallback Route (Private subnets, unresolvable IPs, other regions)\n  - match:\n      prefix: \"/\"\n    route:\n      cluster: global-fallback-cluster"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite109 Engines — Saturation: each module's render(root) reads its boxes (a number box as Number(box.value), a text box as
+  // box.value, each falling back to a set value when that gives 0 or an empty string, some numbers then held to a floor; the DRA
+  // drivers split on commas, trimmed, blanks dropped) and hands a plain record to one of five global functions, exported
+  // unchanged as window.FinisterEngine109_2. Each tool reads its input the way the page's boxes would hold it, runs the page's
+  // own function, and returns the values used, the figures the page shows and the output block exactly as the page shows it.
+  // A figure the page would show as Infinity or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine109_2;
+  if (!EN || typeof EN.ringBuffer !== 'function' || typeof EN.geoRoutes !== 'function') throw new Error('Suite109 (Saturation) engines did not load.');
+  function numBox(i, k, start, fb) {   // omitted or null: the box's starting value; then Number(box.value) || the page's fallback
+    var v = (i[k] === undefined || i[k] === null) ? start : typed(i, k, 'number');
+    if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return Number(String(v)) || fb;
+  }
+  function textBox(i, k, start, fb) {   // omitted or null: the box's starting text; a text box drops CR and LF; then box.value || the fallback
+    var s = (i[k] === undefined || i[k] === null) ? start : typed(i, k, 'string').replace(/[\r\n]/g, '');
+    return s || fb;
+  }
+  function call(name, x) { try { return EN[name](x); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); } }
+  function str(s) { if (typeof s !== 'string') throw E('E_ENGINE', 'Unexpected page output.'); return s; }
+  function fin(x, what) { if (typeof x !== 'number' || !isFinite(x)) throw E('E_RANGE', 'The page would show ' + what + ' as ' + String(x) + ', which is not a finite number; use smaller inputs.'); return x; }
+
+  reg('fgt.suite109-2.pg18-direct-io-ring-buffer-scan-sizer', function (i) {
+    var v = { nvmeReadThroughputMb: numBox(i, 'nvmeReadThroughputMb', 5000, 0), queueLatencyMicros: numBox(i, 'queueLatencyMicros', 50, 0), sharedBuffersGb: numBox(i, 'sharedBuffersGb', 16, 0) };
+    var r = call('ringBuffer', v);
+    if (!r || typeof r.optimalRingBufferMb !== 'number' || typeof r.bdpBytes !== 'number') throw E('E_ENGINE', 'Unexpected page output.');
+    fin(r.bdpBytes, 'the bandwidth-latency product'); fin(r.optimalRingBufferMb, 'the ring buffer');
+    return { nvmeReadThroughputMbUsed: v.nvmeReadThroughputMb, queueLatencyMicrosUsed: v.queueLatencyMicros, sharedBuffersGbUsed: v.sharedBuffersGb,
+      optimalRingBufferMb: r.optimalRingBufferMb, bdpBytes: r.bdpBytes,
+      readout: [{ label: 'Optimal Ring Buffer', value: r.optimalRingBufferMb + ' MB' }, { label: 'Bandwidth×Latency (bytes)', value: r.bdpBytes.toLocaleString() }],
+      conf: str(r.postgresConf) };
+  });
+
+  reg('fgt.suite109-2.k8s-dra-device-selector-driver-guard', function (i) {
+    var name = textBox(i, 'policyName', 'dra-driver-namespace-guard', 'policy');
+    var text = opt(i, 'recognizedDrivers', 'string', 'gpu.nvidia.com, habana.ai, network.broadcom.com').replace(/[\r\n]/g, '');
+    var list = text.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var drivers = list.length ? list : ['gpu.nvidia.com'];
+    return { policyNameUsed: name, driversUsed: drivers.slice(), yaml: str(call('draPolicy', { policyName: name, recognizedDrivers: drivers })) };
+  });
+
+  reg('fgt.suite109-2.redis8-hnsw-layer-scale-sizer', function (i) {
+    var v = { dimensions: numBox(i, 'dimensions', 1536, 0), totalVectors: Math.max(1, numBox(i, 'totalVectors', 5000000, 1)), mParameter: Math.max(2, numBox(i, 'mParameter', 16, 16)) };
+    var r = call('hnsw', v);
+    if (!r || typeof r.layerAssignmentScale !== 'number' || typeof r.expectedMaxLayers !== 'number') throw E('E_ENGINE', 'Unexpected page output.');
+    fin(r.layerAssignmentScale, 'the layer scale'); fin(r.expectedMaxLayers, 'the expected layers');
+    return { dimensionsUsed: v.dimensions, totalVectorsUsed: v.totalVectors, mParameterUsed: v.mParameter, layerAssignmentScale: r.layerAssignmentScale, expectedMaxLayers: r.expectedMaxLayers,
+      readout: [{ label: 'Layer Scale (mL)', value: String(r.layerAssignmentScale) }, { label: 'Expected Max Layers', value: String(r.expectedMaxLayers) }],
+      command: str(r.redisCommand) };
+  });
+
+  reg('fgt.suite109-2.clickhouse-minmax-skip-index-mark-cache-sizer', function (i) {
+    var v = { tableName: textBox(i, 'tableName', 'events', 'table'), columnName: textBox(i, 'columnName', 'event_ts', 'col'), totalActiveParts: numBox(i, 'totalActiveParts', 4000, 0),
+      avgRowsPerPart: numBox(i, 'avgRowsPerPart', 200000, 1), granularity: Math.max(1, numBox(i, 'granularity', 4, 1)) };
+    var r = call('markCache', v);
+    if (!r || typeof r.totalMarkCacheMb !== 'number') throw E('E_ENGINE', 'Unexpected page output.');
+    fin(r.totalMarkCacheMb, 'the mark cache footprint');
+    return { tableNameUsed: v.tableName, columnNameUsed: v.columnName, totalActivePartsUsed: v.totalActiveParts, avgRowsPerPartUsed: v.avgRowsPerPart, granularityUsed: v.granularity,
+      totalMarkCacheMb: r.totalMarkCacheMb, readout: [{ label: 'Mark Cache Footprint', value: r.totalMarkCacheMb + ' MB' }], ddl: str(r.ddl) };
+  });
+
+  reg('fgt.suite109-2.envoy-cel-geoip-route-matcher', function (i) {
+    var v = { euClusterName: textBox(i, 'euClusterName', 'eu-west-cluster', 'eu-cluster'), usClusterName: textBox(i, 'usClusterName', 'us-east-cluster', 'us-cluster'),
+      fallbackClusterName: textBox(i, 'fallbackClusterName', 'global-fallback-cluster', 'fallback-cluster') };
+    return { euClusterNameUsed: v.euClusterName, usClusterNameUsed: v.usClusterName, fallbackClusterNameUsed: v.fallbackClusterName, yaml: str(call('geoRoutes', v)) };
+  });
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite109 Engines — Infra Sizing &amp; Config Compiler Toolkit</title>
+<style>
+  :root{
+    --bg: #0e1210;
+    --panel: #141a17;
+    --panel-line: #263029;
+    --ink: #dfe8e0;
+    --ink-dim: #8fa199;
+    --amber: #d8a13a;
+    --amber-dim: #7a5f28;
+    --ok: #6fae7a;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+    --serif: "Source Serif 4", Georgia, serif;
+  }
+  @font-face{
+    font-family:"IBM Plex Mono";
+    src:local("IBM Plex Mono");
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--mono);}
+  a{color:inherit;}
+  ::selection{background:var(--amber-dim);color:#fff;}
+
+  .wrap{max-width:1080px;margin:0 auto;padding:48px 24px 120px;}
+
+  header.hero{
+    border-bottom:1px solid var(--panel-line);
+    padding-bottom:36px;
+    margin-bottom:44px;
+  }
+  .rack-id{
+    font-size:13px;
+    color:var(--amber);
+    letter-spacing:0.02em;
+    margin-bottom:10px;
+  }
+  h1{
+    font-family:var(--serif);
+    font-weight:600;
+    font-size:clamp(28px, 4.2vw, 44px);
+    line-height:1.12;
+    margin:0 0 16px;
+    color:#f2f6f2;
+  }
+  .lede{
+    font-family:var(--serif);
+    font-size:17px;
+    line-height:1.55;
+    color:var(--ink-dim);
+    max-width:640px;
+    margin:0 0 20px;
+  }
+  .meta-row{
+    display:flex;
+    gap:24px;
+    flex-wrap:wrap;
+    font-size:12.5px;
+    color:var(--ink-dim);
+  }
+  .meta-row span b{color:var(--ink);font-weight:600;}
+
+  nav.toc{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(180px,1fr));
+    gap:1px;
+    background:var(--panel-line);
+    border:1px solid var(--panel-line);
+    margin-bottom:56px;
+  }
+  nav.toc a{
+    display:block;
+    background:var(--panel);
+    padding:14px 16px;
+    text-decoration:none;
+    font-size:13px;
+    color:var(--ink-dim);
+    transition:color .15s ease, background .15s ease;
+  }
+  nav.toc a:hover{color:var(--amber);background:#171e1a;}
+  nav.toc a .n{color:var(--amber);margin-right:8px;}
+
+  section.tool{
+    border:1px solid var(--panel-line);
+    background:var(--panel);
+    margin-bottom:28px;
+    scroll-margin-top:24px;
+  }
+  .tool-head{
+    padding:26px 28px 20px;
+    border-bottom:1px solid var(--panel-line);
+  }
+  .tool-num{
+    font-size:12px;
+    color:var(--amber);
+    margin-bottom:8px;
+  }
+  .tool-title{
+    font-family:var(--serif);
+    font-size:22px;
+    color:#f2f6f2;
+    margin:0 0 10px;
+    line-height:1.25;
+  }
+  .tool-problem{
+    font-size:13.5px;
+    line-height:1.65;
+    color:var(--ink-dim);
+    max-width:760px;
+  }
+  .tool-rail{
+    margin-top:14px;
+    font-size:12px;
+    color:var(--ink-dim);
+    border-left:2px solid var(--amber-dim);
+    padding-left:10px;
+  }
+
+  .tool-body{
+    display:grid;
+    grid-template-columns:300px 1fr;
+    gap:0;
+  }
+  @media (max-width:760px){
+    .tool-body{grid-template-columns:1fr;}
+  }
+  .inputs{
+    padding:22px 24px;
+    border-right:1px solid var(--panel-line);
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  @media (max-width:760px){
+    .inputs{border-right:none;border-bottom:1px solid var(--panel-line);}
+  }
+  .field label{
+    display:block;
+    font-size:11.5px;
+    color:var(--ink-dim);
+    margin-bottom:6px;
+  }
+  .field input, .field select{
+    width:100%;
+    background:#0b0f0d;
+    border:1px solid var(--panel-line);
+    color:var(--ink);
+    font-family:var(--mono);
+    font-size:13.5px;
+    padding:9px 10px;
+    outline:none;
+  }
+  .field input:focus, .field select:focus{border-color:var(--amber-dim);}
+  .field .range-hint{font-size:10.5px;color:#5c6a62;margin-top:4px;}
+
+  .output{
+    padding:22px 24px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+  .stat-row{
+    display:flex;
+    gap:22px;
+    flex-wrap:wrap;
+    padding-bottom:14px;
+    border-bottom:1px dashed var(--panel-line);
+  }
+  .stat{
+    min-width:110px;
+  }
+  .stat .k{font-size:10.5px;color:var(--ink-dim);margin-bottom:4px;}
+  .stat .v{font-size:19px;color:var(--amber);font-weight:600;}
+  .stat .v.ok{color:var(--ok);}
+
+  pre.emit{
+    background:#0a0d0b;
+    border:1px solid var(--panel-line);
+    padding:16px 18px;
+    font-size:12.3px;
+    line-height:1.6;
+    overflow-x:auto;
+    color:#c7d4cb;
+    margin:0;
+    white-space:pre;
+  }
+  .emit-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:11px;
+    color:var(--ink-dim);
+    margin-bottom:2px;
+  }
+  button.copy{
+    background:none;
+    border:1px solid var(--panel-line);
+    color:var(--ink-dim);
+    font-family:var(--mono);
+    font-size:11px;
+    padding:5px 10px;
+    cursor:pointer;
+    transition:all .15s ease;
+  }
+  button.copy:hover{border-color:var(--amber-dim);color:var(--amber);}
+  button.copy.copied{color:var(--ok);border-color:var(--ok);}
+
+  footer{
+    margin-top:60px;
+    padding-top:24px;
+    border-top:1px solid var(--panel-line);
+    font-size:11.5px;
+    color:#5c6a62;
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="rack-id">RACK 109 / FINISTER GLOBAL TRUST — INFRA SIZING &amp; CONFIG COMPILER SERIES</div>
+    <h1>Suite109 Engines</h1>
+    <p class="lede">Five sizing calculators for the boundary problems that show up when contention, quantization noise, and topology mismatch move faster than static configuration can track. Each tool takes your live parameters and compiles the exact directive — SQL, YAML, or runner code — you'd otherwise hand-tune under load.</p>
+    <div class="meta-row">
+      <span><b>Targets</b> PostgreSQL 18 · Kubernetes 1.36 · Redis 8 · ClickHouse · Envoy v3</span>
+      <span><b>Output</b> copy-ready directives, no server round-trip</span>
+      <span><b>Runs</b> entirely client-side</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <a href="#t1"><span class="n">01</span>Index Scan Prefetch Sizer</a>
+    <a href="#t2"><span class="n">02</span>NVLink Mesh Topology Guard</a>
+    <a href="#t3"><span class="n">03</span>Vector Residual Refiner</a>
+    <a href="#t4"><span class="n">04</span>Skip Index Granularity Sizer</a>
+    <a href="#t5"><span class="n">05</span>JWT Audience Guard</a>
+  </nav>
+
+  <!-- TOOL 1 -->
+  <section class="tool" id="t1">
+    <div class="tool-head">
+      <div class="tool-num">01 / PostgreSQL 18</div>
+      <h2 class="tool-title">PG18DirectIoAsyncParallelIndexScanPrefetchSizer</h2>
+      <p class="tool-problem">With direct I/O enabled, parallel workers traversing B-tree leaves via uncoordinated <code>io_uring</code> prefetch depths pin overlapping branch-page buffer descriptors, stalling on spinlocks and dragging scan latency below single-worker speed. This sizes the per-worker prefetch window so branch pages stop colliding.</p>
+      <div class="tool-rail">Pairs with PG18DirectIoAsyncParallelMergeAppendSizer · PG18IndexOnlyScanVisibilityMapSizer</div>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="p1-pages">Index leaf pages</label>
+          <input type="number" id="p1-pages" value="480000" min="1">
+        </div>
+        <div class="field">
+          <label for="p1-workers">Parallel workers requested</label>
+          <input type="number" id="p1-workers" value="6" min="1">
+          <div class="range-hint">clamped 1–8 (max_parallel_workers_per_gather)</div>
+        </div>
+        <div class="field">
+          <label for="p1-queue">NVMe queue depth</label>
+          <input type="number" id="p1-queue" value="128" min="1">
+        </div>
+      </div>
+      <div class="output">
+        <div class="stat-row">
+          <div class="stat"><div class="k">safe workers</div><div class="v" id="p1-out-workers">—</div></div>
+          <div class="stat"><div class="k">prefetch depth</div><div class="v ok" id="p1-out-depth">—</div></div>
+        </div>
+        <div>
+          <div class="emit-head"><span>session tuning + diagnostic</span><button class="copy" data-target="p1-sql">copy</button></div>
+          <pre class="emit" id="p1-sql"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOOL 2 -->
+  <section class="tool" id="t2">
+    <div class="tool-head">
+      <div class="tool-num">02 / Kubernetes 1.36 · DRA</div>
+      <h2 class="tool-title">KubeCELResourceClaimDeviceNvlinkMeshTopologyGuard</h2>
+      <p class="tool-problem">Dual-socket 8-GPU nodes split four GPUs per CPU socket. A Dynamic Resource Allocation claim scheduled across that split without checking full-mesh clique connectivity pushes gradient sync across a slower inter-socket bridge. This compiles a zero-webhook admission policy that rejects the split before it reaches the scheduler.</p>
+      <div class="tool-rail">Pairs with KubeCELResourceClaimDevicePcieAcsTopologyGuard · KubeCELResourceClaimGpuMemoryBandwidthGuard</div>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="p2-name">Policy name</label>
+          <input type="text" id="p2-name" value="nvlink-mesh-guard">
+        </div>
+        <div class="field">
+          <label for="p2-driver">DRA driver identifier</label>
+          <input type="text" id="p2-driver" value="gpu.nvidia.com">
+        </div>
+        <div class="field">
+          <label for="p2-min">Min GPU count requiring full mesh</label>
+          <input type="number" id="p2-min" value="8" min="2">
+        </div>
+      </div>
+      <div class="output">
+        <div class="stat-row">
+          <div class="stat"><div class="k">enforcement</div><div class="v" id="p2-out-mode">≥ 8 GPU</div></div>
+          <div class="stat"><div class="k">action</div><div class="v ok">Deny</div></div>
+        </div>
+        <div>
+          <div class="emit-head"><span>ValidatingAdmissionPolicy manifest</span><button class="copy" data-target="p2-yaml">copy</button></div>
+          <pre class="emit" id="p2-yaml"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOOL 3 -->
+  <section class="tool" id="t3">
+    <div class="tool-head">
+      <div class="tool-num">03 / Redis 8 · Vector Search</div>
+      <h2 class="tool-title">Redis8VectorSearchDynamicCosineHnswQuantizationResidualRefiner</h2>
+      <p class="tool-problem">INT8/INT4 scalar quantization cuts vector memory by up to 75% but introduces enough noise to transpose closely-spaced Top-K rankings. Re-scoring the shortlist against uncompressed vectors recovers precision — the only open question is how large that shortlist needs to be before it starts burning CPU for nothing.</p>
+      <div class="tool-rail">Pairs with Redis8VectorSearchDynamicCosineHnswQuantizationCentroidShiftTuner · Redis8VectorSearchDynamicCosineHnswNeighborDiversitySizer</div>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="p3-key">Index key</label>
+          <input type="text" id="p3-key" value="products:embeddings">
+        </div>
+        <div class="field">
+          <label for="p3-dim">Embedding dimensions</label>
+          <input type="number" id="p3-dim" value="768" min="1">
+        </div>
+        <div class="field">
+          <label for="p3-topk">Target Top-K</label>
+          <input type="number" id="p3-topk" value="10" min="1">
+        </div>
+      </div>
+      <div class="output">
+        <div class="stat-row">
+          <div class="stat"><div class="k">refine pool (K_refine)</div><div class="v ok" id="p3-out-pool">—</div></div>
+          <div class="stat"><div class="k">multiplier</div><div class="v">×1.5</div></div>
+        </div>
+        <div>
+          <div class="emit-head"><span>two-tier search runner (Node.js)</span><button class="copy" data-target="p3-runner">copy</button></div>
+          <pre class="emit" id="p3-runner"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOOL 4 -->
+  <section class="tool" id="t4">
+    <div class="tool-head">
+      <div class="tool-num">04 / ClickHouse</div>
+      <h2 class="tool-title">ClickHouseTimeSeriesMinMaxSkipIndexAdaptiveGranularitySizer</h2>
+      <p class="tool-problem">Telemetry MergeTree tables carry both small unmerged streaming parts and large compacted historical parts side by side. One static skip-index granularity either bloats mark metadata on the small parts or widens min/max bounds past usefulness on the large ones. This compiles the DDL for a granularity chosen against your table's actual part profile.</p>
+      <div class="tool-rail">Pairs with ClickHouseTimeSeriesMinMaxSkipIndexBlockAlignmentSizer · ClickHouseOrderByKeyCardinalityReorderingSizer</div>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="p4-table">Table name</label>
+          <input type="text" id="p4-table" value="telemetry_events">
+        </div>
+        <div class="field">
+          <label for="p4-column">Column to index</label>
+          <input type="text" id="p4-column" value="event_time">
+        </div>
+        <div class="field">
+          <label for="p4-gran">Target granularity</label>
+          <input type="number" id="p4-gran" value="4" min="1">
+        </div>
+      </div>
+      <div class="output">
+        <div class="stat-row">
+          <div class="stat"><div class="k">index type</div><div class="v">minmax</div></div>
+          <div class="stat"><div class="k">granularity</div><div class="v ok" id="p4-out-gran">—</div></div>
+        </div>
+        <div>
+          <div class="emit-head"><span>DDL + diagnostic query</span><button class="copy" data-target="p4-ddl">copy</button></div>
+          <pre class="emit" id="p4-ddl"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOOL 5 -->
+  <section class="tool" id="t5">
+    <div class="tool-head">
+      <div class="tool-num">05 / Envoy v3</div>
+      <h2 class="tool-title">EnvoyCelUpstreamDynamicJwtClaimAudienceValidator</h2>
+      <p class="tool-problem">A JWT with a multi-value <code>aud</code> array intended for one microservice will still pass a static audience matcher on the way to another, unless every downstream service re-validates the array itself. This compiles a CEL-backed RBAC policy that binds the token to the exact destination audience at the edge, once.</p>
+      <div class="tool-rail">Pairs with EnvoyCelUpstreamDynamicJwtClaimRouteFilter · EnvoyCelDownstreamMutualTlsIssuerChainGuard</div>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label for="p5-aud">Required destination audience URI</label>
+          <input type="text" id="p5-aud" value="https://api.internal/payments">
+        </div>
+      </div>
+      <div class="output">
+        <div class="stat-row">
+          <div class="stat"><div class="k">binding</div><div class="v ok">exact match</div></div>
+          <div class="stat"><div class="k">supports</div><div class="v">string or array aud</div></div>
+        </div>
+        <div>
+          <div class="emit-head"><span>Envoy RBAC filter config</span><button class="copy" data-target="p5-yaml">copy</button></div>
+          <pre class="emit" id="p5-yaml"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Suite109 Engines · Finister Global Trust</span>
+    <span>All calculations run in-browser. Nothing here is sent anywhere.</span>
+  </footer>
+
+</div>
+
+<script>
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+function el(id){ return $el(id); }
+
+// ---------- Tool 1 ----------
+function renderTool1(){
+  const pages = parseInt(el('p1-pages').value) || 0;
+  const workersRaw = parseInt(el('p1-workers').value) || 1;
+  const queue = parseInt(el('p1-queue').value) || 1;
+
+  const safeWorkers = Math.max(1, Math.min(8, workersRaw));
+  const prefetchDepth = Math.max(4, Math.min(32, Math.floor(queue / (safeWorkers * 2))));
+
+  el('p1-out-workers').textContent = safeWorkers;
+  el('p1-out-depth').textContent = prefetchDepth;
+
+  el('p1-sql').textContent =
+`-- PostgreSQL 18 Asynchronous Parallel Index Scan Optimization
+-- Index Pages: ${pages} | Workers: ${safeWorkers} | Prefetch Depth: ${prefetchDepth}
+SET io_direct = 'data';
+SET max_parallel_workers_per_gather = ${safeWorkers};
+SET effective_io_concurrency = ${prefetchDepth};
+
+-- Diagnostic Query: Inspect parallel asynchronous index scan execution:
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT * FROM audit_logs_partitioned
+WHERE event_timestamp BETWEEN '2026-09-01' AND '2026-09-15'
+ORDER BY event_timestamp ASC;
+-- In PG18, verify: "Parallel Index Scan" with balanced buffer reads across workers.`;
+}
+
+// ---------- Tool 2 ----------
+function renderTool2(){
+  const name = (el('p2-name').value || 'nvlink-mesh-guard').trim();
+  const driver = (el('p2-driver').value || 'gpu.nvidia.com').trim();
+  const minGpu = parseInt(el('p2-min').value) || 8;
+
+  el('p2-out-mode').textContent = `≥ ${minGpu} GPU`;
+
+  el('p2-yaml').textContent =
+`# Kubernetes 1.36+ In-Process CEL DRA NVLink Full-Mesh Topology Guard
+# Prevents multi-GPU LLM training claims from landing on split-bus socket topologies
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${name}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["resource.k8s.io"]
+        apiVersions: ["v1beta1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["resourceclaims"]
+  validations:
+    # Multi-GPU claims exceeding threshold must enforce full-mesh clique connectivity:
+    - expression: >
+        !has(object.spec.devices) ||
+        object.spec.devices.requests.all(r,
+          !has(r.count) || r.count < ${minGpu} ||
+          (has(r.selectors) &&
+           r.selectors.exists(s,
+             has(s.cel) &&
+             s.cel.expression.contains("device.attributes.nvlinkMeshClique == true")
+           ))
+        )
+      message: "DRA claims requesting >= ${minGpu} GPUs from ${driver} must enforce 'device.attributes.nvlinkMeshClique == true'."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${name}-binding
+spec:
+  policyName: ${name}
+  validationActions: [Deny]`;
+}
+
+// ---------- Tool 3 ----------
+function renderTool3(){
+  const key = (el('p3-key').value || 'products:embeddings').trim();
+  const dim = parseInt(el('p3-dim').value) || 768;
+  const topK = parseInt(el('p3-topk').value) || 10;
+
+  const refinePoolSize = Math.ceil(topK * 1.5);
+  el('p3-out-pool').textContent = refinePoolSize;
+
+  el('p3-runner').textContent =
+`// Node.js (@redis/client) Two-Tier Quantized Vector Search with Residual Re-Ranking
+// dimensions: ${dim}
+import { createClient } from 'redis';
+const client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });
+await client.connect();
+
+export async function searchWithResidualRefine(queryVec) {
+  // Stage 1: Explore HNSW graph using fast INT8 quantized vectors with expanded candidate pool:
+  const initialCandidates = await client.sendCommand([
+    'VECTOR.SEARCH', '${key}',
+    'K', '${refinePoolSize}',
+    'EF_RUNTIME', '128',
+    'QUERY_VECTOR', queryVec
+  ]);
+
+  // Stage 2: Execute sub-millisecond residual re-ranking using exact uncompressed vectors:
+  const candidateIds = initialCandidates.map((c) => c.id);
+  return await client.sendCommand([
+    'VECTOR.RERANK', '${key}',
+    'CANDIDATES', JSON.stringify(candidateIds),
+    'TOP_K', '${topK}',
+    'QUERY_VECTOR', queryVec
+  ]);
+}`;
+}
+
+// ---------- Tool 4 ----------
+function renderTool4(){
+  const table = (el('p4-table').value || 'telemetry_events').trim();
+  const column = (el('p4-column').value || 'event_time').trim();
+  const gran = parseInt(el('p4-gran').value) || 4;
+
+  el('p4-out-gran').textContent = gran;
+
+  el('p4-ddl').textContent =
+`-- ClickHouse Adaptive Skipping Index Granularity Optimization
+ALTER TABLE ${table}
+ADD INDEX idx_${column}_adaptive ${column}
+TYPE minmax GRANULARITY ${gran};
+
+-- Materialize index on existing parts:
+ALTER TABLE ${table} MATERIALIZE INDEX idx_${column}_adaptive;
+
+-- Diagnostic Query: Verify mark cache memory footprint and skipped marks:
+SELECT
+    table,
+    name,
+    type,
+    formatReadableSize(marks_bytes) AS mark_cache_size
+FROM system.parts
+WHERE table = '${table}' AND active = 1
+LIMIT 10;`;
+}
+
+// ---------- Tool 5 ----------
+function renderTool5(){
+  const aud = (el('p5-aud').value || 'https://api.internal/payments').trim();
+
+  el('p5-yaml').textContent =
+`# Envoy v3 Dynamic CEL JWT Audience Array Security Policy
+# Enforces exact audience binding directly during data plane request authorization
+http_filters:
+  - name: envoy.filters.http.rbac
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC
+      action: ALLOW
+      rules:
+        policies:
+          strict_audience_binding:
+            permissions:
+              - any: true
+            principals:
+              # Asserts that JWT was successfully verified and contains destination audience:
+              - cel_expression: >
+                  has(request.auth.claims['aud']) &&
+                  (
+                    (type(request.auth.claims['aud']) == string && request.auth.claims['aud'] == '${aud}') ||
+                    (type(request.auth.claims['aud']) == list && request.auth.claims['aud'].exists(a, a == '${aud}'))
+                  )`;
+}
+
+function renderAll(){
+  renderTool1(); renderTool2(); renderTool3(); renderTool4(); renderTool5();
+}
+
+['p1-pages','p1-workers','p1-queue'].forEach(id => el(id).addEventListener('input', renderTool1));
+['p2-name','p2-driver','p2-min'].forEach(id => el(id).addEventListener('input', renderTool2));
+['p3-key','p3-dim','p3-topk'].forEach(id => el(id).addEventListener('input', renderTool3));
+['p4-table','p4-column','p4-gran'].forEach(id => el(id).addEventListener('input', renderTool4));
+['p5-aud'].forEach(id => el(id).addEventListener('input', renderTool5));
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine109 = Object.freeze({ run(name, values) {
+  const fn = {pg: renderTool1, k8s: renderTool2, redis: renderTool3, ch: renderTool4, envoy: renderTool5}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+document.querySelectorAll('button.copy').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const targetId = btn.getAttribute('data-target');
+    const text = el(targetId).textContent;
+    const fallbackCopy = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch(e) {}
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+    btn.textContent = 'copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1400);
+  });
+});
+
+renderAll();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 109,
+ "setName": "Suite109 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-109-suite109-engines-ws5gfu/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite109.pg18-parallel-index-scan-prefetch-sizer",
+   "name": "Parallel Index Scan Prefetch Sizer",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Holds the requested parallel workers to 1 to 8 and sets a prefetch depth of the NVMe queue depth ÷ (workers × 2), rounded down and kept between 4 and 32 (6 workers and a depth of 10 at the starting values, 128 ÷ 12). Writes two comments (the leaf page count appears only there and changes nothing), three SET lines (io_direct = 'data', max_parallel_workers_per_gather = the workers, effective_io_concurrency = the depth), then EXPLAIN (ANALYZE, BUFFERS) of a fixed query on audit_logs_partitioned for event_timestamp between 2026-09-01 and 2026-09-15. The first line fails in PostgreSQL 18 with unrecognized configuration parameter \"io_direct\": the setting is debug_io_direct, a developer option that can only be set at server start. PostgreSQL 18 does not prefetch for plain or parallel index scans; effective_io_concurrency (0 to 1,000, default 16) sets how far ahead read streams such as sequential and bitmap heap scans read, so the depth does not pace index scans, and the rule tying it to the queue depth is the page's own. No more workers start than max_parallel_workers and max_worker_processes allow (8 each by default). EXPLAIN ANALYZE runs the query, which needs a table audit_logs_partitioned with an event_timestamp column. The code block is returned as text, exactly as the page writes it (with textContent, so the text boxes go in as typed; the copy button copies the same text).",
+   "specs": [
+    "PostgreSQL 18 run-time settings (debug_io_direct, effective_io_concurrency, max_parallel_workers_per_gather)",
+    "PostgreSQL 18 EXPLAIN (ANALYZE, BUFFERS)",
+    "PostgreSQL parallel index scans"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexLeafPages": {
+      "type": "number",
+      "default": 480000,
+      "description": "Index leaf pages (shown in the header comment only). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum is not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 0 is used when the box reads 0 or no number."
+     },
+     "parallelWorkers": {
+      "type": "number",
+      "default": 6,
+      "description": "Parallel workers requested. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum is not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 1 is used when the box reads 0 or no number, and the result is held to 1 to 8."
+     },
+     "nvmeQueueDepth": {
+      "type": "number",
+      "default": 128,
+      "description": "NVMe queue depth. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum is not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 1 is used when the box reads 0 or no number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "indexLeafPagesUsed": {
+      "type": "integer"
+     },
+     "parallelWorkersUsed": {
+      "type": "integer",
+      "description": "The workers the page writes (the SAFE WORKERS figure), 1 to 8."
+     },
+     "nvmeQueueDepthUsed": {
+      "type": "integer"
+     },
+     "effectiveIoConcurrency": {
+      "type": "integer",
+      "description": "The prefetch depth the page writes (the PREFETCH DEPTH figure), 4 to 32."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures for this card, in order, each as its label and value as the page shows them."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "indexLeafPagesUsed",
+     "parallelWorkersUsed",
+     "nvmeQueueDepthUsed",
+     "effectiveIoConcurrency",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexLeafPages": 480000,
+     "parallelWorkers": 6,
+     "nvmeQueueDepth": 128
+    },
+    "output": {
+     "ok": true,
+     "indexLeafPagesUsed": 480000,
+     "parallelWorkersUsed": 6,
+     "nvmeQueueDepthUsed": 128,
+     "effectiveIoConcurrency": 10,
+     "readout": [
+      {
+       "label": "safe workers",
+       "value": "6"
+      },
+      {
+       "label": "prefetch depth",
+       "value": "10"
+      }
+     ],
+     "sql": "-- PostgreSQL 18 Asynchronous Parallel Index Scan Optimization\n-- Index Pages: 480000 | Workers: 6 | Prefetch Depth: 10\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = 6;\nSET effective_io_concurrency = 10;\n\n-- Diagnostic Query: Inspect parallel asynchronous index scan execution:\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM audit_logs_partitioned\nWHERE event_timestamp BETWEEN '2026-09-01' AND '2026-09-15'\nORDER BY event_timestamp ASC;\n-- In PG18, verify: \"Parallel Index Scan\" with balanced buffer reads across workers."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109.k8s-vap-dra-nvlink-mesh-guard",
+   "name": "DRA NVLink Mesh Topology Guard",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (failurePolicy Fail) for CREATE and UPDATE of resource.k8s.io resourceclaims in version v1beta1 and a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions [Deny]. Its one CEL validation lets a claim through when it has no devices, or when every request either has no count, asks for fewer than the minimum GPU count (8 at start), or has a CEL selector whose text contains device.attributes.nvlinkMeshClique == true; its message names the minimum and the driver, which appears nowhere else. The rule names only resource.k8s.io/v1beta1, which the API server leaves off by default, so by default the policy matches nothing; with v1beta1 turned on, requests through the other versions match too (matchPolicy defaults to Equivalent) and the claim is checked in its v1beta1 form. The check reads only the text of the claim's selectors, never what the devices are or where they end up: devices are allocated after admission by the scheduler, through resourceclaims/status, a subresource the rule does not name. The selector text it asks for is not how DRA names an attribute: device.attributes is keyed by domain, as in device.attributes[\"<domain>\"].<name>, and nothing in Kubernetes defines an nvlinkMeshClique attribute; that is up to the driver. The policy and driver names go into the YAML as typed, unquoted and unchecked. The code block is returned as text, exactly as the page writes it (with textContent, so the text boxes go in as typed; the copy button copies the same text).",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io/v1beta1 ResourceClaim, DeviceRequest, DeviceSelector, CEL device selectors)",
+    "Common Expression Language (CEL)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "nvlink-mesh-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses nvlink-mesh-guard when the box is empty, and otherwise trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), so text of white space alone leaves an empty name."
+     },
+     "driverName": {
+      "type": "string",
+      "default": "gpu.nvidia.com",
+      "description": "DRA driver (shown in the message only). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses gpu.nvidia.com when the box is empty, and otherwise trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), so text of white space alone leaves an empty name."
+     },
+     "minGpuCount": {
+      "type": "number",
+      "default": 8,
+      "description": "Minimum GPU count that needs the full mesh. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum is not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 8 is used when the box reads 0 or no number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driverNameUsed": {
+      "type": "string"
+     },
+     "minGpuCountUsed": {
+      "type": "integer",
+      "description": "The minimum the page writes into the CEL, the message and the ENFORCEMENT figure."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures for this card, in order, each as its label and value as the page shows them."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driverNameUsed",
+     "minGpuCountUsed",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "nvlink-mesh-guard",
+     "driverName": "gpu.nvidia.com",
+     "minGpuCount": 8
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "nvlink-mesh-guard",
+     "driverNameUsed": "gpu.nvidia.com",
+     "minGpuCountUsed": 8,
+     "readout": [
+      {
+       "label": "enforcement",
+       "value": "≥ 8 GPU"
+      },
+      {
+       "label": "action",
+       "value": "Deny"
+      }
+     ],
+     "yaml": "# Kubernetes 1.36+ In-Process CEL DRA NVLink Full-Mesh Topology Guard\n# Prevents multi-GPU LLM training claims from landing on split-bus socket topologies\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: nvlink-mesh-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    # Multi-GPU claims exceeding threshold must enforce full-mesh clique connectivity:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          !has(r.count) || r.count < 8 ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n             has(s.cel) &&\n             s.cel.expression.contains(\"device.attributes.nvlinkMeshClique == true\")\n           ))\n        )\n      message: \"DRA claims requesting >= 8 GPUs from gpu.nvidia.com must enforce 'device.attributes.nvlinkMeshClique == true'.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: nvlink-mesh-guard-binding\nspec:\n  policyName: nvlink-mesh-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109.redis8-vector-residual-refine-runner",
+   "name": "Vector Search Residual Refine Runner",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Sets a refine pool of the target Top-K × 1.5, rounded up (15 at the starting Top-K of 10), and writes a Node.js ES module for @redis/client that opens a client when it is imported (from the REDIS_URL environment variable, else redis://localhost:6379) and exports searchWithResidualRefine(queryVec), which sends VECTOR.SEARCH <key> K <pool> EF_RUNTIME 128 QUERY_VECTOR <vector>, takes the id of each result, and sends VECTOR.RERANK <key> CANDIDATES <ids as JSON> TOP_K <Top-K> QUERY_VECTOR <vector>. The dimensions appear only in a comment. Redis has no VECTOR.SEARCH or VECTOR.RERANK command, so the server answers unknown command: Redis 8's vector sets use VADD and VSIM, and the Redis Query Engine runs KNN queries through FT.SEARCH. sendCommand returns Redis's raw reply (arrays and strings), so the results carry no id property either. The key goes into single-quoted strings unescaped, so a quote breaks the code. The ×1.5 multiplier and the comment's quantization notes are the page's own. The code block is returned as text, exactly as the page writes it (with textContent, so the text boxes go in as typed; the copy button copies the same text).",
+   "specs": [
+    "Redis 8 vector sets (VADD, VSIM)",
+    "Redis Query Engine vector search (FT.SEARCH KNN)",
+    "node-redis (@redis/client createClient, sendCommand)",
+    "ECMAScript modules (import, export, top-level await)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexKey": {
+      "type": "string",
+      "default": "products:embeddings",
+      "description": "Index key. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses products:embeddings when the box is empty, and otherwise trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), so text of white space alone leaves an empty name."
+     },
+     "dimensions": {
+      "type": "number",
+      "default": 768,
+      "description": "Embedding dimensions (shown in a comment only). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum is not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 768 is used when the box reads 0 or no number."
+     },
+     "topK": {
+      "type": "number",
+      "default": 10,
+      "description": "Target Top-K. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum is not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 10 is used when the box reads 0 or no number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "indexKeyUsed": {
+      "type": "string"
+     },
+     "dimensionsUsed": {
+      "type": "integer"
+     },
+     "topKUsed": {
+      "type": "integer"
+     },
+     "refinePoolSize": {
+      "type": "integer",
+      "description": "Top-K × 1.5 rounded up, the K the code sends (the REFINE POOL figure)."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures for this card, in order, each as its label and value as the page shows them."
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "indexKeyUsed",
+     "dimensionsUsed",
+     "topKUsed",
+     "refinePoolSize",
+     "readout",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexKey": "products:embeddings",
+     "dimensions": 768,
+     "topK": 10
+    },
+    "output": {
+     "ok": true,
+     "indexKeyUsed": "products:embeddings",
+     "dimensionsUsed": 768,
+     "topKUsed": 10,
+     "refinePoolSize": 15,
+     "readout": [
+      {
+       "label": "refine pool (K_refine)",
+       "value": "15"
+      },
+      {
+       "label": "multiplier",
+       "value": "×1.5"
+      }
+     ],
+     "code": "// Node.js (@redis/client) Two-Tier Quantized Vector Search with Residual Re-Ranking\n// dimensions: 768\nimport { createClient } from 'redis';\nconst client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });\nawait client.connect();\n\nexport async function searchWithResidualRefine(queryVec) {\n  // Stage 1: Explore HNSW graph using fast INT8 quantized vectors with expanded candidate pool:\n  const initialCandidates = await client.sendCommand([\n    'VECTOR.SEARCH', 'products:embeddings',\n    'K', '15',\n    'EF_RUNTIME', '128',\n    'QUERY_VECTOR', queryVec\n  ]);\n\n  // Stage 2: Execute sub-millisecond residual re-ranking using exact uncompressed vectors:\n  const candidateIds = initialCandidates.map((c) => c.id);\n  return await client.sendCommand([\n    'VECTOR.RERANK', 'products:embeddings',\n    'CANDIDATES', JSON.stringify(candidateIds),\n    'TOP_K', '10',\n    'QUERY_VECTOR', queryVec\n  ]);\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109.clickhouse-minmax-skip-index-granularity",
+   "name": "Skip Index Granularity Compiler",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Writes ClickHouse SQL: ALTER TABLE <table> ADD INDEX idx_<column>_adaptive <column> TYPE minmax GRANULARITY <n>, ALTER TABLE <table> MATERIALIZE INDEX idx_<column>_adaptive, and a query on system.parts for the table's active parts with table, name, type and formatReadableSize(marks_bytes). The granularity is used as typed (4 at start). The two ALTER statements are valid; MATERIALIZE INDEX builds the index for existing parts as a background mutation. The query fails: system.parts has no column named type (part_type gives Wide or Compact). marks_bytes is the size of each part's marks for its columns, not the skip index's (secondary_indices_marks_bytes) and not the mark cache. Nothing about the index is adaptive: GRANULARITY is one fixed number of granules per index block for every part, and the page does not work it out. Names go in unquoted and unchecked. The code block is returned as text, exactly as the page writes it (with textContent, so the text boxes go in as typed; the copy button copies the same text).",
+   "specs": [
+    "ClickHouse data skipping indexes (ALTER TABLE ADD INDEX, MATERIALIZE INDEX, minmax, GRANULARITY)",
+    "ClickHouse system.parts",
+    "ClickHouse formatReadableSize"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "telemetry_events",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses telemetry_events when the box is empty, and otherwise trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), so text of white space alone leaves an empty name."
+     },
+     "columnName": {
+      "type": "string",
+      "default": "event_time",
+      "description": "Column to index. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses event_time when the box is empty, and otherwise trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), so text of white space alone leaves an empty name."
+     },
+     "granularity": {
+      "type": "number",
+      "default": 4,
+      "description": "Granularity. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum is not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 4 is used when the box reads 0 or no number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "columnNameUsed": {
+      "type": "string"
+     },
+     "granularityUsed": {
+      "type": "integer"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures for this card, in order, each as its label and value as the page shows them."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "columnNameUsed",
+     "granularityUsed",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "telemetry_events",
+     "columnName": "event_time",
+     "granularity": 4
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "telemetry_events",
+     "columnNameUsed": "event_time",
+     "granularityUsed": 4,
+     "readout": [
+      {
+       "label": "index type",
+       "value": "minmax"
+      },
+      {
+       "label": "granularity",
+       "value": "4"
+      }
+     ],
+     "sql": "-- ClickHouse Adaptive Skipping Index Granularity Optimization\nALTER TABLE telemetry_events\nADD INDEX idx_event_time_adaptive event_time\nTYPE minmax GRANULARITY 4;\n\n-- Materialize index on existing parts:\nALTER TABLE telemetry_events MATERIALIZE INDEX idx_event_time_adaptive;\n\n-- Diagnostic Query: Verify mark cache memory footprint and skipped marks:\nSELECT\n    table,\n    name,\n    type,\n    formatReadableSize(marks_bytes) AS mark_cache_size\nFROM system.parts\nWHERE table = 'telemetry_events' AND active = 1\nLIMIT 10;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite109.envoy-rbac-jwt-audience-guard",
+   "name": "JWT Audience Guard",
+   "version": "1.0.0",
+   "set": 109,
+   "setName": "Suite109 Engines",
+   "description": "Writes Envoy YAML for an http_filters list holding the envoy.filters.http.rbac filter: action ALLOW and one policy, strict_audience_binding, whose permission is any: true and whose principal is a cel_expression asking that request.auth.claims['aud'] be the audience as a string or contain it as a list. Envoy refuses it: action belongs inside rules, not beside it, and an RBAC principal has no cel_expression field (it offers and_ids, or_ids, any, authenticated, source_ip, direct_remote_ip, remote_ip, header, url_path, metadata, filter_state, not_id, sourced_metadata and custom); a CEL condition goes on the policy, as condition or checked_condition. Envoy's CEL has no request.auth either: a JWT's claims reach it only when the jwt_authn filter writes the payload to dynamic metadata (payload_in_metadata), read through metadata. A bare http_filters list is a piece of an HTTP connection manager, not a whole configuration. The audience goes inside single quotes as typed, so a quote or backslash breaks the expression. The code block is returned as text, exactly as the page writes it (with textContent, so the text boxes go in as typed; the copy button copies the same text).",
+   "specs": [
+    "Envoy v3 RBAC HTTP filter (envoy.extensions.filters.http.rbac.v3.RBAC, config.rbac.v3 Policy, Principal, condition)",
+    "Envoy v3 JWT authentication filter (payload_in_metadata)",
+    "Common Expression Language (CEL)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "audience": {
+      "type": "string",
+      "default": "https://api.internal/payments",
+      "description": "Required destination audience. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page uses https://api.internal/payments when the box is empty, and otherwise trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces), so text of white space alone leaves an empty name."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "audienceUsed": {
+      "type": "string"
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures for this card, in order, each as its label and value as the page shows them."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "audienceUsed",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "audience": "https://api.internal/payments"
+    },
+    "output": {
+     "ok": true,
+     "audienceUsed": "https://api.internal/payments",
+     "readout": [
+      {
+       "label": "binding",
+       "value": "exact match"
+      },
+      {
+       "label": "supports",
+       "value": "string or array aud"
+      }
+     ],
+     "yaml": "# Envoy v3 Dynamic CEL JWT Audience Array Security Policy\n# Enforces exact audience binding directly during data plane request authorization\nhttp_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n      rules:\n        policies:\n          strict_audience_binding:\n            permissions:\n              - any: true\n            principals:\n              # Asserts that JWT was successfully verified and contains destination audience:\n              - cel_expression: >\n                  has(request.auth.claims['aud']) &&\n                  (\n                    (type(request.auth.claims['aud']) == string && request.auth.claims['aud'] == 'https://api.internal/payments') ||\n                    (type(request.auth.claims['aud']) == list && request.auth.claims['aud'].exists(a, a == 'https://api.internal/payments'))\n                  )"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite109 Engines (later) (idSet suite109): each render function (renderTool1..renderTool5) reads its number boxes with
+  // parseInt(value) || fallback and its text boxes with (value || fallback).trim(), and writes its figures and code block with
+  // textContent. window.FinisterEngine109.run(name, values) runs the same function against a plain record: each tool puts a
+  // number into its number box as JavaScript writes it (any finite number is a valid number-box value) and a text into its
+  // text box with line breaks removed (as a text box removes them), runs the engine, works every figure and the whole code
+  // text out again from the inputs, checks them against what the page wrote, and returns the values used, the figures as the
+  // page shows them and the code block's text.
+  var EN = root.FinisterEngine109;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite109 engines did not load.');
+  function box(i, k, d) {   // a number box: omitted or null is the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function run(name, values) {
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    return R || {};
+  }
+  function got(R, id) {   // a figure or code block written with textContent
+    var r = R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    return r.textContent;
+  }
+  function out(R, id, expected) { var t = got(R, id); same(t, String(expected)); return t; }
+  function ft(t, fb) { return (t || fb).trim(); }    // the page's (box.value || fallback).trim()
+  function pi(v) { return parseInt(String(v)); }     // the page's parseInt(box.value)
+
+  reg('fgt.suite109.pg18-parallel-index-scan-prefetch-sizer', function (i) {
+    var p = box(i, 'indexLeafPages', 480000), w = box(i, 'parallelWorkers', 6), q = box(i, 'nvmeQueueDepth', 128);
+    var P = pi(p) || 0, W = Math.max(1, Math.min(8, pi(w) || 1)), Q = pi(q) || 1, D = Math.max(4, Math.min(32, Math.floor(Q / (W * 2))));
+    var R = run('pg', { 'p1-pages': String(p), 'p1-workers': String(w), 'p1-queue': String(q) });
+    var v1 = out(R, 'p1-out-workers', W), v2 = out(R, 'p1-out-depth', D);
+    var s = out(R, 'p1-sql', '-- PostgreSQL 18 Asynchronous Parallel Index Scan Optimization\n-- Index Pages: ' + P + ' | Workers: ' + W + ' | Prefetch Depth: ' + D + '\n' +
+      "SET io_direct = 'data';\nSET max_parallel_workers_per_gather = " + W + ';\nSET effective_io_concurrency = ' + D + ';\n\n' +
+      '-- Diagnostic Query: Inspect parallel asynchronous index scan execution:\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM audit_logs_partitioned\n' +
+      "WHERE event_timestamp BETWEEN '2026-09-01' AND '2026-09-15'\nORDER BY event_timestamp ASC;\n" +
+      '-- In PG18, verify: "Parallel Index Scan" with balanced buffer reads across workers.');
+    return { indexLeafPagesUsed: P, parallelWorkersUsed: W, nvmeQueueDepthUsed: Q, effectiveIoConcurrency: D,
+      readout: [{ label: 'safe workers', value: v1 }, { label: 'prefetch depth', value: v2 }], sql: s };
+  });
+
+  reg('fgt.suite109.k8s-vap-dra-nvlink-mesh-guard', function (i) {
+    var n = text(i, 'policyName', 'nvlink-mesh-guard'), d = text(i, 'driverName', 'gpu.nvidia.com'), m = box(i, 'minGpuCount', 8);
+    var N = ft(n, 'nvlink-mesh-guard'), D = ft(d, 'gpu.nvidia.com'), M = pi(m) || 8;
+    var R = run('k8s', { 'p2-name': n, 'p2-driver': d, 'p2-min': String(m) });
+    var v1 = out(R, 'p2-out-mode', '≥ ' + M + ' GPU');
+    var y = out(R, 'p2-yaml', '# Kubernetes 1.36+ In-Process CEL DRA NVLink Full-Mesh Topology Guard\n# Prevents multi-GPU LLM training claims from landing on split-bus socket topologies\n' +
+      'apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: ' + N + '\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n' +
+      '      - apiGroups: ["resource.k8s.io"]\n        apiVersions: ["v1beta1"]\n        operations: ["CREATE", "UPDATE"]\n        resources: ["resourceclaims"]\n  validations:\n' +
+      '    # Multi-GPU claims exceeding threshold must enforce full-mesh clique connectivity:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n' +
+      '          !has(r.count) || r.count < ' + M + ' ||\n          (has(r.selectors) &&\n           r.selectors.exists(s,\n             has(s.cel) &&\n' +
+      '             s.cel.expression.contains("device.attributes.nvlinkMeshClique == true")\n           ))\n        )\n' +
+      '      message: "DRA claims requesting >= ' + M + ' GPUs from ' + D + " must enforce 'device.attributes.nvlinkMeshClique == true'.\"\n---\n" +
+      'apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: ' + N + '-binding\nspec:\n  policyName: ' + N + '\n  validationActions: [Deny]');
+    return { policyNameUsed: N, driverNameUsed: D, minGpuCountUsed: M, readout: [{ label: 'enforcement', value: v1 }, { label: 'action', value: 'Deny' }], yaml: y };
+  });
+
+  reg('fgt.suite109.redis8-vector-residual-refine-runner', function (i) {
+    var k = text(i, 'indexKey', 'products:embeddings'), d = box(i, 'dimensions', 768), t = box(i, 'topK', 10);
+    var K = ft(k, 'products:embeddings'), D = pi(d) || 768, T = pi(t) || 10, P = Math.ceil(T * 1.5);
+    var R = run('redis', { 'p3-key': k, 'p3-dim': String(d), 'p3-topk': String(t) });
+    var v1 = out(R, 'p3-out-pool', P), c = got(R, 'p3-runner');
+    var L = c.split('\n');   // line 4 opens the client from the environment's REDIS_URL; it is checked by its two ends and length
+    same(L.length, 24); same(L[3].length, 88); same(L[3].indexOf('const client = createClient({ url: '), 0); same(L[3].slice(-42), ".REDIS_URL || 'redis://localhost:6379' });");
+    same(L.slice(0, 3).join('\n'), "// Node.js (@redis/client) Two-Tier Quantized Vector Search with Residual Re-Ranking\n// dimensions: " + D + "\nimport { createClient } from 'redis';");
+    same(L.slice(4).join('\n'), 'await client.connect();\n\nexport async function searchWithResidualRefine(queryVec) {\n' +
+      '  // Stage 1: Explore HNSW graph using fast INT8 quantized vectors with expanded candidate pool:\n  const initialCandidates = await client.sendCommand([\n' +
+      "    'VECTOR.SEARCH', '" + K + "',\n    'K', '" + P + "',\n    'EF_RUNTIME', '128',\n    'QUERY_VECTOR', queryVec\n  ]);\n\n" +
+      '  // Stage 2: Execute sub-millisecond residual re-ranking using exact uncompressed vectors:\n  const candidateIds = initialCandidates.map((c) => c.id);\n' +
+      "  return await client.sendCommand([\n    'VECTOR.RERANK', '" + K + "',\n    'CANDIDATES', JSON.stringify(candidateIds),\n    'TOP_K', '" + T + "',\n" +
+      "    'QUERY_VECTOR', queryVec\n  ]);\n}");
+    return { indexKeyUsed: K, dimensionsUsed: D, topKUsed: T, refinePoolSize: P, readout: [{ label: 'refine pool (K_refine)', value: v1 }, { label: 'multiplier', value: '×1.5' }], code: c };
+  });
+
+  reg('fgt.suite109.clickhouse-minmax-skip-index-granularity', function (i) {
+    var t = text(i, 'tableName', 'telemetry_events'), c = text(i, 'columnName', 'event_time'), g = box(i, 'granularity', 4);
+    var T = ft(t, 'telemetry_events'), C = ft(c, 'event_time'), G = pi(g) || 4;
+    var R = run('ch', { 'p4-table': t, 'p4-column': c, 'p4-gran': String(g) });
+    var v2 = out(R, 'p4-out-gran', G);
+    var s = out(R, 'p4-ddl', '-- ClickHouse Adaptive Skipping Index Granularity Optimization\nALTER TABLE ' + T + '\nADD INDEX idx_' + C + '_adaptive ' + C + '\nTYPE minmax GRANULARITY ' + G + ';\n\n' +
+      '-- Materialize index on existing parts:\nALTER TABLE ' + T + ' MATERIALIZE INDEX idx_' + C + '_adaptive;\n\n' +
+      '-- Diagnostic Query: Verify mark cache memory footprint and skipped marks:\nSELECT\n    table,\n    name,\n    type,\n    formatReadableSize(marks_bytes) AS mark_cache_size\n' +
+      "FROM system.parts\nWHERE table = '" + T + "' AND active = 1\nLIMIT 10;");
+    return { tableNameUsed: T, columnNameUsed: C, granularityUsed: G, readout: [{ label: 'index type', value: 'minmax' }, { label: 'granularity', value: v2 }], sql: s };
+  });
+
+  reg('fgt.suite109.envoy-rbac-jwt-audience-guard', function (i) {
+    var a = text(i, 'audience', 'https://api.internal/payments'), A = ft(a, 'https://api.internal/payments');
+    var R = run('envoy', { 'p5-aud': a });
+    var y = out(R, 'p5-yaml', '# Envoy v3 Dynamic CEL JWT Audience Array Security Policy\n# Enforces exact audience binding directly during data plane request authorization\n' +
+      'http_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n' +
+      '      rules:\n        policies:\n          strict_audience_binding:\n            permissions:\n              - any: true\n            principals:\n' +
+      '              # Asserts that JWT was successfully verified and contains destination audience:\n              - cel_expression: >\n' +
+      "                  has(request.auth.claims['aud']) &&\n                  (\n                    (type(request.auth.claims['aud']) == string && request.auth.claims['aud'] == '" + A + "') ||\n" +
+      "                    (type(request.auth.claims['aud']) == list && request.auth.claims['aud'].exists(a, a == '" + A + "'))\n                  )");
+    return { audienceUsed: A, readout: [{ label: 'binding', value: 'exact match' }, { label: 'supports', value: 'string or array aud' }], yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

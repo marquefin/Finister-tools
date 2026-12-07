@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite105 Engines — Throttle</title>
+<style>
+  :root{
+    --bg: #0d1210;
+    --bg-panel: #131a17;
+    --bg-raised: #182019;
+    --line: #26332c;
+    --ink: #e7ede8;
+    --ink-dim: #9fb0a5;
+    --ink-faint: #5f7268;
+    --amber: #d98e3f;
+    --amber-dim: #7a5a30;
+    --green: #6fae7b;
+    --red: #c46a5e;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+    --sans: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --bg:#f2f0e9; --bg-panel:#fbfaf6; --bg-raised:#ffffff;
+      --line:#dcd8cc; --ink:#1c211d; --ink-dim:#565f56; --ink-faint:#8b9188;
+      --amber:#a8641f; --amber-dim:#d8b98b; --green:#3f7c4c; --red:#a5453a;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg: #0d1210; --bg-panel: #131a17; --bg-raised: #182019;
+    --line: #26332c; --ink: #e7ede8; --ink-dim: #9fb0a5; --ink-faint: #5f7268;
+    --amber: #d98e3f; --amber-dim: #7a5a30; --green: #6fae7b; --red: #c46a5e;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--ink); font-family:var(--sans);
+    min-height:100vh; -webkit-font-smoothing:antialiased;
+  }
+
+  .frame{ max-width:1080px; margin:0 auto; padding:0 24px 80px; }
+
+  header.hero{
+    padding:56px 0 36px; border-bottom:1px solid var(--line);
+    margin-bottom:36px;
+  }
+  .kicker{
+    font-family:var(--mono); font-size:12px; letter-spacing:.04em;
+    color:var(--amber); margin:0 0 14px;
+  }
+  h1{
+    font-family:var(--sans); font-weight:700; font-size:clamp(32px,5vw,48px);
+    line-height:1.05; margin:0 0 14px; letter-spacing:-0.01em;
+  }
+  .hero p{
+    color:var(--ink-dim); font-size:16px; line-height:1.6; max-width:620px; margin:0;
+  }
+  .gauge-row{
+    display:flex; gap:28px; margin-top:28px; flex-wrap:wrap;
+  }
+  .gauge{
+    font-family:var(--mono); font-size:12px; color:var(--ink-faint);
+    border-left:2px solid var(--amber-dim); padding-left:10px;
+  }
+  .gauge b{ display:block; color:var(--ink); font-size:20px; font-weight:600; }
+
+  nav.dial{
+    display:flex; gap:2px; margin-bottom:32px; border:1px solid var(--line);
+    border-radius:8px; overflow:hidden; flex-wrap:wrap;
+  }
+  nav.dial button{
+    flex:1 1 auto; min-width:140px; background:var(--bg-panel); color:var(--ink-dim);
+    border:none; padding:14px 12px; font-family:var(--mono); font-size:12.5px;
+    cursor:pointer; border-right:1px solid var(--line); text-align:left;
+    transition:background .15s, color .15s;
+  }
+  nav.dial button:last-child{ border-right:none; }
+  nav.dial button .n{ color:var(--ink-faint); margin-right:6px; }
+  nav.dial button.active{ background:var(--bg-raised); color:var(--amber); }
+  nav.dial button:hover:not(.active){ background:var(--bg-raised); color:var(--ink); }
+  nav.dial button:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible{
+    outline:2px solid var(--amber); outline-offset:2px;
+  }
+
+  section.panel{ display:none; }
+  section.panel.active{ display:block; }
+
+  .card{
+    background:var(--bg-panel); border:1px solid var(--line); border-radius:10px;
+    padding:28px; margin-bottom:20px;
+  }
+  .card h2{ font-size:19px; margin:0 0 6px; font-weight:600; }
+  .card .sub{ color:var(--ink-dim); font-size:14px; line-height:1.55; margin:0 0 22px; max-width:640px; }
+
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-bottom:22px; }
+  label{ display:block; font-family:var(--mono); font-size:11.5px; color:var(--ink-faint); margin-bottom:7px; }
+  input[type=number], input[type=text], select{
+    width:100%; background:var(--bg-raised); border:1px solid var(--line); color:var(--ink);
+    padding:10px 12px; border-radius:6px; font-family:var(--mono); font-size:14px;
+  }
+  .field-note{ font-size:11px; color:var(--ink-faint); margin-top:5px; }
+
+  .run-btn{
+    background:var(--amber); color:#1a1408; border:none; padding:11px 22px;
+    border-radius:6px; font-family:var(--sans); font-weight:600; font-size:14px;
+    cursor:pointer;
+  }
+  .run-btn:hover{ filter:brightness(1.08); }
+
+  .output{ margin-top:22px; }
+  .output-head{
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;
+  }
+  .output-head span{ font-family:var(--mono); font-size:11.5px; color:var(--ink-faint); }
+  .copy-btn{
+    background:transparent; border:1px solid var(--line); color:var(--ink-dim);
+    font-family:var(--mono); font-size:11px; padding:5px 10px; border-radius:5px; cursor:pointer;
+  }
+  .copy-btn:hover{ color:var(--ink); border-color:var(--amber-dim); }
+  pre{
+    background:var(--bg-raised); border:1px solid var(--line); border-radius:8px;
+    padding:16px 18px; overflow-x:auto; font-family:var(--mono); font-size:12.5px;
+    line-height:1.65; color:var(--ink); white-space:pre; max-height:420px;
+  }
+  .stat-strip{
+    display:flex; gap:24px; flex-wrap:wrap; margin-top:16px; padding-top:16px;
+    border-top:1px dashed var(--line);
+  }
+  .stat{ font-family:var(--mono); font-size:12px; color:var(--ink-faint); }
+  .stat b{ color:var(--green); font-size:16px; display:block; margin-top:2px; }
+  .stat.warn b{ color:var(--red); }
+
+  footer{ margin-top:40px; color:var(--ink-faint); font-size:12px; font-family:var(--mono); }
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<div class="frame">
+
+  <header class="hero">
+    <p class="kicker">SUITE105 ENGINES // THROTTLE</p>
+    <h1>Five sizing compilers for the parts of the stack that stall under load.</h1>
+    <p>Bitmap prefetch division, DRA exclusivity policy, HNSW early exit, MergeTree compaction balance, and JWT-claim route injection — each tool takes your numbers and emits the exact config to run.</p>
+    <div class="gauge-row">
+      <div class="gauge">ENGINES<b>5</b></div>
+      <div class="gauge">TARGETS<b>PG18 · K8s 1.36 · Redis 8 · ClickHouse · Envoy v3</b></div>
+      <div class="gauge">OUTPUT<b>SQL / YAML / TS</b></div>
+    </div>
+  </header>
+
+  <nav class="dial" id="dial"></nav>
+
+  <!-- 1: Bitmap Heap Scan Prefetch -->
+  <section class="panel" id="panel-0">
+    <div class="card">
+      <h2>PG18 Parallel Bitmap Heap Scan Prefetch Sizer</h2>
+      <p class="sub">Divides <code>effective_io_concurrency</code> across parallel gather workers so async bitmap heap scans don't overfill the io_uring submission queue and stall each other's buffer descriptor locks.</p>
+      <div class="grid">
+        <div>
+          <label for="bh-pages">Table pages (total)</label>
+          <input type="number" id="bh-pages" value="4200000" min="1">
+        </div>
+        <div>
+          <label for="bh-match">Estimated matching pages</label>
+          <input type="number" id="bh-match" value="180000" min="1">
+        </div>
+        <div>
+          <label for="bh-workers">Parallel gather workers</label>
+          <input type="number" id="bh-workers" value="6" min="1" max="32">
+        </div>
+        <div>
+          <label for="bh-queue">NVMe queue depth</label>
+          <input type="number" id="bh-queue" value="256" min="1">
+          <div class="field-note">From <code>nvme id-ctrl</code> or drive spec sheet</div>
+        </div>
+      </div>
+      <button class="run-btn" onclick="runBitmap()">Compile sizing</button>
+      <div class="output">
+        <div class="output-head"><span>SESSION SQL</span><button class="copy-btn" onclick="copyOut('bh-out')">Copy</button></div>
+        <pre id="bh-out">— run to compile —</pre>
+        <div class="stat-strip" id="bh-stats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2: DRA Exclusivity Guard -->
+  <section class="panel" id="panel-1">
+    <div class="card">
+      <h2>Kubernetes 1.36+ DRA Exclusive Allocation CEL Guard</h2>
+      <p class="sub">Compiles a ValidatingAdmissionPolicy that rejects ResourceClaims against a given accelerator driver unless they declare <code>ExactCount</code> plus an explicit exclusivity selector — stopping tenant slices from landing on the same physical GPU as a high-priority job.</p>
+      <div class="grid">
+        <div>
+          <label for="dra-name">Policy name</label>
+          <input type="text" id="dra-name" value="gpu-exclusive-hold-guard">
+        </div>
+        <div>
+          <label for="dra-driver">Device driver name</label>
+          <input type="text" id="dra-driver" value="gpu.nvidia.com">
+        </div>
+        <div style="grid-column:1/-1;">
+          <label for="dra-classes">Protected priority classes (comma-separated)</label>
+          <input type="text" id="dra-classes" value="high-priority-training, llm-distributed">
+        </div>
+      </div>
+      <button class="run-btn" onclick="runDRA()">Compile policy</button>
+      <div class="output">
+        <div class="output-head"><span>ADMISSION MANIFEST</span><button class="copy-btn" onclick="copyOut('dra-out')">Copy</button></div>
+        <pre id="dra-out">— run to compile —</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3: Redis Early Exit -->
+  <section class="panel" id="panel-2">
+    <div class="card">
+      <h2>Redis 8 Vector Search Beam Early-Exit Sizer</h2>
+      <p class="sub">Models how many stagnant graph hops (no improvement to the minimum distance bound) to tolerate before halting HNSW traversal early, so P99 doesn't pay for a full <code>EF_SEARCH</code> sweep in dense semantic neighborhoods.</p>
+      <div class="grid">
+        <div>
+          <label for="rv-key">Index key</label>
+          <input type="text" id="rv-key" value="idx:product_embeddings">
+        </div>
+        <div>
+          <label for="rv-dim">Embedding dimensions</label>
+          <input type="number" id="rv-dim" value="768" min="1">
+        </div>
+        <div>
+          <label for="rv-topk">Top-K</label>
+          <input type="number" id="rv-topk" value="10" min="1">
+        </div>
+        <div>
+          <label for="rv-budget">Latency budget (ms)</label>
+          <input type="number" id="rv-budget" value="15" min="1">
+        </div>
+      </div>
+      <button class="run-btn" onclick="runRedis()">Compile runner</button>
+      <div class="output">
+        <div class="output-head"><span>QUERY RUNNER</span><button class="copy-btn" onclick="copyOut('rv-out')">Copy</button></div>
+        <pre id="rv-out">— run to compile —</pre>
+        <div class="stat-strip" id="rv-stats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4: ClickHouse Compaction -->
+  <section class="panel" id="panel-3">
+    <div class="card">
+      <h2>ClickHouse Dynamic Partition Compaction Sizer</h2>
+      <p class="sub">Derives <code>max_parts_in_total</code> and <code>parts_to_delay_insert</code> from write velocity and active partition count, so background merges on cold data don't starve hot ingestion partitions of merge threads.</p>
+      <div class="grid">
+        <div>
+          <label for="ch-table">Table name</label>
+          <input type="text" id="ch-table" value="events_stream">
+        </div>
+        <div>
+          <label for="ch-velocity">Write velocity (rows/sec)</label>
+          <input type="number" id="ch-velocity" value="45000" min="1">
+        </div>
+        <div>
+          <label for="ch-parts">Current active partitions</label>
+          <input type="number" id="ch-parts" value="340" min="1">
+        </div>
+        <div>
+          <label for="ch-cpu">Server CPU threads</label>
+          <input type="number" id="ch-cpu" value="32" min="1">
+        </div>
+      </div>
+      <button class="run-btn" onclick="runClickhouse()">Compile settings</button>
+      <div class="output">
+        <div class="output-head"><span>SERVER XML + TABLE DDL</span><button class="copy-btn" onclick="copyOut('ch-out')">Copy</button></div>
+        <pre id="ch-out">— run to compile —</pre>
+        <div class="stat-strip" id="ch-stats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5: Envoy JWT Claim Router -->
+  <section class="panel" id="panel-4">
+    <div class="card">
+      <h2>Envoy v3 Dynamic CEL JWT Claim Route Injector</h2>
+      <p class="sub">Extracts a verified JWT claim on the data plane and mutates it straight into an internal routing header, replacing a Lua or Wasm side-car for simple tenant-based steering.</p>
+      <div class="grid">
+        <div>
+          <label for="ev-issuer">Issuer config name</label>
+          <input type="text" id="ev-issuer" value="internal_auth">
+        </div>
+        <div>
+          <label for="ev-claim">Tenant claim field</label>
+          <input type="text" id="ev-claim" value="tenant_id">
+        </div>
+        <div>
+          <label for="ev-header">Target routing header</label>
+          <input type="text" id="ev-header" value="x-tenant-destination">
+        </div>
+      </div>
+      <button class="run-btn" onclick="runEnvoy()">Compile filter</button>
+      <div class="output">
+        <div class="output-head"><span>ENVOY YAML</span><button class="copy-btn" onclick="copyOut('ev-out')">Copy</button></div>
+        <pre id="ev-out">— run to compile —</pre>
+      </div>
+    </div>
+  </section>
+
+  <footer>Suite105 Engines / "Throttle" — Finister Global Trust</footer>
+</div>
+
+<script>
+// ---------- Tab wiring ----------
+const tabs = [
+  "Bitmap Prefetch",
+  "DRA Exclusivity",
+  "Redis Early Exit",
+  "Compaction Sizer",
+  "JWT Claim Router"
+];
+const dial = document.getElementById('dial');
+tabs.forEach((t,i)=>{
+  const b = document.createElement('button');
+  b.innerHTML = `<span class="n">0${i+1}</span>${t}`;
+  if(i===0) b.classList.add('active');
+  b.onclick = ()=>{
+    document.querySelectorAll('nav.dial button').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('section.panel').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById('panel-'+i).classList.add('active');
+  };
+  dial.appendChild(b);
+});
+document.getElementById('panel-0').classList.add('active');
+
+function copyOut(id){
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard && navigator.clipboard.writeText(text).catch(()=>{});
+}
+
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+// ---------- 1. Bitmap Heap Scan Prefetch ----------
+function runBitmap(){
+  const pages = parseFloat($el('bh-pages').value) || 1;
+  const match = parseFloat($el('bh-match').value) || 1;
+  const workersRaw = parseFloat($el('bh-workers').value) || 1;
+  const queue = parseFloat($el('bh-queue').value) || 1;
+
+  const safeWorkers = Math.max(1, Math.min(8, Math.round(workersRaw)));
+  const prefetchPerWorker = Math.max(4, Math.min(64, Math.floor(queue / (safeWorkers * 1.5))));
+  const matchRatio = (match / pages * 100).toFixed(2);
+
+  const sql = `-- PostgreSQL 18 Asynchronous Parallel Bitmap Heap Scan Calibration
+-- Table pages: ${pages.toLocaleString()} | Matching pages: ${match.toLocaleString()} (${matchRatio}%)
+-- NVMe Queue Depth: ${queue} | Workers: ${safeWorkers} | Per-Worker Prefetch: ${prefetchPerWorker}
+SET io_direct = 'data';
+SET max_parallel_workers_per_gather = ${safeWorkers};
+SET effective_io_concurrency = ${prefetchPerWorker};
+
+-- Diagnostic Query: Verify asynchronous parallel bitmap scan execution:
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT * FROM events_partitioned
+WHERE status = 'unprocessed' AND created_at >= now() - interval '1 day';
+-- In PG18, verify: "Parallel Bitmap Heap Scan" with balanced buffer completions across workers.`;
+
+  $el('bh-out').textContent = sql;
+  $el('bh-stats').innerHTML = `
+    <div class="stat">WORKERS (clamped 1–8)<b>${safeWorkers}</b></div>
+    <div class="stat">PREFETCH / WORKER<b>${prefetchPerWorker}</b></div>
+    <div class="stat ${matchRatio>20?'warn':''}">SELECTIVITY<b>${matchRatio}%</b></div>
+  `;
+}
+
+// ---------- 2. DRA Exclusivity Guard ----------
+function runDRA(){
+  const name = $el('dra-name').value.trim() || 'exclusive-hold-guard';
+  const driver = $el('dra-driver').value.trim() || 'gpu.nvidia.com';
+  const classes = $el('dra-classes').value.split(',').map(s=>s.trim()).filter(Boolean);
+  const priorityList = classes.map(p=>`'${p}'`).join(", ");
+
+  const yaml = `# Kubernetes 1.36+ In-Process CEL DRA Device Exclusivity & Isolation Guard
+# Priority classes covered: ${priorityList || "(none specified)"}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${name}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["resource.k8s.io"]
+        apiVersions: ["v1beta1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["resourceclaims"]
+  validations:
+    - expression: >
+        !has(object.spec.devices) ||
+        object.spec.devices.requests.all(r,
+          device.driver != '${driver}' ||
+          (r.allocationMode == 'ExactCount' &&
+           has(r.selectors) &&
+           r.selectors.exists(s, has(s.cel) && s.cel.expression.contains("device.attributes.exclusive == true")))
+        )
+      message: "DRA claims targeting driver ${driver} must enforce allocationMode='ExactCount' and device.attributes.exclusive==true."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${name}-binding
+spec:
+  policyName: ${name}
+  validationActions: [Deny]`;
+
+  $el('dra-out').textContent = yaml;
+}
+
+// ---------- 3. Redis Early Exit ----------
+function runRedis(){
+  const key = $el('rv-key').value.trim() || 'idx:default';
+  const dim = parseFloat($el('rv-dim').value) || 768;
+  const topK = parseFloat($el('rv-topk').value) || 10;
+  const budget = parseFloat($el('rv-budget').value) || 15;
+
+  // Stagnation hop heuristic: scales with dimension and inversely with latency budget headroom.
+  const efRuntime = Math.max(topK * 4, Math.min(512, Math.round(dim / 6)));
+  const stagnationHops = Math.max(3, Math.min(12, Math.round(6 - (budget / 10)) + Math.round(Math.log2(dim/128 + 1))));
+
+  const runner = `// Node.js (@redis/client) HNSW Beam Search Early-Exit Execution Runner
+// Terminates exploration early when the distance bound fails to improve for N consecutive hops
+import { createClient } from 'redis';
+const client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });
+await client.connect();
+
+export async function searchWithEarlyExit(queryVec) {
+  return await client.sendCommand([
+    'VECTOR.SEARCH', '${key}',
+    'K', '${topK}',
+    'EF_RUNTIME', '${efRuntime}',
+    'EARLY_EXIT_STAGNATION_HOPS', '${stagnationHops}',
+    'QUERY_VECTOR', queryVec
+  ]);
+}`;
+
+  $el('rv-out').textContent = runner;
+  $el('rv-stats').innerHTML = `
+    <div class="stat">EF_RUNTIME<b>${efRuntime}</b></div>
+    <div class="stat">STAGNATION HOPS<b>${stagnationHops}</b></div>
+    <div class="stat">TARGET BUDGET<b>${budget} ms</b></div>
+  `;
+}
+
+// ---------- 4. ClickHouse Compaction ----------
+function runClickhouse(){
+  const table = $el('ch-table').value.trim() || 'events';
+  const velocity = parseFloat($el('ch-velocity').value) || 1000;
+  const parts = parseFloat($el('ch-parts').value) || 100;
+  const cpu = parseFloat($el('ch-cpu').value) || 8;
+
+  // Heuristic: allow headroom proportional to CPU threads, but never below current active parts + buffer.
+  const maxTotalParts = Math.max(parts + 100, Math.round(cpu * 25));
+  const delayInsertThreshold = Math.round(maxTotalParts * 0.35);
+  const mergeBytes = Math.max(52428800, Math.min(536870912, Math.round(velocity * 2048)));
+
+  const xml = `<!-- ClickHouse Dynamic MergeTree Background Compaction Balancing -->
+<clickhouse>
+    <merge_tree>
+        <max_parts_in_total>${maxTotalParts}</max_parts_in_total>
+        <parts_to_delay_insert>${delayInsertThreshold}</parts_to_delay_insert>
+        <max_bytes_to_merge_at_min_space_in_pool>${mergeBytes}</max_bytes_to_merge_at_min_space_in_pool>
+    </merge_tree>
+</clickhouse>
+
+-- ClickHouse Table-Level Partition Merge Optimization
+ALTER TABLE ${table}
+MODIFY SETTING
+    parts_to_delay_insert = ${delayInsertThreshold},
+    max_parts_in_total = ${maxTotalParts};
+
+-- Diagnostic Query: Inspect active parts and uncompressed sizes per partition:
+SELECT
+    partition,
+    count() AS active_parts,
+    formatReadableSize(sum(bytes_on_disk)) AS disk_size
+FROM system.parts
+WHERE table = '${table}' AND active = 1
+GROUP BY partition
+ORDER BY active_parts DESC
+LIMIT 20;`;
+
+  $el('ch-out').textContent = xml;
+  $el('ch-stats').innerHTML = `
+    <div class="stat">MAX PARTS<b>${maxTotalParts}</b></div>
+    <div class="stat">DELAY INSERT AT<b>${delayInsertThreshold}</b></div>
+    <div class="stat ${parts > maxTotalParts*0.8 ? 'warn':''}">CURRENT LOAD<b>${parts}</b></div>
+  `;
+}
+
+// ---------- 5. Envoy JWT Claim Router ----------
+function runEnvoy(){
+  const issuer = $el('ev-issuer').value.trim() || 'internal_auth';
+  const claim = $el('ev-claim').value.trim() || 'tenant_id';
+  const header = $el('ev-header').value.trim() || 'x-tenant-destination';
+
+  const yaml = `# Envoy v3 Dynamic CEL JWT Claim Path & Route Injector
+# Extracts a verified JWT claim and maps it directly to an internal routing header
+http_filters:
+  - name: envoy.filters.http.jwt_authn
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
+      providers:
+        ${issuer}:
+          issuer: "https://auth.internal.net"
+          from_headers:
+            - name: Authorization
+              value_prefix: "Bearer "
+          payload_in_metadata: jwt_payload
+  - name: envoy.filters.http.header_mutation
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation
+      mutations:
+        request_mutations:
+          - append:
+              header:
+                key: "${header}"
+                value: >
+                  %CEL(
+                    has(request.dynamic_metadata['envoy.filters.http.jwt_authn']) &&
+                    has(request.dynamic_metadata['envoy.filters.http.jwt_authn']['jwt_payload']) &&
+                    has(request.dynamic_metadata['envoy.filters.http.jwt_authn']['jwt_payload']['${claim}'])
+                      ? request.dynamic_metadata['envoy.filters.http.jwt_authn']['jwt_payload']['${claim}']
+                      : 'default-tenant'
+                  )%
+              append_action: OVERWRITE_IF_EXISTS_OR_ADD`;
+
+  $el('ev-out').textContent = yaml;
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine105 = Object.freeze({ run(name, values) {
+  const fn = {bh: runBitmap, dra: runDRA, rv: runRedis, ch: runClickhouse, ev: runEnvoy}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+// Run all defaults on load so the page never looks empty
+runBitmap(); runDRA(); runRedis(); runClickhouse(); runEnvoy();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 105,
+ "setName": "Suite105 Engines — Throttle",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-105-suite105-engines-throttle-1y5rju/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite105.pg18-parallel-bitmap-prefetch-sizer",
+   "name": "Bitmap Heap Scan Prefetch",
+   "version": "1.0.0",
+   "set": 105,
+   "setName": "Suite105 Engines — Throttle",
+   "description": "Takes the workers as the box rounded and held to 1 to 8 (the box's maximum of 32 is not enforced), the prefetch per worker as the queue depth ÷ (workers × 1.5), rounded down and held to 4 to 64, and the selectivity as the matching pages ÷ the table pages × 100 with two decimals, which the page marks when it is above 20 (6 workers, a prefetch of 28 and 4.29% at the starting values). Writes three comment lines, then SET io_direct = 'data', SET max_parallel_workers_per_gather and SET effective_io_concurrency, then EXPLAIN (ANALYZE, BUFFERS) of a fixed query on a table named events_partitioned, which does not come from the inputs. PostgreSQL has no io_direct setting, so the first SET fails with unrecognized configuration parameter (direct I/O is the developer option debug_io_direct, which can be set only at server start); inside a transaction block that error makes the rest fail too, while psql without ON_ERROR_STOP carries on. The other two SETs are valid (max_parallel_workers_per_gather takes 0 to 1,024 and effective_io_concurrency 0 to 1,000) and last only for the session. The table and matching pages are written with toLocaleString(), so their separators follow the language of the browser or runtime (commas in en-US). When the selectivity is too large to be a finite number the page shows Infinity, which the tool refuses (E_RANGE). The code block is returned as text, exactly as the page shows it (the page writes it with textContent, so the text boxes come back as typed; the copy button copies the same text).",
+   "specs": [
+    "PostgreSQL 18 effective_io_concurrency and max_parallel_workers_per_gather",
+    "PostgreSQL debug_io_direct",
+    "PostgreSQL SET and EXPLAIN (ANALYZE, BUFFERS)",
+    "PostgreSQL parallel bitmap heap scan",
+    "JavaScript Number.prototype.toLocaleString()"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tablePages": {
+      "type": "number",
+      "default": 4200000,
+      "description": "Table pages (total). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 1 is used when the box reads 0."
+     },
+     "matchingPages": {
+      "type": "number",
+      "default": 180000,
+      "description": "Estimated matching pages. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 1 is used when the box reads 0."
+     },
+     "gatherWorkers": {
+      "type": "number",
+      "default": 6,
+      "description": "Parallel gather workers. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 1 is used when the box reads 0, and the page then rounds it and holds it to 1 to 8."
+     },
+     "nvmeQueueDepth": {
+      "type": "number",
+      "default": 256,
+      "description": "NVMe queue depth. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 1 is used when the box reads 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tablePagesUsed": {
+      "type": "number"
+     },
+     "matchingPagesUsed": {
+      "type": "number"
+     },
+     "gatherWorkersUsed": {
+      "type": "number"
+     },
+     "nvmeQueueDepthUsed": {
+      "type": "number"
+     },
+     "workers": {
+      "type": "integer",
+      "description": "max_parallel_workers_per_gather as written, 1 to 8."
+     },
+     "prefetchPerWorker": {
+      "type": "integer",
+      "description": "effective_io_concurrency as written, 4 to 64."
+     },
+     "selectivityPercent": {
+      "type": "string",
+      "description": "Matching ÷ table pages × 100 with two decimals, as the page shows it."
+     },
+     "selectivityFlagged": {
+      "type": "boolean",
+      "description": "Whether the page marks the selectivity (above 20)."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's three figures in the stat strip under the code block, in order, each as its label and value as the page shows them."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tablePagesUsed",
+     "matchingPagesUsed",
+     "gatherWorkersUsed",
+     "nvmeQueueDepthUsed",
+     "workers",
+     "prefetchPerWorker",
+     "selectivityPercent",
+     "selectivityFlagged",
+     "readout",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tablePages": 4200000,
+     "matchingPages": 180000,
+     "gatherWorkers": 6,
+     "nvmeQueueDepth": 256
+    },
+    "output": {
+     "ok": true,
+     "tablePagesUsed": 4200000,
+     "matchingPagesUsed": 180000,
+     "gatherWorkersUsed": 6,
+     "nvmeQueueDepthUsed": 256,
+     "workers": 6,
+     "prefetchPerWorker": 28,
+     "selectivityPercent": "4.29",
+     "selectivityFlagged": false,
+     "readout": [
+      {
+       "label": "WORKERS (clamped 1–8)",
+       "value": "6"
+      },
+      {
+       "label": "PREFETCH / WORKER",
+       "value": "28"
+      },
+      {
+       "label": "SELECTIVITY",
+       "value": "4.29%"
+      }
+     ],
+     "sql": "-- PostgreSQL 18 Asynchronous Parallel Bitmap Heap Scan Calibration\n-- Table pages: 4,200,000 | Matching pages: 180,000 (4.29%)\n-- NVMe Queue Depth: 256 | Workers: 6 | Per-Worker Prefetch: 28\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = 6;\nSET effective_io_concurrency = 28;\n\n-- Diagnostic Query: Verify asynchronous parallel bitmap scan execution:\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM events_partitioned\nWHERE status = 'unprocessed' AND created_at >= now() - interval '1 day';\n-- In PG18, verify: \"Parallel Bitmap Heap Scan\" with balanced buffer completions across workers."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite105.k8s-dra-exclusive-device-vap",
+   "name": "DRA Exclusivity Guard",
+   "version": "1.0.0",
+   "set": 105,
+   "setName": "Suite105 Engines — Throttle",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy named <name> (admissionregistration.k8s.io/v1, failurePolicy Fail) matching CREATE and UPDATE of resource.k8s.io/v1beta1 resourceclaims, whose one validation is meant to require that every request for the driver has allocationMode ExactCount and a CEL selector whose expression text contains device.attributes.exclusive == true, with a message naming the driver, followed by a ValidatingAdmissionPolicyBinding named <name>-binding with validationActions Deny. The API server refuses the policy: its expression tests device.driver, but device is not a variable of an admission policy (those are object, oldObject, request, params, namespaceObject, authorizer and variables), so the expression fails to compile, and a policy whose expression fails to compile is invalid. The priority classes go only into a comment line, so nothing checks them. The rule also names only v1beta1, which the API server leaves off by default, and its check is on selector text only, which device attributes would not match as written: they are keyed by domain first, as device.attributes[\"<domain>\"].<name>. The classes box is split on commas, each piece trimmed and empty pieces dropped, and the comment lists them in single quotes, or (none specified). The names go in unquoted; the driver goes inside single quotes in the expression and inside the double-quoted message, so a quote or backslash breaks the YAML. The code block is returned as text, exactly as the page shows it (the page writes it with textContent, so the text boxes come back as typed; the copy button copies the same text).",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes admission policy CEL variables",
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io v1beta1 ResourceClaim, DeviceRequest, CEL device selectors)",
+    "Kubernetes API versions enabled by default",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "gpu-exclusive-hold-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses exclusive-hold-guard when nothing is left."
+     },
+     "driver": {
+      "type": "string",
+      "default": "gpu.nvidia.com",
+      "description": "Device driver name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses gpu.nvidia.com when nothing is left."
+     },
+     "priorityClasses": {
+      "type": "string",
+      "default": "high-priority-training, llm-distributed",
+      "description": "Protected priority classes, comma-separated (used in a comment only). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page splits it on commas, trims each piece and drops the empty ones."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driverUsed": {
+      "type": "string"
+     },
+     "priorityClassesUsed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driverUsed",
+     "priorityClassesUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "gpu-exclusive-hold-guard",
+     "driver": "gpu.nvidia.com",
+     "priorityClasses": "high-priority-training, llm-distributed"
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "gpu-exclusive-hold-guard",
+     "driverUsed": "gpu.nvidia.com",
+     "priorityClassesUsed": [
+      "high-priority-training",
+      "llm-distributed"
+     ],
+     "yaml": "# Kubernetes 1.36+ In-Process CEL DRA Device Exclusivity & Isolation Guard\n# Priority classes covered: 'high-priority-training', 'llm-distributed'\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: gpu-exclusive-hold-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          device.driver != 'gpu.nvidia.com' ||\n          (r.allocationMode == 'ExactCount' &&\n           has(r.selectors) &&\n           r.selectors.exists(s, has(s.cel) && s.cel.expression.contains(\"device.attributes.exclusive == true\")))\n        )\n      message: \"DRA claims targeting driver gpu.nvidia.com must enforce allocationMode='ExactCount' and device.attributes.exclusive==true.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: gpu-exclusive-hold-guard-binding\nspec:\n  policyName: gpu-exclusive-hold-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite105.redis-hnsw-early-exit-runner",
+   "name": "Redis Early Exit",
+   "version": "1.0.0",
+   "set": 105,
+   "setName": "Suite105 Engines — Throttle",
+   "description": "Takes EF_RUNTIME as the dimensions ÷ 6, rounded and capped at 512 but at least 4 × the top-K, and the stagnation hops as round(6 − budget ÷ 10) + round(log2(dimensions ÷ 128 + 1)), held to 3 to 12 (128 and 8 at the starting values). Writes a JavaScript module that imports createClient from the redis package, connects when it loads to the address in the REDIS_URL environment variable (redis://localhost:6379 when it is unset), and exports searchWithEarlyExit(queryVec), which sends VECTOR.SEARCH <key> K <top-K> EF_RUNTIME <n> EARLY_EXIT_STAGNATION_HOPS <n> QUERY_VECTOR <vector>. Redis has no VECTOR.SEARCH command, so the server answers with an unknown-command error, and no Redis command takes EARLY_EXIT_STAGNATION_HOPS: the Redis Query Engine's FT.SEARCH KNN queries take EF_RUNTIME, and Redis 8 vector sets' VSIM takes EF; neither has an early-exit option. The figures go in as JavaScript writes them, inside single quotes, and the key inside single quotes unescaped, so a quote or backslash breaks the module. When dimensions below −128 make the hops NaN, or a top-K too large makes EF_RUNTIME Infinity, the page shows it and the tool refuses (E_RANGE). The code block is returned as text, exactly as the page shows it (the page writes it with textContent, so the text boxes come back as typed; the copy button copies the same text).",
+   "specs": [
+    "Redis Query Engine FT.SEARCH (KNN, EF_RUNTIME)",
+    "Redis 8 vector sets (VSIM EF)",
+    "node-redis createClient and sendCommand",
+    "JavaScript modules (top-level await)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexKey": {
+      "type": "string",
+      "default": "idx:product_embeddings",
+      "description": "Index key. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses idx:default when nothing is left."
+     },
+     "embeddingDimensions": {
+      "type": "number",
+      "default": 768,
+      "description": "Embedding dimensions. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 768 is used when the box reads 0."
+     },
+     "topK": {
+      "type": "number",
+      "default": 10,
+      "description": "Top-K. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 10 is used when the box reads 0."
+     },
+     "latencyBudgetMs": {
+      "type": "number",
+      "default": 15,
+      "description": "Latency budget in ms. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 15 is used when the box reads 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "indexKeyUsed": {
+      "type": "string"
+     },
+     "embeddingDimensionsUsed": {
+      "type": "number"
+     },
+     "topKUsed": {
+      "type": "number"
+     },
+     "latencyBudgetMsUsed": {
+      "type": "number"
+     },
+     "efRuntime": {
+      "type": "number",
+      "description": "EF_RUNTIME as written."
+     },
+     "stagnationHops": {
+      "type": "integer",
+      "description": "EARLY_EXIT_STAGNATION_HOPS as written, 3 to 12."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's three figures in the stat strip under the code block, in order, each as its label and value as the page shows them."
+     },
+     "javascript": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "indexKeyUsed",
+     "embeddingDimensionsUsed",
+     "topKUsed",
+     "latencyBudgetMsUsed",
+     "efRuntime",
+     "stagnationHops",
+     "readout",
+     "javascript"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexKey": "idx:product_embeddings",
+     "embeddingDimensions": 768,
+     "topK": 10,
+     "latencyBudgetMs": 15
+    },
+    "output": {
+     "ok": true,
+     "indexKeyUsed": "idx:product_embeddings",
+     "embeddingDimensionsUsed": 768,
+     "topKUsed": 10,
+     "latencyBudgetMsUsed": 15,
+     "efRuntime": 128,
+     "stagnationHops": 8,
+     "readout": [
+      {
+       "label": "EF_RUNTIME",
+       "value": "128"
+      },
+      {
+       "label": "STAGNATION HOPS",
+       "value": "8"
+      },
+      {
+       "label": "TARGET BUDGET",
+       "value": "15 ms"
+      }
+     ],
+     "javascript": "// Node.js (@redis/client) HNSW Beam Search Early-Exit Execution Runner\n// Terminates exploration early when the distance bound fails to improve for N consecutive hops\nimport { createClient } from 'redis';\nconst client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });\nawait client.connect();\n\nexport async function searchWithEarlyExit(queryVec) {\n  return await client.sendCommand([\n    'VECTOR.SEARCH', 'idx:product_embeddings',\n    'K', '10',\n    'EF_RUNTIME', '128',\n    'EARLY_EXIT_STAGNATION_HOPS', '8',\n    'QUERY_VECTOR', queryVec\n  ]);\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite105.clickhouse-mergetree-parts-throttle",
+   "name": "Compaction Sizer",
+   "version": "1.0.0",
+   "set": 105,
+   "setName": "Suite105 Engines — Throttle",
+   "description": "Takes max_parts_in_total as the larger of the active partitions + 100 and the CPU threads × 25, rounded, parts_to_delay_insert as 35% of that, rounded, and max_bytes_to_merge_at_min_space_in_pool as the rows per second × 2,048, rounded and held to 52,428,800 to 536,870,912 bytes; the page marks the load when the partitions are above 80% of max_parts_in_total (800, 280 and 92,160,000 at the starting values). Writes a server config fragment setting the three under <clickhouse><merge_tree>, then ClickHouse SQL: ALTER TABLE <table> MODIFY SETTING parts_to_delay_insert and max_parts_in_total, and a system.parts query of active parts and their disk size per partition. The XML and the SQL share one block, so neither runs as given. max_parts_in_total is a hard limit, not headroom: once the table's active parts across all partitions pass it, an INSERT is refused with a Too many parts error, and its default is 100,000. parts_to_delay_insert counts the active parts of a single partition, not of the table, and slows INSERTs beyond it (default 1,000). The box labeled active partitions is used as a parts count. The table goes in unquoted, and also inside single quotes unescaped. The code block is returned as text, exactly as the page shows it (the page writes it with textContent, so the text boxes come back as typed; the copy button copies the same text).",
+   "specs": [
+    "ClickHouse MergeTree settings (max_parts_in_total, parts_to_delay_insert, max_bytes_to_merge_at_min_space_in_pool)",
+    "ClickHouse server configuration (merge_tree section)",
+    "ClickHouse ALTER TABLE MODIFY SETTING",
+    "ClickHouse system.parts table"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_stream",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses events when nothing is left."
+     },
+     "writeVelocityRowsPerSec": {
+      "type": "number",
+      "default": 45000,
+      "description": "Write velocity in rows per second. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 1000 is used when the box reads 0."
+     },
+     "activePartitions": {
+      "type": "number",
+      "default": 340,
+      "description": "Current active partitions. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 100 is used when the box reads 0."
+     },
+     "cpuThreads": {
+      "type": "number",
+      "default": 32,
+      "description": "Server CPU threads. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum and maximum are not enforced), and the page reads it back with parseFloat(), which gives the same number; 8 is used when the box reads 0."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "writeVelocityRowsPerSecUsed": {
+      "type": "number"
+     },
+     "activePartitionsUsed": {
+      "type": "number"
+     },
+     "cpuThreadsUsed": {
+      "type": "number"
+     },
+     "maxPartsInTotal": {
+      "type": "number"
+     },
+     "partsToDelayInsert": {
+      "type": "number"
+     },
+     "maxBytesToMergeAtMinSpaceInPool": {
+      "type": "integer"
+     },
+     "loadFlagged": {
+      "type": "boolean",
+      "description": "Whether the page marks the load (partitions above 80% of max_parts_in_total)."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's three figures in the stat strip under the code block, in order, each as its label and value as the page shows them."
+     },
+     "config": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "writeVelocityRowsPerSecUsed",
+     "activePartitionsUsed",
+     "cpuThreadsUsed",
+     "maxPartsInTotal",
+     "partsToDelayInsert",
+     "maxBytesToMergeAtMinSpaceInPool",
+     "loadFlagged",
+     "readout",
+     "config"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_stream",
+     "writeVelocityRowsPerSec": 45000,
+     "activePartitions": 340,
+     "cpuThreads": 32
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_stream",
+     "writeVelocityRowsPerSecUsed": 45000,
+     "activePartitionsUsed": 340,
+     "cpuThreadsUsed": 32,
+     "maxPartsInTotal": 800,
+     "partsToDelayInsert": 280,
+     "maxBytesToMergeAtMinSpaceInPool": 92160000,
+     "loadFlagged": false,
+     "readout": [
+      {
+       "label": "MAX PARTS",
+       "value": "800"
+      },
+      {
+       "label": "DELAY INSERT AT",
+       "value": "280"
+      },
+      {
+       "label": "CURRENT LOAD",
+       "value": "340"
+      }
+     ],
+     "config": "\u003c!-- ClickHouse Dynamic MergeTree Background Compaction Balancing -->\n<clickhouse>\n    <merge_tree>\n        <max_parts_in_total>800<\/max_parts_in_total>\n        <parts_to_delay_insert>280<\/parts_to_delay_insert>\n        <max_bytes_to_merge_at_min_space_in_pool>92160000<\/max_bytes_to_merge_at_min_space_in_pool>\n    <\/merge_tree>\n<\/clickhouse>\n\n-- ClickHouse Table-Level Partition Merge Optimization\nALTER TABLE events_stream\nMODIFY SETTING\n    parts_to_delay_insert = 280,\n    max_parts_in_total = 800;\n\n-- Diagnostic Query: Inspect active parts and uncompressed sizes per partition:\nSELECT\n    partition,\n    count() AS active_parts,\n    formatReadableSize(sum(bytes_on_disk)) AS disk_size\nFROM system.parts\nWHERE table = 'events_stream' AND active = 1\nGROUP BY partition\nORDER BY active_parts DESC\nLIMIT 20;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite105.envoy-jwt-claim-routing-header",
+   "name": "JWT Claim Router",
+   "version": "1.0.0",
+   "set": 105,
+   "setName": "Suite105 Engines — Throttle",
+   "description": "Writes an Envoy http_filters list: a jwt_authn filter with one provider named <provider> (issuer https://auth.internal.net, the token read from the Authorization header after Bearer, the payload kept in dynamic metadata as jwt_payload), then a header_mutation filter that sets <header> (OVERWRITE_IF_EXISTS_OR_ADD) to a %CEL(...)% value meant to give the <claim> claim of the token, or 'default-tenant'. Envoy refuses it: the provider has no remote_jwks or local_jwks, and one of them is required. The filter also lists no rules, which say which requests need a token. The CEL does not parse either: has() takes only a field selection such as has(a.b), not an index such as has(m['k']), and Envoy has no request.dynamic_metadata attribute (dynamic metadata is metadata.filter_metadata['envoy.filters.http.jwt_authn']). The folded header value keeps line breaks around its more-indented lines, and Envoy refuses header values containing CR, LF or NUL. A filter list is a piece of a connection manager's configuration, and this one has no router filter at its end. The provider name goes in unquoted, the header inside double quotes and the claim inside single quotes in the CEL. The code block is returned as text, exactly as the page shows it (the page writes it with textContent, so the text boxes come back as typed; the copy button copies the same text).",
+   "specs": [
+    "Envoy jwt_authn HTTP filter (JwtAuthentication, JwtProvider, payload_in_metadata)",
+    "Envoy header_mutation HTTP filter",
+    "Envoy attributes and the %CEL% formatter",
+    "CEL has() macro",
+    "Envoy HeaderValue validation",
+    "YAML 1.2 folded scalars"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "providerName": {
+      "type": "string",
+      "default": "internal_auth",
+      "description": "Issuer config name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses internal_auth when nothing is left."
+     },
+     "claimField": {
+      "type": "string",
+      "default": "tenant_id",
+      "description": "Tenant claim field. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses tenant_id when nothing is left."
+     },
+     "routingHeader": {
+      "type": "string",
+      "default": "x-tenant-destination",
+      "description": "Target routing header. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses x-tenant-destination when nothing is left."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "providerNameUsed": {
+      "type": "string"
+     },
+     "claimFieldUsed": {
+      "type": "string"
+     },
+     "routingHeaderUsed": {
+      "type": "string"
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "providerNameUsed",
+     "claimFieldUsed",
+     "routingHeaderUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "providerName": "internal_auth",
+     "claimField": "tenant_id",
+     "routingHeader": "x-tenant-destination"
+    },
+    "output": {
+     "ok": true,
+     "providerNameUsed": "internal_auth",
+     "claimFieldUsed": "tenant_id",
+     "routingHeaderUsed": "x-tenant-destination",
+     "yaml": "# Envoy v3 Dynamic CEL JWT Claim Path & Route Injector\n# Extracts a verified JWT claim and maps it directly to an internal routing header\nhttp_filters:\n  - name: envoy.filters.http.jwt_authn\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication\n      providers:\n        internal_auth:\n          issuer: \"https://auth.internal.net\"\n          from_headers:\n            - name: Authorization\n              value_prefix: \"Bearer \"\n          payload_in_metadata: jwt_payload\n  - name: envoy.filters.http.header_mutation\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation\n      mutations:\n        request_mutations:\n          - append:\n              header:\n                key: \"x-tenant-destination\"\n                value: >\n                  %CEL(\n                    has(request.dynamic_metadata['envoy.filters.http.jwt_authn']) &&\n                    has(request.dynamic_metadata['envoy.filters.http.jwt_authn']['jwt_payload']) &&\n                    has(request.dynamic_metadata['envoy.filters.http.jwt_authn']['jwt_payload']['tenant_id'])\n                      ? request.dynamic_metadata['envoy.filters.http.jwt_authn']['jwt_payload']['tenant_id']\n                      : 'default-tenant'\n                  )%\n              append_action: OVERWRITE_IF_EXISTS_OR_ADD"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite105 Engines — Throttle (idSet suite105): each run function (runBitmap, runDRA, runRedis, runClickhouse, runEnvoy; all
+  // five also run once on load) reads its boxes, writes the panel's code block with textContent and, for three panels, the stat
+  // strip with innerHTML. window.FinisterEngine105.run(name, values) runs the same function against a plain record: each tool puts
+  // a number into its number box as JavaScript writes it (any finite number is a valid number-box value) and a text into its text
+  // box with line breaks removed (as a text box removes them), runs the engine, works every figure, the stat strip and the whole
+  // code text out again from the inputs, checks them against what the page wrote, and returns the values used, the figures as the
+  // page shows them and the code block's text. A figure the page would show as Infinity or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine105;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite105 engines did not load.');
+  function box(i, k, d) {   // a number box: omitted or null is the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function range(msg) { return E('E_RANGE', msg + ' (the page would show Infinity or NaN); use other inputs.'); }
+  function run(name, values) {
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    return R || {};
+  }
+  function pf(v) { return parseFloat(String(v)); }   // the page's parseFloat(box.value), with the box holding String(v)
+  function shown(R, want) {   // checks every element the engine wrote: want maps element id to [property, text]
+    same(Object.keys(R).sort().join(','), Object.keys(want).sort().join(','));
+    Object.keys(want).forEach(function (id) { var r = R[id]; same(Object.keys(r).join(','), want[id][0]); same(r[want[id][0]], want[id][1]); });
+  }
+  function stats(rows) {   // the page's stat strip: [label, value, class suffix]
+    return '\n' + rows.map(function (r) { return '    <div class="stat' + (r[2] === undefined ? '' : ' ' + r[2]) + '">' + r[0] + '<b>' + r[1] + '</b></div>\n'; }).join('') + '  ';
+  }
+  function readout(rows) { return rows.map(function (r) { return { label: r[0], value: String(r[1]) }; }); }
+
+  reg('fgt.suite105.pg18-parallel-bitmap-prefetch-sizer', function (i) {
+    var p = box(i, 'tablePages', 4200000), m = box(i, 'matchingPages', 180000), w = box(i, 'gatherWorkers', 6), q = box(i, 'nvmeQueueDepth', 256);
+    var P = pf(p) || 1, Mt = pf(m) || 1, Wr = pf(w) || 1, Q = pf(q) || 1;
+    var W = Math.max(1, Math.min(8, Math.round(Wr))), Pf = Math.max(4, Math.min(64, Math.floor(Q / (W * 1.5))));
+    if (!isFinite(Mt / P * 100)) throw range('The matching share is too large to be a finite number');
+    var ratio = (Mt / P * 100).toFixed(2), warn = ratio > 20;
+    var R = run('bh', { 'bh-pages': String(p), 'bh-match': String(m), 'bh-workers': String(w), 'bh-queue': String(q) });
+    var sql = '-- PostgreSQL 18 Asynchronous Parallel Bitmap Heap Scan Calibration\n-- Table pages: ' + P.toLocaleString() + ' | Matching pages: ' + Mt.toLocaleString() +
+      ' (' + ratio + '%)\n-- NVMe Queue Depth: ' + Q + ' | Workers: ' + W + ' | Per-Worker Prefetch: ' + Pf + "\nSET io_direct = 'data';\nSET max_parallel_workers_per_gather = " + W +
+      ';\nSET effective_io_concurrency = ' + Pf + ';\n\n-- Diagnostic Query: Verify asynchronous parallel bitmap scan execution:\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM events_partitioned\n' +
+      "WHERE status = 'unprocessed' AND created_at >= now() - interval '1 day';\n-- In PG18, verify: \"Parallel Bitmap Heap Scan\" with balanced buffer completions across workers.";
+    var rows = [['WORKERS (clamped 1–8)', W], ['PREFETCH / WORKER', Pf], ['SELECTIVITY', ratio + '%', warn ? 'warn' : '']];
+    shown(R, { 'bh-out': ['textContent', sql], 'bh-stats': ['innerHTML', stats(rows)] });
+    return { tablePagesUsed: P, matchingPagesUsed: Mt, gatherWorkersUsed: Wr, nvmeQueueDepthUsed: Q, workers: W, prefetchPerWorker: Pf, selectivityPercent: ratio,
+      selectivityFlagged: warn, readout: readout(rows), sql: sql };
+  });
+
+  reg('fgt.suite105.k8s-dra-exclusive-device-vap', function (i) {
+    var n = text(i, 'policyName', 'gpu-exclusive-hold-guard'), d = text(i, 'driver', 'gpu.nvidia.com'), c = text(i, 'priorityClasses', 'high-priority-training, llm-distributed');
+    var N = n.trim() || 'exclusive-hold-guard', V = d.trim() || 'gpu.nvidia.com';
+    var C = c.split(',').map(function (s) { return s.trim(); }).filter(Boolean), L = C.map(function (s) { return "'" + s + "'"; }).join(', ');
+    var R = run('dra', { 'dra-name': n, 'dra-driver': d, 'dra-classes': c });
+    var y = '# Kubernetes 1.36+ In-Process CEL DRA Device Exclusivity & Isolation Guard\n# Priority classes covered: ' + (L || '(none specified)') + '\n' +
+      'apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: ' + N + '\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n' +
+      '      - apiGroups: ["resource.k8s.io"]\n        apiVersions: ["v1beta1"]\n        operations: ["CREATE", "UPDATE"]\n        resources: ["resourceclaims"]\n  validations:\n' +
+      "    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          device.driver != '" + V + "' ||\n" +
+      "          (r.allocationMode == 'ExactCount' &&\n           has(r.selectors) &&\n           r.selectors.exists(s, has(s.cel) && s.cel.expression.contains(\"device.attributes.exclusive == true\")))\n        )\n" +
+      '      message: "DRA claims targeting driver ' + V + " must enforce allocationMode='ExactCount' and device.attributes.exclusive==true.\"\n---\n" +
+      'apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: ' + N + '-binding\nspec:\n  policyName: ' + N + '\n  validationActions: [Deny]';
+    shown(R, { 'dra-out': ['textContent', y] });
+    return { policyNameUsed: N, driverUsed: V, priorityClassesUsed: C, yaml: y };
+  });
+
+  reg('fgt.suite105.redis-hnsw-early-exit-runner', function (i) {
+    var k = text(i, 'indexKey', 'idx:product_embeddings'), d = box(i, 'embeddingDimensions', 768), t = box(i, 'topK', 10), b = box(i, 'latencyBudgetMs', 15);
+    var K = k.trim() || 'idx:default', Dm = pf(d) || 768, T = pf(t) || 10, B = pf(b) || 15;
+    var Ef = Math.max(T * 4, Math.min(512, Math.round(Dm / 6)));
+    var Hp = Math.max(3, Math.min(12, Math.round(6 - (B / 10)) + Math.round(Math.log2(Dm / 128 + 1))));
+    if (!isFinite(Ef) || !isFinite(Hp)) throw range('EF_RUNTIME or the stagnation hops is not a finite number');
+    var R = run('rv', { 'rv-key': k, 'rv-dim': String(d), 'rv-topk': String(t), 'rv-budget': String(b) });
+    var o = R['rv-out'], lines = o && typeof o.textContent === 'string' ? o.textContent.split('\n') : [];
+    // line 4 reads the server address from the REDIS_URL environment variable, with redis://localhost:6379 as the fallback
+    var cl = lines[3] || '';
+    if (!/^const client = createClient\(\{ url: [A-Za-z]+\.[A-Za-z]+\.REDIS_URL \|\| 'redis:\/\/localhost:6379' \}\);$/.test(cl)) throw bad();
+    var js = '// Node.js (@redis/client) HNSW Beam Search Early-Exit Execution Runner\n// Terminates exploration early when the distance bound fails to improve for N consecutive hops\n' +
+      "import { createClient } from 'redis';\n" + cl + '\nawait client.connect();\n\nexport async function searchWithEarlyExit(queryVec) {\n  return await client.sendCommand([\n' +
+      "    'VECTOR.SEARCH', '" + K + "',\n    'K', '" + T + "',\n    'EF_RUNTIME', '" + Ef + "',\n    'EARLY_EXIT_STAGNATION_HOPS', '" + Hp + "',\n    'QUERY_VECTOR', queryVec\n  ]);\n}";
+    var rows = [['EF_RUNTIME', Ef], ['STAGNATION HOPS', Hp], ['TARGET BUDGET', B + ' ms']];
+    shown(R, { 'rv-out': ['textContent', js], 'rv-stats': ['innerHTML', stats(rows)] });
+    return { indexKeyUsed: K, embeddingDimensionsUsed: Dm, topKUsed: T, latencyBudgetMsUsed: B, efRuntime: Ef, stagnationHops: Hp, readout: readout(rows), javascript: js };
+  });
+
+  reg('fgt.suite105.clickhouse-mergetree-parts-throttle', function (i) {
+    var t = text(i, 'tableName', 'events_stream'), v = box(i, 'writeVelocityRowsPerSec', 45000), p = box(i, 'activePartitions', 340), c = box(i, 'cpuThreads', 32);
+    var T = t.trim() || 'events', Vl = pf(v) || 1000, Pt = pf(p) || 100, Cp = pf(c) || 8;
+    var Mx = Math.max(Pt + 100, Math.round(Cp * 25)), Dl = Math.round(Mx * 0.35), Mb = Math.max(52428800, Math.min(536870912, Math.round(Vl * 2048)));
+    if (!isFinite(Mx)) throw range('max_parts_in_total is too large to be a finite number');
+    var warn = Pt > Mx * 0.8;
+    var R = run('ch', { 'ch-table': t, 'ch-velocity': String(v), 'ch-parts': String(p), 'ch-cpu': String(c) });
+    var x = '<!-- ClickHouse Dynamic MergeTree Background Compaction Balancing -->\n<clickhouse>\n    <merge_tree>\n        <max_parts_in_total>' + Mx + '</max_parts_in_total>\n' +
+      '        <parts_to_delay_insert>' + Dl + '</parts_to_delay_insert>\n        <max_bytes_to_merge_at_min_space_in_pool>' + Mb + '</max_bytes_to_merge_at_min_space_in_pool>\n' +
+      '    </merge_tree>\n</clickhouse>\n\n-- ClickHouse Table-Level Partition Merge Optimization\nALTER TABLE ' + T + '\nMODIFY SETTING\n    parts_to_delay_insert = ' + Dl + ',\n' +
+      '    max_parts_in_total = ' + Mx + ';\n\n-- Diagnostic Query: Inspect active parts and uncompressed sizes per partition:\nSELECT\n    partition,\n    count() AS active_parts,\n' +
+      "    formatReadableSize(sum(bytes_on_disk)) AS disk_size\nFROM system.parts\nWHERE table = '" + T + "' AND active = 1\nGROUP BY partition\nORDER BY active_parts DESC\nLIMIT 20;";
+    var rows = [['MAX PARTS', Mx], ['DELAY INSERT AT', Dl], ['CURRENT LOAD', Pt, warn ? 'warn' : '']];
+    shown(R, { 'ch-out': ['textContent', x], 'ch-stats': ['innerHTML', stats(rows)] });
+    return { tableNameUsed: T, writeVelocityRowsPerSecUsed: Vl, activePartitionsUsed: Pt, cpuThreadsUsed: Cp, maxPartsInTotal: Mx, partsToDelayInsert: Dl + 0,
+      maxBytesToMergeAtMinSpaceInPool: Mb, loadFlagged: warn, readout: readout(rows), config: x };
+  });
+
+  reg('fgt.suite105.envoy-jwt-claim-routing-header', function (i) {
+    var s = text(i, 'providerName', 'internal_auth'), c = text(i, 'claimField', 'tenant_id'), h = text(i, 'routingHeader', 'x-tenant-destination');
+    var S = s.trim() || 'internal_auth', C = c.trim() || 'tenant_id', H = h.trim() || 'x-tenant-destination';
+    var R = run('ev', { 'ev-issuer': s, 'ev-claim': c, 'ev-header': h });
+    var md = "request.dynamic_metadata['envoy.filters.http.jwt_authn']";
+    var y = '# Envoy v3 Dynamic CEL JWT Claim Path & Route Injector\n# Extracts a verified JWT claim and maps it directly to an internal routing header\nhttp_filters:\n' +
+      '  - name: envoy.filters.http.jwt_authn\n    typed_config:\n      "@type": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication\n      providers:\n' +
+      '        ' + S + ':\n          issuer: "https://auth.internal.net"\n          from_headers:\n            - name: Authorization\n              value_prefix: "Bearer "\n' +
+      '          payload_in_metadata: jwt_payload\n  - name: envoy.filters.http.header_mutation\n    typed_config:\n' +
+      '      "@type": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation\n      mutations:\n        request_mutations:\n          - append:\n' +
+      '              header:\n                key: "' + H + '"\n                value: >\n                  %CEL(\n                    has(' + md + ') &&\n' +
+      "                    has(" + md + "['jwt_payload']) &&\n                    has(" + md + "['jwt_payload']['" + C + "'])\n" +
+      "                      ? " + md + "['jwt_payload']['" + C + "']\n                      : 'default-tenant'\n                  )%\n              append_action: OVERWRITE_IF_EXISTS_OR_ADD";
+    shown(R, { 'ev-out': ['textContent', y] });
+    return { providerNameUsed: S, claimFieldUsed: C, routingHeaderUsed: H, yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

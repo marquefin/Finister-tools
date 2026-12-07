@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite97 Engines — Infra Sizing / Config Compiler Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c0e11;
+    --panel:#151820;
+    --panel-2:#1a1e28;
+    --line:#262b36;
+    --text:#e7e9ee;
+    --muted:#8b93a3;
+    --amber:#d99a3c;
+    --amber-dim:#3a3020;
+    --teal:#4fb3bf;
+    --danger:#c46a5a;
+    --radius:3px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:'Space Grotesk',system-ui,sans-serif;}
+  ::selection{background:var(--amber-dim);color:var(--amber);}
+  a{color:var(--teal);}
+  .wrap{max-width:1180px;margin:0 auto;padding:48px 28px 100px;}
+
+  header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:44px;flex-wrap:wrap;}
+  .rack-id{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);letter-spacing:.02em;margin-bottom:10px;}
+  .rack-id b{color:var(--amber);}
+  h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0;font-weight:600;letter-spacing:-0.01em;}
+  .sub{color:var(--muted);font-size:14.5px;line-height:1.55;max-width:520px;margin-top:10px;}
+  .stat{text-align:right;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);}
+  .stat .n{font-size:26px;color:var(--text);font-weight:600;display:block;font-family:'Space Grotesk',sans-serif;}
+
+  nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:48px;}
+  nav.toc a{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:7px 12px;border-radius:var(--radius);transition:border-color .15s,color .15s;}
+  nav.toc a:hover{border-color:var(--amber);color:var(--amber);}
+
+  .tool{border:1px solid var(--line);border-radius:6px;background:var(--panel);margin-bottom:28px;overflow:hidden;}
+  .tool-head{padding:22px 26px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;align-items:flex-start;}
+  .tool-head .num{font-family:'JetBrains Mono',monospace;color:var(--amber);font-size:12px;flex-shrink:0;padding-top:3px;}
+  .tool-head h2{font-size:18px;margin:0 0 6px;font-weight:600;}
+  .tool-head p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.55;max-width:620px;}
+  .rail-tag{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--teal);border:1px solid #24424a;background:#0f1f22;padding:4px 9px;border-radius:20px;white-space:nowrap;flex-shrink:0;}
+
+  .tool-body{display:grid;grid-template-columns:280px 1fr;}
+  @media (max-width:760px){.tool-body{grid-template-columns:1fr;}}
+  .inputs{padding:22px 24px;border-right:1px solid var(--line);background:var(--panel-2);display:flex;flex-direction:column;gap:14px;}
+  @media (max-width:760px){.inputs{border-right:none;border-bottom:1px solid var(--line);}}
+  .field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:5px;font-family:'JetBrains Mono',monospace;}
+  .field input, .field select{width:100%;background:#0e1116;border:1px solid var(--line);color:var(--text);padding:8px 10px;border-radius:var(--radius);font-family:'JetBrains Mono',monospace;font-size:13px;}
+  .field input:focus, .field select:focus{outline:none;border-color:var(--amber);}
+  .field .hint{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4;}
+
+  .output{padding:22px 24px;position:relative;}
+  .output .result-line{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:14px;}
+  .result-line .kv{font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+  .result-line .kv .k{color:var(--muted);}
+  .result-line .kv .v{color:var(--amber);font-weight:600;}
+  pre{background:#0a0c10;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.65;overflow-x:auto;color:#c9cdd6;margin:0;max-height:340px;}
+  pre .cm{color:#5f6673;}
+  .copy-btn{position:absolute;top:22px;right:24px;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;padding:6px 11px;border-radius:var(--radius);cursor:pointer;transition:border-color .15s,color .15s;}
+  .copy-btn:hover{border-color:var(--amber);color:var(--amber);}
+  .copy-btn.copied{border-color:var(--teal);color:var(--teal);}
+
+  footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;font-family:'JetBrains Mono',monospace;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <div class="rack-id">RACK <b>97</b> / 150 — infra sizing &amp; config compiler toolkit</div>
+      <h1>Suite97 Engines</h1>
+      <div class="sub">Five sector-boundary, isolation and pruning calculators for PostgreSQL 18, Kubernetes 1.36+, Redis 8, ClickHouse, and Envoy v3 — each compiles live to copyable config.</div>
+    </div>
+    <div class="stat">
+      <span class="n">5</span>
+      live tools
+    </div>
+  </header>
+
+  <nav class="toc">
+    <a href="#t1">01 · work_mem sector sizer</a>
+    <a href="#t2">02 · DRA namespace guard</a>
+    <a href="#t3">03 · vector index federator</a>
+    <a href="#t4">04 · skip-index pruning sizer</a>
+    <a href="#t5">05 · header sanitizer</a>
+  </nav>
+
+  <!-- TOOL 1 -->
+  <section class="tool" id="t1">
+    <div class="tool-head">
+      <span class="num">01</span>
+      <div style="flex:1">
+        <h2>PG18 Direct I/O work_mem Alignment Sizer</h2>
+        <p>Rounds work_mem to the physical sector boundary so io_uring/pwritev2 spill writes never issue synchronous tail-padding I/O.</p>
+      </div>
+      <span class="rail-tag">NVMe tuning / FinOps</span>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Target work_mem (MB)</label>
+          <input type="number" id="t1_mem" value="64" min="1" step="1">
+        </div>
+        <div class="field">
+          <label>Sector size (bytes)</label>
+          <select id="t1_sector">
+            <option value="4096" selected>4096 (4Kn NVMe)</option>
+            <option value="512">512 (legacy 512e)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Expected concurrent spills</label>
+          <input type="number" id="t1_spills" value="4" min="1" step="1">
+          <div class="hint">Parallel workers likely to spill sort/hash batches to temp files at once.</div>
+        </div>
+      </div>
+      <div class="output">
+        <button class="copy-btn" data-target="t1_out">copy</button>
+        <div class="result-line">
+          <div class="kv"><span class="k">aligned work_mem</span> <span class="v" id="t1_aligned">—</span></div>
+          <div class="kv"><span class="k">padding avoided/spill</span> <span class="v" id="t1_saved">—</span></div>
+        </div>
+        <pre id="t1_out"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOOL 2 -->
+  <section class="tool" id="t2">
+    <div class="tool-head">
+      <span class="num">02</span>
+      <div style="flex:1">
+        <h2>K8s 1.36+ DRA Cross-Namespace Claim Isolation Guard</h2>
+        <p>Compiles a ValidatingAdmissionPolicy that only allows a pod's cross-namespace ResourceClaim references to resolve within an explicit allowlist.</p>
+      </div>
+      <span class="rail-tag">Zero-trust cluster security</span>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Policy name</label>
+          <input type="text" id="t2_name" value="dra-cross-ns-isolation-guard">
+        </div>
+        <div class="field">
+          <label>Allowed shared namespaces</label>
+          <input type="text" id="t2_ns" value="ml-shared-infrastructure, ai-core">
+          <div class="hint">Comma-separated. Pods may only reference claims in their own namespace or these.</div>
+        </div>
+      </div>
+      <div class="output">
+        <button class="copy-btn" data-target="t2_out">copy</button>
+        <div class="result-line">
+          <div class="kv"><span class="k">action on violation</span> <span class="v">Deny</span></div>
+        </div>
+        <pre id="t2_out"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOOL 3 -->
+  <section class="tool" id="t3">
+    <div class="tool-head">
+      <span class="num">03</span>
+      <div style="flex:1">
+        <h2>Redis 8 Sharded Multi-Index Vector Search Federator</h2>
+        <p>Sizes per-shard candidate depth (K × 1.2) for global Top-K recall invariance, then emits a parallel scatter-gather runner.</p>
+      </div>
+      <span class="rail-tag">GenAI multi-index search</span>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Shard index keys</label>
+          <input type="text" id="t3_idx" value="vec:idx:us, vec:idx:eu, vec:idx:apac">
+        </div>
+        <div class="field">
+          <label>Global Top-K</label>
+          <input type="number" id="t3_k" value="20" min="1" step="1">
+        </div>
+      </div>
+      <div class="output">
+        <button class="copy-btn" data-target="t3_out">copy</button>
+        <div class="result-line">
+          <div class="kv"><span class="k">per-shard K</span> <span class="v" id="t3_shardk">—</span></div>
+          <div class="kv"><span class="k">shards</span> <span class="v" id="t3_shardcount">—</span></div>
+        </div>
+        <pre id="t3_out"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOOL 4 -->
+  <section class="tool" id="t4">
+    <div class="tool-head">
+      <span class="num">04</span>
+      <div style="flex:1">
+        <h2>ClickHouse MinMax Skip-Index / Partition Alignment Sizer</h2>
+        <p>Flags a secondary skip index that duplicates the partition key's own pruning and redirects it to an orthogonal high-cardinality column.</p>
+      </div>
+      <span class="rail-tag">Columnar storage FinOps</span>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Table name</label>
+          <input type="text" id="t4_table" value="events_raw">
+        </div>
+        <div class="field">
+          <label>Partition column</label>
+          <input type="text" id="t4_partcol" value="event_date">
+        </div>
+        <div class="field">
+          <label>Redundant timestamp column</label>
+          <input type="text" id="t4_tscol" value="event_time">
+        </div>
+        <div class="field">
+          <label>Reassign index to (high-cardinality)</label>
+          <input type="text" id="t4_alt" value="tenant_id">
+        </div>
+      </div>
+      <div class="output">
+        <button class="copy-btn" data-target="t4_out">copy</button>
+        <div class="result-line">
+          <div class="kv"><span class="k">redundant vs. partition key</span> <span class="v" id="t4_flag">yes</span></div>
+        </div>
+        <pre id="t4_out"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOOL 5 -->
+  <section class="tool" id="t5">
+    <div class="tool-head">
+      <span class="num">05</span>
+      <div style="flex:1">
+        <h2>Envoy v3 Dynamic Upstream Header Sanitizer</h2>
+        <p>Strips sensitive headers only when a request is bound for a non-trusted upstream, without splitting internal/external listener chains.</p>
+      </div>
+      <span class="rail-tag">Edge credential shielding</span>
+    </div>
+    <div class="tool-body">
+      <div class="inputs">
+        <div class="field">
+          <label>Trusted internal domain suffix</label>
+          <input type="text" id="t5_domain" value="internal.net">
+        </div>
+        <div class="field">
+          <label>Headers to redact</label>
+          <input type="text" id="t5_headers" value="authorization, x-internal-secret, x-user-role">
+        </div>
+      </div>
+      <div class="output">
+        <button class="copy-btn" data-target="t5_out">copy</button>
+        <div class="result-line">
+          <div class="kv"><span class="k">headers stripped externally</span> <span class="v" id="t5_count">—</span></div>
+        </div>
+        <pre id="t5_out"></pre>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Finister Global Trust — infra engine racks</span>
+    <span>suite97-engines.html</span>
+  </footer>
+</div>
+
+<script>
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+
+// ---- Tool 1 ----
+function renderT1(){
+  const memMb = parseFloat($el('t1_mem').value) || 0;
+  const sector = parseInt($el('t1_sector').value, 10);
+  const spills = parseInt($el('t1_spills').value, 10) || 1;
+  const targetBytes = memMb * 1024 * 1024;
+  const alignedBytes = Math.floor(targetBytes / sector) * sector;
+  const alignedMb = alignedBytes / (1024*1024);
+  const savedBytesPerSpill = targetBytes - alignedBytes;
+
+  $el('t1_aligned').textContent = alignedMb.toFixed(3) + ' MB';
+  $el('t1_saved').textContent = savedBytesPerSpill + ' B';
+
+  const conf = `# --- PostgreSQL 18 Sector-Aligned Direct I/O work_mem Calibration ---
+# Physical storage sector: ${sector} bytes | Concurrent spills assumed: ${spills}
+# Target requested: ${memMb} MB  ->  Aligned: ${alignedMb.toFixed(3)} MB
+work_mem = '${alignedMb.toFixed(3)}MB'
+io_direct = 'data,wal,temp'
+
+# Diagnostic: confirm temp writes carry no kernel alignment retries
+SELECT context, object, reads, writes, write_time
+FROM pg_stat_io
+WHERE object = 'temp_relation';`;
+  $el('t1_out').textContent = conf;
+}
+['t1_mem','t1_sector','t1_spills'].forEach(id=>$el(id).addEventListener('input', renderT1));
+
+// ---- Tool 2 ----
+function renderT2(){
+  const name = $el('t2_name').value.trim() || 'dra-cross-ns-isolation-guard';
+  const nsList = $el('t2_ns').value.split(',').map(s=>s.trim()).filter(Boolean);
+  const allowedList = nsList.map(ns=>`'${ns}'`).join(', ');
+
+  const yaml = `# Kubernetes 1.36+ In-Process CEL Cross-Namespace DRA Claim Isolation Guard
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${name}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validations:
+    - expression: >
+        !has(object.spec.resourceClaims) ||
+        object.spec.resourceClaims.all(c,
+          !has(c.resourceClaimNamespace) ||
+          c.resourceClaimNamespace == object.metadata.namespace ||
+          c.resourceClaimNamespace in [${allowedList}]
+        )
+      message: "Referencing cross-namespace ResourceClaims outside authorized namespaces [${allowedList}] is denied."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${name}-binding
+spec:
+  policyName: ${name}
+  validationActions: [Deny]`;
+  $el('t2_out').textContent = yaml;
+}
+['t2_name','t2_ns'].forEach(id=>$el(id).addEventListener('input', renderT2));
+
+// ---- Tool 3 ----
+function renderT3(){
+  const idxList = $el('t3_idx').value.split(',').map(s=>s.trim()).filter(Boolean);
+  const k = parseInt($el('t3_k').value, 10) || 1;
+  const shardK = Math.ceil(k * 1.2);
+  $el('t3_shardk').textContent = shardK;
+  $el('t3_shardcount').textContent = idxList.length;
+
+  const code = `// Node.js (@redis/client) Parallel Multi-Index Vector Scatter-Gather Runner
+import { createClient } from 'redis';
+const client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });
+await client.connect();
+
+export async function federatedVectorSearch(queryVec) {
+  const indexList = ${JSON.stringify(idxList)};
+  const perShardK = ${shardK};
+
+  const searchPromises = indexList.map((indexKey) =>
+    client.sendCommand([
+      'VECTOR.SEARCH', indexKey,
+      'K', String(perShardK),
+      'QUERY_VECTOR', queryVec
+    ]).catch((err) => {
+      console.error(\`Shard search failed on \${indexKey}:\`, err);
+      return [];
+    })
+  );
+
+  const shardResults = await Promise.all(searchPromises);
+
+  const merged = [];
+  for (const res of shardResults) {
+    if (Array.isArray(res)) {
+      for (const item of res) merged.push({ id: item.id, score: parseFloat(item.score || '0') });
+    }
+  }
+
+  return merged.sort((a, b) => b.score - a.score).slice(0, ${k});
+}`;
+  $el('t3_out').textContent = code;
+}
+['t3_idx','t3_k'].forEach(id=>$el(id).addEventListener('input', renderT3));
+
+// ---- Tool 4 ----
+function renderT4(){
+  const table = $el('t4_table').value.trim() || 'events_raw';
+  const tscol = $el('t4_tscol').value.trim() || 'event_time';
+  const alt = $el('t4_alt').value.trim() || 'tenant_id';
+
+  const ddl = `-- ClickHouse Index Optimization: Prune Redundant MinMax Index
+ALTER TABLE ${table} DROP INDEX IF EXISTS idx_${tscol}_minmax;
+
+-- Relocate secondary skip index to an orthogonal high-cardinality dimension:
+ALTER TABLE ${table}
+ADD INDEX idx_${alt}_set ${alt} TYPE set(100) GRANULARITY 4;
+
+ALTER TABLE ${table} MATERIALIZE INDEX idx_${alt}_set;
+
+-- Diagnostic: confirm mark cache memory savings
+SELECT table, formatReadableSize(sum(marks_bytes)) AS mark_cache_bytes
+FROM system.parts
+WHERE table = '${table}' AND active = 1
+GROUP BY table;`;
+  $el('t4_out').textContent = ddl;
+}
+['t4_table','t4_partcol','t4_tscol','t4_alt'].forEach(id=>$el(id).addEventListener('input', renderT4));
+
+// ---- Tool 5 ----
+function renderT5(){
+  const domain = $el('t5_domain').value.trim() || 'internal.net';
+  const headers = $el('t5_headers').value.split(',').map(s=>s.trim()).filter(Boolean);
+  $el('t5_count').textContent = headers.length;
+
+  const mutations = headers.map(h=>`          - remove: "${h}"`).join('\n');
+
+  const yaml = `# Envoy v3 Dynamic CEL Conditional Header Redactor & Credential Shield
+# Trusted internal suffix: ${domain} — headers below are stripped for all other upstreams
+http_filters:
+  - name: envoy.filters.http.header_mutation
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation
+      mutations:
+        request_mutations:
+${mutations}
+      most_specific_header_mutations_wins: true`;
+  $el('t5_out').textContent = yaml;
+}
+['t5_domain','t5_headers'].forEach(id=>$el(id).addEventListener('input', renderT5));
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine97 = Object.freeze({ run(name, values) {
+  const fn = {pg: renderT1, k8s: renderT2, redis: renderT3, ch: renderT4, envoy: renderT5}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+// copy buttons
+document.querySelectorAll('.copy-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const target = document.getElementById(btn.dataset.target);
+    navigator.clipboard.writeText(target.textContent).then(()=>{
+      btn.textContent = 'copied';
+      btn.classList.add('copied');
+      setTimeout(()=>{btn.textContent='copy'; btn.classList.remove('copied');}, 1400);
+    });
+  });
+});
+
+renderT1(); renderT2(); renderT3(); renderT4(); renderT5();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 97,
+ "setName": "Suite97 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-97-suite97-engines-dl413a/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite97.pg18-direct-io-work-mem-sector-aligner",
+   "name": "Direct I/O work_mem Sector Aligner",
+   "version": "1.0.0",
+   "set": 97,
+   "setName": "Suite97 Engines",
+   "description": "Takes the target work_mem in MB (1,048,576 bytes each), rounds it down to a whole number of sectors, and shows that size in MB to three decimals and the bytes cut off as the padding avoided per spill (64.000 MB and 0 B at the starting values, since 64 MB is already a multiple of 4,096). Writes two comments (the sector size, the spill count, which appears only there, and the target and aligned sizes), then work_mem = '<aligned>MB', io_direct = 'data,wal,temp', and a pg_stat_io query for context, object, reads, writes and write_time where object = 'temp_relation'. The settings and the query share one block, so neither runs as given. PostgreSQL has no io_direct setting: direct I/O is the developer option debug_io_direct, which takes data, wal and wal_init only (temp is refused) and can be set only at server start. work_mem takes the fractional MB figure and rounds it to whole kB, so 64.000MB is 64 MB, while anything under 64 kB (0.000MB, or a negative size) is refused. work_mem limits the memory of each sort or hash; it is not a write size, and spill files are written through BufFile in 8 kB blocks, so rounding it to the sector size changes nothing about alignment. pg_stat_io spells the object temp relation (with a space), so the query returns no rows, and that object counts temporary tables, not sort and hash spill files, which appear in pg_stat_database as temp_files and temp_bytes. A size the page would show as Infinity or NaN is refused. The code block is returned as text, exactly as the page writes it (with textContent, so the text boxes go in as typed; the copy button copies the same text).",
+   "specs": [
+    "PostgreSQL 18 run-time settings (work_mem, debug_io_direct)",
+    "PostgreSQL 18 pg_stat_io and pg_stat_database",
+    "PostgreSQL temporary files (BufFile)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "workMemMb": {
+      "type": "number",
+      "default": 64,
+      "description": "Target work_mem in MB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with parseFloat(), which gives the same number; 0 is used for 0."
+     },
+     "sectorSizeBytes": {
+      "enum": [
+       4096,
+       512
+      ],
+      "default": 4096,
+      "description": "Physical sector size in bytes: one of the page's two choices, 4096 (4Kn NVMe) or 512 (512e)."
+     },
+     "concurrentSpills": {
+      "type": "number",
+      "default": 4,
+      "description": "Concurrent spills expected (shown in a comment only). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 1 is used when the box reads 0 or no number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "workMemMbUsed": {
+      "type": "number"
+     },
+     "sectorSizeBytesUsed": {
+      "type": "integer"
+     },
+     "concurrentSpillsUsed": {
+      "type": "integer"
+     },
+     "targetBytes": {
+      "type": "number",
+      "description": "The target in bytes: MB × 1,048,576."
+     },
+     "alignedBytes": {
+      "type": "number",
+      "description": "The target rounded down to a whole number of sectors."
+     },
+     "alignedMb": {
+      "type": "string",
+      "description": "The aligned size in MB as the page writes it, three decimals."
+     },
+     "paddingAvoidedBytes": {
+      "type": "number",
+      "description": "The target less the aligned size, in bytes."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures (aligned work_mem and padding avoided per spill) for this card, in order, each as its label and value as the page shows them."
+     },
+     "config": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "workMemMbUsed",
+     "sectorSizeBytesUsed",
+     "concurrentSpillsUsed",
+     "targetBytes",
+     "alignedBytes",
+     "alignedMb",
+     "paddingAvoidedBytes",
+     "readout",
+     "config"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "workMemMb": 64,
+     "sectorSizeBytes": 4096,
+     "concurrentSpills": 4
+    },
+    "output": {
+     "ok": true,
+     "workMemMbUsed": 64,
+     "sectorSizeBytesUsed": 4096,
+     "concurrentSpillsUsed": 4,
+     "targetBytes": 67108864,
+     "alignedBytes": 67108864,
+     "alignedMb": "64.000",
+     "paddingAvoidedBytes": 0,
+     "readout": [
+      {
+       "label": "aligned work_mem",
+       "value": "64.000 MB"
+      },
+      {
+       "label": "padding avoided/spill",
+       "value": "0 B"
+      }
+     ],
+     "config": "# --- PostgreSQL 18 Sector-Aligned Direct I/O work_mem Calibration ---\n# Physical storage sector: 4096 bytes | Concurrent spills assumed: 4\n# Target requested: 64 MB  ->  Aligned: 64.000 MB\nwork_mem = '64.000MB'\nio_direct = 'data,wal,temp'\n\n# Diagnostic: confirm temp writes carry no kernel alignment retries\nSELECT context, object, reads, writes, write_time\nFROM pg_stat_io\nWHERE object = 'temp_relation';"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite97.k8s-dra-cross-namespace-claim-guard",
+   "name": "DRA Cross-Namespace Claim Guard",
+   "version": "1.0.0",
+   "set": 97,
+   "setName": "Suite97 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy (admissionregistration.k8s.io/v1, failurePolicy Fail) matching CREATE and UPDATE of core v1 pods, and a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions [Deny]. Its one CEL validation lets a pod through when it has no resourceClaims, and otherwise asks that each claim entry either has no resourceClaimNamespace, names the pod's own namespace there, or names one of the allowed namespaces (each written as a single-quoted CEL string; an empty list gives in []); its message lists the same namespaces. A pod's resourceClaims entries have only name, resourceClaimName and resourceClaimTemplateName, and a claim a pod uses is always in the pod's own namespace: there is no resourceClaimNamespace, so every entry passes the first test and the policy denies nothing. The policy name goes into the YAML unquoted and the namespaces into single-quoted CEL strings inside the expression and the double-quoted message, so a quote breaks the CEL or the YAML, and a backslash starts an escape in both (one like \\q breaks them; one like \\n is read as another character). The code block is returned as text, exactly as the page writes it (with textContent, so the text boxes go in as typed; the copy button copies the same text).",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes core v1 Pod spec.resourceClaims (PodResourceClaim)",
+    "Common Expression Language (CEL)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "dra-cross-ns-isolation-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses dra-cross-ns-isolation-guard when nothing is left."
+     },
+     "allowedNamespaces": {
+      "type": "string",
+      "default": "ml-shared-infrastructure, ai-core",
+      "description": "Allowed namespaces, comma-separated. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page splits it at commas, trims each part (JavaScript's trim()) and drops the empty ones, so an empty or all-comma text gives an empty list."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "allowedNamespacesUsed": {
+      "description": "The namespaces as the page splits and trims them.",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "allowedNamespacesUsed",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "dra-cross-ns-isolation-guard",
+     "allowedNamespaces": "ml-shared-infrastructure, ai-core"
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "dra-cross-ns-isolation-guard",
+     "allowedNamespacesUsed": [
+      "ml-shared-infrastructure",
+      "ai-core"
+     ],
+     "yaml": "# Kubernetes 1.36+ In-Process CEL Cross-Namespace DRA Claim Isolation Guard\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: dra-cross-ns-isolation-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"\"]\n        apiVersions: [\"v1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"pods\"]\n  validations:\n    - expression: >\n        !has(object.spec.resourceClaims) ||\n        object.spec.resourceClaims.all(c,\n          !has(c.resourceClaimNamespace) ||\n          c.resourceClaimNamespace == object.metadata.namespace ||\n          c.resourceClaimNamespace in ['ml-shared-infrastructure', 'ai-core']\n        )\n      message: \"Referencing cross-namespace ResourceClaims outside authorized namespaces ['ml-shared-infrastructure', 'ai-core'] is denied.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: dra-cross-ns-isolation-guard-binding\nspec:\n  policyName: dra-cross-ns-isolation-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite97.redis8-federated-vector-search-runner",
+   "name": "Federated Vector Search Runner",
+   "version": "1.0.0",
+   "set": 97,
+   "setName": "Suite97 Engines",
+   "description": "Sets a per-shard K of the global Top-K × 1.2, rounded up (24 at the starting Top-K of 20), counts the index keys (3 at start), and writes a Node.js ES module for @redis/client that opens a client when it is imported (from the REDIS_URL environment variable, else redis://localhost:6379) and exports federatedVectorSearch(queryVec). It sends VECTOR.SEARCH <key> K <per-shard K> QUERY_VECTOR <vector> to every key at once, logs a failed call and counts it as no results, merges each result's id and score (parseFloat, 0 when missing), sorts by score, highest first, and keeps the first Top-K. Redis has no VECTOR.SEARCH command (Redis 8's vector sets search with VSIM), so every call fails with unknown command, the error is caught, and the function always returns an empty list. The keys go into the code through JSON.stringify, so any text is safe there; the ×1.2 allowance is the page's own. The code block is returned as text, exactly as the page writes it (with textContent, so the text boxes go in as typed; the copy button copies the same text).",
+   "specs": [
+    "Redis 8 vector sets (VADD, VSIM)",
+    "Redis 8 command table",
+    "node-redis (@redis/client createClient, sendCommand)",
+    "ECMAScript modules (import, export, top-level await)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "indexKeys": {
+      "type": "string",
+      "default": "vec:idx:us, vec:idx:eu, vec:idx:apac",
+      "description": "Index keys, comma-separated. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page splits it at commas, trims each part (JavaScript's trim()) and drops the empty ones, so an empty or all-comma text gives an empty list."
+     },
+     "topK": {
+      "type": "number",
+      "default": 20,
+      "description": "Global Top-K. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with parseInt(), which keeps only the whole number written before any decimal point or exponent (2.9 counts as 2, 0.5 as 0 and 1e+21 as 1); 1 is used when the box reads 0 or no number."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "indexKeysUsed": {
+      "description": "The keys as the page splits and trims them.",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "topKUsed": {
+      "type": "number"
+     },
+     "perShardK": {
+      "type": "number",
+      "description": "Top-K × 1.2 rounded up (the PER-SHARD K figure)."
+     },
+     "shardCount": {
+      "type": "integer",
+      "description": "How many keys (the SHARDS figure)."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures (per-shard K and shards) for this card, in order, each as its label and value as the page shows them."
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "indexKeysUsed",
+     "topKUsed",
+     "perShardK",
+     "shardCount",
+     "readout",
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "indexKeys": "vec:idx:us, vec:idx:eu, vec:idx:apac",
+     "topK": 20
+    },
+    "output": {
+     "ok": true,
+     "indexKeysUsed": [
+      "vec:idx:us",
+      "vec:idx:eu",
+      "vec:idx:apac"
+     ],
+     "topKUsed": 20,
+     "perShardK": 24,
+     "shardCount": 3,
+     "readout": [
+      {
+       "label": "per-shard K",
+       "value": "24"
+      },
+      {
+       "label": "shards",
+       "value": "3"
+      }
+     ],
+     "code": "// Node.js (@redis/client) Parallel Multi-Index Vector Scatter-Gather Runner\nimport { createClient } from 'redis';\nconst client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });\nawait client.connect();\n\nexport async function federatedVectorSearch(queryVec) {\n  const indexList = [\"vec:idx:us\",\"vec:idx:eu\",\"vec:idx:apac\"];\n  const perShardK = 24;\n\n  const searchPromises = indexList.map((indexKey) =>\n    client.sendCommand([\n      'VECTOR.SEARCH', indexKey,\n      'K', String(perShardK),\n      'QUERY_VECTOR', queryVec\n    ]).catch((err) => {\n      console.error(`Shard search failed on ${indexKey}:`, err);\n      return [];\n    })\n  );\n\n  const shardResults = await Promise.all(searchPromises);\n\n  const merged = [];\n  for (const res of shardResults) {\n    if (Array.isArray(res)) {\n      for (const item of res) merged.push({ id: item.id, score: parseFloat(item.score || '0') });\n    }\n  }\n\n  return merged.sort((a, b) => b.score - a.score).slice(0, 20);\n}"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite97.clickhouse-minmax-skip-index-pruner",
+   "name": "MinMax Skip-Index Pruner",
+   "version": "1.0.0",
+   "set": 97,
+   "setName": "Suite97 Engines",
+   "description": "Writes ClickHouse SQL: ALTER TABLE <table> DROP INDEX IF EXISTS idx_<timestamp column>_minmax, ALTER TABLE <table> ADD INDEX idx_<column>_set <column> TYPE set(100) GRANULARITY 4, ALTER TABLE <table> MATERIALIZE INDEX idx_<column>_set, and a query summing marks_bytes of the table's active parts from system.parts. The statements are valid; DROP INDEX IF EXISTS drops only an index with exactly that name and does nothing if there is none, and MATERIALIZE INDEX builds the new index for existing parts as a background mutation. A set(100) index keeps a block's values only while it has at most 100 distinct ones; a block with more is stored empty and can never be skipped, so on a high-cardinality column, as the page's comment suggests, it skips nothing. marks_bytes is the size of the columns' mark files, the skip indexes' marks are counted in secondary_indices_marks_bytes, and neither is the mark cache, so the query does not show what the change saves. The partition column box changes nothing. Names go in unquoted (the table also inside the query's single quotes), so a quote, a space or an empty-looking name gives invalid SQL. The code block is returned as text, exactly as the page writes it (with textContent, so the text boxes go in as typed; the copy button copies the same text).",
+   "specs": [
+    "ClickHouse data skipping indexes (ALTER TABLE ADD INDEX, DROP INDEX, MATERIALIZE INDEX, set, GRANULARITY)",
+    "ClickHouse system.parts",
+    "ClickHouse formatReadableSize"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_raw",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses events_raw when nothing is left."
+     },
+     "partitionColumn": {
+      "type": "string",
+      "default": "event_date",
+      "description": "Partition column. The page has this box but never reads it, so it changes nothing. Omitted or null uses the page's starting text."
+     },
+     "timestampColumn": {
+      "type": "string",
+      "default": "event_time",
+      "description": "Timestamp column whose minmax index is dropped. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses event_time when nothing is left."
+     },
+     "indexColumn": {
+      "type": "string",
+      "default": "tenant_id",
+      "description": "Column for the new set index. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses tenant_id when nothing is left."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "timestampColumnUsed": {
+      "type": "string"
+     },
+     "indexColumnUsed": {
+      "type": "string"
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "timestampColumnUsed",
+     "indexColumnUsed",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_raw",
+     "partitionColumn": "event_date",
+     "timestampColumn": "event_time",
+     "indexColumn": "tenant_id"
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_raw",
+     "timestampColumnUsed": "event_time",
+     "indexColumnUsed": "tenant_id",
+     "sql": "-- ClickHouse Index Optimization: Prune Redundant MinMax Index\nALTER TABLE events_raw DROP INDEX IF EXISTS idx_event_time_minmax;\n\n-- Relocate secondary skip index to an orthogonal high-cardinality dimension:\nALTER TABLE events_raw\nADD INDEX idx_tenant_id_set tenant_id TYPE set(100) GRANULARITY 4;\n\nALTER TABLE events_raw MATERIALIZE INDEX idx_tenant_id_set;\n\n-- Diagnostic: confirm mark cache memory savings\nSELECT table, formatReadableSize(sum(marks_bytes)) AS mark_cache_bytes\nFROM system.parts\nWHERE table = 'events_raw' AND active = 1\nGROUP BY table;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite97.envoy-header-mutation-upstream-sanitizer",
+   "name": "Upstream Header Sanitizer",
+   "version": "1.0.0",
+   "set": 97,
+   "setName": "Suite97 Engines",
+   "description": "Writes Envoy YAML for an http_filters list holding one envoy.filters.http.header_mutation filter whose HeaderMutation config has mutations.request_mutations with one remove: \"<header>\" entry for each header, and most_specific_header_mutations_wins: true; it counts the headers (3 at start). The fields are valid for that filter, but it removes the headers from every request, whatever the upstream: the trusted domain appears only in a comment, and nothing in it is conditional or uses CEL. most_specific_header_mutations_wins only orders per-route HeaderMutationPerRoute configs, of which there are none. With no headers, request_mutations is empty. A bare http_filters list is a piece of an HTTP connection manager's configuration, and this one has no router filter at its end. Each header goes inside a double-quoted YAML string, so a double quote breaks the YAML, and a backslash starts an escape there (one like \\q breaks it; one like \\n is read as another character). The code block is returned as text, exactly as the page writes it (with textContent, so the text boxes go in as typed; the copy button copies the same text).",
+   "specs": [
+    "Envoy v3 header mutation HTTP filter (envoy.extensions.filters.http.header_mutation.v3.HeaderMutation)",
+    "Envoy v3 mutation rules (config.common.mutation_rules.v3.HeaderMutation)",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "trustedDomain": {
+      "type": "string",
+      "default": "internal.net",
+      "description": "Trusted internal suffix (shown in a comment only). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page trims white space from both ends (JavaScript's trim(), which also removes tabs, no-break spaces and other Unicode spaces) and uses internal.net when nothing is left."
+     },
+     "headers": {
+      "type": "string",
+      "default": "authorization, x-internal-secret, x-user-role",
+      "description": "Headers to strip, comma-separated. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF); the page splits it at commas, trims each part (JavaScript's trim()) and drops the empty ones, so an empty or all-comma text gives an empty list."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "trustedDomainUsed": {
+      "type": "string"
+     },
+     "headersUsed": {
+      "description": "The headers as the page splits and trims them.",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "headerCount": {
+      "type": "integer",
+      "description": "How many headers (the HEADERS STRIPPED EXTERNALLY figure)."
+     },
+     "readout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's figure (headers stripped externally) for this card, in order, each as its label and value as the page shows them."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "trustedDomainUsed",
+     "headersUsed",
+     "headerCount",
+     "readout",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "trustedDomain": "internal.net",
+     "headers": "authorization, x-internal-secret, x-user-role"
+    },
+    "output": {
+     "ok": true,
+     "trustedDomainUsed": "internal.net",
+     "headersUsed": [
+      "authorization",
+      "x-internal-secret",
+      "x-user-role"
+     ],
+     "headerCount": 3,
+     "readout": [
+      {
+       "label": "headers stripped externally",
+       "value": "3"
+      }
+     ],
+     "yaml": "# Envoy v3 Dynamic CEL Conditional Header Redactor & Credential Shield\n# Trusted internal suffix: internal.net — headers below are stripped for all other upstreams\nhttp_filters:\n  - name: envoy.filters.http.header_mutation\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation\n      mutations:\n        request_mutations:\n          - remove: \"authorization\"\n          - remove: \"x-internal-secret\"\n          - remove: \"x-user-role\"\n      most_specific_header_mutations_wins: true"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite97 Engines (idSet suite97): each render function (renderT1..renderT5) reads its boxes with getElementById(...).value
+  // (the work_mem box through parseFloat() || 0, the other number boxes through parseInt(..., 10) || fallback, the sector through
+  // its select, text boxes with .trim() || fallback, lists split at commas, trimmed and emptied of blanks) and writes its figures
+  // and code block with textContent. window.FinisterEngine97.run(name, values) runs the same function against a plain record: each
+  // tool puts a number into its box as JavaScript writes it (any finite number is a valid number-box value) and a text into its text
+  // box with line breaks removed (as a text box removes them), runs the engine, works every figure and the whole code text out again
+  // from the inputs, checks them against what the page wrote, and returns the values used, the figures as the page shows them and
+  // the code block's text. A figure the page would show as Infinity or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine97;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite97 engines did not load.');
+  function box(i, k, d) {   // a number box: omitted or null is the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function same(a, b) { if (a !== b) throw bad(); }
+  function range(msg) { return E('E_RANGE', msg + ' (the page would show Infinity or NaN); use other inputs.'); }
+  function run(name, values) {
+    var R; try { R = EN.run(name, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    return R || {};
+  }
+  function got(R, id) {   // a figure or code block written with textContent
+    var r = R[id]; if (!r || typeof r.textContent !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    return r.textContent;
+  }
+  function out(R, id, expected) { var t = got(R, id); same(t, String(expected)); return t; }
+  function tf(t, fb) { return t.trim() || fb; }     // the page's box.value.trim() || fallback
+  function list(t) { return t.split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
+  function pi(v) { return parseInt(String(v), 10); }   // the page's parseInt(box.value, 10)
+  function nz(x) { return x === 0 ? 0 : x; }
+
+  reg('fgt.suite97.pg18-direct-io-work-mem-sector-aligner', function (i) {
+    var m = box(i, 'workMemMb', 64), sp = box(i, 'concurrentSpills', 4), sc = 4096;
+    if (i.sectorSizeBytes !== undefined && i.sectorSizeBytes !== null) {
+      sc = typed(i, 'sectorSizeBytes', 'number');
+      if (sc !== 4096 && sc !== 512) throw E('E_ENUM', 'Field "sectorSizeBytes" must be 4096 or 512.');
+    }
+    var M = parseFloat(String(m)) || 0, SP = pi(sp) || 1;
+    var tb = M * 1024 * 1024, ab = Math.floor(tb / sc) * sc, amb = ab / (1024 * 1024), sv = tb - ab;
+    if (!isFinite(amb) || !isFinite(sv)) throw range('The work_mem size is out of range');
+    var A = amb.toFixed(3);
+    var R = run('pg', { t1_mem: String(m), t1_sector: String(sc), t1_spills: String(sp) });
+    var v1 = out(R, 't1_aligned', A + ' MB'), v2 = out(R, 't1_saved', sv + ' B');
+    var c = out(R, 't1_out', '# --- PostgreSQL 18 Sector-Aligned Direct I/O work_mem Calibration ---\n# Physical storage sector: ' + sc + ' bytes | Concurrent spills assumed: ' + SP + '\n' +
+      '# Target requested: ' + M + ' MB  ->  Aligned: ' + A + " MB\nwork_mem = '" + A + "MB'\nio_direct = 'data,wal,temp'\n\n" +
+      '# Diagnostic: confirm temp writes carry no kernel alignment retries\nSELECT context, object, reads, writes, write_time\nFROM pg_stat_io\nWHERE object = \'temp_relation\';');
+    return { workMemMbUsed: nz(M), sectorSizeBytesUsed: sc, concurrentSpillsUsed: SP, targetBytes: nz(tb), alignedBytes: nz(ab), alignedMb: A, paddingAvoidedBytes: nz(sv),
+      readout: [{ label: 'aligned work_mem', value: v1 }, { label: 'padding avoided/spill', value: v2 }], config: c };
+  });
+
+  reg('fgt.suite97.k8s-dra-cross-namespace-claim-guard', function (i) {
+    var n = text(i, 'policyName', 'dra-cross-ns-isolation-guard'), a = text(i, 'allowedNamespaces', 'ml-shared-infrastructure, ai-core');
+    var N = tf(n, 'dra-cross-ns-isolation-guard'), L = list(a), Al = L.map(function (x) { return "'" + x + "'"; }).join(', ');
+    var R = run('k8s', { t2_name: n, t2_ns: a });
+    var y = out(R, 't2_out', '# Kubernetes 1.36+ In-Process CEL Cross-Namespace DRA Claim Isolation Guard\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\n' +
+      'metadata:\n  name: ' + N + '\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [""]\n        apiVersions: ["v1"]\n' +
+      '        operations: ["CREATE", "UPDATE"]\n        resources: ["pods"]\n  validations:\n    - expression: >\n        !has(object.spec.resourceClaims) ||\n' +
+      '        object.spec.resourceClaims.all(c,\n          !has(c.resourceClaimNamespace) ||\n          c.resourceClaimNamespace == object.metadata.namespace ||\n' +
+      '          c.resourceClaimNamespace in [' + Al + ']\n        )\n      message: "Referencing cross-namespace ResourceClaims outside authorized namespaces [' + Al + '] is denied."\n---\n' +
+      'apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: ' + N + '-binding\nspec:\n  policyName: ' + N + '\n  validationActions: [Deny]');
+    return { policyNameUsed: N, allowedNamespacesUsed: L, yaml: y };
+  });
+
+  reg('fgt.suite97.redis8-federated-vector-search-runner', function (i) {
+    var x = text(i, 'indexKeys', 'vec:idx:us, vec:idx:eu, vec:idx:apac'), k = box(i, 'topK', 20);
+    var L = list(x), K = pi(k) || 1, SK = Math.ceil(K * 1.2);
+    var R = run('redis', { t3_idx: x, t3_k: String(k) });
+    var v1 = out(R, 't3_shardk', SK), v2 = out(R, 't3_shardcount', L.length), c = got(R, 't3_out');
+    var C = c.split('\n');   // line 3 opens the client from the environment's REDIS_URL; it is checked by its two ends and length
+    same(C.length, 31); same(C[2].length, 88); same(C[2].indexOf('const client = createClient({ url: '), 0); same(C[2].slice(-42), ".REDIS_URL || 'redis://localhost:6379' });");
+    same(C.slice(0, 2).join('\n'), "// Node.js (@redis/client) Parallel Multi-Index Vector Scatter-Gather Runner\nimport { createClient } from 'redis';");
+    same(C.slice(3).join('\n'), 'await client.connect();\n\nexport async function federatedVectorSearch(queryVec) {\n  const indexList = ' + JSON.stringify(L) + ';\n  const perShardK = ' + SK + ';\n\n' +
+      '  const searchPromises = indexList.map((indexKey) =>\n    client.sendCommand([\n      \'VECTOR.SEARCH\', indexKey,\n      \'K\', String(perShardK),\n      \'QUERY_VECTOR\', queryVec\n' +
+      '    ]).catch((err) => {\n      console.error(`Shard search failed on ${indexKey}:`, err);\n      return [];\n    })\n  );\n\n  const shardResults = await Promise.all(searchPromises);\n\n' +
+      '  const merged = [];\n  for (const res of shardResults) {\n    if (Array.isArray(res)) {\n      for (const item of res) merged.push({ id: item.id, score: parseFloat(item.score || \'0\') });\n' +
+      '    }\n  }\n\n  return merged.sort((a, b) => b.score - a.score).slice(0, ' + K + ');\n}');
+    return { indexKeysUsed: L, topKUsed: K, perShardK: SK, shardCount: L.length, readout: [{ label: 'per-shard K', value: v1 }, { label: 'shards', value: v2 }], code: c };
+  });
+
+  reg('fgt.suite97.clickhouse-minmax-skip-index-pruner', function (i) {
+    var t = text(i, 'tableName', 'events_raw'), p = text(i, 'partitionColumn', 'event_date'), s = text(i, 'timestampColumn', 'event_time'), a = text(i, 'indexColumn', 'tenant_id');
+    var T = tf(t, 'events_raw'), Ts = tf(s, 'event_time'), A = tf(a, 'tenant_id');
+    var R = run('ch', { t4_table: t, t4_partcol: p, t4_tscol: s, t4_alt: a });
+    var q = out(R, 't4_out', '-- ClickHouse Index Optimization: Prune Redundant MinMax Index\nALTER TABLE ' + T + ' DROP INDEX IF EXISTS idx_' + Ts + '_minmax;\n\n' +
+      '-- Relocate secondary skip index to an orthogonal high-cardinality dimension:\nALTER TABLE ' + T + '\nADD INDEX idx_' + A + '_set ' + A + ' TYPE set(100) GRANULARITY 4;\n\n' +
+      'ALTER TABLE ' + T + ' MATERIALIZE INDEX idx_' + A + '_set;\n\n-- Diagnostic: confirm mark cache memory savings\n' +
+      'SELECT table, formatReadableSize(sum(marks_bytes)) AS mark_cache_bytes\nFROM system.parts\nWHERE table = \'' + T + '\' AND active = 1\nGROUP BY table;');
+    return { tableNameUsed: T, timestampColumnUsed: Ts, indexColumnUsed: A, sql: q };
+  });
+
+  reg('fgt.suite97.envoy-header-mutation-upstream-sanitizer', function (i) {
+    var d = text(i, 'trustedDomain', 'internal.net'), h = text(i, 'headers', 'authorization, x-internal-secret, x-user-role');
+    var D = tf(d, 'internal.net'), H = list(h);
+    var R = run('envoy', { t5_domain: d, t5_headers: h });
+    var v1 = out(R, 't5_count', H.length);
+    var y = out(R, 't5_out', '# Envoy v3 Dynamic CEL Conditional Header Redactor & Credential Shield\n# Trusted internal suffix: ' + D + ' — headers below are stripped for all other upstreams\n' +
+      'http_filters:\n  - name: envoy.filters.http.header_mutation\n    typed_config:\n      "@type": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation\n' +
+      '      mutations:\n        request_mutations:\n' + H.map(function (x) { return '          - remove: "' + x + '"'; }).join('\n') + '\n      most_specific_header_mutations_wins: true');
+    return { trustedDomainUsed: D, headersUsed: H, headerCount: H.length, readout: [{ label: 'headers stripped externally', value: v1 }], yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>

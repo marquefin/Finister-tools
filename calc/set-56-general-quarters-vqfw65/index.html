@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dev Utility Engines Set 56 General Quarters</title>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://finister.app/#marque-finister","name":"Marque Treyvaughn Finister","url":"https://finister.app/about"},{"@type":"Organization","@id":"https://finister.app/#finister-global-trust","name":"Finister Global Trust","url":"https://finister.app","founder":{"@id":"https://finister.app/#marque-finister"},"member":[{"@type":"Person","@id":"https://finister.app/#billy-bell-jr","name":"Billy Earl Bell Junior"},{"@type":"Person","@id":"https://finister.app/#gretta-marshall","name":"Gretta Janeen Marshall"},{"@type":"Person","@id":"https://finister.app/#vandre-pendergrass","name":"Vandre Lequan Pendergrass"},{"@type":"Person","@id":"https://finister.app/#markayla-wheat-finister","name":"Mar'Kayla Jataun Wheat-Finister"},{"@type":"Person","@id":"https://finister.app/#alonzo-coleman-jr","name":"Alonzo James Coleman Junior"}]}]}</script>
+<script type="application/json" id="finister-tools-manifest">{"name":"Dev Utility Engines Set 56 General Quarters","set":56,"setName":"General Quarters","queueBlock":"Block 10, Finister Defender","credit":"Finister Global Trust, founder Marque Treyvaughn Finister","tools":[{"id":"fgt.set56.ocsf-cef","name":"OCSF + CEF event normalizer","version":"1.0.0","set":56,"setName":"General Quarters","description":"Parses ArcSight CEF lines or OCSF 1.x JSON, unescapes header and extension fields by their own rules, and returns canonical OCSF with typed observables, type_uid checks and escaping flags.","specs":["OCSF Schema 1.1 (schema.ocsf.io): class_uid, activity_id, type_uid = class_uid * 100 + activity_id, observables","Micro Focus ArcSight Common Event Format (CEF) Implementation Standard, rev. 25+"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Raw security events","properties":{"text":{"type":"string","description":"One CEF line per row, or OCSF JSON (an object, an array, or NDJSON)"},"format":{"type":"string","enum":["auto","cef","ocsf"],"description":"Input format; auto detects JSON by a leading { or ["}},"required":["text"]},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Normalized OCSF events and flags","properties":{"ok":{"type":"boolean","description":"true on success, false with errors"},"errors":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string","description":"Error code"},"message":{"type":"string","description":"What went wrong"}}},"description":"Errors when ok is false"},"format":{"type":"string","description":"Format that was parsed"},"count":{"type":"integer","description":"Events parsed"},"events":{"type":"array","items":{"type":"object","properties":{"source":{"type":"string","description":"cef or ocsf"},"line":{"type":"integer","description":"Line or array position"},"cef":{"type":"object","description":"Parsed CEF header and extension (CEF input only)"},"ocsf":{"type":"object","description":"Canonical OCSF event with observables array"}}},"description":"Normalized events"},"flags":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string","description":"Machine-readable flag code"},"message":{"type":"string","description":"Plain-language explanation"}},"required":["code","message"]},"description":"Problems and warnings found"}},"required":["ok"]},"pipe":{"input":"#input-ocsf-cef","output":"#output-ocsf-json"},"example":{"input":{"text":"CEF:0|Security|threatmanager|1.0|100|worm successfully stopped|10|src=10.0.0.1 dst=2.1.2.2 spt=1232 dpt=443 suser=jdoe act=blocked msg=Detected a threat. No action needed\\= true cn1=9223372036854775808\nCEF:0|Acme\\|Corp|fw|2.1|deny-7|Denied \\\\ inbound|Medium|src=203.0.113.9 dst=198.51.100.20 dpt=70000 proto=TCP request=http://x.example/a\\|b","format":"auto"},"output":{"ok":true,"format":"cef","count":2,"events":[{"source":"cef","line":1,"cef":{"header":{"cefVersion":"0","deviceVendor":"Security","deviceProduct":"threatmanager","deviceVersion":"1.0","signatureId":"100","name":"worm successfully stopped","severity":"10"},"extension":{"src":"10.0.0.1","dst":"2.1.2.2","spt":"1232","dpt":"443","suser":"jdoe","act":"blocked","msg":"Detected a threat. No action needed= true","cn1":"9223372036854775808"}},"ocsf":{"class_uid":4001,"class_name":"Network Activity","category_uid":4,"category_name":"Network Activity","activity_id":6,"activity_name":"Traffic","type_uid":400106,"severity_id":5,"severity":"Critical","message":"Detected a threat. No action needed= true","metadata":{"version":"1.1.0","product":{"vendor_name":"Security","name":"threatmanager","version":"1.0"},"event_code":"100"},"unmapped":{"cn1":"9223372036854775808"},"src_endpoint":{"ip":"10.0.0.1","port":1232},"dst_endpoint":{"ip":"2.1.2.2","port":443},"actor":{"user":{"name":"jdoe"}},"disposition":"blocked","observables":[{"name":"src_endpoint.ip","type_id":2,"value":"10.0.0.1"},{"name":"dst_endpoint.ip","type_id":2,"value":"2.1.2.2"},{"name":"actor.user.name","type_id":4,"value":"jdoe"}]}},{"source":"cef","line":2,"cef":{"header":{"cefVersion":"0","deviceVendor":"Acme|Corp","deviceProduct":"fw","deviceVersion":"2.1","signatureId":"deny-7","name":"Denied \\ inbound","severity":"Medium"},"extension":{"src":"203.0.113.9","dst":"198.51.100.20","dpt":"70000","proto":"TCP","request":"http://x.example/a|b"}},"ocsf":{"class_uid":4001,"class_name":"Network Activity","category_uid":4,"category_name":"Network Activity","activity_id":6,"activity_name":"Traffic","type_uid":400106,"severity_id":3,"severity":"Medium","message":"Denied \\ inbound","metadata":{"version":"1.1.0","product":{"vendor_name":"Acme|Corp","name":"fw","version":"2.1"},"event_code":"deny-7"},"src_endpoint":{"ip":"203.0.113.9"},"dst_endpoint":{"ip":"198.51.100.20","port":70000},"url":{"url_string":"http://x.example/a|b"},"connection_info":{"protocol_name":"tcp"},"observables":[{"name":"src_endpoint.ip","type_id":2,"value":"203.0.113.9"},{"name":"dst_endpoint.ip","type_id":2,"value":"198.51.100.20"},{"name":"url.url_string","type_id":6,"value":"http://x.example/a|b"}]}}],"flags":[{"line":1,"code":"long-out-of-range","message":"cn1 = 9223372036854775808 is outside the signed 64-bit range"},{"line":1,"code":"missing-time","message":"event 1 is missing required attribute time"},{"line":2,"code":"ext-needless-pipe-escape","message":"Extension \"request\" escapes a pipe; pipes need no escaping in extensions, so \"\\|\" may be read literally by some parsers"},{"line":2,"code":"port-out-of-range","message":"dpt must be 0 to 65535; got \"70000\""},{"line":2,"code":"missing-time","message":"event 2 is missing required attribute time"}]}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister"},{"id":"fgt.set56.sigma-sim","name":"Sigma rule AST + modifier simulator","version":"1.0.0","set":56,"setName":"General Quarters","description":"Compiles a Sigma rule condition to an AST, evaluates selections with contains, startswith, endswith, all, cidr, windash, utf16le, base64 and base64offset against JSON or OCSF events, and audits for false negatives.","specs":["Sigma Rules Specification 2.0 (SigmaHQ sigma-specification)","Sigma Modifiers Appendix (SigmaHQ), base64offset per pySigma","MITRE ATT&CK tag convention attack.tXXXX"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"A Sigma rule and events to test","properties":{"rule":{"type":"string","description":"Sigma rule YAML with a detection block and condition"},"events":{"type":"array","items":{"type":"object"},"description":"Events as JSON objects; dotted field names also resolve nested keys"}},"required":["rule"]},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Match trace and audit","properties":{"ok":{"type":"boolean","description":"true on success, false with errors"},"errors":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string","description":"Error code"},"message":{"type":"string","description":"What went wrong"}}},"description":"Errors when ok is false"},"title":{"type":"string","description":"Rule title"},"id":{"type":"string","description":"Rule id"},"level":{"type":"string","description":"Rule level"},"condition":{"type":"string","description":"Condition as a parenthesized AST"},"selections":{"type":"array","items":{"type":"string"},"description":"Selection names"},"matchedCount":{"type":"integer","description":"Events that matched"},"trace":{"type":"array","items":{"type":"object","properties":{"event":{"type":"integer","description":"Event number"},"matched":{"type":"boolean","description":"Whether the rule fired"},"selections":{"type":"object","description":"Result per selection"},"missingFields":{"type":"object","description":"Fields absent from the event, per selection"}}},"description":"Per-event trace"},"attack":{"type":"array","items":{"type":"object","properties":{"technique":{"type":"string","description":"ATT&CK technique id"},"tactic":{"type":"string","description":"ATT&CK tactic"},"tag":{"type":"string","description":"Original tag"}}},"description":"ATT&CK tags from the rule"},"audit":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string","description":"Audit code"},"selection":{"type":"string","description":"Selection concerned"},"message":{"type":"string","description":"Explanation"}}},"description":"False-negative and logic audit"}},"required":["ok"]},"pipe":{"input":"#input-sigma-rule #input-sigma-events","output":"#output-sigma-trace"},"example":{"input":{"rule":"title: Encoded PowerShell launch\nid: 6c1f6c2a-0000-4000-8000-000000000001\nstatus: experimental\ntags:\n  - attack.execution\n  - attack.t1059.001\nlogsource:\n  category: process_creation\n  product: windows\ndetection:\n  selection_img:\n    Image|endswith: '\\powershell.exe'\n  selection_cli:\n    CommandLine|windash|contains:\n      - ' -enc '\n      - ' -EncodedCommand '\n  selection_b64:\n    CommandLine|base64offset|contains: 'Invoke-Mimikatz'\n  filter_admin:\n    User: 'CORP\\svc_patch'\n  condition: selection_img and 1 of selection_cli* and not filter_admin or selection_b64\nlevel: high","events":[{"Image":"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","CommandLine":"powershell.exe /enc SQBFAFgA","User":"CORP\\amy"},{"Image":"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","CommandLine":"powershell.exe -enc SQBFAFgA","User":"CORP\\svc_patch"},{"Image":"C:\\Windows\\System32\\cmd.exe","CommandLine":"cmd /c echo eHhJbnZva2UtTWltaWthdHogLUR1bXBDcmVkcw=="},{"Image":"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","CommandLine":"powershell -NoP -enc AAAA"}]},"output":{"ok":true,"title":"Encoded PowerShell launch","id":"6c1f6c2a-0000-4000-8000-000000000001","level":"high","condition":"(((selection_img and 1 of selection_cli*) and not filter_admin) or selection_b64)","selections":["selection_img","selection_cli","selection_b64","filter_admin"],"matchedCount":3,"trace":[{"event":1,"matched":true,"selections":{"selection_img":true,"selection_cli":true,"selection_b64":false,"filter_admin":false},"missingFields":{}},{"event":2,"matched":false,"selections":{"selection_img":true,"selection_cli":true,"selection_b64":false,"filter_admin":true},"missingFields":{}},{"event":3,"matched":true,"selections":{"selection_img":false,"selection_cli":false,"selection_b64":true,"filter_admin":false},"missingFields":{"filter_admin":["User"]}},{"event":4,"matched":true,"selections":{"selection_img":true,"selection_cli":true,"selection_b64":false,"filter_admin":false},"missingFields":{"filter_admin":["User"]}}],"attack":[{"tactic":"execution","tag":"attack.execution"},{"technique":"T1059.001","tag":"attack.t1059.001"}],"audit":[{"code":"list-is-or","selection":"selection_cli","message":"CommandLine: 2 values are ORed (any one matches); add |all if every value must appear"},{"code":"not-on-missing-field","selection":"filter_admin","event":3,"message":"Event 3 matched partly because \"not filter_admin\" is true when its field(s) User are absent; confirm the log source always has them"},{"code":"not-on-missing-field","selection":"filter_admin","event":4,"message":"Event 4 matched partly because \"not filter_admin\" is true when its field(s) User are absent; confirm the log source always has them"}]}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister"},{"id":"fgt.set56.yara-scan","name":"YARA-subset byte scanner","version":"1.0.0","set":56,"setName":"General Quarters","description":"Scans local file bytes with a YARA rule subset (text with wide, nocase and xor; hex with wildcards and jumps; int and uint reads; math.entropy), recovers xor keys and profiles entropy per PE section. A subset, not full YARA.","specs":["YARA documentation: Writing YARA rules (strings, hex jumps, xor, wide, nocase, conditions)","YARA math module: math.entropy","Microsoft PE/COFF Specification (MZ, e_lfanew at 0x3C, section table)"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"A rule and file bytes","properties":{"rule":{"type":"string","description":"One YARA rule using the supported subset"},"dataBase64":{"type":"string","description":"File bytes encoded as base64"}},"required":["rule","dataBase64"]},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Scan results","properties":{"ok":{"type":"boolean","description":"true on success, false with errors"},"errors":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string","description":"Error code"},"message":{"type":"string","description":"What went wrong"}}},"description":"Errors when ok is false"},"rule":{"type":"string","description":"Rule name"},"matched":{"type":"boolean","description":"Whether the condition is true"},"fileSize":{"type":"integer","description":"Bytes scanned"},"wholeFileEntropy":{"type":"number","description":"Shannon entropy of the whole file in bits per byte"},"pe":{"type":["object","null"],"description":"PE header offset and section count, or null"},"hits":{"type":"array","items":{"type":"object"},"description":"String hits with offset, length, encoding and xor key"},"counts":{"type":"object","description":"Hit count per string"},"recoveredXorKeys":{"type":"array","items":{"type":"object"},"description":"Non-zero xor keys that matched"},"entropyProfile":{"type":"array","items":{"type":"object"},"description":"Entropy per PE section or per block, with likelyPacked at 7.2 bits per byte or more"},"flags":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string","description":"Machine-readable flag code"},"message":{"type":"string","description":"Plain-language explanation"}},"required":["code","message"]},"description":"Problems and warnings found"},"note":{"type":"string","description":"What the subset covers"}},"required":["ok"]},"pipe":{"input":"#input-yara-rule #input-yara-file","output":"#output-yara-hits"},"example":{"input":{"rule":"rule Sample_Beacon {\n  strings:\n    $mz_text = \"This program\" ascii\n    $url = \"http://evil\" xor\n    $cmd = \"cmd.exe\" wide nocase\n    $hdr = { 4D 5A ?? 00 [0-60] 80 00 00 00 }\n  condition:\n    uint16(0) == 0x5A4D and uint32(uint32(0x3C)) == 0x00004550 and $hdr at 0 and 2 of ($url, $cmd, $mz_text) and math.entropy(0x300, 256) >= 7.2\n}","dataBase64":"TVoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAFRoaXMgcHJvZ3JhbSBjYW5ub3QgYmUgcnVuIGluIERPUyBtb2RlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQRQAATAECAAAAAAAAAAAAAAAAAAAAAAAudGV4dAAAAAABAAAAAAAAAAEAAAACAAAAAAAAAAAAAAAAAAAAAAAALnBhY2tlZAAAAQAAAAAAAAABAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAyLi4qYHV1PywzNnQ/Ijs3KjY/dTg/Ozk1NAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYwBtAGQALgBlAHgAZQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="},"output":{"ok":true,"rule":"Sample_Beacon","matched":true,"fileSize":1024,"wholeFileEntropy":3.5879,"pe":{"peOffset":128,"sectionCount":2},"hits":[{"string":"$mz_text","offset":64,"offsetHex":"0x40","length":12,"encoding":"ascii","xorKey":null},{"string":"$url","offset":512,"offsetHex":"0x200","length":11,"encoding":"ascii","xorKey":"0x5a"},{"string":"$cmd","offset":576,"offsetHex":"0x240","length":14,"encoding":"wide","xorKey":null},{"string":"$hdr","offset":0,"offsetHex":"0x0","length":64,"encoding":"hex","xorKey":null}],"counts":{"$mz_text":1,"$url":1,"$cmd":1,"$hdr":1},"recoveredXorKeys":[{"string":"$url","key":"0x5a","offset":512}],"entropyProfile":[{"region":".text","offset":512,"size":256,"entropy":1.105,"likelyPacked":false},{"region":".packed","offset":768,"size":256,"entropy":8,"likelyPacked":true}],"flags":[{"code":"high-entropy","message":".packed entropy 8 bits/byte is at or above 7.2: likely packed, compressed or encrypted (a heuristic, not proof)"}],"note":"YARA subset: text (ascii, wide, nocase, xor), hex (wildcards, nibbles, jumps, alternatives), regex, counts, offsets, at/in, of/them, int/uint reads, filesize, math.entropy. Not full YARA."}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister"},{"id":"fgt.set56.stix-pattern","name":"STIX 2.1 pattern evaluator + deterministic SCO IDs","version":"1.0.0","set":56,"setName":"General Quarters","description":"Computes deterministic STIX 2.1 Cyber-observable IDs (UUIDv5 over RFC 8785 JCS of ID-contributing properties), deduplicates a bundle, and evaluates STIX patterns with AND, OR, FOLLOWEDBY, WITHIN, REPEATS and START/STOP against timed observations.","specs":["OASIS STIX Version 2.1, sections 2.9 (deterministic IDs), 6 (SCOs) and 9 (Patterning)","RFC 8785 JSON Canonicalization Scheme","RFC 4122 UUID version 5"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Objects and/or a pattern with observations","properties":{"objects":{"type":"array","items":{"type":"object"},"description":"STIX objects to identify and deduplicate"},"pattern":{"type":"string","description":"A STIX 2.1 pattern"},"observations":{"type":"array","items":{"type":"object","properties":{"time":{"type":"string","description":"RFC 3339 timestamp"},"objects":{"type":["array","object"],"description":"SCOs seen, as an array or a keyed object whose keys refs may name"}}},"description":"Timed observations for the pattern"}},"required":[]},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"IDs, bundle and pattern result","properties":{"ok":{"type":"boolean","description":"true on success, false with errors"},"errors":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string","description":"Error code"},"message":{"type":"string","description":"What went wrong"}}},"description":"Errors when ok is false"},"ids":{"type":"array","items":{"type":"object","properties":{"type":{"type":"string","description":"Object type"},"id":{"type":"string","description":"Deterministic or given id"},"canonical":{"type":["string","null"],"description":"JCS string the UUIDv5 was computed over"}}},"description":"IDs"},"bundle":{"type":["object","null"],"description":"Deduplicated STIX bundle"},"pattern":{"type":"object","description":"Pattern result: matched, bindingCount, timeline, spanSeconds"},"flags":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string","description":"Machine-readable flag code"},"message":{"type":"string","description":"Plain-language explanation"}},"required":["code","message"]},"description":"Problems and warnings found"}},"required":["ok"]},"pipe":{"input":"#input-stix-objects","output":"#output-stix-bundle"},"example":{"input":{"objects":[{"type":"ipv4-addr","value":"198.51.100.3"},{"type":"ipv4-addr","id":"ipv4-addr--11111111-1111-4111-8111-111111111111","value":"198.51.100.3"},{"type":"domain-name","value":"example.com"},{"type":"file","name":"foo.exe","hashes":{"SHA-256":"aec070645fe53ee3b3763059376134f058cc337247c978add178b6ccdfb0019f"}},{"type":"indicator","id":"indicator--8e2e2d2b-17d4-5cbf-938f-98ee46b3cd3f","pattern_type":"stix","pattern":"[domain-name:value = 'example.com']"}],"pattern":"([ipv4-addr:value ISSUBSET '198.51.100.0/24'] FOLLOWEDBY [domain-name:value = 'example.com']) WITHIN 300 SECONDS","observations":[{"time":"2026-12-03T10:00:00Z","objects":[{"type":"ipv4-addr","value":"198.51.100.3"}]},{"time":"2026-12-03T10:02:00Z","objects":[{"type":"domain-name","value":"example.com"}]}]},"output":{"ok":true,"ids":[{"type":"ipv4-addr","id":"ipv4-addr--28bb3599-77cd-5a82-a950-b5bc3caf07c4","canonical":"{\"value\":\"198.51.100.3\"}"},{"type":"domain-name","id":"domain-name--bedb4899-d24b-5401-bc86-8f6b4cc18ec7","canonical":"{\"value\":\"example.com\"}"},{"type":"file","id":"file--e9779ddb-6076-5829-bd92-61c8a3689c0f","canonical":"{\"hashes\":{\"SHA-256\":\"aec070645fe53ee3b3763059376134f058cc337247c978add178b6ccdfb0019f\"},\"name\":\"foo.exe\"}"},{"type":"indicator","id":"indicator--8e2e2d2b-17d4-5cbf-938f-98ee46b3cd3f","canonical":null}],"bundle":{"type":"bundle","id":"bundle--f20389c3-db6c-5037-b19d-89fb1d63dbd1","objects":[{"type":"ipv4-addr","value":"198.51.100.3","id":"ipv4-addr--28bb3599-77cd-5a82-a950-b5bc3caf07c4","spec_version":"2.1"},{"type":"domain-name","value":"example.com","id":"domain-name--bedb4899-d24b-5401-bc86-8f6b4cc18ec7","spec_version":"2.1"},{"type":"file","name":"foo.exe","hashes":{"SHA-256":"aec070645fe53ee3b3763059376134f058cc337247c978add178b6ccdfb0019f"},"id":"file--e9779ddb-6076-5829-bd92-61c8a3689c0f","spec_version":"2.1"},{"type":"indicator","id":"indicator--8e2e2d2b-17d4-5cbf-938f-98ee46b3cd3f","pattern_type":"stix","pattern":"[domain-name:value = 'example.com']"}]},"flags":[{"code":"non-deterministic-id","message":"ipv4-addr--11111111-1111-4111-8111-111111111111 differs from the deterministic ID ipv4-addr--28bb3599-77cd-5a82-a950-b5bc3caf07c4 for {\"value\":\"198.51.100.3\"}"},{"code":"duplicate-collapsed","message":"objects[1] and an earlier object share deterministic ID ipv4-addr--28bb3599-77cd-5a82-a950-b5bc3caf07c4"},{"code":"sdo-uses-uuidv5","message":"indicator--8e2e2d2b-17d4-5cbf-938f-98ee46b3cd3f: SDOs and SROs must use UUIDv4; a UUIDv5 here suggests it was generated with the SCO namespace"}],"pattern":{"matched":true,"bindingCount":1,"timeline":[{"observation":1,"label":"observation 1","time":"2026-12-03T10:00:00Z"},{"observation":2,"label":"observation 2","time":"2026-12-03T10:02:00Z"}],"spanSeconds":120}}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister"},{"id":"fgt.set56.flowspec","name":"BGP FlowSpec NLRI compiler","version":"1.0.0","set":56,"setName":"General Quarters","description":"Compiles drop, rate-limit and mark rules into RFC 8955 / RFC 8956 FlowSpec NLRI, extended communities and MP_REACH_NLRI hex, with ExaBGP and GoBGP style text, RFC 8955 precedence order and shadowing flags. For review only; nothing is sent to a router.","specs":["RFC 8955 Dissemination of Flow Specification Rules (IPv4, SAFI 133, section 5.1 ordering, section 7 actions)","RFC 8956 FlowSpec for IPv6","RFC 4760 MP_REACH_NLRI","IEEE 754 binary32 for traffic-rate"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"FlowSpec rules","properties":{"afi":{"type":"string","enum":["ipv4","ipv6"],"description":"Address family"},"rules":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string","description":"Rule name"},"destination":{"type":"string","description":"Destination prefix"},"destinationOffset":{"type":"integer","description":"IPv6 prefix offset (RFC 8956)"},"source":{"type":"string","description":"Source prefix"},"protocols":{"type":"array","items":{"type":"string"},"description":"Protocol terms such as =tcp or =17"},"ports":{"type":"array","items":{"type":"string"},"description":"Port terms"},"destinationPorts":{"type":"array","items":{"type":"string"},"description":"Destination port terms, e.g. >=1024&\u003c=65535"},"sourcePorts":{"type":"array","items":{"type":"string"},"description":"Source port terms"},"icmpTypes":{"type":"array","items":{"type":"string"},"description":"ICMP type terms"},"icmpCodes":{"type":"array","items":{"type":"string"},"description":"ICMP code terms"},"tcpFlags":{"type":"array","items":{"type":"string"},"description":"TCP flag terms, e.g. syn&!ack"},"packetLength":{"type":"array","items":{"type":"string"},"description":"Packet length terms"},"dscp":{"type":"array","items":{"type":"string"},"description":"DSCP terms"},"fragment":{"type":"array","items":{"type":"string"},"description":"Fragment terms; df+ff means all bits, df|ff any bit"},"flowLabel":{"type":"array","items":{"type":"string"},"description":"IPv6 flow label terms"},"action":{"type":"object","description":"type drop, rate-limit (rate bytes/s), rate-limit-packets, or mark (dscp); optional asn"}}},"description":"Rules to compile"},"decodeHex":{"type":"string","description":"Optional NLRI hex to decode and check"}},"required":[]},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Compiled FlowSpec","properties":{"ok":{"type":"boolean","description":"true on success, false with errors"},"errors":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string","description":"Error code"},"message":{"type":"string","description":"What went wrong"}}},"description":"Errors when ok is false"},"afi":{"type":"integer","description":"1 IPv4 or 2 IPv6"},"safi":{"type":"integer","description":"Always 133"},"rules":{"type":"array","items":{"type":"object"},"description":"Per rule: nlriHex, components, extendedCommunityHex, exabgp, gobgp"},"mpReachNlriHex":{"type":"string","description":"MP_REACH_NLRI path attribute with all NLRI"},"precedence":{"type":"array","items":{"type":"object"},"description":"Rules in RFC 8955 section 5.1 order"},"decoded":{"type":"object","description":"Decoded NLRI when decodeHex was given"},"flags":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string","description":"Machine-readable flag code"},"message":{"type":"string","description":"Plain-language explanation"}},"required":["code","message"]},"description":"Problems and warnings found"},"note":{"type":"string","description":"Review-only note"}},"required":["ok"]},"pipe":{"input":"#input-flowspec-rules","output":"#output-flowspec-nlri"},"example":{"input":{"afi":"ipv4","rules":[{"name":"dns-amp-drop","destination":"203.0.113.53/32","protocols":["=udp"],"sourcePorts":["=53"],"packetLength":[">=512"],"action":{"type":"drop"}},{"name":"web-rate-limit","destination":"203.0.113.53/32","source":"0.0.0.0/0","protocols":["=tcp","=udp"],"action":{"type":"rate-limit","rate":1250000}},{"name":"syn-flood","destination":"203.0.113.0/24","protocols":["=tcp"],"destinationPorts":["=443"],"tcpFlags":["syn&!ack"],"action":{"type":"rate-limit","rate":125000}}],"decodeHex":"0b0381060118c0000204 8119"},"output":{"ok":true,"afi":1,"safi":133,"flags":[{"code":"broad-rate-limit-shadows-drop","message":"\"web-rate-limit\" (rate-limit) takes precedence over \"dns-amp-drop\" (drop) and their matches can overlap, so overlapping traffic is rate-limited instead of dropped"},{"code":"out-of-order","message":"Component 1 (destination) follows type 3; RFC 8955 requires strictly ascending types, so this NLRI is malformed"}],"note":"For review only. Nothing is sent to any router.","rules":[{"name":"dns-amp-drop","nlriHex":"100120cb0071350381110681350a930200","nlriLength":16,"components":[{"type":1,"name":"destination","hex":"0120cb007135"},{"type":3,"name":"protocol","hex":"038111"},{"type":6,"name":"source-port","hex":"068135"},{"type":10,"name":"packet-length","hex":"0a930200"}],"extendedCommunityHex":"8006000000000000","action":"drop","exabgp":"flow {\n  route dns-amp-drop {\n    match {\n      destination 203.0.113.53/32;\n      protocol [ =17 ];\n      source-port [ =53 ];\n      packet-length [ >=512 ];\n    }\n    then {\n      discard;\n    }\n  }\n}","gobgp":"gobgp global rib -a ipv4-flowspec add match destination 203.0.113.53/32 protocol '==17' source-port '==53' packet-length '>=512' then discard"},{"name":"web-rate-limit","nlriHex":"0d0120cb00713502000301068111","nlriLength":13,"components":[{"type":1,"name":"destination","hex":"0120cb007135"},{"type":2,"name":"source","hex":"0200"},{"type":3,"name":"protocol","hex":"0301068111"}],"extendedCommunityHex":"8006000049989680","action":"rate-limit","exabgp":"flow {\n  route web-rate-limit {\n    match {\n      destination 203.0.113.53/32;\n      source 0.0.0.0/0;\n      protocol [ =6 =17 ];\n    }\n    then {\n      rate-limit 1250000;\n    }\n  }\n}","gobgp":"gobgp global rib -a ipv4-flowspec add match destination 203.0.113.53/32 source 0.0.0.0/0 protocol '==6 ==17' then rate-limit 10  # Mbps"},{"name":"syn-flood","nlriHex":"110118cb0071038106059101bb090102c310","nlriLength":17,"components":[{"type":1,"name":"destination","hex":"0118cb0071"},{"type":3,"name":"protocol","hex":"038106"},{"type":5,"name":"destination-port","hex":"059101bb"},{"type":9,"name":"tcp-flags","hex":"090102c310"}],"extendedCommunityHex":"8006000047f42400","action":"rate-limit","exabgp":"flow {\n  route syn-flood {\n    match {\n      destination 203.0.113.0/24;\n      protocol [ =6 ];\n      destination-port [ =443 ];\n      tcp-flags [ syn&!ack ];\n    }\n    then {\n      rate-limit 125000;\n    }\n  }\n}","gobgp":"gobgp global rib -a ipv4-flowspec add match destination 203.0.113.0/24 protocol '==6' destination-port '==443' tcp-flags '=SYN !=ACK' then rate-limit 1  # Mbps"}],"mpReachNlriHex":"900e00360001850000100120cb0071350381110681350a9302000d0120cb00713502000301068111110118cb0071038106059101bb090102c310","precedence":[{"rank":1,"name":"web-rate-limit","action":"rate-limit"},{"rank":2,"name":"dns-amp-drop","action":"drop"},{"rank":3,"name":"syn-flood","action":"rate-limit"}],"decoded":{"length":11,"lengthOctets":1,"components":[{"type":3,"name":"protocol","ops":[{"op":"0x81","and":false,"value":6}],"bytes":"038106"},{"type":1,"name":"destination","prefixLength":24,"bytes":"0118c00002"},{"type":4,"name":"port","ops":[{"op":"0x81","and":false,"value":25}],"bytes":"048119"}],"flags":[{"code":"out-of-order","message":"Component 1 (destination) follows type 3; RFC 8955 requires strictly ascending types, so this NLRI is malformed"}]}}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister"}]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a watch officer's console: calm, exact, alarms only when earned.
+   IDEA: a ship's general quarters board: five stations, each reporting ready or alarm.
+   PICTURE: the live verdict of the open station, set large, with its flag list beside the input.
+   COLOUR and TYPE: plum-black ground both themes, white ink, rose for alarms, dusk for structure; Inter Tight 300 + Inter.
+   LAYOUT: station tabs across the top, then input and verdict side by side, stacking below 900px. */
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3a2742;--ink:#fbf7fc;--mute:#c9b8d4;--rose:#ff8fa3;--dusk:#8f7aa8;--ok:#9fe0c0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+h1{font:300 clamp(32px,5vw,52px)/1.05 'Inter Tight',Inter,sans-serif;margin:0 0 8px;text-wrap:balance}
+h2{font:600 22px/1.2 'Inter Tight',Inter,sans-serif;margin:0 0 6px}
+p{max-width:70ch;margin:0 0 12px;color:var(--mute)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}
+nav a{flex:none;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:10px 16px;min-height:44px;font-size:15px}
+nav a[aria-current=true]{background:var(--rose);color:#1a0f1f;border-color:var(--rose)}
+nav a:focus-visible,button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.station{display:none}.station.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.station.on{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+textarea,select,input[type=file]{width:100%;background:#140b18;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:14px/1.45 'JetBrains Mono',ui-monospace,monospace}
+select{font:16px Inter,sans-serif;min-height:44px}
+textarea{min-height:180px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--dusk);background:transparent;color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+button.go{background:var(--ink);color:#1a0f1f;border-color:var(--ink)}
+.verdict{font:300 clamp(30px,4vw,46px)/1.05 'Inter Tight',sans-serif;margin:4px 0 6px}
+.verdict.alarm{color:var(--rose)}.verdict.ready{color:var(--ok)}
+.sub{color:var(--mute);font-size:15px;margin-bottom:10px}
+ul.flags{list-style:none;padding:0;margin:0 0 12px}
+ul.flags li{border-left:3px solid var(--rose);padding:6px 10px;margin:6px 0;background:#2c1a31;border-radius:0 8px 8px 0;font-size:15px}
+ul.flags li b{font:400 13px 'JetBrains Mono',monospace;color:var(--rose);display:block}
+pre{overflow-x:auto;background:#140b18;border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.45 'JetBrains Mono',monospace;max-height:460px;margin:0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-bottom:12px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.credits{border-top:1px solid var(--line)}.credits p{font-size:15px}
+.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){.verdict{transition:color .3s}}
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<header class="band">
+<h1>General Quarters: five defensive stations</h1>
+<p>Dev Utility Engines Set 56. Normalize security events, test Sigma rules, scan bytes with a YARA subset, mint STIX IDs and evaluate patterns, and compile FlowSpec rules. Everything runs in this tab; files never leave it. Each station opens with sample data.</p>
+<nav id="tabs" aria-label="Stations"></nav>
+</header>
+<main class="band" style="padding-top:0">
+<section class="station" id="st-ocsf-cef">
+ <div class="card"><h2>OCSF + CEF normalizer</h2><p>Paste CEF lines or OCSF JSON. Header escapes (\| \\) and extension escapes (\= \\ \n) are read by their own rules.</p>
+  <label for="fmt-ocsf">Format</label><select id="fmt-ocsf"><option>auto</option><option>cef</option><option>ocsf</option></select>
+  <label for="input-ocsf-cef">Events</label><textarea id="input-ocsf-cef" spellcheck="false"></textarea>
+  <div class="row"><button class="go" data-run="ocsf-cef">Normalize</button><button data-pipe="1">Send OCSF events to Sigma</button></div></div>
+ <div class="card" data-out="ocsf-cef"></div>
+</section>
+<section class="station" id="st-sigma-sim">
+ <div class="card"><h2>Sigma rule simulator</h2><p>Rule YAML and a JSON array of events. Supports 1 of / all of, not, and, or, and the common modifiers including base64offset.</p>
+  <label for="input-sigma-rule">Sigma rule</label><textarea id="input-sigma-rule" spellcheck="false"></textarea>
+  <label for="input-sigma-events">Events (JSON array)</label><textarea id="input-sigma-events" spellcheck="false"></textarea>
+  <div class="row"><button class="go" data-run="sigma-sim">Evaluate</button></div></div>
+ <div class="card" data-out="sigma-sim"></div>
+</section>
+<section class="station" id="st-yara-scan">
+ <div class="card"><h2>YARA-subset byte scanner</h2><p>A subset of YARA, not full YARA. Opens a local file; the sample is a small synthetic PE with an xor-hidden URL and a packed section.</p>
+  <label for="input-yara-rule">Rule</label><textarea id="input-yara-rule" spellcheck="false"></textarea>
+  <label for="input-yara-file">File to scan</label><input type="file" id="input-yara-file">
+  <p class="small" id="yara-file-note">Using the built-in sample file.</p>
+  <div class="row"><button class="go" data-run="yara-scan">Scan</button><button id="yara-sample">Use sample file</button></div></div>
+ <div class="card" data-out="yara-scan"></div>
+</section>
+<section class="station" id="st-stix-pattern">
+ <div class="card"><h2>STIX 2.1 IDs + patterns</h2><p>JSON with objects (to mint deterministic IDs and dedupe), a pattern, and timed observations.</p>
+  <label for="input-stix-objects">Input JSON</label><textarea id="input-stix-objects" spellcheck="false" style="min-height:320px"></textarea>
+  <div class="row"><button class="go" data-run="stix-pattern">Evaluate</button></div></div>
+ <div class="card" data-out="stix-pattern"></div>
+</section>
+<section class="station" id="st-flowspec">
+ <div class="card"><h2>BGP FlowSpec compiler</h2><p>Rules as JSON. Terms: "=80", "&gt;=1024&amp;&lt;=65535", tcp flags "syn&amp;!ack", fragment "df|ff". For review only; nothing is sent to any router.</p>
+  <label for="input-flowspec-rules">Rules JSON</label><textarea id="input-flowspec-rules" spellcheck="false" style="min-height:320px"></textarea>
+  <div class="row"><button class="go" data-run="flowspec">Compile</button></div></div>
+ <div class="card" data-out="flowspec"></div>
+</section>
+</main>
+<footer class="band credits">
+<h2>A Finister Global Trust tool</h2>
+<p>Founder Marque Treyvaughn Finister. Trust members Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar'Kayla Jataun Wheat-Finister and Alonzo James Coleman Junior.</p>
+<p>GOD has the Bible explain and Holy Spirit breathe life into in Jesus Christ the Christ name amen And GOD is able to make all grace abound toward you, that you,always having sufficiency in all things, may have abundance for every good work.</p>
+<p class="small">Link-ready: each tool is a pure JSON function on window.FinisterTools, described in the embedded manifest (#finister-tools-manifest). Outputs are planning and review aids.</p>
+</footer>
+<script>
+/* Dev Utility Engines Set 56 General Quarters: pure JSON-in/JSON-out engines. No DOM, no network. */
+var GQ = (function () {
+  'use strict';
+  var SET = 56;
+  function fail(code, message) { return { ok: false, errors: [{ code: code, message: message }] }; }
+  function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
+  // ---------- shared byte helpers ----------
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  function b64enc(bytes) {
+    var out = '', i;
+    for (i = 0; i + 2 < bytes.length; i += 3) { var n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2]; out += B64[n >> 18 & 63] + B64[n >> 12 & 63] + B64[n >> 6 & 63] + B64[n & 63]; }
+    var r = bytes.length - i;
+    if (r === 1) { var a = bytes[i] << 16; out += B64[a >> 18 & 63] + B64[a >> 12 & 63] + '=='; }
+    else if (r === 2) { var b = (bytes[i] << 16) | (bytes[i + 1] << 8); out += B64[b >> 18 & 63] + B64[b >> 12 & 63] + B64[b >> 6 & 63] + '='; }
+    return out;
+  }
+  function b64dec(s) {
+    s = String(s).replace(/[\s]/g, '').replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+    if (/[^A-Za-z0-9+/]/.test(s)) throw new Error('not valid base64');
+    var out = [], buf = 0, bits = 0;
+    for (var i = 0; i < s.length; i++) { buf = (buf << 6) | B64.indexOf(s[i]); bits += 6; if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 255); } }
+    return new Uint8Array(out);
+  }
+  function utf8(s) { var o = [], i, c; for (i = 0; i < s.length; i++) { c = s.codePointAt(i); if (c > 0xffff) i++; if (c < 0x80) o.push(c); else if (c < 0x800) o.push(0xc0 | c >> 6, 0x80 | c & 63); else if (c < 0x10000) o.push(0xe0 | c >> 12, 0x80 | c >> 6 & 63, 0x80 | c & 63); else o.push(0xf0 | c >> 18, 0x80 | c >> 12 & 63, 0x80 | c >> 6 & 63, 0x80 | c & 63); } return o; }
+  function utf16le(s) { var o = []; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); o.push(c & 255, c >> 8); } return o; }
+  function hex(bytes) { var s = ''; for (var i = 0; i < bytes.length; i++) s += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16); return s; }
+  function bytesToLatin1(b) { var s = '', i, CH = 8192; for (i = 0; i < b.length; i += CH) s += String.fromCharCode.apply(null, Array.prototype.slice.call(b, i, i + CH)); return s; }
+  function sha1(bytes) {
+    var ml = bytes.length, words = [], i, j;
+    var padded = new Uint8Array(((ml + 9 + 63) >> 6) << 6); padded.set(bytes); padded[ml] = 0x80;
+    var bitLen = ml * 8; padded[padded.length - 4] = bitLen >>> 24 & 255; padded[padded.length - 3] = bitLen >>> 16 & 255; padded[padded.length - 2] = bitLen >>> 8 & 255; padded[padded.length - 1] = bitLen & 255;
+    padded[padded.length - 5] = Math.floor(bitLen / 4294967296) & 255;
+    var h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0, w = new Array(80);
+    for (i = 0; i < padded.length; i += 64) {
+      for (j = 0; j < 16; j++) w[j] = (padded[i + 4 * j] << 24) | (padded[i + 4 * j + 1] << 16) | (padded[i + 4 * j + 2] << 8) | padded[i + 4 * j + 3];
+      for (j = 16; j < 80; j++) { var x = w[j - 3] ^ w[j - 8] ^ w[j - 14] ^ w[j - 16]; w[j] = (x << 1) | (x >>> 31); }
+      var a = h0, b = h1, c = h2, d = h3, e = h4;
+      for (j = 0; j < 80; j++) {
+        var f, k; if (j < 20) { f = (b & c) | (~b & d); k = 0x5a827999; } else if (j < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; } else if (j < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; } else { f = b ^ c ^ d; k = 0xca62c1d6; }
+        var t = (((a << 5) | (a >>> 27)) + f + e + k + w[j]) | 0; e = d; d = c; c = (b << 30) | (b >>> 2); b = a; a = t;
+      }
+      h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+    }
+    var out = []; [h0, h1, h2, h3, h4].forEach(function (h) { out.push(h >>> 24 & 255, h >>> 16 & 255, h >>> 8 & 255, h & 255); }); return out;
+  }
+
+  // =====================================================================
+  // 1. OCSF + CEF normalizer
+  // =====================================================================
+  var CEF_HEADER = ['cefVersion', 'deviceVendor', 'deviceProduct', 'deviceVersion', 'signatureId', 'name', 'severity'];
+  var LONG_FIELDS = ['cn1', 'cn2', 'cn3', 'fsize', 'oldFileSize'];
+  var PORT_FIELDS = ['spt', 'dpt', 'sourceTranslatedPort', 'destinationTranslatedPort'];
+  function parseCefLine(line, lineNo, flags) {
+    var start = line.indexOf('CEF:');
+    if (start < 0) { flags.push({ line: lineNo, code: 'no-cef-prefix', message: 'Line does not contain "CEF:"' }); return null; }
+    var s = line.slice(start + 4), fields = [], cur = '', i = 0;
+    while (fields.length < 7 && i < s.length) {
+      var ch = s[i];
+      if (ch === '\\') {
+        var nx = s[i + 1];
+        if (nx === '|' || nx === '\\') { cur += nx; i += 2; continue; }
+        flags.push({ line: lineNo, code: 'header-bad-escape', message: 'Header field ' + (fields.length + 1) + ' has "\\' + (nx || '') + '"; only \\| and \\\\ are valid escapes in CEF header fields' });
+        cur += ch; i++; continue;
+      }
+      if (ch === '|') { fields.push(cur); cur = ''; i++; continue; }
+      if (ch === '=' && fields.length < 7) { /* allowed in header */ }
+      cur += ch; i++;
+    }
+    if (fields.length < 7) { flags.push({ line: lineNo, code: 'header-short', message: 'CEF header needs 7 pipe-delimited fields before the extension; found ' + fields.length + ' (an unescaped or missing pipe?)' }); return null; }
+    var ext = s.slice(i), header = {};
+    CEF_HEADER.forEach(function (k, n) { header[k] = fields[n]; });
+    // extension: key=value pairs; value runs until the next " key=" token
+    var extension = {}, re = /(?:^|\s)([A-Za-z0-9_.\[\]]+)=/g, m, keys = [];
+    // find unescaped key= tokens
+    while ((m = re.exec(ext))) {
+      var eqPos = m.index + m[0].length - 1;
+      var bs = 0, p = eqPos - 1; while (p >= 0 && ext[p] === '\\') { bs++; p--; }
+      if (bs % 2 === 1) continue;
+      keys.push({ key: m[1], valStart: eqPos + 1, keyStart: m.index + (m[0][0] === ' ' || /\s/.test(m[0][0]) ? 1 : 0) });
+    }
+    for (var k = 0; k < keys.length; k++) {
+      var raw = ext.slice(keys[k].valStart, k + 1 < keys.length ? keys[k + 1].keyStart : ext.length).replace(/\s+$/, '');
+      var val = '', j = 0;
+      while (j < raw.length) {
+        var c = raw[j];
+        if (c === '\\') {
+          var n2 = raw[j + 1];
+          if (n2 === '=' || n2 === '\\') { val += n2; j += 2; continue; }
+          if (n2 === 'n') { val += '\n'; j += 2; continue; }
+          if (n2 === 'r') { val += '\r'; j += 2; continue; }
+          if (n2 === '|') { flags.push({ line: lineNo, code: 'ext-needless-pipe-escape', message: 'Extension "' + keys[k].key + '" escapes a pipe; pipes need no escaping in extensions, so "\\|" may be read literally by some parsers' }); val += '|'; j += 2; continue; }
+          flags.push({ line: lineNo, code: 'ext-bad-escape', message: 'Extension "' + keys[k].key + '" has an invalid escape "\\' + (n2 || '') + '"' }); val += c; j++; continue;
+        }
+        if (c === '=') flags.push({ line: lineNo, code: 'ext-unescaped-equals', message: 'Extension "' + keys[k].key + '" contains an unescaped "="; write it as "\\="' });
+        val += c; j++;
+      }
+      if (Object.prototype.hasOwnProperty.call(extension, keys[k].key)) flags.push({ line: lineNo, code: 'ext-duplicate-key', message: 'Extension key "' + keys[k].key + '" appears twice; last value kept' });
+      extension[keys[k].key] = val;
+    }
+    if (keys.length === 0 && ext.trim()) flags.push({ line: lineNo, code: 'ext-unparsed', message: 'Extension text has no key=value pairs' });
+    if (keys.length && ext.slice(0, keys[0].keyStart).trim()) flags.push({ line: lineNo, code: 'ext-leading-text', message: 'Text before the first extension key was ignored: "' + ext.slice(0, keys[0].keyStart).trim().slice(0, 40) + '"' });
+    var LMIN = -(2n ** 63n), LMAX = 2n ** 63n - 1n;
+    LONG_FIELDS.forEach(function (f) {
+      if (extension[f] === undefined) return;
+      if (!/^-?\d+$/.test(extension[f])) { flags.push({ line: lineNo, code: 'long-not-integer', message: f + ' must be a 64-bit integer; got "' + extension[f] + '"' }); return; }
+      var v = BigInt(extension[f]); if (v < LMIN || v > LMAX) flags.push({ line: lineNo, code: 'long-out-of-range', message: f + ' = ' + extension[f] + ' is outside the signed 64-bit range' });
+    });
+    PORT_FIELDS.forEach(function (f) {
+      if (extension[f] === undefined) return; var v = Number(extension[f]);
+      if (!/^\d+$/.test(extension[f]) || v > 65535) flags.push({ line: lineNo, code: 'port-out-of-range', message: f + ' must be 0 to 65535; got "' + extension[f] + '"' });
+    });
+    return { header: header, extension: extension };
+  }
+  var SEV_WORDS = { low: 2, medium: 3, high: 4, 'very-high': 5 };
+  function cefSeverity(s) {
+    var t = String(s).trim().toLowerCase();
+    if (SEV_WORDS[t]) return SEV_WORDS[t];
+    if (/^\d+$/.test(t)) { var n = +t; if (n <= 3) return 2; if (n <= 6) return 3; if (n <= 8) return 4; if (n <= 10) return 5; }
+    return 0;
+  }
+  var SEV_NAMES = { 0: 'Unknown', 1: 'Informational', 2: 'Low', 3: 'Medium', 4: 'High', 5: 'Critical', 6: 'Fatal', 99: 'Other' };
+  var OBS = [ // [cef key, ocsf observable name, type_id]
+    ['src', 'src_endpoint.ip', 2], ['dst', 'dst_endpoint.ip', 2], ['shost', 'src_endpoint.hostname', 1], ['dhost', 'dst_endpoint.hostname', 1],
+    ['smac', 'src_endpoint.mac', 3], ['dmac', 'dst_endpoint.mac', 3], ['suser', 'actor.user.name', 4], ['duser', 'user.name', 4],
+    ['request', 'url.url_string', 6], ['fname', 'file.name', 7], ['fileHash', 'file.hashes.value', 8], ['sproc', 'actor.process.name', 9], ['dproc', 'process.name', 9]
+  ];
+  function setPath(o, path, v) { var p = path.split('.'), c = o; for (var i = 0; i < p.length - 1; i++) { c[p[i]] = c[p[i]] || {}; c = c[p[i]]; } c[p[p.length - 1]] = v; }
+  function cefToOcsf(ev) {
+    var x = ev.extension, h = ev.header, net = x.src || x.dst;
+    var class_uid = net ? 4001 : 2004, activity_id = net ? 6 : 1;
+    var sev = cefSeverity(h.severity);
+    var o = {
+      class_uid: class_uid, class_name: net ? 'Network Activity' : 'Detection Finding', category_uid: Math.floor(class_uid / 1000),
+      category_name: net ? 'Network Activity' : 'Findings', activity_id: activity_id, activity_name: net ? 'Traffic' : 'Create',
+      type_uid: class_uid * 100 + activity_id, severity_id: sev, severity: SEV_NAMES[sev],
+      time: x.rt && /^\d+$/.test(x.rt) ? Number(x.rt) : (x.rt ? Date.parse(x.rt) || null : null),
+      message: h.name,
+      metadata: { version: '1.1.0', product: { vendor_name: h.deviceVendor, name: h.deviceProduct, version: h.deviceVersion }, event_code: h.signatureId, original_time: x.rt || undefined },
+      unmapped: {}
+    };
+    if (!net) o.finding_info = { title: h.name, uid: h.signatureId };
+    var used = { rt: 1 };
+    OBS.forEach(function (r) { if (x[r[0]] !== undefined) { used[r[0]] = 1; if (r[1] !== 'file.hashes.value') setPath(o, r[1], x[r[0]]); } });
+    if (x.spt !== undefined) { setPath(o, 'src_endpoint.port', Number(x.spt)); used.spt = 1; }
+    if (x.dpt !== undefined) { setPath(o, 'dst_endpoint.port', Number(x.dpt)); used.dpt = 1; }
+    if (x.fileHash !== undefined) o.file = Object.assign(o.file || {}, { hashes: [{ algorithm_id: 0, value: x.fileHash }] });
+    if (x.act !== undefined) { o.disposition = x.act; used.act = 1; }
+    if (x.proto !== undefined) { setPath(o, 'connection_info.protocol_name', x.proto.toLowerCase()); used.proto = 1; }
+    if (x.msg !== undefined) { o.message = x.msg; used.msg = 1; }
+    Object.keys(x).forEach(function (k) { if (!used[k]) o.unmapped[k] = x[k]; });
+    if (!Object.keys(o.unmapped).length) delete o.unmapped;
+    if (o.time === null) delete o.time;
+    o.observables = buildObservables(o);
+    return o;
+  }
+  function getPath(o, path) { var p = path.split('.'), c = o; for (var i = 0; i < p.length; i++) { if (c == null) return undefined; c = c[p[i]]; } return c; }
+  function buildObservables(o) {
+    var list = [];
+    OBS.forEach(function (r) { if (r[1] === 'file.hashes.value') return; var v = getPath(o, r[1]); if (v !== undefined && v !== '') list.push({ name: r[1], type_id: r[2], value: String(v) }); });
+    var hs = getPath(o, 'file.hashes'); if (Array.isArray(hs)) hs.forEach(function (hh, i) { if (hh && hh.value) list.push({ name: 'file.hashes[' + i + '].value', type_id: 8, value: String(hh.value) }); });
+    return list;
+  }
+  function validateOcsf(o, idx, flags) {
+    var where = 'event ' + (idx + 1);
+    ['class_uid', 'activity_id', 'category_uid', 'severity_id', 'type_uid', 'time', 'metadata'].forEach(function (k) { if (o[k] === undefined) flags.push({ line: idx + 1, code: 'missing-' + k.replace('_', '-'), message: where + ' is missing required attribute ' + k }); });
+    ['class_uid', 'activity_id', 'category_uid', 'severity_id', 'type_uid'].forEach(function (k) { if (o[k] !== undefined && !Number.isInteger(o[k])) flags.push({ line: idx + 1, code: 'not-integer', message: where + ': ' + k + ' must be an integer' }); });
+    if (Number.isInteger(o.class_uid) && Number.isInteger(o.activity_id)) {
+      var want = o.class_uid * 100 + o.activity_id;
+      if (o.type_uid !== want) flags.push({ line: idx + 1, code: 'type-uid-drift', message: where + ': type_uid is ' + o.type_uid + ' but class_uid * 100 + activity_id = ' + want });
+      if (Number.isInteger(o.category_uid) && o.category_uid !== Math.floor(o.class_uid / 1000)) flags.push({ line: idx + 1, code: 'category-uid-drift', message: where + ': category_uid ' + o.category_uid + ' does not match class_uid ' + o.class_uid + ' (expected ' + Math.floor(o.class_uid / 1000) + ')' });
+    }
+    if (o.severity_id !== undefined && SEV_NAMES[o.severity_id] === undefined) flags.push({ line: idx + 1, code: 'severity-id-unknown', message: where + ': severity_id ' + o.severity_id + ' is not 0-6 or 99' });
+    if (o.metadata && (!o.metadata.product || !o.metadata.version)) flags.push({ line: idx + 1, code: 'metadata-incomplete', message: where + ': metadata needs product and version' });
+    if (o.time !== undefined && typeof o.time !== 'number') flags.push({ line: idx + 1, code: 'time-not-epoch-ms', message: where + ': time should be epoch milliseconds (a number)' });
+    if (o.observables !== undefined) {
+      if (!Array.isArray(o.observables)) flags.push({ line: idx + 1, code: 'observables-not-array', message: where + ': observables must be an array' });
+      else o.observables.forEach(function (ob, j) { if (!ob || ob.type_id === undefined || ob.name === undefined) flags.push({ line: idx + 1, code: 'observable-incomplete', message: where + ': observables[' + j + '] needs name and type_id' }); });
+    }
+  }
+  function ocsfCef(input) {
+    if (!isObj(input) || typeof input.text !== 'string') return fail('bad-input', 'Give { text: "CEF lines or OCSF JSON", format: "auto" | "cef" | "ocsf" }');
+    var text = input.text.trim(), fmt = input.format || 'auto', flags = [], events = [];
+    if (!text) return fail('empty', 'Paste at least one CEF line or OCSF JSON event');
+    if (fmt === 'auto') fmt = /^[\[{]/.test(text) ? 'ocsf' : 'cef';
+    if (fmt === 'cef') {
+      text.split(/\r?\n/).forEach(function (ln, i) { if (!ln.trim()) return; var p = parseCefLine(ln, i + 1, flags); if (p) { var o = cefToOcsf(p); validateOcsf(o, events.length, flags); events.push({ source: 'cef', line: i + 1, cef: p, ocsf: o }); } });
+    } else if (fmt === 'ocsf') {
+      var parsed; try { parsed = JSON.parse(text); } catch (e) {
+        // allow NDJSON
+        try { parsed = text.split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (l) { return JSON.parse(l); }); } catch (e2) { return fail('bad-json', 'OCSF input is not valid JSON or NDJSON: ' + e.message); }
+      }
+      (Array.isArray(parsed) ? parsed : [parsed]).forEach(function (o, i) {
+        if (!isObj(o)) { flags.push({ line: i + 1, code: 'not-object', message: 'event ' + (i + 1) + ' is not a JSON object' }); return; }
+        validateOcsf(o, i, flags);
+        var c = JSON.parse(JSON.stringify(o));
+        if (Number.isInteger(c.class_uid) && Number.isInteger(c.activity_id)) c.type_uid = c.class_uid * 100 + c.activity_id;
+        var obs = buildObservables(c); if (!Array.isArray(c.observables) || !c.observables.length) c.observables = obs;
+        events.push({ source: 'ocsf', line: i + 1, ocsf: c });
+      });
+    } else return fail('bad-format', 'format must be auto, cef or ocsf');
+    if (!events.length) return { ok: false, errors: [{ code: 'no-events', message: 'No events could be parsed' }], flags: flags };
+    return { ok: true, format: fmt, count: events.length, events: events, flags: flags };
+  }
+
+  // =====================================================================
+  // 2. Sigma simulator (with a small YAML subset parser)
+  // =====================================================================
+  function yamlScalar(s) {
+    s = s.trim();
+    if (s === '' || s === '~' || s === 'null') return null;
+    if (/^'/.test(s)) return s.replace(/^'|'$/g, '').replace(/''/g, "'");
+    if (/^"/.test(s)) { try { return JSON.parse(s); } catch (e) { return s.slice(1, -1); } }
+    if (s === 'true') return true; if (s === 'false') return false;
+    if (/^-?\d+$/.test(s)) return Number(s);
+    if (/^-?\d+\.\d+$/.test(s)) return Number(s);
+    if (/^\[.*\]$/.test(s)) return splitFlow(s.slice(1, -1)).map(yamlScalar);
+    return s;
+  }
+  function splitFlow(s) { var out = [], cur = '', q = null; for (var i = 0; i < s.length; i++) { var c = s[i]; if (q) { cur += c; if (c === q) q = null; } else if (c === '"' || c === "'") { q = c; cur += c; } else if (c === ',') { out.push(cur); cur = ''; } else cur += c; } if (cur.trim()) out.push(cur); return out; }
+  function stripComment(l) { var q = null; for (var i = 0; i < l.length; i++) { var c = l[i]; if (q) { if (c === q) q = null; } else if (c === '"' || c === "'") q = c; else if (c === '#' && (i === 0 || /\s/.test(l[i - 1]))) return l.slice(0, i); } return l; }
+  function parseYaml(text) {
+    var lines = text.replace(/\t/g, '    ').split(/\r?\n/).map(function (l, i) { return { raw: stripComment(l).replace(/\s+$/, ''), n: i + 1 }; }).filter(function (l) { return l.raw.trim() && l.raw.trim() !== '---'; })
+      .map(function (l) { return { ind: l.raw.match(/^ */)[0].length, t: l.raw.trim(), n: l.n }; });
+    var pos = 0;
+    function block(ind) {
+      if (pos >= lines.length) return null;
+      if (lines[pos].t.indexOf('- ') === 0 || lines[pos].t === '-') return seq(lines[pos].ind);
+      return map(lines[pos].ind);
+    }
+    function keyVal(t) { var m = t.match(/^("(?:[^"\\]|\\.)*"|'[^']*'|[^:]+?)\s*:(?:\s+(.*)|$)/); if (!m) return null; return { k: m[1].replace(/^["']|["']$/g, ''), v: m[2] === undefined ? '' : m[2] }; }
+    function valueAfter(v, ind) {
+      if (v === '|' || v === '>' || v === '|-' || v === '>-') { var parts = []; while (pos < lines.length && lines[pos].ind > ind) { parts.push(lines[pos].t); pos++; } return parts.join(v[0] === '|' ? '\n' : ' '); }
+      if (v !== '') return yamlScalar(v);
+      if (pos < lines.length && (lines[pos].ind > ind || (lines[pos].ind === ind && lines[pos].t.indexOf('-') === 0))) return block(lines[pos].ind);
+      return null;
+    }
+    function map(ind) {
+      var o = {};
+      while (pos < lines.length && lines[pos].ind === ind && lines[pos].t.indexOf('- ') !== 0) {
+        var kv = keyVal(lines[pos].t); if (!kv) throw new Error('YAML line ' + lines[pos].n + ': expected "key: value"');
+        pos++; o[kv.k] = valueAfter(kv.v, ind);
+      }
+      return o;
+    }
+    function seq(ind) {
+      var a = [];
+      while (pos < lines.length && lines[pos].ind === ind && (lines[pos].t.indexOf('- ') === 0 || lines[pos].t === '-')) {
+        var rest = lines[pos].t === '-' ? '' : lines[pos].t.slice(2).trim();
+        if (rest === '') { pos++; a.push(block(lines[pos] ? lines[pos].ind : ind + 2)); continue; }
+        var kv = /^[^'"\[{][^:]*:(\s|$)/.test(rest) ? keyVal(rest) : null;
+        if (kv) {
+          // inline map start inside sequence item
+          var childInd = ind + 2; lines[pos] = { ind: childInd, t: rest, n: lines[pos].n };
+          a.push(map(childInd));
+        } else { pos++; a.push(yamlScalar(rest)); }
+      }
+      return a;
+    }
+    var root = block(0);
+    if (pos < lines.length) throw new Error('YAML line ' + lines[pos].n + ': unexpected indentation');
+    return root;
+  }
+  function ipToBig(ip) {
+    if (ip.indexOf(':') < 0) { var p = ip.split('.'); if (p.length !== 4 || p.some(function (x) { return !/^\d{1,3}$/.test(x) || +x > 255; })) return null; return { v: p.reduce(function (a, x) { return a * 256n + BigInt(x); }, 0n), bits: 32 }; }
+    var parts = ip.split('::'); if (parts.length > 2) return null;
+    var head = parts[0] ? parts[0].split(':') : [], tail = parts.length > 1 && parts[1] ? parts[1].split(':') : [];
+    var last = (tail.length ? tail : head); if (last.length && last[last.length - 1].indexOf('.') >= 0) { var v4 = ipToBig(last.pop()); if (!v4) return null; last.push((v4.v >> 16n).toString(16), (v4.v & 0xffffn).toString(16)); }
+    var fill = parts.length > 1 ? 8 - head.length - tail.length : 0; if (fill < 0 || (parts.length === 1 && head.length !== 8)) return null;
+    var all = head.concat(new Array(fill).fill('0'), tail); if (all.some(function (x) { return !/^[0-9a-f]{1,4}$/i.test(x); })) return null;
+    return { v: all.reduce(function (a, x) { return a * 65536n + BigInt(parseInt(x, 16)); }, 0n), bits: 128 };
+  }
+  function cidrMatch(ip, cidr) {
+    var m = String(cidr).split('/'), net = ipToBig(m[0]), a = ipToBig(String(ip)); if (!net || !a || net.bits !== a.bits) return false;
+    var len = m[1] === undefined ? net.bits : +m[1]; var shift = BigInt(net.bits - len); return (a.v >> shift) === (net.v >> shift);
+  }
+  var DASHES = ['-', '/', '\u2013', '\u2014', '\u2015'];
+  function b64offsets(bytes) {
+    var S = [0, 2, 3], E = [null, -3, -2], out = [];
+    for (var i = 0; i < 3; i++) { var pre = []; for (var k = 0; k < i; k++) pre.push(32); var enc = b64enc(pre.concat(bytes)); var end = E[(bytes.length + i) % 3]; out.push(enc.slice(S[i], end === null ? undefined : enc.length + end)); }
+    return out;
+  }
+  function globToRe(s, mode) {
+    var r = '', i;
+    for (i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (c === '\\' && (s[i + 1] === '*' || s[i + 1] === '?' || s[i + 1] === '\\')) { r += '\\' + s[i + 1]; i++; continue; }
+      if (c === '*') r += '[\\s\\S]*'; else if (c === '?') r += '[\\s\\S]'; else r += c.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+    }
+    if (mode === 'contains') r = '[\\s\\S]*' + r + '[\\s\\S]*'; else if (mode === 'startswith') r = r + '[\\s\\S]*'; else if (mode === 'endswith') r = '[\\s\\S]*' + r;
+    return new RegExp('^' + r + '$', 'i');
+  }
+  function lookup(ev, field) {
+    if (Object.prototype.hasOwnProperty.call(ev, field)) return { found: true, v: ev[field] };
+    var p = field.split('.'), c = ev; for (var i = 0; i < p.length; i++) { if (!isObj(c) || !Object.prototype.hasOwnProperty.call(c, p[i])) return { found: false }; c = c[p[i]]; } return { found: true, v: c };
+  }
+  var KNOWN_MODS = ['contains', 'startswith', 'endswith', 'all', 'cidr', 'windash', 'utf16le', 'utf16be', 'utf16', 'wide', 'base64', 'base64offset', 're', 'exists', 'gt', 'gte', 'lt', 'lte', 'cased', 'i', 'm', 's'];
+  function compileFieldItem(key, val, audit, selName) {
+    var parts = key.split('|'), field = parts[0], mods = parts.slice(1).map(function (m) { return m.toLowerCase(); });
+    mods.forEach(function (m) { if (KNOWN_MODS.indexOf(m) < 0) audit.push({ code: 'unknown-modifier', selection: selName, message: field + ': modifier |' + m + ' is not simulated here' }); });
+    var vals = Array.isArray(val) ? val : [val];
+    var all = mods.indexOf('all') >= 0, mode = mods.indexOf('contains') >= 0 ? 'contains' : mods.indexOf('startswith') >= 0 ? 'startswith' : mods.indexOf('endswith') >= 0 ? 'endswith' : 'exact';
+    var hasB64 = mods.indexOf('base64') >= 0, hasB64o = mods.indexOf('base64offset') >= 0, enc = mods.indexOf('utf16le') >= 0 || mods.indexOf('wide') >= 0 ? 'utf16le' : 'utf8';
+    if (hasB64 && mode === 'contains') audit.push({ code: 'plain-base64-contains', selection: selName, message: field + ': |base64|contains only matches when the value sits at a 3-byte boundary inside the encoded blob; use |base64offset|contains to cover all three alignments' });
+    if (vals.length > 1 && !all && mode === 'contains' && vals.every(function (v) { return typeof v === 'string' && v.length > 1; })) audit.push({ code: 'list-is-or', selection: selName, message: field + ': ' + vals.length + ' values are ORed (any one matches); add |all if every value must appear' });
+    if (all && vals.length < 2) audit.push({ code: 'all-single', selection: selName, message: field + ': |all with a single value has no effect' });
+    var tests = [];
+    vals.forEach(function (v) {
+      var variants;
+      if (v === null) { tests.push({ kind: 'null', label: 'null' }); return; }
+      if (mods.indexOf('exists') >= 0) { tests.push({ kind: 'exists', want: v === true || v === 'true', label: 'exists ' + v }); return; }
+      var sv = String(v);
+      if (mods.indexOf('windash') >= 0) { variants = []; DASHES.forEach(function (d) { variants.push(sv.replace(/(^|\s)-/g, '$1' + d)); }); variants = variants.filter(function (x, i, a) { return a.indexOf(x) === i; }); }
+      else variants = [sv];
+      if (hasB64 || hasB64o) {
+        var nv = []; variants.forEach(function (x) { var bytes = enc === 'utf16le' ? utf16le(x) : utf8(x); if (hasB64o) b64offsets(bytes).forEach(function (o) { nv.push(o); }); else nv.push(b64enc(bytes)); }); variants = nv;
+        variants.forEach(function (x) { tests.push({ kind: 'cased', re: new RegExp('^' + (mode === 'contains' || mode === 'endswith' ? '[\\s\\S]*' : '') + x.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + (mode === 'contains' || mode === 'startswith' ? '[\\s\\S]*' : '') + '$'), label: x, group: sv }); });
+        return;
+      }
+      if (mods.indexOf('cidr') >= 0) { tests.push({ kind: 'cidr', cidr: sv, label: 'cidr ' + sv, group: sv }); return; }
+      if (mods.indexOf('re') >= 0) { var fl = (mods.indexOf('i') >= 0 ? 'i' : '') + (mods.indexOf('m') >= 0 ? 'm' : '') + (mods.indexOf('s') >= 0 ? 's' : ''); try { tests.push({ kind: 'cased', re: new RegExp(sv, fl), label: 're ' + sv, group: sv, search: true }); } catch (e) { audit.push({ code: 'bad-regex', selection: selName, message: field + ': ' + e.message }); } return; }
+      if (['gt', 'gte', 'lt', 'lte'].some(function (m) { return mods.indexOf(m) >= 0; })) { var op = ['gt', 'gte', 'lt', 'lte'].filter(function (m) { return mods.indexOf(m) >= 0; })[0]; tests.push({ kind: 'num', op: op, n: Number(sv), label: op + ' ' + sv, group: sv }); return; }
+      variants.forEach(function (x) {
+        if (typeof v === 'number' || typeof v === 'boolean') tests.push({ kind: 'eq', v: v, label: String(v), group: sv });
+        else { var re = globToRe(x, mode); if (mods.indexOf('cased') >= 0) re = new RegExp(re.source); tests.push({ kind: 'cased', re: re, label: x, group: sv }); }
+      });
+    });
+    return { field: field, mods: mods, all: all, tests: tests, values: vals };
+  }
+  function testValue(t, found, v) {
+    if (t.kind === 'null') return !found || v === null;
+    if (t.kind === 'exists') return t.want ? found : !found;
+    if (!found || v === null || v === undefined) return false;
+    var arr = Array.isArray(v) ? v : [v];
+    return arr.some(function (x) {
+      if (t.kind === 'eq') return String(x).toLowerCase() === String(t.v).toLowerCase();
+      if (t.kind === 'cidr') return cidrMatch(x, t.cidr);
+      if (t.kind === 'num') { var n = Number(x); return t.op === 'gt' ? n > t.n : t.op === 'gte' ? n >= t.n : t.op === 'lt' ? n < t.n : n <= t.n; }
+      return t.search ? t.re.test(String(x)) : t.re.test(String(x));
+    });
+  }
+  function compileSelection(name, def, audit) {
+    if (Array.isArray(def)) {
+      if (def.every(function (d) { return !isObj(d); })) return { name: name, kind: 'keywords', items: def.map(function (k) { return globToRe(String(k), 'contains'); }), raw: def };
+      return { name: name, kind: 'or-maps', maps: def.map(function (m, i) { return Object.keys(m || {}).map(function (k) { return compileFieldItem(k, m[k], audit, name + '[' + i + ']'); }); }) };
+    }
+    if (isObj(def)) return { name: name, kind: 'map', items: Object.keys(def).map(function (k) { return compileFieldItem(k, def[k], audit, name); }) };
+    return { name: name, kind: 'keywords', items: [globToRe(String(def), 'contains')], raw: [def] };
+  }
+  function evalItem(it, ev) {
+    var lk = lookup(ev, it.field);
+    if (it.all) {
+      var groups = {}; it.tests.forEach(function (t) { (groups[t.group || t.label] = groups[t.group || t.label] || []).push(t); });
+      return { ok: Object.keys(groups).every(function (g) { return groups[g].some(function (t) { return testValue(t, lk.found, lk.v); }); }), found: lk.found };
+    }
+    return { ok: it.tests.some(function (t) { return testValue(t, lk.found, lk.v); }), found: lk.found };
+  }
+  function evalSelection(sel, ev, missing) {
+    if (sel.kind === 'keywords') { var blob = JSON.stringify(ev); return sel.items.some(function (re) { return re.test(blob); }); }
+    var mapsList = sel.kind === 'map' ? [sel.items] : sel.maps;
+    return mapsList.some(function (items) { return items.every(function (it) { var r = evalItem(it, ev); if (!r.found && it.tests.every(function (t) { return t.kind !== 'null' && t.kind !== 'exists'; })) missing.push(it.field); return r.ok; }); });
+  }
+  function tokenizeCond(s) {
+    var toks = [], re = /\s*(\(|\)|[A-Za-z0-9_*]+)/g, m, last = 0;
+    while ((m = re.exec(s))) { if (m.index !== last && s.slice(last, m.index).trim()) throw new Error('Unexpected text in condition near "' + s.slice(last, m.index) + '"'); toks.push(m[1]); last = re.lastIndex; }
+    if (s.slice(last).trim()) throw new Error('Unexpected text in condition near "' + s.slice(last) + '"');
+    return toks;
+  }
+  function parseCond(s, names) {
+    var t = tokenizeCond(s), i = 0;
+    function peek() { return t[i] && t[i].toLowerCase(); }
+    function expand(pat) {
+      if (pat === 'them') return names.filter(function (n) { return n[0] !== '_'; });
+      var re = new RegExp('^' + pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'); var r = names.filter(function (n) { return re.test(n); });
+      if (!r.length) throw new Error('No selection matches "' + pat + '"'); return r;
+    }
+    function or() { var a = and(); while (peek() === 'or') { i++; a = { op: 'or', a: a, b: and() }; } return a; }
+    function and() { var a = not(); while (peek() === 'and') { i++; a = { op: 'and', a: a, b: not() }; } return a; }
+    function not() { if (peek() === 'not') { i++; return { op: 'not', a: not() }; } return prim(); }
+    function prim() {
+      var k = peek(); if (k === undefined) throw new Error('Condition ended early');
+      if (k === '(') { i++; var e = or(); if (peek() !== ')') throw new Error('Missing ")" in condition'); i++; return e; }
+      if ((k === '1' || k === 'all' || k === 'any') && t[i + 1] && t[i + 1].toLowerCase() === 'of') { i += 2; var pat = t[i++]; if (!pat) throw new Error('"of" needs a selection pattern'); return { op: k === 'all' ? 'allof' : 'oneof', names: expand(pat), pat: pat }; }
+      if (/^[A-Za-z0-9_]+$/.test(t[i])) { var nm = t[i++]; if (names.indexOf(nm) < 0) throw new Error('Condition names unknown selection "' + nm + '"'); return { op: 'sel', name: nm }; }
+      throw new Error('Unexpected "' + t[i] + '" in condition');
+    }
+    var ast = or(); if (i < t.length) throw new Error('Unexpected "' + t[i] + '" in condition'); return ast;
+  }
+  function condToString(a) { if (a.op === 'sel') return a.name; if (a.op === 'not') return 'not ' + condToString(a.a); if (a.op === 'oneof') return '1 of ' + a.pat; if (a.op === 'allof') return 'all of ' + a.pat; return '(' + condToString(a.a) + ' ' + a.op + ' ' + condToString(a.b) + ')'; }
+  function evalCond(a, res) { if (a.op === 'sel') return res[a.name]; if (a.op === 'not') return !evalCond(a.a, res); if (a.op === 'and') return evalCond(a.a, res) && evalCond(a.b, res); if (a.op === 'or') return evalCond(a.a, res) || evalCond(a.b, res); if (a.op === 'oneof') return a.names.some(function (n) { return res[n]; }); return a.names.every(function (n) { return res[n]; }); }
+  function negatedSels(a, neg, out) { if (a.op === 'sel') { if (neg) out.push(a.name); } else if (a.op === 'not') negatedSels(a.a, !neg, out); else if (a.op === 'oneof' || a.op === 'allof') { if (neg) a.names.forEach(function (n) { out.push(n); }); } else { negatedSels(a.a, neg, out); negatedSels(a.b, neg, out); } return out; }
+  function ocsfFlatten(ev) { return ev; }
+  function sigma(input) {
+    if (!isObj(input) || typeof input.rule !== 'string') return fail('bad-input', 'Give { rule: "Sigma YAML", events: [ {...}, ... ] }');
+    var rule; try { rule = parseYaml(input.rule); } catch (e) { return fail('bad-yaml', e.message); }
+    if (!isObj(rule) || !isObj(rule.detection)) return fail('no-detection', 'Rule has no detection: block');
+    var det = rule.detection, cond = det.condition;
+    if (Array.isArray(cond)) cond = cond.map(function (c) { return '(' + c + ')'; }).join(' or ');
+    if (typeof cond !== 'string') return fail('no-condition', 'detection.condition is missing');
+    var events = input.events; if (typeof events === 'string') { try { events = JSON.parse(events); } catch (e) { return fail('bad-events', 'events is not valid JSON: ' + e.message); } }
+    if (!Array.isArray(events)) events = events ? [events] : [];
+    var audit = [], names = Object.keys(det).filter(function (k) { return k !== 'condition' && k !== 'timeframe'; }), sels = {};
+    names.forEach(function (n) { sels[n] = compileSelection(n, det[n], audit); });
+    var ast; try { ast = parseCond(cond, names); } catch (e) { return fail('bad-condition', e.message); }
+    var negs = negatedSels(ast, false, []);
+    var trace = events.map(function (ev, idx) {
+      var res = {}, missing = {};
+      names.forEach(function (n) { var miss = []; res[n] = evalSelection(sels[n], ev || {}, miss); if (miss.length) missing[n] = miss.filter(function (x, i, a) { return a.indexOf(x) === i; }); });
+      var hit = evalCond(ast, res);
+      negs.forEach(function (n) { if (missing[n] && hit) audit.push({ code: 'not-on-missing-field', selection: n, event: idx + 1, message: 'Event ' + (idx + 1) + ' matched partly because "not ' + n + '" is true when its field(s) ' + missing[n].join(', ') + ' are absent; confirm the log source always has them' }); });
+      return { event: idx + 1, matched: hit, selections: res, missingFields: missing };
+    });
+    var tags = Array.isArray(rule.tags) ? rule.tags : [], attack = tags.filter(function (t) { return /^attack\./i.test(t); }).map(function (t) { var id = t.slice(7); return /^t\d{4}(\.\d{3})?$/i.test(id) ? { technique: id.toUpperCase(), tag: t } : { tactic: id.replace(/[-_]/g, ' '), tag: t }; });
+    var seen = {}; audit = audit.filter(function (a) { var k = a.code + a.selection + a.message; if (seen[k]) return false; seen[k] = 1; return true; });
+    return { ok: true, title: rule.title || '', id: rule.id || '', level: rule.level || '', condition: condToString(ast), selections: names, matchedCount: trace.filter(function (t) { return t.matched; }).length, trace: trace, attack: attack, audit: audit };
+  }
+
+  // =====================================================================
+  // 3. YARA subset scanner
+  // =====================================================================
+  function reEsc(ch) { var c = ch.charCodeAt(0); return '\\x' + (c < 16 ? '0' : '') + c.toString(16); }
+  function hexStringToRe(body, warn) {
+    var s = body.replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ''), r = '', i = 0;
+    while (i < s.length) {
+      var c = s[i];
+      if (c === '[') { var j = s.indexOf(']', i); var spec = s.slice(i + 1, j); i = j + 1; var m;
+        if ((m = spec.match(/^(\d+)$/))) r += '[\\s\\S]{' + m[1] + '}'; else if ((m = spec.match(/^(\d*)-(\d*)$/))) { var lo = m[1] || '0', hi = m[2]; if (!hi) warn.push('Unbounded jump [' + spec + '] capped at 4096 bytes'); r += '[\\s\\S]{' + lo + ',' + (hi || '4096') + '}'; } else throw new Error('Bad jump [' + spec + ']'); continue; }
+      if (c === '(' ) { r += '(?:'; i++; continue; } if (c === ')') { r += ')'; i++; continue; } if (c === '|') { r += '|'; i++; continue; }
+      if (c === '~') { var pair = s.slice(i + 1, i + 3); i += 3; r += '[^' + reEsc(String.fromCharCode(parseInt(pair, 16))) + ']'; continue; }
+      var p = s.slice(i, i + 2); i += 2;
+      if (!/^[0-9A-Fa-f?]{2}$/.test(p)) throw new Error('Bad hex token "' + p + '"');
+      if (p === '??') r += '[\\s\\S]';
+      else if (p[0] === '?') { var lowN = parseInt(p[1], 16), cls = ''; for (var h = 0; h < 16; h++) cls += reEsc(String.fromCharCode(h * 16 + lowN)); r += '[' + cls + ']'; }
+      else if (p[1] === '?') { var hiN = parseInt(p[0], 16); r += '[' + reEsc(String.fromCharCode(hiN * 16)) + '-' + reEsc(String.fromCharCode(hiN * 16 + 15)) + ']'; }
+      else r += reEsc(String.fromCharCode(parseInt(p, 16)));
+    }
+    return r;
+  }
+  function unescapeYaraText(s) { return s.replace(/\\(x[0-9a-fA-F]{2}|n|t|r|"|\\)/g, function (_, e) { if (e[0] === 'x') return String.fromCharCode(parseInt(e.slice(1), 16)); return { n: '\n', t: '\t', r: '\r', '"': '"', '\\': '\\' }[e]; }); }
+  function parseYaraRule(src) {
+    var m = src.match(/rule\s+([A-Za-z_][A-Za-z0-9_]*)[^{]*\{([\s\S]*)\}\s*$/); if (!m) throw new Error('Expected: rule name { strings: ... condition: ... }');
+    var body = m[2], ci = body.search(/\bcondition\s*:/); if (ci < 0) throw new Error('Rule has no condition: section');
+    var cond = body.slice(ci).replace(/^condition\s*:/, '').trim(), pre = body.slice(0, ci);
+    var si = pre.search(/\bstrings\s*:/), strs = [], warn = [];
+    if (si >= 0) {
+      var sb = pre.slice(si).replace(/^strings\s*:/, ''), re = /\$([A-Za-z0-9_]*)\s*=\s*("(?:[^"\\]|\\.)*"|\{[^}]*\}|\/(?:[^\/\\]|\\.)+\/[is]*)([^\n$]*)/g, x;
+      while ((x = re.exec(sb))) {
+        var name = '$' + x[1], val = x[2], modsTxt = x[3].replace(/\/\/.*$/, '').trim(), mods = {};
+        modsTxt.replace(/(\w+)(\(([^)]*)\))?/g, function (_, k, __, arg) { mods[k] = arg === undefined ? true : arg; });
+        var st = { id: name, mods: Object.keys(mods), regexes: [] };
+        if (val[0] === '{') { st.kind = 'hex'; st.regexes.push({ re: hexStringToRe(val.slice(1, -1), warn), key: null, enc: 'hex' }); }
+        else if (val[0] === '/') { st.kind = 'regex'; var lastSlash = val.lastIndexOf('/'); var fl = val.slice(lastSlash + 1); st.regexes.push({ re: val.slice(1, lastSlash), flags: fl.indexOf('i') >= 0 ? 'i' : '', key: null, enc: 'regex', latinRegex: true }); }
+        else {
+          st.kind = 'text'; var txt = unescapeYaraText(val.slice(1, -1)), nocase = !!mods.nocase;
+          var encs = []; if (mods.wide) encs.push('wide'); if (mods.ascii || !mods.wide) encs.push('ascii');
+          var keys = [null]; if (mods.xor) { keys = []; var lo = 0, hi = 255; if (typeof mods.xor === 'string') { var rr = mods.xor.split('-').map(function (v) { return parseInt(v.trim()); }); lo = rr[0]; hi = rr.length > 1 ? rr[1] : rr[0]; } for (var k = lo; k <= hi; k++) keys.push(k); if (nocase) warn.push(name + ': YARA does not allow xor with nocase; nocase ignored for xor variants'); }
+          if (mods.base64 || mods.base64wide || mods.fullword) warn.push(name + ': base64/fullword modifiers are not in this subset and were ignored');
+          encs.forEach(function (enc) {
+            var bytes = []; for (var q = 0; q < txt.length; q++) { var cc = txt.charCodeAt(q) & 255; bytes.push(cc); if (enc === 'wide') bytes.push(0); }
+            keys.forEach(function (key) { var pat = ''; bytes.forEach(function (b) { pat += reEsc(String.fromCharCode(key === null ? b : b ^ key)); }); st.regexes.push({ re: pat, flags: nocase && key === null ? 'i' : '', key: key, enc: enc }); });
+          });
+        }
+        strs.push(st);
+      }
+    }
+    return { name: m[1], strings: strs, condition: cond, warnings: warn };
+  }
+  function scanString(st, data) {
+    var hits = [];
+    st.regexes.forEach(function (r) {
+      var re = new RegExp(r.re, 'g' + (r.flags || '')), mm, guard = 0;
+      while ((mm = re.exec(data)) && guard++ < 10000) { hits.push({ offset: mm.index, length: mm[0].length, xorKey: r.key, encoding: r.enc }); if (mm[0].length === 0) re.lastIndex++; }
+    });
+    hits.sort(function (a, b) { return a.offset - b.offset; });
+    var dedup = []; hits.forEach(function (h) { if (!dedup.length || dedup[dedup.length - 1].offset !== h.offset) dedup.push(h); });
+    return dedup;
+  }
+  function entropy(bytes, off, size) {
+    if (size <= 0) return 0; var cnt = new Array(256).fill(0); var end = Math.min(bytes.length, off + size); for (var i = off; i < end; i++) cnt[bytes[i]]++;
+    var n = end - off, H = 0; if (n <= 0) return 0; cnt.forEach(function (c) { if (c) { var p = c / n; H -= p * Math.log2(p); } }); return H;
+  }
+  function tokYara(s) { var t = [], re = /\s*(0x[0-9a-fA-F]+|\d+\.\d+(?!\.)|\d+(?:KB|MB)?|\$[A-Za-z0-9_]*\*?|#[A-Za-z0-9_]*|@[A-Za-z0-9_]*|![A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_.]*|==|!=|<=|>=|<<|>>|\.\.|[()\[\],<>+\-*\\%&|^~])/g, m, last = 0; while ((m = re.exec(s))) { if (s.slice(last, m.index).trim()) throw new Error('Unexpected "' + s.slice(last, m.index).trim() + '" in condition'); t.push(m[1]); last = re.lastIndex; } if (s.slice(last).trim()) throw new Error('Unexpected "' + s.slice(last).trim() + '" in condition'); return t; }
+  function yaraEval(cond, ctx) {
+    var t = tokYara(cond), i = 0;
+    function pk() { return t[i]; } function eat(x) { if (t[i] !== x) throw new Error('Expected "' + x + '" but found "' + (t[i] || 'end') + '"'); i++; }
+    function orE() { var a = andE(); while (pk() === 'or') { i++; var b = andE(); a = !!a || !!b; } return a; }
+    function andE() { var a = notE(); while (pk() === 'and') { i++; var b = notE(); a = !!a && !!b; } return a; }
+    function notE() { if (pk() === 'not') { i++; return !notE(); } return cmpE(); }
+    function cmpE() { var a = addE(); var op = pk(); if (['==', '!=', '<', '>', '<=', '>='].indexOf(op) >= 0) { i++; var b = addE(); return op === '==' ? a === b : op === '!=' ? a !== b : op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : a >= b; } return a; }
+    function addE() { var a = mulE(); while (pk() === '+' || pk() === '-') { var op = t[i++]; var b = mulE(); a = op === '+' ? a + b : a - b; } return a; }
+    function mulE() { var a = unE(); while (pk() === '*' || pk() === '\\' || pk() === '%') { var op = t[i++]; var b = unE(); a = op === '*' ? a * b : op === '\\' ? Math.floor(a / b) : a % b; } return a; }
+    function unE() { if (pk() === '-') { i++; return -unE(); } return prim(); }
+    function strSet() {
+      if (pk() === 'them') { i++; return ctx.ids; }
+      eat('('); var ids = []; while (pk() !== ')') { var x = t[i++]; if (x === ',') continue; var re = new RegExp('^' + x.replace(/\$/g, '\\$').replace(/\*/g, '.*') + '$'); var mm = ctx.ids.filter(function (d) { return re.test(d); }); if (!mm.length) throw new Error('No string matches ' + x); ids = ids.concat(mm); } eat(')'); return ids;
+    }
+    function hitsOf(id) { if (!ctx.hits[id]) throw new Error('Unknown string ' + id); return ctx.hits[id]; }
+    function prim() {
+      var k = pk(); if (k === undefined) throw new Error('Condition ended early');
+      if (k === '(') { i++; var v = orE(); eat(')'); return v; }
+      if (k === 'true') { i++; return true; } if (k === 'false') { i++; return false; }
+      if (k === 'filesize') { i++; return ctx.data.length; }
+      if (/^0x/.test(k)) { i++; return parseInt(k, 16); }
+      if (/^\d+\.\d+$/.test(k)) { i++; return parseFloat(k); }
+      if (/^\d/.test(k)) { i++; var n = parseInt(k); if (/KB$/.test(k)) n *= 1024; if (/MB$/.test(k)) n *= 1048576; if (pk() === 'of') { i++; var set = strSet(); return set.filter(function (d) { return hitsOf(d).length; }).length >= n; } return n; }
+      if (k === 'any' || k === 'all' || k === 'none') { i++; eat('of'); var s2 = strSet(); var c2 = s2.filter(function (d) { return hitsOf(d).length; }).length; return k === 'any' ? c2 > 0 : k === 'all' ? c2 === s2.length : c2 === 0; }
+      var um = k.match(/^(u?int)(8|16|32)(be)?$/);
+      if (um) { i++; eat('('); var off = orE(); eat(')'); var size = +um[2] / 8, be = !!um[3], signed = um[1] === 'int'; if (off < 0 || off + size > ctx.data.length) return undefined; var val = 0; for (var q = 0; q < size; q++) val += ctx.data[off + (be ? q : size - 1 - q)] * Math.pow(256, size - 1 - q); if (signed && val >= Math.pow(2, size * 8 - 1)) val -= Math.pow(2, size * 8); return val; }
+      if (k === 'math.entropy') { i++; eat('('); var o2 = orE(); eat(','); var sz = orE(); eat(')'); return entropy(ctx.data, o2, sz); }
+      if (k[0] === '$') { i++; var hs = hitsOf(k); if (pk() === 'at') { i++; var at = addE(); return hs.some(function (h) { return h.offset === at; }); } if (pk() === 'in') { i++; eat('('); var a1 = addE(); eat('..'); var a2 = addE(); eat(')'); return hs.some(function (h) { return h.offset >= a1 && h.offset <= a2; }); } return hs.length > 0; }
+      if (k[0] === '#') { i++; return hitsOf('$' + k.slice(1)).length; }
+      if (k[0] === '@') { i++; var hs2 = hitsOf('$' + k.slice(1)); var ix = 1; if (pk() === '[') { i++; ix = addE(); eat(']'); } return hs2[ix - 1] ? hs2[ix - 1].offset : undefined; }
+      if (k[0] === '!') { i++; var hs3 = hitsOf('$' + k.slice(1)); var ix2 = 1; if (pk() === '[') { i++; ix2 = addE(); eat(']'); } return hs3[ix2 - 1] ? hs3[ix2 - 1].length : undefined; }
+      throw new Error('"' + k + '" is not in this YARA subset');
+    }
+    var r = orE(); if (i < t.length) throw new Error('Unexpected "' + t[i] + '" in condition'); return !!r;
+  }
+  function peSections(b) {
+    var u16 = function (o) { return b[o] | b[o + 1] << 8; }, u32 = function (o) { return (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0; };
+    if (b.length < 64 || u16(0) !== 0x5A4D) return null; var pe = u32(0x3C); if (pe + 24 > b.length || u32(pe) !== 0x00004550) return null;
+    var ns = u16(pe + 6), opt = u16(pe + 20), st = pe + 24 + opt, out = [];
+    for (var k = 0; k < ns && st + 40 * (k + 1) <= b.length; k++) { var o = st + 40 * k, nm = ''; for (var j = 0; j < 8 && b[o + j]; j++) nm += String.fromCharCode(b[o + j]); out.push({ name: nm, rawOffset: u32(o + 20), rawSize: u32(o + 16), virtualSize: u32(o + 8) }); }
+    return { peOffset: pe, sections: out };
+  }
+  function yara(input) {
+    if (!isObj(input) || typeof input.rule !== 'string' || typeof input.dataBase64 !== 'string') return fail('bad-input', 'Give { rule: "YARA rule (subset)", dataBase64: "file bytes as base64" }');
+    var bytes; try { bytes = b64dec(input.dataBase64); } catch (e) { return fail('bad-base64', 'dataBase64 is not valid base64'); }
+    if (bytes.length > 64 * 1048576) return fail('too-large', 'Files over 64 MB are not scanned in the browser');
+    var rule; try { rule = parseYaraRule(input.rule); } catch (e) { return fail('bad-rule', e.message); }
+    var data = bytesToLatin1(bytes), hits = {}, ids = [];
+    try { rule.strings.forEach(function (s) { ids.push(s.id); hits[s.id] = scanString(s, data); }); } catch (e) { return fail('bad-string', e.message); }
+    var matched; try { matched = yaraEval(rule.condition, { data: bytes, hits: hits, ids: ids }); } catch (e) { return fail('bad-condition', e.message); }
+    var flags = rule.warnings.map(function (w) { return { code: 'subset', message: w }; });
+    if (/uint16\s*\(\s*0\s*\)\s*==\s*0x4[dD]5[aA]\b/.test(rule.condition)) flags.push({ code: 'mz-big-endian', message: 'uint16(0) == 0x4D5A never matches a PE file: uint16 is little-endian, so "MZ" reads as 0x5A4D (or use uint16be(0) == 0x4D5A)' });
+    if (/==\s*0x50450000\b/i.test(rule.condition)) flags.push({ code: 'pe-big-endian', message: '0x50450000 is the big-endian reading of "PE\\0\\0"; uint32 reads it as 0x00004550' });
+    var pe = peSections(bytes), profile = [];
+    if (pe) pe.sections.forEach(function (s) { var H = entropy(bytes, s.rawOffset, s.rawSize); profile.push({ region: s.name || '(unnamed)', offset: s.rawOffset, size: s.rawSize, entropy: +H.toFixed(4), likelyPacked: H >= 7.2 }); });
+    else { var blk = bytes.length > 65536 ? 16384 : bytes.length > 4096 ? 4096 : Math.max(bytes.length, 1); for (var o = 0; o < bytes.length; o += blk) { var H2 = entropy(bytes, o, blk); profile.push({ region: 'block @' + o, offset: o, size: Math.min(blk, bytes.length - o), entropy: +H2.toFixed(4), likelyPacked: H2 >= 7.2 && Math.min(blk, bytes.length - o) >= 256 }); } }
+    profile.forEach(function (p) { if (p.likelyPacked) flags.push({ code: 'high-entropy', message: p.region + ' entropy ' + p.entropy + ' bits/byte is at or above 7.2: likely packed, compressed or encrypted (a heuristic, not proof)' }); });
+    var table = []; ids.forEach(function (id) { hits[id].forEach(function (h) { table.push({ string: id, offset: h.offset, offsetHex: '0x' + h.offset.toString(16), length: h.length, encoding: h.encoding, xorKey: h.xorKey === null ? null : '0x' + (h.xorKey < 16 ? '0' : '') + h.xorKey.toString(16) }); }); });
+    var xorKeys = table.filter(function (h) { return h.xorKey && h.xorKey !== '0x00'; }).map(function (h) { return { string: h.string, key: h.xorKey, offset: h.offset }; });
+    return { ok: true, rule: rule.name, matched: matched, fileSize: bytes.length, wholeFileEntropy: +entropy(bytes, 0, bytes.length).toFixed(4), pe: pe ? { peOffset: pe.peOffset, sectionCount: pe.sections.length } : null, hits: table, counts: ids.reduce(function (o, id) { o[id] = hits[id].length; return o; }, {}), recoveredXorKeys: xorKeys, entropyProfile: profile, flags: flags, note: 'YARA subset: text (ascii, wide, nocase, xor), hex (wildcards, nibbles, jumps, alternatives), regex, counts, offsets, at/in, of/them, int/uint reads, filesize, math.entropy. Not full YARA.' };
+  }
+
+  // =====================================================================
+  // 4. STIX 2.1 deterministic IDs + pattern evaluator
+  // =====================================================================
+  var SCO_NS = '00abedb4-aa42-466c-9c01-fed23315a9b7';
+  var ID_PROPS = {
+    artifact: ['hashes', 'payload_bin'], 'autonomous-system': ['number'], directory: ['path'], 'domain-name': ['value'], 'email-addr': ['value'],
+    'email-message': ['from_ref', 'subject', 'body'], file: ['hashes', 'name', 'extensions', 'parent_directory_ref'], 'ipv4-addr': ['value'], 'ipv6-addr': ['value'],
+    'mac-addr': ['value'], mutex: ['name'], 'network-traffic': ['start', 'end', 'src_ref', 'dst_ref', 'src_port', 'dst_port', 'protocols', 'extensions'],
+    software: ['name', 'cpe', 'swid', 'vendor', 'version'], url: ['value'], 'user-account': ['account_type', 'user_id', 'account_login'],
+    'windows-registry-key': ['key', 'values'], 'x509-certificate': ['hashes', 'serial_number']
+  };
+  var SDO_TYPES = ['attack-pattern', 'campaign', 'course-of-action', 'grouping', 'identity', 'incident', 'indicator', 'infrastructure', 'intrusion-set', 'location', 'malware', 'malware-analysis', 'note', 'observed-data', 'opinion', 'report', 'threat-actor', 'tool', 'vulnerability', 'relationship', 'sighting', 'marking-definition'];
+  function jcs(v) {
+    if (v === null || typeof v === 'boolean') return JSON.stringify(v);
+    if (typeof v === 'number') { if (!isFinite(v)) throw new Error('JCS cannot encode ' + v); return JSON.stringify(v); }
+    if (typeof v === 'string') return JSON.stringify(v);
+    if (Array.isArray(v)) return '[' + v.map(jcs).join(',') + ']';
+    return '{' + Object.keys(v).filter(function (k) { return v[k] !== undefined; }).sort().map(function (k) { return JSON.stringify(k) + ':' + jcs(v[k]); }).join(',') + '}';
+  }
+  function uuidBytes(u) { var h = u.replace(/-/g, ''), b = []; for (var i = 0; i < 32; i += 2) b.push(parseInt(h.substr(i, 2), 16)); return b; }
+  function uuid5(ns, name) { var d = sha1(uuidBytes(ns).concat(utf8(name))).slice(0, 16); d[6] = (d[6] & 0x0f) | 0x50; d[8] = (d[8] & 0x3f) | 0x80; var h = hex(d); return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20); }
+  function chooseHash(h) { var pref = ['MD5', 'SHA-1', 'SHA-256', 'SHA-512']; for (var i = 0; i < pref.length; i++) if (h[pref[i]] !== undefined) { var o = {}; o[pref[i]] = h[pref[i]]; return o; } var k = Object.keys(h)[0]; if (k === undefined) return undefined; var o2 = {}; o2[k] = h[k]; return o2; }
+  function scoId(obj) {
+    var props = ID_PROPS[obj.type]; if (!props) return null;
+    var c = {}; props.forEach(function (p) { if (obj[p] === undefined) return; c[p] = p === 'hashes' && isObj(obj[p]) ? chooseHash(obj[p]) : obj[p]; if (c[p] === undefined) delete c[p]; });
+    if (!Object.keys(c).length) return { id: null, canonical: null };
+    var canon = jcs(c); return { id: obj.type + '--' + uuid5(SCO_NS, canon), canonical: canon };
+  }
+  // pattern parser
+  function lexPattern(s) {
+    var t = [], i = 0;
+    while (i < s.length) {
+      var c = s[i];
+      if (/\s/.test(c)) { i++; continue; }
+      if (c === "'") { var j = i + 1, v = ''; while (j < s.length && s[j] !== "'") { if (s[j] === '\\') { v += s[j + 1]; j += 2; } else v += s[j++]; } if (j >= s.length) throw new Error('Unterminated string literal'); t.push({ k: 'str', v: v }); i = j + 1; continue; }
+      var m;
+      if ((m = /^([thb])'((?:[^'\\]|\\.)*)'/.exec(s.slice(i)))) { t.push({ k: m[1] === 't' ? 'time' : m[1] === 'h' ? 'hex' : 'b64', v: m[2] }); i += m[0].length; continue; }
+      if ((m = /^(!=|<=|>=|=|<|>|\[|\]|\(|\)|,)/.exec(s.slice(i)))) { t.push({ k: 'p', v: m[1] }); i += m[0].length; continue; }
+      if ((m = /^-?\d+(\.\d+)?/.exec(s.slice(i))) && !/^[a-z]/i.test(s.slice(i + m[0].length, i + m[0].length + 1))) { t.push({ k: 'num', v: Number(m[0]) }); i += m[0].length; continue; }
+      if ((m = /^[A-Za-z0-9_-]+:(?:[A-Za-z0-9_]+|'[^']*')(?:(?:\.(?:[A-Za-z0-9_]+|'[^']*'))|\[(?:\d+|\*)\])*/.exec(s.slice(i)))) { t.push({ k: 'path', v: m[0] }); i += m[0].length; continue; }
+      if ((m = /^[A-Za-z_]+/.exec(s.slice(i)))) { var w = m[0].toUpperCase(); t.push({ k: ['AND', 'OR', 'NOT', 'FOLLOWEDBY', 'WITHIN', 'SECONDS', 'REPEATS', 'TIMES', 'START', 'STOP', 'IN', 'LIKE', 'MATCHES', 'ISSUBSET', 'ISSUPERSET', 'EXISTS'].indexOf(w) >= 0 ? 'kw' : w === 'TRUE' || w === 'FALSE' ? 'bool' : 'word', v: w === 'TRUE' ? true : w === 'FALSE' ? false : w, raw: m[0] }); i += m[0].length; continue; }
+      throw new Error('Unexpected character "' + c + '" in pattern at ' + i);
+    }
+    return t;
+  }
+  function parsePattern(src, warns) {
+    var t = lexPattern(src), i = 0;
+    function pk(o) { return t[i + (o || 0)]; } function isKw(x, o) { var k = pk(o); return k && k.k === 'kw' && k.v === x; } function isP(x) { var k = pk(); return k && k.k === 'p' && k.v === x; }
+    function eatP(x) { if (!isP(x)) throw new Error('Expected "' + x + '" in pattern'); i++; }
+    function obsFollow() { var a = obsOr(); while (isKw('FOLLOWEDBY')) { i++; a = { op: 'FOLLOWEDBY', a: a, b: obsOr() }; } return a; }
+    function obsOr() { var a = obsAnd(), ops = []; while (isKw('OR')) { i++; ops.push('OR'); a = { op: 'OR', a: a, b: obsAnd() }; } return a; }
+    function obsAnd() { var a = obsQual(); while (isKw('AND')) { i++; a = { op: 'AND', a: a, b: obsQual() }; } return a; }
+    function obsQual() {
+      var a, qStart = i;
+      if (isP('[')) { i++; var e = cmpOr(true); eatP(']'); a = { op: 'OBS', cmp: e }; }
+      else if (isP('(')) { i++; a = obsFollow(); eatP(')'); a.paren = true; }
+      else throw new Error('Expected "[" or "(" in pattern');
+      for (;;) {
+        if (isKw('WITHIN')) { i++; var n = pk(); if (!n || n.k !== 'num') throw new Error('WITHIN needs a number'); i++; if (!isKw('SECONDS')) throw new Error('WITHIN n must be followed by SECONDS'); i++; a = { op: 'WITHIN', s: n.v, a: a }; }
+        else if (isKw('REPEATS')) { i++; var r = pk(); if (!r || r.k !== 'num' || r.v < 1) throw new Error('REPEATS needs a positive integer'); i++; if (!isKw('TIMES')) throw new Error('REPEATS n must be followed by TIMES'); i++; a = { op: 'REPEATS', n: r.v, a: a }; }
+        else if (isKw('START')) { i++; var st = pk(); if (!st || st.k !== 'time') throw new Error("START needs t'timestamp'"); i++; if (!isKw('STOP')) throw new Error('START needs STOP'); i++; var sp = pk(); if (!sp || sp.k !== 'time') throw new Error("STOP needs t'timestamp'"); i++; a = { op: 'STARTSTOP', start: Date.parse(st.v), stop: Date.parse(sp.v), a: a }; }
+        else break;
+      }
+      if (a.op !== 'OBS' && a.op !== 'FOLLOWEDBY' && a.op !== 'AND' && a.op !== 'OR' && a.a && a.a.op === 'OBS' && i - 1 >= 0 && t[qStart - 1] && t[qStart - 1].k === 'kw' && ['FOLLOWEDBY', 'AND', 'OR'].indexOf(t[qStart - 1].v) >= 0) warns.push({ code: 'qualifier-scope', message: 'A ' + a.op + ' qualifier follows a single [observation] after ' + t[qStart - 1].v + ', so it applies to that observation only; wrap the whole expression in parentheses to constrain all of it' });
+      return a;
+    }
+    function cmpOr(top) { var a = cmpAnd(), seenAnd = a.op === 'AND', seenOr = false; while (isKw('OR')) { i++; seenOr = true; var b = cmpAnd(); if (b.op === 'AND' && !b.paren) seenAnd = true; a = { op: 'OR', a: a, b: b }; } if (seenOr && seenAnd) warns.push({ code: 'mixed-and-or', message: 'A comparison mixes AND and OR without parentheses; STIX binds AND tighter than OR, so add parentheses to make the intent explicit' }); return a; }
+    function cmpAnd() { var a = propTest(); var any = false; while (isKw('AND')) { i++; any = true; a = { op: 'AND', a: a, b: propTest() }; } return a; }
+    function literal() {
+      var k = pk(); if (!k) throw new Error('Expected a literal');
+      if (k.k === 'str' || k.k === 'num' || k.k === 'bool') { i++; return k.v; }
+      if (k.k === 'time') { i++; return { time: Date.parse(k.v), raw: k.v }; }
+      if (k.k === 'hex') { i++; return { hex: k.v.toLowerCase() }; }
+      if (k.k === 'b64') { i++; return { b64: k.v }; }
+      throw new Error('Expected a literal, found "' + (k.raw || k.v) + '"');
+    }
+    function propTest() {
+      if (isP('(')) { i++; var e = cmpOr(); eatP(')'); e.paren = true; return e; }
+      if (isKw('EXISTS')) { i++; var p0 = pk(); if (!p0 || p0.k !== 'path') throw new Error('EXISTS needs an object path'); i++; return { op: 'TEST', path: p0.v, cmp: 'EXISTS' }; }
+      var p = pk(); if (!p || p.k !== 'path') throw new Error('Expected an object path like ipv4-addr:value, found "' + (p ? (p.raw || p.v) : 'end') + '"'); i++;
+      var neg = false; if (isKw('NOT')) { neg = true; i++; }
+      var op = pk(); if (!op) throw new Error('Expected a comparison operator');
+      var cmp = op.v; i++;
+      if (cmp === 'IN') { eatP('('); var set = []; while (!isP(')')) { set.push(literal()); if (isP(',')) i++; } eatP(')'); return { op: 'TEST', path: p.v, cmp: 'IN', v: set, neg: neg }; }
+      if (['=', '!=', '<', '>', '<=', '>=', 'LIKE', 'MATCHES', 'ISSUBSET', 'ISSUPERSET'].indexOf(cmp) < 0) throw new Error('Unknown operator "' + cmp + '"');
+      return { op: 'TEST', path: p.v, cmp: cmp, v: literal(), neg: neg };
+    }
+    var ast = obsFollow(); if (i < t.length) throw new Error('Unexpected "' + (t[i].raw || t[i].v) + '" in pattern');
+    (function mixedObs(n) { if (!n || !n.op) return; if ((n.op === 'OR' && ((n.a.op === 'AND' && !n.a.paren) || (n.b.op === 'AND' && !n.b.paren))) && n.a.op !== 'TEST' && n.b.op !== 'TEST' && !n.cmp) { if (!(n.a.op === 'TEST')) warns.push({ code: 'mixed-and-or-observation', message: 'Observation expressions mix AND and OR without parentheses; AND binds tighter than OR, then FOLLOWEDBY. Add parentheses' }); } ['a', 'b'].forEach(function (x) { if (n[x] && !n[x].path && n.op !== 'OBS') mixedObs(n[x]); }); })(ast);
+    return ast;
+  }
+  function splitPath(p) { var c = p.indexOf(':'), type = p.slice(0, c), rest = p.slice(c + 1), parts = [], re = /(?:^|\.)('([^']*)'|[A-Za-z0-9_]+)|\[(\d+|\*)\]/g, m; while ((m = re.exec(rest))) { if (m[3] !== undefined) parts.push({ idx: m[3] }); else parts.push(m[2] !== undefined ? m[2] : m[1]); } return { type: type, parts: parts }; }
+  function resolveValues(obj, parts, objs) {
+    var cur = [obj];
+    parts.forEach(function (pt) {
+      var next = [];
+      cur.forEach(function (c) {
+        if (c === undefined || c === null) return;
+        if (isObj(pt)) { if (Array.isArray(c)) { if (pt.idx === '*') c.forEach(function (x) { next.push(x); }); else next.push(c[+pt.idx]); } return; }
+        var v = c[pt];
+        if (/_ref$/.test(pt) && typeof v === 'string') next.push(objs.byRef[v]);
+        else if (/_refs$/.test(pt) && Array.isArray(v)) next.push(v.map(function (r) { return objs.byRef[r]; }));
+        else next.push(v);
+      });
+      cur = next;
+    });
+    return cur.filter(function (x) { return x !== undefined; });
+  }
+  function likeToRe(s) { return new RegExp('^' + s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&').replace(/%/g, '[\\s\\S]*').replace(/_/g, '[\\s\\S]') + '$'); }
+  function cidrSubset(a, b) { var ma = String(a).split('/'), mb = String(b).split('/'); var A = ipToBig(ma[0]), B = ipToBig(mb[0]); if (!A || !B || A.bits !== B.bits) return false; var la = ma[1] === undefined ? A.bits : +ma[1], lb = mb[1] === undefined ? B.bits : +mb[1]; if (la < lb) return false; var sh = BigInt(A.bits - lb); return (A.v >> sh) === (B.v >> sh); }
+  function cmpOne(op, x, v) {
+    if (v && v.time !== undefined) { x = Date.parse(x); v = v.time; }
+    if (v && v.hex !== undefined) v = v.hex; if (v && v.b64 !== undefined) v = v.b64;
+    switch (op) {
+      case '=': return typeof v === 'string' ? String(x) === v : x === v;
+      case '!=': return typeof v === 'string' ? String(x) !== v : x !== v;
+      case '<': return x < v; case '>': return x > v; case '<=': return x <= v; case '>=': return x >= v;
+      case 'LIKE': return likeToRe(v).test(String(x));
+      case 'MATCHES': try { return new RegExp(v).test(String(x)); } catch (e) { return false; }
+      case 'ISSUBSET': return cidrSubset(x, v); case 'ISSUPERSET': return cidrSubset(v, x);
+      case 'IN': return v.some(function (y) { return cmpOne('=', x, y); });
+    }
+    return false;
+  }
+  function evalCmp(n, obs, objs) {
+    if (n.op === 'AND') return evalCmp(n.a, obs, objs) && evalCmp(n.b, obs, objs);
+    if (n.op === 'OR') return evalCmp(n.a, obs, objs) || evalCmp(n.b, obs, objs);
+    var sp = splitPath(n.path), cands = objs.list.filter(function (o) { return o.type === sp.type; });
+    return cands.some(function (o) {
+      var vals = resolveValues(o, sp.parts, objs);
+      if (n.cmp === 'EXISTS') return vals.length > 0;
+      var r = vals.some(function (x) { return cmpOne(n.cmp, x, n.v); });
+      return n.neg ? !r && vals.length > 0 : r;
+    });
+  }
+  var MAXB = 2000;
+  function evalObs(n, obsList) {
+    if (n.op === 'OBS') { var out = []; obsList.forEach(function (o, i) { if (evalCmp(n.cmp, o, o._objs)) out.push({ idx: [i], start: o._t, end: o._t }); }); return out; }
+    if (n.op === 'OR') return evalObs(n.a, obsList).concat(evalObs(n.b, obsList)).slice(0, MAXB);
+    if (n.op === 'AND' || n.op === 'FOLLOWEDBY') {
+      var A = evalObs(n.a, obsList), B = evalObs(n.b, obsList), r = [];
+      for (var i = 0; i < A.length && r.length < MAXB; i++) for (var j = 0; j < B.length && r.length < MAXB; j++) {
+        var a = A[i], b = B[j];
+        if (n.op === 'FOLLOWEDBY' && !(a.end <= b.start)) continue;
+        if (n.op === 'AND' && a.idx.some(function (x) { return b.idx.indexOf(x) >= 0; }) && !(a.idx.length === 1 && b.idx.length === 1 && a.idx[0] === b.idx[0])) continue;
+        r.push({ idx: a.idx.concat(b.idx), start: Math.min(a.start, b.start), end: Math.max(a.end, b.end) });
+      }
+      return r;
+    }
+    if (n.op === 'WITHIN') return evalObs(n.a, obsList).filter(function (b) { return b.end - b.start <= n.s * 1000; });
+    if (n.op === 'STARTSTOP') return evalObs(n.a, obsList).filter(function (b) { return b.start >= n.start && b.end < n.stop; });
+    if (n.op === 'REPEATS') {
+      var base = evalObs(n.a, obsList).sort(function (x, y) { return x.start - y.start; }), picked = [], used = {};
+      base.forEach(function (b) { if (picked.length < n.n && !b.idx.some(function (x) { return used[x]; })) { picked.push(b); b.idx.forEach(function (x) { used[x] = 1; }); } });
+      if (picked.length < n.n) return [];
+      return [{ idx: [].concat.apply([], picked.map(function (p) { return p.idx; })), start: picked[0].start, end: Math.max.apply(null, picked.map(function (p) { return p.end; })) }];
+    }
+    return [];
+  }
+  function indexObjs(objects) {
+    var list = [], byRef = {};
+    if (Array.isArray(objects)) objects.forEach(function (o) { if (isObj(o)) { list.push(o); if (o.id) byRef[o.id] = o; } });
+    else if (isObj(objects)) Object.keys(objects).forEach(function (k) { var o = objects[k]; if (isObj(o)) { list.push(o); byRef[k] = o; if (o.id) byRef[o.id] = o; } });
+    return { list: list, byRef: byRef };
+  }
+  function stix(input) {
+    if (!isObj(input)) return fail('bad-input', 'Give { objects: [SCOs/SDOs], pattern: "[...]", observations: [{ time, objects }] }');
+    var flags = [], bundleObjs = [], byId = {}, given = {};
+    var objects = Array.isArray(input.objects) ? input.objects : [];
+    objects.forEach(function (o, i) {
+      if (!isObj(o) || typeof o.type !== 'string') { flags.push({ code: 'no-type', message: 'objects[' + i + '] has no type' }); return; }
+      var c = JSON.parse(JSON.stringify(o));
+      if (SDO_TYPES.indexOf(o.type) >= 0) {
+        if (typeof o.id === 'string' && /--[0-9a-f]{8}-[0-9a-f]{4}-5/i.test(o.id)) flags.push({ code: 'sdo-uses-uuidv5', message: o.id + ': SDOs and SROs must use UUIDv4; a UUIDv5 here suggests it was generated with the SCO namespace' });
+        if (!o.id) flags.push({ code: 'sdo-no-id', message: 'objects[' + i + '] (' + o.type + ') has no id; SDOs need a UUIDv4 id' });
+      } else if (o.type === 'process') { if (!o.id) flags.push({ code: 'process-needs-v4', message: 'process has no ID-contributing properties; give it a UUIDv4 id' }); }
+      else {
+        var r = scoId(o);
+        if (r && r.id) {
+          if (o.id && o.id !== r.id) flags.push({ code: 'non-deterministic-id', message: o.id + ' differs from the deterministic ID ' + r.id + ' for ' + r.canonical });
+          if (o.id) given[o.id] = r.id; c.id = r.id; c.spec_version = c.spec_version || '2.1';
+        } else if (r) flags.push({ code: 'no-id-props', message: 'objects[' + i + '] (' + o.type + ') has none of its ID-contributing properties; it needs a UUIDv4 id' });
+        else if (!o.id) flags.push({ code: 'unknown-type', message: 'objects[' + i + '] type "' + o.type + '" is not a STIX 2.1 SCO or SDO' });
+      }
+      if (c.id && byId[c.id]) {
+        var prev = byId[c.id]; if (prev._origId !== o.id) flags.push({ code: 'duplicate-collapsed', message: 'objects[' + i + '] and an earlier object share deterministic ID ' + c.id + (o.id && prev._origId ? ' though they were given different IDs (' + prev._origId + ', ' + o.id + '); non-canonical serialization made duplicates' : '') });
+        return;
+      }
+      Object.defineProperty(c, '_origId', { value: o.id, enumerable: false });
+      if (c.id) byId[c.id] = c; bundleObjs.push(c);
+    });
+    // rewrite refs to deterministic ids
+    function rewrite(v) { if (typeof v === 'string' && given[v]) return given[v]; if (Array.isArray(v)) return v.map(rewrite); return v; }
+    bundleObjs.forEach(function (o) { Object.keys(o).forEach(function (k) { if (/_refs?$/.test(k)) o[k] = rewrite(o[k]); }); });
+    var out = { ok: true, ids: bundleObjs.filter(function (o) { return o.id; }).map(function (o) { var r = ID_PROPS[o.type] ? scoId(o) : null; return { type: o.type, id: o.id, canonical: r ? r.canonical : null }; }), bundle: objects.length ? { type: 'bundle', id: 'bundle--' + uuid5(SCO_NS, jcs(bundleObjs.map(function (o) { return o.id || ''; }).sort())), objects: bundleObjs } : null, flags: flags };
+    if (typeof input.pattern === 'string' && input.pattern.trim()) {
+      var ast; try { ast = parsePattern(input.pattern.trim(), flags); } catch (e) { return fail('bad-pattern', e.message); }
+      var obs = (Array.isArray(input.observations) ? input.observations : []).map(function (o, i) {
+        var t = Date.parse(o.time || o.first_observed || o.last_observed || ''); if (isNaN(t)) flags.push({ code: 'observation-no-time', message: 'observations[' + i + '] has no time; treated as 0' });
+        return { _t: isNaN(t) ? 0 : t, _objs: indexObjs(o.objects), label: o.label || ('observation ' + (i + 1)), time: o.time || o.first_observed || null };
+      });
+      var b = evalObs(ast, obs);
+      out.pattern = { matched: b.length > 0, bindingCount: b.length, timeline: b.length ? b[0].idx.slice().sort(function (x, y) { return obs[x]._t - obs[y]._t; }).map(function (ix) { return { observation: ix + 1, label: obs[ix].label, time: obs[ix].time }; }) : [], spanSeconds: b.length ? (b[0].end - b[0].start) / 1000 : null };
+    }
+    out.flags = flags;
+    return out;
+  }
+
+  // =====================================================================
+  // 5. BGP FlowSpec NLRI compiler (RFC 8955 / RFC 8956)
+  // =====================================================================
+  var COMP = { 1: 'destination', 2: 'source', 3: 'protocol', 4: 'port', 5: 'destination-port', 6: 'source-port', 7: 'icmp-type', 8: 'icmp-code', 9: 'tcp-flags', 10: 'packet-length', 11: 'dscp', 12: 'fragment', 13: 'flow-label' };
+  var TCPF = { fin: 0x01, syn: 0x02, rst: 0x04, psh: 0x08, push: 0x08, ack: 0x10, urg: 0x20, urgent: 0x20, ece: 0x40, cwr: 0x80 };
+  var FRAGF = { 'dont-fragment': 0x01, df: 0x01, 'is-fragment': 0x02, isf: 0x02, 'first-fragment': 0x04, ff: 0x04, 'last-fragment': 0x08, lf: 0x08 };
+  var PROTO = { icmp: 1, tcp: 6, udp: 17, gre: 47, esp: 50, ah: 51, icmpv6: 58, sctp: 132 };
+  function prefixBits(cidr, afi) {
+    var m = String(cidr).trim().split('/'), a = ipToBig(m[0]); if (!a) throw new Error('Bad prefix "' + cidr + '"');
+    if ((afi === 1 && a.bits !== 32) || (afi === 2 && a.bits !== 128)) throw new Error('Prefix "' + cidr + '" does not match the address family');
+    var len = m[1] === undefined ? a.bits : parseInt(m[1], 10); if (!(len >= 0 && len <= a.bits)) throw new Error('Bad prefix length in "' + cidr + '"');
+    var masked = len === 0 ? 0n : (a.v >> BigInt(a.bits - len)) << BigInt(a.bits - len);
+    if (masked !== a.v) throw new Error('"' + cidr + '" has host bits set; use ' + fmtPrefix(masked, a.bits) + '/' + len);
+    return { v: a.v, len: len, bits: a.bits };
+  }
+  function fmtPrefix(v, bits) { if (bits === 32) return [24, 16, 8, 0].map(function (s) { return Number((v >> BigInt(s)) & 255n); }).join('.'); var g = []; for (var i = 7; i >= 0; i--) g.push(Number((v >> BigInt(i * 16)) & 0xffffn).toString(16)); return g.join(':').replace(/\b(?:0:){2,}0?/, '::').replace(/:{3,}/, '::'); }
+  function bigToBytes(v, nbytes) { var b = []; for (var i = nbytes - 1; i >= 0; i--) b.push(Number((v >> BigInt(i * 8)) & 255n)); return b; }
+  function encPrefix(type, cidr, afi, offset) {
+    var p = prefixBits(cidr, afi);
+    if (afi === 1) { var nb = Math.ceil(p.len / 8); return [type, p.len].concat(bigToBytes(p.v, 4).slice(0, nb)); }
+    offset = offset || 0; if (offset > p.len) throw new Error('IPv6 offset ' + offset + ' is larger than the prefix length');
+    var patBits = p.len - offset, nb6 = Math.ceil(patBits / 8);
+    var shifted = (p.v << BigInt(offset)) & ((1n << 128n) - 1n);
+    return [type, p.len, offset].concat(bigToBytes(shifted, 16).slice(0, nb6));
+  }
+  function lenCode(n) { if (n <= 0xff) return [0, [n]]; if (n <= 0xffff) return [1, [n >> 8, n & 255]]; if (n <= 0xffffffff) return [2, [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255]]; throw new Error('Value too large: ' + n); }
+  function parseNumericTerms(list, name, max) {
+    // list items OR'd; within an item '&' ANDs conditions, e.g. ">=1024&<=65535"
+    var ops = [];
+    (Array.isArray(list) ? list : [list]).forEach(function (item) {
+      var conds = String(item).split('&').map(function (s) { return s.trim(); }).filter(Boolean);
+      conds.forEach(function (c, ci) {
+        var m = c.match(/^(==|=|!=|<=|>=|<|>)?\s*([A-Za-z]+|\d+)$/); if (!m) throw new Error(name + ': cannot read "' + c + '"');
+        var v = /^\d+$/.test(m[2]) ? parseInt(m[2], 10) : PROTO[m[2].toLowerCase()]; if (v === undefined) throw new Error(name + ': unknown value "' + m[2] + '"');
+        if (v > max) throw new Error(name + ': ' + v + ' is above ' + max);
+        var op = m[1] || '=', bits = op === '=' || op === '==' ? 1 : op === '<' ? 4 : op === '>' ? 2 : op === '<=' ? 5 : op === '>=' ? 3 : 6;
+        ops.push({ and: ci > 0, bits: bits, v: v, text: (op === '==' ? '=' : op) + v });
+      });
+    });
+    return ops;
+  }
+  function encNumeric(type, ops) {
+    var out = [type];
+    ops.forEach(function (o, i) { var lc = lenCode(o.v); var b = (i === ops.length - 1 ? 0x80 : 0) | (o.and ? 0x40 : 0) | (lc[0] << 4) | o.bits; out.push(b); out = out.concat(lc[1]); });
+    return out;
+  }
+  function parseBitmask(list, table, name) {
+    var ops = [];
+    (Array.isArray(list) ? list : [list]).forEach(function (item) {
+      String(item).split('&').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean).forEach(function (c, ci) {
+        var neg = c[0] === '!'; if (neg) c = c.slice(1);
+        var anyBit = c.indexOf('|') >= 0, v = 0; c.split(anyBit ? '|' : '+').forEach(function (f) { var x = /^0x[0-9a-f]+$/.test(f) ? parseInt(f, 16) : table[f]; if (x === undefined) throw new Error(name + ': unknown flag "' + f + '"'); v |= x; });
+        ops.push({ and: ci > 0, not: neg, match: !anyBit, v: v, text: (neg ? '!' : '') + c });
+      });
+    });
+    return ops;
+  }
+  function encBitmask(type, ops) { var out = [type]; ops.forEach(function (o, i) { var lc = lenCode(o.v); out.push((i === ops.length - 1 ? 0x80 : 0) | (o.and ? 0x40 : 0) | (lc[0] << 4) | (o.not ? 0x02 : 0) | (o.match ? 0x01 : 0)); out = out.concat(lc[1]); }); return out; }
+  function float32Bytes(f) { var buf = new ArrayBuffer(4); new DataView(buf).setFloat32(0, f, false); return Array.prototype.slice.call(new Uint8Array(buf)); }
+  function compileRule(r, afi) {
+    var comps = [], text = [], gob = [];
+    if (r.destination) { comps.push({ t: 1, b: encPrefix(1, r.destination, afi, r.destinationOffset), p: prefixBits(r.destination, afi) }); text.push('destination ' + r.destination + (r.destinationOffset ? '/' + r.destinationOffset : '') + ';'); gob.push('destination ' + r.destination); }
+    if (r.source) { comps.push({ t: 2, b: encPrefix(2, r.source, afi, r.sourceOffset), p: prefixBits(r.source, afi) }); text.push('source ' + r.source + ';'); gob.push('source ' + r.source); }
+    function num(key, t, max, exa) { if (r[key] === undefined || r[key] === null || (Array.isArray(r[key]) && !r[key].length)) return; var ops = parseNumericTerms(r[key], key, max); comps.push({ t: t, b: encNumeric(t, ops), ops: ops }); var s = ops.map(function (o, i) { return (i && o.and ? '&' : i ? ' ' : '') + o.text; }).join(''); text.push(exa + ' [ ' + s + ' ];'); gob.push(exa + " '" + s.replace(/=/g, '==').replace(/<==/g, '<=').replace(/>==/g, '>=').replace(/!==/g, '!=') + "'"); }
+    num('protocols', 3, 255, afi === 2 ? 'next-header' : 'protocol'); num('ports', 4, 65535, 'port'); num('destinationPorts', 5, 65535, 'destination-port'); num('sourcePorts', 6, 65535, 'source-port');
+    num('icmpTypes', 7, 255, 'icmp-type'); num('icmpCodes', 8, 255, 'icmp-code');
+    if (r.tcpFlags && r.tcpFlags.length) { var tf = parseBitmask(r.tcpFlags, TCPF, 'tcpFlags'); comps.push({ t: 9, b: encBitmask(9, tf), ops: tf }); text.push('tcp-flags [ ' + tf.map(function (o, i) { return (i && o.and ? '&' : i ? ' ' : '') + o.text; }).join('') + ' ];'); gob.push("tcp-flags '" + tf.map(function (o) { return (o.not ? '!' : '') + '=' + o.text.replace('!', '').toUpperCase(); }).join(' ') + "'"); }
+    num('packetLength', 10, 65535, 'packet-length'); num('dscp', 11, 63, 'dscp');
+    if (r.fragment && r.fragment.length) { var fr = parseBitmask(r.fragment, FRAGF, 'fragment'); comps.push({ t: 12, b: encBitmask(12, fr), ops: fr }); text.push('fragment [ ' + fr.map(function (o) { return o.text; }).join(' ') + ' ];'); gob.push('fragment ' + fr.map(function (o) { return o.text; }).join(' ')); }
+    if (afi === 2) num('flowLabel', 13, 0xfffff, 'flow-label');
+    if (afi === 1 && r.flowLabel !== undefined) throw new Error('flowLabel (type 13) exists only for IPv6 (RFC 8956)');
+    if (!comps.length) throw new Error('A rule needs at least one match component');
+    comps.sort(function (a, b) { return a.t - b.t; });
+    var body = []; comps.forEach(function (c) { body = body.concat(c.b); });
+    if (body.length > 4095) throw new Error('NLRI is ' + body.length + ' octets; the maximum is 4095');
+    var nlri = (body.length < 240 ? [body.length] : [0xf0 | (body.length >> 8), body.length & 255]).concat(body);
+    var act = r.action || { type: 'drop' }, asn = (act.asn || 0) & 0xffff, comm, then;
+    if (act.type === 'drop' || act.type === 'discard') { comm = [0x80, 0x06, asn >> 8, asn & 255].concat(float32Bytes(0)); then = 'discard;'; }
+    else if (act.type === 'rate-limit') { var rate = Number(act.rate); if (!(rate >= 0) || !isFinite(rate)) throw new Error('rate-limit needs rate in bytes per second'); comm = [0x80, 0x06, asn >> 8, asn & 255].concat(float32Bytes(rate)); then = rate === 0 ? 'discard;' : 'rate-limit ' + rate + ';'; }
+    else if (act.type === 'rate-limit-packets') { var pr = Number(act.rate); comm = [0x80, 0x0c, asn >> 8, asn & 255].concat(float32Bytes(pr)); then = '# traffic-rate-packets ' + pr + ' (0x800c)'; }
+    else if (act.type === 'mark') { var d = Number(act.dscp); if (!(d >= 0 && d <= 63)) throw new Error('mark needs dscp 0-63'); comm = [0x80, 0x09, 0, 0, 0, 0, 0, d & 63]; then = 'mark ' + d + ';'; }
+    else throw new Error('Unknown action "' + act.type + '"; use drop, rate-limit, rate-limit-packets or mark');
+    var isDrop = (act.type === 'drop' || act.type === 'discard' || (act.type === 'rate-limit' && Number(act.rate) === 0));
+    var name = r.name || 'rule';
+    var exa = 'flow {\n  route ' + name.replace(/[^A-Za-z0-9_-]/g, '-') + ' {\n    match {\n' + text.map(function (l) { return '      ' + l; }).join('\n') + '\n    }\n    then {\n      ' + then + '\n    }\n  }\n}';
+    var gobgp = 'gobgp global rib -a ' + (afi === 1 ? 'ipv4' : 'ipv6') + '-flowspec add match ' + gob.join(' ') + ' then ' + (isDrop ? 'discard' : act.type === 'rate-limit' ? 'rate-limit ' + (Number(act.rate) * 8 / 1e6) + '  # Mbps' : act.type === 'mark' ? 'mark ' + act.dscp : 'discard  # packets rate not supported here');
+    return { name: name, comps: comps, nlri: nlri, community: comm, isDrop: isDrop, isRate: act.type === 'rate-limit' && Number(act.rate) > 0, exabgp: exa, gobgp: gobgp, rule: r };
+  }
+  function prefixCmp(pa, pb) { var common = Math.min(pa.len, pb.len), sh = BigInt(pa.bits - common), A = pa.v >> sh, B = pb.v >> sh; if (A < B) return -1; if (A > B) return 1; return pb.len - pa.len; }
+  function flowCmp(x, y) {
+    var i = 0, j = 0;
+    for (;;) {
+      var a = x.comps[i], b = y.comps[j];
+      if (!a && !b) return 0; if (!a) return 1; if (!b) return -1;
+      if (a.t < b.t) return -1; if (a.t > b.t) return 1;
+      if (a.t === 1 || a.t === 2) { var c = prefixCmp(a.p, b.p); if (c) return c; }
+      else { var da = a.b.slice(1), db = b.b.slice(1), n = Math.min(da.length, db.length); for (var k = 0; k < n; k++) if (da[k] !== db[k]) return da[k] < db[k] ? -1 : 1; if (da.length !== db.length) return da.length > db.length ? -1 : 1; }
+      i++; j++;
+    }
+  }
+  function prefixesOverlap(a, b) { var common = Math.min(a.len, b.len), sh = BigInt(a.bits - common); return (a.v >> sh) === (b.v >> sh); }
+  function mayOverlap(x, y) {
+    // conservative: prefixes of same type must overlap; protocol value sets must intersect when both give simple '=' lists
+    for (var t = 1; t <= 2; t++) { var a = x.comps.filter(function (c) { return c.t === t; })[0], b = y.comps.filter(function (c) { return c.t === t; })[0]; if (a && b && !prefixesOverlap(a.p, b.p)) return false; }
+    var pa = x.comps.filter(function (c) { return c.t === 3; })[0], pb = y.comps.filter(function (c) { return c.t === 3; })[0];
+    if (pa && pb && pa.ops.every(function (o) { return o.bits === 1 && !o.and; }) && pb.ops.every(function (o) { return o.bits === 1 && !o.and; })) { if (!pa.ops.some(function (o) { return pb.ops.some(function (q) { return q.v === o.v; }); })) return false; }
+    return true;
+  }
+  function decodeNlri(hexStr, afi) {
+    var b = (hexStr.replace(/[^0-9a-f]/gi, '').match(/../g) || []).map(function (h) { return parseInt(h, 16); }), flags = [], comps = [], i = 0;
+    if (!b.length) return { flags: [{ code: 'empty', message: 'No hex to decode' }], components: [] };
+    var len, hdr; if (b[0] >= 0xf0) { len = ((b[0] & 0x0f) << 8) | b[1]; hdr = 2; if (len < 240) flags.push({ code: 'length-2-octet-short', message: 'Length ' + len + ' uses the 2-octet form; values below 240 should use 1 octet (receivers may still accept it)' }); } else { len = b[0]; hdr = 1; }
+    if (b[0] === 0xf0 && b.length - 1 === 240) flags.push({ code: 'length-240-one-octet', message: 'First octet 0xF0 with 240 octets following: a 240-octet NLRI must use the 2-octet form F0 F0' });
+    if (b.length - hdr !== len) flags.push({ code: 'length-mismatch', message: 'Length field says ' + len + ' octets but ' + (b.length - hdr) + ' follow' });
+    i = hdr; var lastT = 0, end = Math.min(b.length, hdr + len);
+    while (i < end) {
+      var t = b[i++], start = i - 1;
+      if (!COMP[t] || (t === 13 && afi !== 2)) { flags.push({ code: 'unknown-component', message: 'Unknown component type ' + t + ' at octet ' + start }); break; }
+      if (t <= lastT) flags.push({ code: 'out-of-order', message: 'Component ' + t + ' (' + COMP[t] + ') follows type ' + lastT + '; RFC 8955 requires strictly ascending types, so this NLRI is malformed' });
+      lastT = t;
+      if (t <= 2) { var plen = b[i++], off = 0; if (afi === 2) off = b[i++]; var nb = Math.ceil((plen - off) / 8); if (afi === 1) nb = Math.ceil(plen / 8); i += nb; comps.push({ type: t, name: COMP[t], prefixLength: plen, offset: afi === 2 ? off : undefined, bytes: hex(b.slice(start, i)) }); continue; }
+      var ops = [];
+      for (;;) { if (i >= end) { flags.push({ code: 'missing-end-bit', message: COMP[t] + ' operator list runs past the NLRI without an end-of-list bit' }); break; } var op = b[i++], l = 1 << ((op >> 4) & 3), v = 0; for (var k = 0; k < l; k++) v = v * 256 + (b[i++] || 0); ops.push({ op: '0x' + op.toString(16), and: !!(op & 0x40), value: v }); if (op & 0x80) break; }
+      comps.push({ type: t, name: COMP[t], ops: ops, bytes: hex(b.slice(start, i)) });
+    }
+    return { length: len, lengthOctets: hdr, components: comps, flags: flags };
+  }
+  function flowspec(input) {
+    if (!isObj(input)) return fail('bad-input', 'Give { afi: "ipv4" | "ipv6", rules: [ ... ] } and optionally decodeHex');
+    var afi = input.afi === 'ipv6' || input.afi === 2 ? 2 : 1, out = { ok: true, afi: afi, safi: 133, flags: [], note: 'For review only. Nothing is sent to any router.' };
+    var rules = Array.isArray(input.rules) ? input.rules : [];
+    if (!rules.length && !input.decodeHex) return fail('no-rules', 'Add at least one rule, or paste NLRI hex to decode');
+    var compiled = [];
+    for (var i = 0; i < rules.length; i++) { try { compiled.push(compileRule(rules[i], afi)); } catch (e) { return fail('bad-rule', (rules[i].name || 'rule ' + (i + 1)) + ': ' + e.message); } }
+    if (compiled.length) {
+      var allNlri = []; compiled.forEach(function (c) { allNlri = allNlri.concat(c.nlri); });
+      var attrBody = [0, afi, 133, 0, 0].concat(allNlri);
+      var attr = [0x90, 0x0e, attrBody.length >> 8, attrBody.length & 255].concat(attrBody);
+      var order = compiled.slice().sort(flowCmp);
+      order.forEach(function (hi, ix) { order.slice(ix + 1).forEach(function (lo) { if (hi.isRate && lo.isDrop && mayOverlap(hi, lo)) out.flags.push({ code: 'broad-rate-limit-shadows-drop', message: '"' + hi.name + '" (rate-limit) takes precedence over "' + lo.name + '" (drop) and their matches can overlap, so overlapping traffic is rate-limited instead of dropped' }); }); });
+      compiled.forEach(function (c) { if (c.nlri.length - (c.nlri[0] >= 0xf0 ? 2 : 1) === 240) out.flags.push({ code: 'length-240', message: c.name + ': NLRI is exactly 240 octets, so it uses the 2-octet length F0 F0; check older parsers that read 0xF0 as a 1-octet length' }); });
+      out.rules = compiled.map(function (c) { return { name: c.name, nlriHex: hex(c.nlri), nlriLength: c.nlri.length - (c.nlri[0] >= 0xf0 && c.nlri.length > 240 ? 2 : 1), components: c.comps.map(function (k) { return { type: k.t, name: COMP[k.t], hex: hex(k.b) }; }), extendedCommunityHex: hex(c.community), action: c.isDrop ? 'drop' : (c.rule.action || {}).type, exabgp: c.exabgp, gobgp: c.gobgp }; });
+      out.mpReachNlriHex = hex(attr);
+      out.precedence = order.map(function (c, k) { return { rank: k + 1, name: c.name, action: c.isDrop ? 'drop' : (c.rule.action || {}).type }; });
+    }
+    if (input.decodeHex) { out.decoded = decodeNlri(String(input.decodeHex), afi); out.flags = out.flags.concat(out.decoded.flags); }
+    return out;
+  }
+
+  // ---------- registry ----------
+  var tools = [
+    { slug: 'ocsf-cef', fn: ocsfCef }, { slug: 'sigma-sim', fn: sigma }, { slug: 'yara-scan', fn: yara }, { slug: 'stix-pattern', fn: stix }, { slug: 'flowspec', fn: flowspec }
+  ];
+  function wrap(fn) { return function (input) { try { return fn(input); } catch (e) { return fail('internal', String(e && e.message || e)); } }; }
+  var api = {}; tools.forEach(function (t) { api['fgt.set' + SET + '.' + t.slug] = { id: 'fgt.set' + SET + '.' + t.slug, run: wrap(t.fn) }; });
+  return { api: api, util: { b64enc: b64enc, b64dec: b64dec, uuid5: uuid5, jcs: jcs, scoId: scoId, sha1: sha1, b64offsets: b64offsets, utf16le: utf16le, hex: hex, float32Bytes: float32Bytes } };
+})();
+
+
+</script>
+<script>
+{
+const SAMPLES = {"ocsf-cef":{"text":"CEF:0|Security|threatmanager|1.0|100|worm successfully stopped|10|src=10.0.0.1 dst=2.1.2.2 spt=1232 dpt=443 suser=jdoe act=blocked msg=Detected a threat. No action needed\\= true cn1=9223372036854775808\nCEF:0|Acme\\|Corp|fw|2.1|deny-7|Denied \\\\ inbound|Medium|src=203.0.113.9 dst=198.51.100.20 dpt=70000 proto=TCP request=http://x.example/a\\|b","format":"auto"},"sigma-sim":{"rule":"title: Encoded PowerShell launch\nid: 6c1f6c2a-0000-4000-8000-000000000001\nstatus: experimental\ntags:\n  - attack.execution\n  - attack.t1059.001\nlogsource:\n  category: process_creation\n  product: windows\ndetection:\n  selection_img:\n    Image|endswith: '\\powershell.exe'\n  selection_cli:\n    CommandLine|windash|contains:\n      - ' -enc '\n      - ' -EncodedCommand '\n  selection_b64:\n    CommandLine|base64offset|contains: 'Invoke-Mimikatz'\n  filter_admin:\n    User: 'CORP\\svc_patch'\n  condition: selection_img and 1 of selection_cli* and not filter_admin or selection_b64\nlevel: high","events":[{"Image":"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","CommandLine":"powershell.exe /enc SQBFAFgA","User":"CORP\\amy"},{"Image":"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","CommandLine":"powershell.exe -enc SQBFAFgA","User":"CORP\\svc_patch"},{"Image":"C:\\Windows\\System32\\cmd.exe","CommandLine":"cmd /c echo eHhJbnZva2UtTWltaWthdHogLUR1bXBDcmVkcw=="},{"Image":"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","CommandLine":"powershell -NoP -enc AAAA"}]},"yara-scan":{"rule":"rule Sample_Beacon {\n  strings:\n    $mz_text = \"This program\" ascii\n    $url = \"http://evil\" xor\n    $cmd = \"cmd.exe\" wide nocase\n    $hdr = { 4D 5A ?? 00 [0-60] 80 00 00 00 }\n  condition:\n    uint16(0) == 0x5A4D and uint32(uint32(0x3C)) == 0x00004550 and $hdr at 0 and 2 of ($url, $cmd, $mz_text) and math.entropy(0x300, 256) >= 7.2\n}","dataBase64":"TVoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAFRoaXMgcHJvZ3JhbSBjYW5ub3QgYmUgcnVuIGluIERPUyBtb2RlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQRQAATAECAAAAAAAAAAAAAAAAAAAAAAAudGV4dAAAAAABAAAAAAAAAAEAAAACAAAAAAAAAAAAAAAAAAAAAAAALnBhY2tlZAAAAQAAAAAAAAABAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAyLi4qYHV1PywzNnQ/Ijs3KjY/dTg/Ozk1NAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYwBtAGQALgBlAHgAZQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="},"stix-pattern":{"objects":[{"type":"ipv4-addr","value":"198.51.100.3"},{"type":"ipv4-addr","id":"ipv4-addr--11111111-1111-4111-8111-111111111111","value":"198.51.100.3"},{"type":"domain-name","value":"example.com"},{"type":"file","name":"foo.exe","hashes":{"SHA-256":"aec070645fe53ee3b3763059376134f058cc337247c978add178b6ccdfb0019f"}},{"type":"indicator","id":"indicator--8e2e2d2b-17d4-5cbf-938f-98ee46b3cd3f","pattern_type":"stix","pattern":"[domain-name:value = 'example.com']"}],"pattern":"([ipv4-addr:value ISSUBSET '198.51.100.0/24'] FOLLOWEDBY [domain-name:value = 'example.com']) WITHIN 300 SECONDS","observations":[{"time":"2026-12-03T10:00:00Z","objects":[{"type":"ipv4-addr","value":"198.51.100.3"}]},{"time":"2026-12-03T10:02:00Z","objects":[{"type":"domain-name","value":"example.com"}]}]},"flowspec":{"afi":"ipv4","rules":[{"name":"dns-amp-drop","destination":"203.0.113.53/32","protocols":["=udp"],"sourcePorts":["=53"],"packetLength":[">=512"],"action":{"type":"drop"}},{"name":"web-rate-limit","destination":"203.0.113.53/32","source":"0.0.0.0/0","protocols":["=tcp","=udp"],"action":{"type":"rate-limit","rate":1250000}},{"name":"syn-flood","destination":"203.0.113.0/24","protocols":["=tcp"],"destinationPorts":["=443"],"tcpFlags":["syn&!ack"],"action":{"type":"rate-limit","rate":125000}}],"decodeHex":"0b0381060118c0000204 8119"}};
+window.FinisterTools = window.FinisterTools || {}; Object.assign(window.FinisterTools, GQ.api);
+const NAMES = {'ocsf-cef':'OCSF + CEF','sigma-sim':'Sigma','yara-scan':'YARA subset','stix-pattern':'STIX 2.1','flowspec':'FlowSpec'};
+const OUTID = {'ocsf-cef':'output-ocsf-json','sigma-sim':'output-sigma-trace','yara-scan':'output-yara-hits','stix-pattern':'output-stix-bundle','flowspec':'output-flowspec-nlri'};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let yaraB64 = SAMPLES['yara-scan'].dataBase64;
+$('tabs').innerHTML = Object.keys(NAMES).map(k => `<a href="#${k}" data-k="${k}">${NAMES[k]}</a>`).join('');
+$('input-ocsf-cef').value = SAMPLES['ocsf-cef'].text;
+$('input-sigma-rule').value = SAMPLES['sigma-sim'].rule;
+$('input-sigma-events').value = JSON.stringify(SAMPLES['sigma-sim'].events, null, 1);
+$('input-yara-rule').value = SAMPLES['yara-scan'].rule;
+$('input-stix-objects').value = JSON.stringify(SAMPLES['stix-pattern'], null, 1);
+$('input-flowspec-rules').value = JSON.stringify(SAMPLES['flowspec'], null, 1);
+function gather(k) {
+  if (k === 'ocsf-cef') return { text: $('input-ocsf-cef').value, format: $('fmt-ocsf').value };
+  if (k === 'sigma-sim') { let ev; try { ev = JSON.parse($('input-sigma-events').value || '[]'); } catch (e) { return { _err: 'Events are not valid JSON: ' + e.message }; } return { rule: $('input-sigma-rule').value, events: ev }; }
+  if (k === 'yara-scan') return { rule: $('input-yara-rule').value, dataBase64: yaraB64 };
+  const id = k === 'stix-pattern' ? 'input-stix-objects' : 'input-flowspec-rules';
+  try { return JSON.parse($(id).value); } catch (e) { return { _err: 'Input is not valid JSON: ' + e.message }; }
+}
+function summary(k, r) {
+  if (!r.ok) return ['Error', (r.errors || []).map(e => e.message).join('; '), 'alarm'];
+  const nf = (r.flags || r.audit || []).length;
+  if (k === 'ocsf-cef') return [r.count + ' event' + (r.count === 1 ? '' : 's') + ' normalized', nf + ' flag' + (nf === 1 ? '' : 's') + ' · format ' + r.format, nf ? 'alarm' : 'ready'];
+  if (k === 'sigma-sim') return [r.matchedCount + ' of ' + r.trace.length + ' events match', 'Condition: ' + r.condition, r.matchedCount ? 'alarm' : 'ready'];
+  if (k === 'yara-scan') return [r.matched ? 'Rule matched' : 'No match', r.hits.length + ' string hits · whole-file entropy ' + r.wholeFileEntropy + ' bits/byte', r.matched ? 'alarm' : 'ready'];
+  if (k === 'stix-pattern') return [r.pattern ? (r.pattern.matched ? 'Pattern matched' : 'Pattern did not match') : r.ids.length + ' IDs minted', (r.bundle ? r.bundle.objects.length + ' objects after dedupe' : 'No objects') + (r.pattern && r.pattern.matched ? ' · span ' + r.pattern.spanSeconds + ' s' : ''), r.pattern && r.pattern.matched ? 'alarm' : 'ready'];
+  return [(r.rules ? r.rules.length : 0) + ' rule' + (r.rules && r.rules.length === 1 ? '' : 's') + ' compiled', 'Review only · ' + nf + ' flag' + (nf === 1 ? '' : 's'), nf ? 'alarm' : 'ready'];
+}
+function table(k, r) {
+  if (!r.ok) return '';
+  if (k === 'yara-scan' && r.hits.length) return '<div class="scroll"><table><thead><tr><th>String</th><th>Offset</th><th>Encoding</th><th>Xor key</th></tr></thead><tbody>' + r.hits.slice(0, 50).map(h => `<tr><td>${esc(h.string)}</td><td class="n">${esc(h.offsetHex)}</td><td>${esc(h.encoding)}</td><td>${esc(h.xorKey || '')}</td></tr>`).join('') + '</tbody></table></div>';
+  if (k === 'flowspec' && r.precedence) return '<div class="scroll"><table><thead><tr><th>Rank</th><th>Rule</th><th>Action</th></tr></thead><tbody>' + r.precedence.map(p => `<tr><td class="n">${p.rank}</td><td>${esc(p.name)}</td><td>${esc(p.action)}</td></tr>`).join('') + '</tbody></table></div>';
+  if (k === 'sigma-sim') return '<div class="scroll"><table><thead><tr><th>Event</th><th>Matched</th><th>Selections true</th></tr></thead><tbody>' + r.trace.map(t => `<tr><td class="n">${t.event}</td><td>${t.matched ? 'yes' : 'no'}</td><td>${esc(Object.keys(t.selections).filter(s => t.selections[s]).join(', '))}</td></tr>`).join('') + '</tbody></table></div>';
+  return '';
+}
+const last = {};
+function run(k) {
+  const box = document.querySelector(`[data-out="${k}"]`), inp = gather(k);
+  const r = inp._err ? { ok: false, errors: [{ code: 'bad-json', message: inp._err }] } : window.FinisterTools['fgt.set56.' + k].run(inp);
+  last[k] = r; const s = summary(k, r), fl = r.ok ? (r.flags || r.audit || []) : [];
+  box.innerHTML = `<div class="verdict ${s[2]}" role="status">${esc(s[0])}</div><div class="sub">${esc(s[1])}</div>` + (fl.length ? '<ul class="flags">' + fl.slice(0, 40).map(f => `<li><b>${esc(f.code)}</b>${esc(f.message)}</li>`).join('') + '</ul>' : '') + table(k, r) + `<div class="row" style="margin:0 0 8px"><button data-copy="${k}">Copy JSON</button></div><pre id="${OUTID[k]}"></pre>`;
+  $(OUTID[k]).textContent = JSON.stringify(r, null, 1);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.run) run(b.dataset.run);
+  if (b.dataset.copy) { const t = $(OUTID[b.dataset.copy]).textContent; Promise.resolve().then(() => navigator.clipboard.writeText(t)).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = 'Copy blocked: select the text'; }); }
+  if (b.dataset.pipe) { const r = last['ocsf-cef']; if (r && r.ok) { $('input-sigma-events').value = JSON.stringify(r.events.map(x => x.ocsf), null, 1); location.hash = 'sigma-sim'; run('sigma-sim'); } }
+  if (b.id === 'yara-sample') { yaraB64 = SAMPLES['yara-scan'].dataBase64; $('yara-file-note').textContent = 'Using the built-in sample file.'; run('yara-scan'); }
+});
+$('input-yara-file').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
+  rd.onload = () => { const u = new Uint8Array(rd.result); yaraB64 = GQ.util.b64enc(u); $('yara-file-note').textContent = f.name + ' · ' + u.length.toLocaleString() + ' bytes, read in this tab only.'; run('yara-scan'); };
+  rd.readAsArrayBuffer(f);
+});
+function show() {
+  const k = NAMES[location.hash.slice(1)] ? location.hash.slice(1) : 'ocsf-cef';
+  document.querySelectorAll('.station').forEach(s => s.classList.toggle('on', s.id === 'st-' + k));
+  document.querySelectorAll('#tabs a').forEach(a => a.setAttribute('aria-current', a.dataset.k === k));
+  if (!last[k]) run(k);
+}
+window.addEventListener('hashchange', show); show();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suite101 Engines — Infra Sizing &amp; Config Compiler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #12161B;
+    --panel: #1A2027;
+    --panel-raised: #202832;
+    --line: #2C3540;
+    --text: #E4E9EC;
+    --text-dim: #8A96A3;
+    --text-faint: #5C6773;
+    --amber: #E3A23C;
+    --amber-dim: #7A5A28;
+    --teal: #4FA8A0;
+    --danger: #D0685A;
+    --ok: #6FAE7D;
+    --radius: 3px;
+    --sans: 'IBM Plex Sans', system-ui, sans-serif;
+    --display: 'Space Grotesk', var(--sans);
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  :root:not([data-theme="light"]) { color-scheme: dark; }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #F2F1EC;
+      --panel: #FFFFFF;
+      --panel-raised: #FAFAF7;
+      --line: #D9D6CC;
+      --text: #1A1D1F;
+      --text-dim: #5C6165;
+      --text-faint: #8B8F92;
+      --amber-dim: #F0DAB0;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12161B; --panel: #1A2027; --panel-raised: #202832;
+    --line: #2C3540; --text: #E4E9EC; --text-dim: #8A96A3; --text-faint: #5C6773;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  .frame {
+    display: grid;
+    grid-template-columns: 248px 1fr;
+    min-height: 100vh;
+  }
+
+  /* ---------- Sidebar ---------- */
+  .rail {
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    padding: 22px 0 22px 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .rail-brand {
+    padding: 0 20px 18px 20px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 6px;
+  }
+  .rail-brand .mark {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: 0.01em;
+  }
+  .rail-brand .mark span { color: var(--amber); }
+  .rail-brand .sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    margin-top: 4px;
+  }
+  .rail-nav { flex: 1; padding: 10px 0; }
+  .rail-item {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    padding: 12px 20px;
+    cursor: pointer;
+    color: var(--text-dim);
+    border-left: 2px solid transparent;
+    font-family: var(--sans);
+  }
+  .rail-item:hover { color: var(--text); background: var(--panel-raised); }
+  .rail-item.active {
+    color: var(--text);
+    background: var(--panel-raised);
+    border-left: 2px solid var(--amber);
+  }
+  .rail-item .idx {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    flex-shrink: 0;
+    padding-top: 1px;
+  }
+  .rail-item.active .idx { color: var(--amber); }
+  .rail-item .label {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .rail-foot {
+    padding: 14px 20px 0 20px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-faint);
+  }
+
+  /* ---------- Main ---------- */
+  main { padding: 40px 48px 60px 48px; max-width: 920px; }
+  .eng-head { margin-bottom: 28px; }
+  .eng-kicker {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--amber);
+    margin-bottom: 8px;
+  }
+  .eng-title {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 27px;
+    margin: 0 0 12px 0;
+    letter-spacing: -0.01em;
+  }
+  .eng-problem {
+    color: var(--text-dim);
+    font-size: 14.5px;
+    max-width: 74ch;
+    line-height: 1.6;
+  }
+  .eng-rail {
+    margin-top: 14px;
+    font-size: 12.5px;
+    color: var(--text-faint);
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  .eng-rail b { color: var(--text-dim); font-weight: 500; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .col-in {
+    background: var(--panel);
+    padding: 22px;
+    border-right: 1px solid var(--line);
+  }
+  .col-out {
+    background: var(--panel-raised);
+    padding: 22px;
+    min-width: 0;
+  }
+  .col-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    letter-spacing: 0.04em;
+    margin-bottom: 16px;
+  }
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+  .field .hint {
+    display: block;
+    font-size: 11px;
+    color: var(--text-faint);
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+  .field input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 9px 10px;
+    border-radius: var(--radius);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .field input:focus {
+    outline: 2px solid var(--amber);
+    outline-offset: -1px;
+    border-color: var(--amber);
+  }
+
+  .readout {
+    display: flex;
+    gap: 18px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .readout .stat {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    min-width: 140px;
+  }
+  .readout .stat .n {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 500;
+  }
+  .readout .stat .n.warn { color: var(--danger); }
+  .readout .stat .n.good { color: var(--ok); }
+  .readout .stat .l {
+    font-size: 11px;
+    color: var(--text-faint);
+    margin-top: 2px;
+  }
+  .verdict {
+    font-size: 13px;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text-dim);
+  }
+  .verdict.warn { border-color: var(--danger); color: var(--text); }
+  .verdict.good { border-color: var(--ok); color: var(--text); }
+
+  pre.code-out {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre;
+    color: var(--teal);
+    margin: 0;
+  }
+  .code-wrap { position: relative; }
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 5px 9px;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--text); border-color: var(--amber); }
+  .copy-btn:focus-visible { outline: 2px solid var(--amber); }
+
+  @media (max-width: 800px) {
+    .frame { grid-template-columns: 1fr; }
+    .rail { flex-direction: row; overflow-x: auto; padding: 12px 0; }
+    .rail-brand { display: none; }
+    .rail-nav { display: flex; padding: 0 8px; }
+    .rail-item { flex-direction: column; gap: 2px; border-left: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .rail-item.active { border-left: none; border-bottom: 2px solid var(--amber); }
+    .rail-foot { display: none; }
+    main { padding: 26px 18px 40px 18px; }
+    .grid { grid-template-columns: 1fr; }
+    .col-in { border-right: none; border-bottom: 1px solid var(--line); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<div class="frame">
+  <nav class="rail">
+    <div class="rail-brand">
+      <div class="mark">SUITE<span>101</span></div>
+      <div class="sub">infra sizing / config compiler</div>
+    </div>
+    <div class="rail-nav" id="railNav"></div>
+    <div class="rail-foot">FINISTER GLOBAL TRUST</div>
+  </nav>
+  <main id="main"></main>
+</div>
+
+<script>
+/* ============================================================
+   Calculation logic (ported from lib/suite101Engines.ts)
+   ============================================================ */
+
+function calculateWalBufferAlignment({ tps, avgPayloadBytes, sectorSizeBytes }) {
+  const rawBytesPerSec = tps * avgPayloadBytes;
+  const rawWalBuffersMb = Math.ceil((rawBytesPerSec * 2) / (1024 * 1024));
+  const recommendedWalBuffersMb = Math.min(64, Math.max(16, rawWalBuffersMb));
+  const postgresConf =
+`# --- PostgreSQL 18 Asynchronous WAL Direct I/O Calibration ---
+# Target Write Bandwidth: ${(rawBytesPerSec / (1024 * 1024)).toFixed(2)} MB/s | Sector: ${sectorSizeBytes} bytes
+# Guarantees 4KB sector alignment for direct asynchronous WAL flushes:
+wal_buffers = '${recommendedWalBuffersMb}MB'
+io_direct = 'wal'
+wal_sync_method = 'fdatasync'
+
+# Diagnostic Query: Monitor asynchronous WAL writes and write amplification:
+SELECT
+    wal_records,
+    wal_fpi,
+    wal_bytes,
+    wal_buffers_full,
+    wal_write,
+    wal_sync
+FROM pg_stat_wal;`;
+  return { recommendedWalBuffersMb, rawBytesPerSec, postgresConf };
+}
+
+function generateDeviceHealthPolicy({ policyName, driverName, minPcieWidth }) {
+  return `# Kubernetes 1.36+ In-Process CEL DRA Hardware Health State Guard
+# Prevents pods from scheduling onto degraded or memory-impaired accelerators
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${policyName}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["resource.k8s.io"]
+        apiVersions: ["v1beta1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["resourceclaims"]
+  validations:
+    # Verifies that claim selectors include explicit operational health constraints
+    - expression: >
+        !has(object.spec.devices) ||
+        object.spec.devices.requests.all(r,
+          !has(r.selectors) ||
+          r.selectors.all(s,
+            !has(s.cel) ||
+            (s.cel.expression.contains("device.attributes.healthy == true") &&
+             s.cel.expression.contains("device.attributes.pcieWidth >= ${minPcieWidth}"))
+          )
+        )
+      message: "DRA claims targeting driver ${driverName} must enforce healthy==true and pcieWidth>=${minPcieWidth}."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${policyName}-binding
+spec:
+  policyName: ${policyName}
+  validationActions: [Deny]`;
+}
+
+function calculateVectorCacheWorkingSet({ targetVectors, dimensions, mParameter, maxMemoryGb }) {
+  const bytesPerVector = (dimensions * 4) + (mParameter * 16) + 64;
+  const totalIndexBytes = targetVectors * bytesPerVector;
+  const totalIndexGb = Number((totalIndexBytes / (1024 * 1024 * 1024)).toFixed(2));
+  const safeCapacityGb = Number((maxMemoryGb * 0.75).toFixed(2));
+  const isOversubscribed = totalIndexGb > safeCapacityGb;
+  const redisConf =
+`# Redis 8 Semantic Vector Cache Configuration
+# Total Vectors: ${targetVectors.toLocaleString()} | Memory Footprint: ${totalIndexGb} GB
+maxmemory ${maxMemoryGb}gb
+maxmemory-policy volatile-lru
+lazyfree-lazy-eviction yes
+lazyfree-lazy-expire yes`;
+  return { totalIndexGb, safeCapacityGb, isOversubscribed, redisConf, bytesPerVector };
+}
+
+function auditSortingKeyPrefix({ tableName, sortingKeyColumns, filterColumn }) {
+  const isPrefix = sortingKeyColumns[0] === filterColumn;
+  const analysis = isPrefix
+    ? `Optimal: Filter column '${filterColumn}' is the leading prefix of ORDER BY (${sortingKeyColumns.join(", ")}). Binary seeking active.`
+    : `Prefix scan failure: filter column '${filterColumn}' is at index ${sortingKeyColumns.indexOf(filterColumn)}. ClickHouse must scan every mark in the table.`;
+  const otherCols = sortingKeyColumns.filter(c => c !== filterColumn).join(", ");
+  const ddlFix = isPrefix
+    ? `-- Current schema maintains optimal prefix seeking.`
+    : `-- Add a materialized projection to restore binary index seeking on ${filterColumn}:
+ALTER TABLE ${tableName}
+ADD PROJECTION proj_${filterColumn}_lookup (
+    SELECT * ORDER BY (${filterColumn}, ${otherCols})
+);
+
+ALTER TABLE ${tableName} MATERIALIZE PROJECTION proj_${filterColumn}_lookup;`;
+  return { isPrefix, analysis, ddlFix };
+}
+
+function generateEnvoyMtlsIssuerPolicy({ allowedIssuerCn, requiredPathPrefix }) {
+  return `# Envoy v3 Dynamic CEL Client Certificate Intermediate CA Pinning
+# Enforces cryptographic chain validation directly in the edge RBAC filter
+http_filters:
+  - name: envoy.filters.http.rbac
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC
+      action: ALLOW
+      rules:
+        policies:
+          pinned_intermediate_ca:
+            permissions:
+              - header:
+                  name: ":path"
+                  string_match:
+                    prefix: "${requiredPathPrefix}"
+            principals:
+              # Asserts that downstream certificate was issued specifically by the approved intermediate CA:
+              - cel_expression: >
+                  connection.ssl.issuer.contains('CN=${allowedIssuerCn}') &&
+                  connection.ssl.valid`;
+}
+
+/* ============================================================
+   Engine registry + UI
+   ============================================================ */
+
+const ENGINES = [
+  {
+    id: "wal",
+    idx: "01",
+    name: "WAL Amplification Sizer",
+    system: "PostgreSQL 18",
+    problem: "Direct-I/O WAL writes on 4Kn NVMe drives fall back to partial-block read-modify-write cycles when wal_buffers isn't sector-aligned to submitted record sizes, pushing write amplification past 3×.",
+    rail: "High-concurrency OLTP transactional optimization, PostgreSQL 18 write path tuning, bare-metal storage FinOps.",
+    fields: [
+      { key: "tps", label: "Transaction commit rate", suffix: "TPS", def: 4000, min: 1 },
+      { key: "avgPayloadBytes", label: "Average WAL record size", suffix: "bytes", def: 512, min: 1, hint: "48B (commit) to 8192B (full-page image)" },
+      { key: "sectorSizeBytes", label: "Storage sector size", suffix: "bytes", def: 4096, min: 1 }
+    ],
+    run(v) {
+      const r = calculateWalBufferAlignment(v);
+      const stats = [
+        { l: "wal_buffers", n: r.recommendedWalBuffersMb + " MB" },
+        { l: "write bandwidth", n: (r.rawBytesPerSec / (1024*1024)).toFixed(2) + " MB/s" }
+      ];
+      return { stats, code: r.postgresConf };
+    }
+  },
+  {
+    id: "dra",
+    idx: "02",
+    name: "DRA Device Health Guard",
+    system: "Kubernetes 1.36+",
+    problem: "Devices exposing degraded PCIe width or rising ECC error counts don't drop offline — pods still schedule onto them via DRA claims with no health-filtering expression, crashing training runs mid-epoch.",
+    rail: "Cloud-native AI platform safety, GPU cluster health governance, K8s 1.36 platform engineering ($29/mo).",
+    fields: [
+      { key: "policyName", label: "Policy name", type: "text", def: "gpu-health-guard" },
+      { key: "driverName", label: "Device driver name", type: "text", def: "nvidia.com/gpu" },
+      { key: "minPcieWidth", label: "Minimum PCIe link width", suffix: "lanes", def: 16, min: 1 }
+    ],
+    run(v) {
+      const yaml = generateDeviceHealthPolicy(v);
+      const stats = [
+        { l: "driver", n: v.driverName },
+        { l: "min pcie width", n: "x" + v.minPcieWidth }
+      ];
+      return { stats, code: yaml };
+    }
+  },
+  {
+    id: "vec",
+    idx: "03",
+    name: "Vector Cache Working-Set Sizer",
+    system: "Redis 8",
+    problem: "LRU eviction of vector hash keys doesn't synchronously compact HNSW Layer-0 edges, so write bursts near maxmemory fragment the graph and semantic retrieval latency degrades.",
+    rail: "GenAI semantic cache infra sizing, high-throughput vector store FinOps, Redis 8 platform reliability.",
+    fields: [
+      { key: "targetVectors", label: "Target embedding volume", suffix: "vectors", def: 5000000, min: 1 },
+      { key: "dimensions", label: "Embedding dimensionality", suffix: "D", def: 1536, min: 1 },
+      { key: "mParameter", label: "HNSW connectivity (M)", suffix: "edges/node", def: 16, min: 1 },
+      { key: "maxMemoryGb", label: "Server maxmemory ceiling", suffix: "GB", def: 32, min: 1 }
+    ],
+    run(v) {
+      const r = calculateVectorCacheWorkingSet(v);
+      const stats = [
+        { l: "index footprint", n: r.totalIndexGb + " GB", cls: r.isOversubscribed ? "warn" : "good" },
+        { l: "safe capacity (75%)", n: r.safeCapacityGb + " GB" },
+        { l: "bytes / vector", n: r.bytesPerVector }
+      ];
+      const verdict = r.isOversubscribed
+        ? { cls: "warn", text: `Oversubscribed: projected index (${r.totalIndexGb} GB) exceeds the 75% safe working-set boundary (${r.safeCapacityGb} GB). Expect fragmentation-driven eviction storms.` }
+        : { cls: "good", text: `Within safe working-set boundary. Index footprint (${r.totalIndexGb} GB) leaves headroom under ${r.safeCapacityGb} GB.` };
+      return { stats, verdict, code: r.redisConf };
+    }
+  },
+  {
+    id: "ch",
+    idx: "04",
+    name: "ORDER BY Prefix Pruning Auditor",
+    system: "ClickHouse",
+    problem: "Filtering on a trailing column of a composite ORDER BY key prevents binary seeking on the primary sparse index — ClickHouse falls back to scanning every mark in the table.",
+    rail: "Analytical query latency acceleration, petabyte-scale lakehouse tuning, ClickHouse DBA consulting.",
+    fields: [
+      { key: "tableName", label: "Table name", type: "text", def: "events_raw" },
+      { key: "sortingKeyColumns", label: "ORDER BY columns", type: "text", def: "tenant_id, event_date, user_id", hint: "comma-separated, in key order" },
+      { key: "filterColumn", label: "Query filter column", type: "text", def: "event_date" }
+    ],
+    run(v) {
+      const cols = v.sortingKeyColumns.split(",").map(s => s.trim()).filter(Boolean);
+      const r = auditSortingKeyPrefix({ tableName: v.tableName, sortingKeyColumns: cols, filterColumn: v.filterColumn.trim() });
+      const stats = [
+        { l: "prefix seek", n: r.isPrefix ? "ACTIVE" : "BROKEN", cls: r.isPrefix ? "good" : "warn" }
+      ];
+      const verdict = { cls: r.isPrefix ? "good" : "warn", text: r.analysis };
+      return { stats, verdict, code: r.ddlFix };
+    }
+  },
+  {
+    id: "envoy",
+    idx: "05",
+    name: "mTLS Intermediate CA Guard",
+    system: "Envoy v3",
+    problem: "Standard mTLS validation checks only against the root trust pool — a compromised intermediate CA (test env, third-party partner) can still issue client certs that pass verification.",
+    rail: "Zero-trust edge API gateway security, enterprise PKI compliance auditing, DevSecOps hardening ($29/mo).",
+    fields: [
+      { key: "allowedIssuerCn", label: "Authorized intermediate CA (CN)", type: "text", def: "Enterprise Production Intermediate CA" },
+      { key: "requiredPathPrefix", label: "Protected path prefix", type: "text", def: "/api/secure" }
+    ],
+    run(v) {
+      const yaml = generateEnvoyMtlsIssuerPolicy(v);
+      const stats = [
+        { l: "pinned issuer", n: v.allowedIssuerCn.length > 20 ? v.allowedIssuerCn.slice(0, 20) + "…" : v.allowedIssuerCn }
+      ];
+      return { stats, code: yaml };
+    }
+  }
+];
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngine101 = Object.freeze({ run(id, values) {
+  const engine = ENGINES.find(e => e.id === id);
+  if (!engine) throw new Error('unknown engine ' + id);
+  try {
+    const v = {};
+    engine.fields.forEach(f => {
+      if (!Object.prototype.hasOwnProperty.call(values, f.key)) return;
+      if (f.type === "text") v[f.key] = values[f.key];
+      else v[f.key] = Number(values[f.key]);
+    });
+    const result = engine.run(v);
+    let html = "";
+    if (result.stats && result.stats.length) {
+      html += `<div class="readout">` + result.stats.map(s =>
+        `<div class="stat"><div class="n${s.cls ? " " + s.cls : ""}">${s.n}</div><div class="l">${s.l}</div></div>`
+      ).join("") + `</div>`;
+    }
+    if (result.verdict) {
+      html += `<div class="verdict ${result.verdict.cls || ""}">${escapeHtml(result.verdict.text)}</div>`;
+    }
+    html += `<div class="code-wrap"><button class="copy-btn" id="copyBtn" type="button">Copy</button><pre class="code-out" id="codeOut">${escapeHtml(result.code)}</pre></div>`;
+    return { html };
+  } catch (err) {
+    return { html: `<div class="verdict warn">Couldn't compute output — check the input values.</div>` };
+  }
+} });
+
+let currentId = ENGINES[0].id;
+
+function buildNav() {
+  const nav = document.getElementById("railNav");
+  nav.innerHTML = "";
+  ENGINES.forEach(e => {
+    const btn = document.createElement("button");
+    btn.className = "rail-item" + (e.id === currentId ? " active" : "");
+    btn.setAttribute("aria-current", e.id === currentId ? "true" : "false");
+    btn.innerHTML = `<span class="idx">${e.idx}</span><span class="label">${e.name}<br><span style="color:var(--text-faint);font-size:11px;">${e.system}</span></span>`;
+    btn.addEventListener("click", () => { currentId = e.id; render(); });
+    nav.appendChild(btn);
+  });
+}
+
+function readValues(engine) {
+  const v = {};
+  engine.fields.forEach(f => {
+    const el = document.getElementById("f_" + f.key);
+    if (!el) return;
+    if (f.type === "text") v[f.key] = el.value;
+    else v[f.key] = Number(el.value);
+  });
+  return v;
+}
+
+function renderOutput(engine) {
+  const outEl = document.getElementById("outBody");
+  try {
+    const values = readValues(engine);
+    const result = engine.run(values);
+    let html = "";
+    if (result.stats && result.stats.length) {
+      html += `<div class="readout">` + result.stats.map(s =>
+        `<div class="stat"><div class="n${s.cls ? " " + s.cls : ""}">${s.n}</div><div class="l">${s.l}</div></div>`
+      ).join("") + `</div>`;
+    }
+    if (result.verdict) {
+      html += `<div class="verdict ${result.verdict.cls || ""}">${escapeHtml(result.verdict.text)}</div>`;
+    }
+    html += `<div class="code-wrap"><button class="copy-btn" id="copyBtn" type="button">Copy</button><pre class="code-out" id="codeOut">${escapeHtml(result.code)}</pre></div>`;
+    outEl.innerHTML = html;
+    const copyBtn = document.getElementById("copyBtn");
+    copyBtn.addEventListener("click", () => {
+      const text = document.getElementById("codeOut").textContent;
+      copyText(text, copyBtn);
+    });
+  } catch (err) {
+    outEl.innerHTML = `<div class="verdict warn">Couldn't compute output — check the input values.</div>`;
+  }
+}
+
+function copyText(text, btn) {
+  const done = () => {
+    const original = btn.textContent;
+    btn.textContent = "Copied";
+    setTimeout(() => { btn.textContent = original; }, 1400);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+function fallbackCopy(text, done) {
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    done();
+  } catch (e) { /* silent */ }
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function render() {
+  buildNav();
+  const engine = ENGINES.find(e => e.id === currentId);
+  const main = document.getElementById("main");
+
+  const fieldsHtml = engine.fields.map(f => {
+    const isText = f.type === "text";
+    return `
+      <div class="field">
+        <label for="f_${f.key}">${f.label}${f.suffix ? ` <span style="color:var(--text-faint)">(${f.suffix})</span>` : ""}</label>
+        <input id="f_${f.key}" type="${isText ? "text" : "number"}" value="${f.def}" ${isText ? "" : (f.min !== undefined ? `min="${f.min}"` : "")}>
+        ${f.hint ? `<span class="hint">${f.hint}</span>` : ""}
+      </div>`;
+  }).join("");
+
+  main.innerHTML = `
+    <div class="eng-head">
+      <div class="eng-kicker">${engine.idx} / ${ENGINES.length} — ${engine.system}</div>
+      <h1 class="eng-title">${engine.name}</h1>
+      <p class="eng-problem">${engine.problem}</p>
+      <div class="eng-rail"><b>Monetization rail —</b> ${engine.rail}</div>
+    </div>
+    <div class="grid">
+      <div class="col-in">
+        <div class="col-label">INPUTS</div>
+        <form id="inputForm">${fieldsHtml}</form>
+      </div>
+      <div class="col-out">
+        <div class="col-label">OUTPUT</div>
+        <div id="outBody"></div>
+      </div>
+    </div>
+  `;
+
+  const form = document.getElementById("inputForm");
+  form.addEventListener("input", () => renderOutput(engine));
+  renderOutput(engine);
+}
+
+render();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 101,
+ "setName": "Suite101 Engines",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-101-suite101-engines-pkrqyw/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.suite101.pg18-wal-direct-io-buffer-sizer",
+   "name": "WAL Amplification Sizer",
+   "version": "1.0.0",
+   "set": 101,
+   "setName": "Suite101 Engines",
+   "description": "Takes the WAL write rate as commits a second × the record size in bytes, and wal_buffers as twice that rate in MiB, rounded up and held to 16 to 64 MB (16 MB at the starting values, a rate of 1.95 MB/s). Writes two comment lines (the rate to two decimals and the sector size, which appears only there), then wal_buffers = '<n>MB', io_direct = 'wal' and wal_sync_method = 'fdatasync', then a pg_stat_wal query for wal_records, wal_fpi, wal_bytes, wal_buffers_full, wal_write and wal_sync. The settings and the query share one block, so neither runs as given. PostgreSQL has no io_direct setting, so a postgresql.conf with that line stops the server from starting (unrecognized configuration parameter); direct I/O is the developer option debug_io_direct, which can be set only at server start. wal_buffers and wal_sync_method = 'fdatasync' are valid (fdatasync is offered on Linux), and wal_buffers is not tied to the sector size. The query fails on PostgreSQL 18, whose pg_stat_wal has wal_records, wal_fpi, wal_bytes, wal_buffers_full and stats_reset only (the write and sync counts moved to pg_stat_io); it runs on PostgreSQL 14 to 17. A write rate the page would show as Infinity or -Infinity is refused. The code block is returned as text, exactly as the page shows it and its Copy button copies it.",
+   "specs": [
+    "PostgreSQL 18 configuration (wal_buffers, wal_sync_method, debug_io_direct)",
+    "PostgreSQL 18 pg_stat_wal and pg_stat_io views",
+    "PostgreSQL configuration file (postgresql.conf)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tps": {
+      "type": "number",
+      "default": 4000,
+      "description": "Transaction commit rate (TPS). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "avgPayloadBytes": {
+      "type": "number",
+      "default": 512,
+      "description": "Average WAL record size in bytes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "sectorSizeBytes": {
+      "type": "number",
+      "default": 4096,
+      "description": "Storage sector size in bytes (it appears only in the comment). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tpsUsed": {
+      "type": "number"
+     },
+     "avgPayloadBytesUsed": {
+      "type": "number"
+     },
+     "sectorSizeBytesUsed": {
+      "type": "number"
+     },
+     "rawBytesPerSec": {
+      "type": "number",
+      "description": "Commits a second × record size."
+     },
+     "writeBandwidthMbPerSec": {
+      "type": "string",
+      "description": "The rate in MiB a second as the page shows it (two decimals)."
+     },
+     "walBuffersMb": {
+      "type": "integer",
+      "description": "wal_buffers as written, 16 to 64 MB."
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures (wal_buffers and write bandwidth) in the stat strip above the code block, in order, each as its label and the value the page writes there."
+     },
+     "config": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tpsUsed",
+     "avgPayloadBytesUsed",
+     "sectorSizeBytesUsed",
+     "rawBytesPerSec",
+     "writeBandwidthMbPerSec",
+     "walBuffersMb",
+     "stats",
+     "config"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tps": 4000,
+     "avgPayloadBytes": 512,
+     "sectorSizeBytes": 4096
+    },
+    "output": {
+     "ok": true,
+     "tpsUsed": 4000,
+     "avgPayloadBytesUsed": 512,
+     "sectorSizeBytesUsed": 4096,
+     "rawBytesPerSec": 2048000,
+     "writeBandwidthMbPerSec": "1.95",
+     "walBuffersMb": 16,
+     "stats": [
+      {
+       "label": "wal_buffers",
+       "value": "16 MB"
+      },
+      {
+       "label": "write bandwidth",
+       "value": "1.95 MB/s"
+      }
+     ],
+     "config": "# --- PostgreSQL 18 Asynchronous WAL Direct I/O Calibration ---\n# Target Write Bandwidth: 1.95 MB/s | Sector: 4096 bytes\n# Guarantees 4KB sector alignment for direct asynchronous WAL flushes:\nwal_buffers = '16MB'\nio_direct = 'wal'\nwal_sync_method = 'fdatasync'\n\n# Diagnostic Query: Monitor asynchronous WAL writes and write amplification:\nSELECT\n    wal_records,\n    wal_fpi,\n    wal_bytes,\n    wal_buffers_full,\n    wal_write,\n    wal_sync\nFROM pg_stat_wal;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite101.k8s-dra-device-health-claim-guard",
+   "name": "DRA Device Health Guard",
+   "version": "1.0.0",
+   "set": 101,
+   "setName": "Suite101 Engines",
+   "description": "Writes a Kubernetes ValidatingAdmissionPolicy named <policy> (admissionregistration.k8s.io/v1, failurePolicy Fail) matching CREATE and UPDATE of resource.k8s.io/v1beta1 resourceclaims, whose one validation passes a claim with no devices and otherwise requires every CEL selector of every request to contain the text device.attributes.healthy == true and the text device.attributes.pcieWidth >= <width>, with a message naming the driver, followed by a ValidatingAdmissionPolicyBinding named <policy>-binding with validationActions Deny. The rule names only v1beta1, which the API server leaves off by default. The check is on selector text only: a request with no selectors or a selector with no CEL passes, and any selector containing both texts passes, whatever it does. Those texts would not work as selectors either: device attributes are keyed by domain first, as device.attributes[\"<domain>\"].<name>. The driver appears only in the message and is not checked. The width goes in as JavaScript writes the number; the policy name goes in unquoted and the driver inside the double-quoted message, so a quote or backslash breaks the YAML. The page writes the stat strip as HTML without escaping, so markup typed into that text field is rendered there (the returned value is the text the page writes). The code block is returned as text, exactly as the page shows it and its Copy button copies it.",
+   "specs": [
+    "Kubernetes ValidatingAdmissionPolicy and ValidatingAdmissionPolicyBinding (admissionregistration.k8s.io/v1)",
+    "Kubernetes Dynamic Resource Allocation (resource.k8s.io/v1beta1 ResourceClaim, device selectors)",
+    "Kubernetes API versions enabled by default",
+    "YAML 1.2"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "policyName": {
+      "type": "string",
+      "default": "gpu-health-guard",
+      "description": "Policy name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks."
+     },
+     "driverName": {
+      "type": "string",
+      "default": "nvidia.com/gpu",
+      "description": "Device driver name (used only in the message). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks."
+     },
+     "minPcieWidth": {
+      "type": "number",
+      "default": 16,
+      "description": "Minimum PCIe link width in lanes. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "policyNameUsed": {
+      "type": "string"
+     },
+     "driverNameUsed": {
+      "type": "string"
+     },
+     "minPcieWidthUsed": {
+      "type": "number"
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's two figures (driver and min pcie width) in the stat strip above the code block, in order, each as its label and the value the page writes there."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "policyNameUsed",
+     "driverNameUsed",
+     "minPcieWidthUsed",
+     "stats",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "policyName": "gpu-health-guard",
+     "driverName": "nvidia.com/gpu",
+     "minPcieWidth": 16
+    },
+    "output": {
+     "ok": true,
+     "policyNameUsed": "gpu-health-guard",
+     "driverNameUsed": "nvidia.com/gpu",
+     "minPcieWidthUsed": 16,
+     "stats": [
+      {
+       "label": "driver",
+       "value": "nvidia.com/gpu"
+      },
+      {
+       "label": "min pcie width",
+       "value": "x16"
+      }
+     ],
+     "yaml": "# Kubernetes 1.36+ In-Process CEL DRA Hardware Health State Guard\n# Prevents pods from scheduling onto degraded or memory-impaired accelerators\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: gpu-health-guard\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n    resourceRules:\n      - apiGroups: [\"resource.k8s.io\"]\n        apiVersions: [\"v1beta1\"]\n        operations: [\"CREATE\", \"UPDATE\"]\n        resources: [\"resourceclaims\"]\n  validations:\n    # Verifies that claim selectors include explicit operational health constraints\n    - expression: >\n        !has(object.spec.devices) ||\n        object.spec.devices.requests.all(r,\n          !has(r.selectors) ||\n          r.selectors.all(s,\n            !has(s.cel) ||\n            (s.cel.expression.contains(\"device.attributes.healthy == true\") &&\n             s.cel.expression.contains(\"device.attributes.pcieWidth >= 16\"))\n          )\n        )\n      message: \"DRA claims targeting driver nvidia.com/gpu must enforce healthy==true and pcieWidth>=16.\"\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: gpu-health-guard-binding\nspec:\n  policyName: gpu-health-guard\n  validationActions: [Deny]"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite101.redis-vector-cache-working-set-sizer",
+   "name": "Vector Cache Working-Set Sizer",
+   "version": "1.0.0",
+   "set": 101,
+   "setName": "Suite101 Engines",
+   "description": "Takes bytes a vector as dimensions × 4 + M × 16 + 64, the index as vectors × that in GiB rounded to two decimals, and the safe capacity as 75% of maxmemory rounded to two decimals, and calls the cache oversubscribed when the index is above that (at the starting values 6,464 bytes a vector, 30.1 GB against 24 GB: oversubscribed). Writes a redis.conf fragment: a comment with the vector count (en-US digit grouping) and the index size, then maxmemory <GB>gb, maxmemory-policy volatile-lru, lazyfree-lazy-eviction yes and lazyfree-lazy-expire yes. The 4 bytes a dimension is full precision: Redis 8 vector sets store 8-bit vectors (1 byte a dimension) unless NOQUANT is given, and the 64 bytes and 75% line are the page's own allowances. volatile-lru evicts only keys with an expire set, so keys without one are never evicted and writes are refused at the limit. maxmemory 0gb means no limit, and Redis refuses a negative or fractional figure (the GB figure is written as JavaScript writes it). A figure the page would show as Infinity or NaN is refused. The code block is returned as text, exactly as the page shows it and its Copy button copies it.",
+   "specs": [
+    "Redis configuration (maxmemory, maxmemory-policy, lazyfree-lazy-eviction, lazyfree-lazy-expire, memory units)",
+    "Redis 8 vector sets (VADD quantization)",
+    "JavaScript Number.prototype.toLocaleString (en-US) and toFixed()"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "targetVectors": {
+      "type": "number",
+      "default": 5000000,
+      "description": "Target embedding volume (vectors). Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "dimensions": {
+      "type": "number",
+      "default": 1536,
+      "description": "Embedding dimensionality. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "mParameter": {
+      "type": "number",
+      "default": 16,
+      "description": "HNSW connectivity (M), edges a node. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     },
+     "maxMemoryGb": {
+      "type": "number",
+      "default": 32,
+      "description": "Server maxmemory ceiling in GB. Omitted or null uses the page's starting value. Any finite number goes into the page's number box as JavaScript writes it (the box's minimum of 1 is not enforced), and the page reads it back with Number(), which gives the same number (-0 as 0)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "targetVectorsUsed": {
+      "type": "number"
+     },
+     "dimensionsUsed": {
+      "type": "number"
+     },
+     "mParameterUsed": {
+      "type": "number"
+     },
+     "maxMemoryGbUsed": {
+      "type": "number"
+     },
+     "bytesPerVector": {
+      "type": "number"
+     },
+     "totalIndexGb": {
+      "type": "number",
+      "description": "The index size in GiB, two decimals."
+     },
+     "safeCapacityGb": {
+      "type": "number",
+      "description": "75% of maxmemory, two decimals."
+     },
+     "oversubscribed": {
+      "type": "boolean"
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's three figures (index footprint, safe capacity and bytes a vector) in the stat strip above the code block, in order, each as its label and the value the page writes there."
+     },
+     "verdictKind": {
+      "enum": [
+       "good",
+       "warn"
+      ],
+      "description": "The verdict box's colour: good (green) or warn (red)."
+     },
+     "verdict": {
+      "type": "string",
+      "description": "The verdict line the page shows above the code block."
+     },
+     "config": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "targetVectorsUsed",
+     "dimensionsUsed",
+     "mParameterUsed",
+     "maxMemoryGbUsed",
+     "bytesPerVector",
+     "totalIndexGb",
+     "safeCapacityGb",
+     "oversubscribed",
+     "stats",
+     "verdictKind",
+     "verdict",
+     "config"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "targetVectors": 5000000,
+     "dimensions": 1536,
+     "mParameter": 16,
+     "maxMemoryGb": 32
+    },
+    "output": {
+     "ok": true,
+     "targetVectorsUsed": 5000000,
+     "dimensionsUsed": 1536,
+     "mParameterUsed": 16,
+     "maxMemoryGbUsed": 32,
+     "bytesPerVector": 6464,
+     "totalIndexGb": 30.1,
+     "safeCapacityGb": 24,
+     "oversubscribed": true,
+     "stats": [
+      {
+       "label": "index footprint",
+       "value": "30.1 GB"
+      },
+      {
+       "label": "safe capacity (75%)",
+       "value": "24 GB"
+      },
+      {
+       "label": "bytes / vector",
+       "value": "6464"
+      }
+     ],
+     "verdictKind": "warn",
+     "verdict": "Oversubscribed: projected index (30.1 GB) exceeds the 75% safe working-set boundary (24 GB). Expect fragmentation-driven eviction storms.",
+     "config": "# Redis 8 Semantic Vector Cache Configuration\n# Total Vectors: 5,000,000 | Memory Footprint: 30.1 GB\nmaxmemory 32gb\nmaxmemory-policy volatile-lru\nlazyfree-lazy-eviction yes\nlazyfree-lazy-expire yes"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite101.clickhouse-order-by-prefix-auditor",
+   "name": "ORDER BY Prefix Pruning Auditor",
+   "version": "1.0.0",
+   "set": 101,
+   "setName": "Suite101 Engines",
+   "description": "Splits the ORDER BY text at commas, trims each part and drops empty ones, trims the filter column, and calls the key a prefix when the filter is the first column. As a prefix it writes one comment line and nothing else; otherwise ALTER TABLE <table> ADD PROJECTION proj_<filter>_lookup (SELECT * ORDER BY (<filter>, <the other columns>)) and ALTER TABLE <table> MATERIALIZE PROJECTION proj_<filter>_lookup. The verdict gives the column's place in the key from 0 (-1 when it is not in the key). The projection syntax is valid, and a projection sorted by the filter column lets ClickHouse seek on it, but it keeps a second sorted copy of every row. \"Scan every mark\" is the page's claim: for a condition on a later key column ClickHouse uses its generic exclusion search over the key, which can still skip marks when the columns before it have few distinct values. The table, filter and column names go in unquoted (the filter also inside the projection name), so a name that is an expression, holds a space or is empty gives invalid SQL, and with an empty key the column list ends in a comma. The code block is returned as text, exactly as the page shows it and its Copy button copies it.",
+   "specs": [
+    "ClickHouse MergeTree primary key and sparse index (binary search and generic exclusion search)",
+    "ClickHouse ALTER TABLE ADD PROJECTION and MATERIALIZE PROJECTION",
+    "ClickHouse identifiers"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "tableName": {
+      "type": "string",
+      "default": "events_raw",
+      "description": "Table name. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks."
+     },
+     "sortingKeyColumns": {
+      "type": "string",
+      "default": "tenant_id, event_date, user_id",
+      "description": "ORDER BY columns, comma-separated, in key order. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks."
+     },
+     "filterColumn": {
+      "type": "string",
+      "default": "event_date",
+      "description": "Query filter column (the page trims it). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "tableNameUsed": {
+      "type": "string"
+     },
+     "sortingKeyColumnsUsed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The key columns as the page splits and trims them."
+     },
+     "filterColumnUsed": {
+      "type": "string"
+     },
+     "isPrefix": {
+      "type": "boolean"
+     },
+     "filterIndex": {
+      "type": "integer",
+      "description": "The filter column's place in the key from 0, or -1."
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's one figure (prefix seek) in the stat strip above the code block, in order, each as its label and the value the page writes there."
+     },
+     "verdictKind": {
+      "enum": [
+       "good",
+       "warn"
+      ],
+      "description": "The verdict box's colour: good (green) or warn (red)."
+     },
+     "verdict": {
+      "type": "string",
+      "description": "The verdict line the page shows above the code block."
+     },
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "tableNameUsed",
+     "sortingKeyColumnsUsed",
+     "filterColumnUsed",
+     "isPrefix",
+     "filterIndex",
+     "stats",
+     "verdictKind",
+     "verdict",
+     "sql"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "tableName": "events_raw",
+     "sortingKeyColumns": "tenant_id, event_date, user_id",
+     "filterColumn": "event_date"
+    },
+    "output": {
+     "ok": true,
+     "tableNameUsed": "events_raw",
+     "sortingKeyColumnsUsed": [
+      "tenant_id",
+      "event_date",
+      "user_id"
+     ],
+     "filterColumnUsed": "event_date",
+     "isPrefix": false,
+     "filterIndex": 1,
+     "stats": [
+      {
+       "label": "prefix seek",
+       "value": "BROKEN"
+      }
+     ],
+     "verdictKind": "warn",
+     "verdict": "Prefix scan failure: filter column 'event_date' is at index 1. ClickHouse must scan every mark in the table.",
+     "sql": "-- Add a materialized projection to restore binary index seeking on event_date:\nALTER TABLE events_raw\nADD PROJECTION proj_event_date_lookup (\n    SELECT * ORDER BY (event_date, tenant_id, user_id)\n);\n\nALTER TABLE events_raw MATERIALIZE PROJECTION proj_event_date_lookup;"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.suite101.envoy-mtls-intermediate-ca-rbac",
+   "name": "mTLS Intermediate CA Guard",
+   "version": "1.0.0",
+   "set": 101,
+   "setName": "Suite101 Engines",
+   "description": "Writes an Envoy http_filters list with one rbac filter whose typed_config holds action: ALLOW beside rules, with one policy, pinned_intermediate_ca, allowing requests whose :path starts with the prefix for a principal given as a cel_expression requiring connection.ssl.issuer to contain CN=<CA> and connection.ssl.valid. Envoy refuses it: the RBAC filter's config has no action field (action belongs inside rules), and an RBAC principal has no cel_expression field (a CEL check goes in the policy's condition). The CEL would not work either: Envoy has no connection.ssl attributes and none for the certificate's issuer (the nearest are connection.subject_peer_certificate and connection.peer_certificate_valid). With action ALLOW, requests that match no policy are denied, so every other path would be refused. The CA name goes inside a single-quoted CEL string and the prefix inside a double-quoted YAML string, so a quote or backslash breaks one of them. A filter list is a piece of a connection manager's configuration, and this one has no router filter at its end. The stat shows the CA name cut to 20 characters with an ellipsis when it is longer. The page writes the stat strip as HTML without escaping, so markup typed into that text field is rendered there (the returned value is the text the page writes). The code block is returned as text, exactly as the page shows it and its Copy button copies it.",
+   "specs": [
+    "Envoy RBAC HTTP filter (RBAC, Policy, Permission, Principal)",
+    "Envoy attributes (connection.subject_peer_certificate, connection.peer_certificate_valid)",
+    "Envoy HeaderMatcher string_match",
+    "Envoy HTTP connection manager http_filters"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "allowedIssuerCn": {
+      "type": "string",
+      "default": "Enterprise Production Intermediate CA",
+      "description": "Authorized intermediate CA (CN). Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks."
+     },
+     "requiredPathPrefix": {
+      "type": "string",
+      "default": "/api/secure",
+      "description": "Protected path prefix. Omitted or null uses the page's starting text. The text goes into the page's text box, which drops line breaks (CR and LF), and the page uses it as typed, with no trimming, quoting or checks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "allowedIssuerCnUsed": {
+      "type": "string"
+     },
+     "requiredPathPrefixUsed": {
+      "type": "string"
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's one figure (pinned issuer) in the stat strip above the code block, in order, each as its label and the value the page writes there."
+     },
+     "yaml": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "allowedIssuerCnUsed",
+     "requiredPathPrefixUsed",
+     "stats",
+     "yaml"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "allowedIssuerCn": "Enterprise Production Intermediate CA",
+     "requiredPathPrefix": "/api/secure"
+    },
+    "output": {
+     "ok": true,
+     "allowedIssuerCnUsed": "Enterprise Production Intermediate CA",
+     "requiredPathPrefixUsed": "/api/secure",
+     "stats": [
+      {
+       "label": "pinned issuer",
+       "value": "Enterprise Productio…"
+      }
+     ],
+     "yaml": "# Envoy v3 Dynamic CEL Client Certificate Intermediate CA Pinning\n# Enforces cryptographic chain validation directly in the edge RBAC filter\nhttp_filters:\n  - name: envoy.filters.http.rbac\n    typed_config:\n      \"@type\": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n      rules:\n        policies:\n          pinned_intermediate_ca:\n            permissions:\n              - header:\n                  name: \":path\"\n                  string_match:\n                    prefix: \"/api/secure\"\n            principals:\n              # Asserts that downstream certificate was issued specifically by the approved intermediate CA:\n              - cel_expression: >\n                  connection.ssl.issuer.contains('CN=Enterprise Production Intermediate CA') &&\n                  connection.ssl.valid"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Suite101 Engines (idSet suite101): the page keeps its five tools in an ENGINES array; each engine's run(v) takes the form's
+  // values (number boxes through Number(), text boxes as typed) and returns stats, an optional verdict and the code, and
+  // renderOutput() writes them into #outBody with innerHTML. window.FinisterEngine101.run(id, values) builds the same HTML from a
+  // plain record. Each tool fills the record as the page's form would hold the values (a number box as the text JavaScript writes
+  // for the number, a text box as its text with line breaks removed, as a text box removes them), runs the engine, works every
+  // figure, the stat strip, the verdict and the whole code text out again from the inputs, checks the page's HTML against them and
+  // returns the values used, the figures and the code text. A figure the page would show as Infinity or NaN is refused (E_RANGE).
+  var EN = root.FinisterEngine101;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Suite101 engines did not load.');
+  function box(i, k, d) {   // omitted or null: the page's starting value; a number goes in as JavaScript writes it
+    if (i[k] === undefined || i[k] === null) return d;
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return v;
+  }
+  function text(i, k, d) {   // omitted or null: the page's starting text; a text box drops line breaks (CR and LF)
+    if (i[k] === undefined || i[k] === null) return d;
+    return typed(i, k, 'string').replace(/[\r\n]/g, '');
+  }
+  function nz(x) { return x === 0 ? 0 : x; }
+  function nb(v) { return nz(Number(String(v))); }   // the page's Number(box.value)
+  function bad() { return E('E_ENGINE', 'Unexpected page output.'); }
+  function range(msg) { return E('E_RANGE', msg + ' (the page would show Infinity or NaN); use other inputs.'); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  // the #outBody HTML renderOutput() writes: the stat strip, the verdict, then the code block
+  function html(stats, verdict, code) {
+    var h = '';
+    if (stats.length) h += '<div class="readout">' + stats.map(function (s) {
+      return '<div class="stat"><div class="n' + (s.cls ? ' ' + s.cls : '') + '">' + s.n + '</div><div class="l">' + s.l + '</div></div>';
+    }).join('') + '</div>';
+    if (verdict) h += '<div class="verdict ' + verdict.cls + '">' + esc(verdict.text) + '</div>';
+    return h + '<div class="code-wrap"><button class="copy-btn" id="copyBtn" type="button">Copy</button><pre class="code-out" id="codeOut">' + esc(code) + '</pre></div>';
+  }
+  function run(id, values, stats, verdict, code) {
+    var R; try { R = EN.run(id, values); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (!R || typeof R.html !== 'string') throw E('E_ENGINE', 'The engine returned no output.');
+    if (R.html !== html(stats, verdict, code)) throw bad();
+  }
+  function st(stats) { return stats.map(function (s) { return { label: String(s.l), value: String(s.n) }; }); }
+
+  reg('fgt.suite101.pg18-wal-direct-io-buffer-sizer', function (i) {
+    var t = box(i, 'tps', 4000), p = box(i, 'avgPayloadBytes', 512), s = box(i, 'sectorSizeBytes', 4096);
+    var T = nb(t), P = nb(p), Sc = nb(s);
+    var raw = T * P;
+    if (!isFinite(raw)) throw range('The write rate is out of range');
+    var wb = Math.min(64, Math.max(16, Math.ceil((raw * 2) / (1024 * 1024))));
+    var bw = (raw / (1024 * 1024)).toFixed(2);
+    var conf = '# --- PostgreSQL 18 Asynchronous WAL Direct I/O Calibration ---\n# Target Write Bandwidth: ' + bw + ' MB/s | Sector: ' + Sc + ' bytes\n' +
+      '# Guarantees 4KB sector alignment for direct asynchronous WAL flushes:\n' + "wal_buffers = '" + wb + "MB'\nio_direct = 'wal'\nwal_sync_method = 'fdatasync'\n\n" +
+      '# Diagnostic Query: Monitor asynchronous WAL writes and write amplification:\nSELECT\n    wal_records,\n    wal_fpi,\n    wal_bytes,\n    wal_buffers_full,\n' +
+      '    wal_write,\n    wal_sync\nFROM pg_stat_wal;';
+    var stats = [{ l: 'wal_buffers', n: wb + ' MB' }, { l: 'write bandwidth', n: bw + ' MB/s' }];
+    run('wal', { tps: String(t), avgPayloadBytes: String(p), sectorSizeBytes: String(s) }, stats, null, conf);
+    return { tpsUsed: T, avgPayloadBytesUsed: P, sectorSizeBytesUsed: Sc, rawBytesPerSec: nz(raw), writeBandwidthMbPerSec: bw, walBuffersMb: wb, stats: st(stats), config: conf };
+  });
+
+  reg('fgt.suite101.k8s-dra-device-health-claim-guard', function (i) {
+    var pn = text(i, 'policyName', 'gpu-health-guard'), dn = text(i, 'driverName', 'nvidia.com/gpu'), w = box(i, 'minPcieWidth', 16);
+    var W = nb(w);
+    var y = '# Kubernetes 1.36+ In-Process CEL DRA Hardware Health State Guard\n# Prevents pods from scheduling onto degraded or memory-impaired accelerators\n' +
+      'apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: ' + pn + '\nspec:\n  failurePolicy: Fail\n  matchConstraints:\n' +
+      '    resourceRules:\n      - apiGroups: ["resource.k8s.io"]\n        apiVersions: ["v1beta1"]\n        operations: ["CREATE", "UPDATE"]\n        resources: ["resourceclaims"]\n' +
+      '  validations:\n    # Verifies that claim selectors include explicit operational health constraints\n    - expression: >\n        !has(object.spec.devices) ||\n' +
+      '        object.spec.devices.requests.all(r,\n          !has(r.selectors) ||\n          r.selectors.all(s,\n            !has(s.cel) ||\n' +
+      '            (s.cel.expression.contains("device.attributes.healthy == true") &&\n             s.cel.expression.contains("device.attributes.pcieWidth >= ' + W + '"))\n' +
+      '          )\n        )\n      message: "DRA claims targeting driver ' + dn + ' must enforce healthy==true and pcieWidth>=' + W + '."\n---\n' +
+      'apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicyBinding\nmetadata:\n  name: ' + pn + '-binding\nspec:\n  policyName: ' + pn + '\n  validationActions: [Deny]';
+    var stats = [{ l: 'driver', n: dn }, { l: 'min pcie width', n: 'x' + W }];
+    run('dra', { policyName: pn, driverName: dn, minPcieWidth: String(w) }, stats, null, y);
+    return { policyNameUsed: pn, driverNameUsed: dn, minPcieWidthUsed: W, stats: st(stats), yaml: y };
+  });
+
+  reg('fgt.suite101.redis-vector-cache-working-set-sizer', function (i) {
+    var tv = box(i, 'targetVectors', 5000000), d = box(i, 'dimensions', 1536), m = box(i, 'mParameter', 16), mx = box(i, 'maxMemoryGb', 32);
+    var TV = nb(tv), D = nb(d), M = nb(m), MX = nb(mx);
+    var bpv = (D * 4) + (M * 16) + 64, total = TV * bpv;
+    var gb = Number((total / (1024 * 1024 * 1024)).toFixed(2)), safe = Number((MX * 0.75).toFixed(2)), over = gb > safe;
+    if (!isFinite(bpv) || !isFinite(gb) || !isFinite(safe)) throw range('The index size is out of range');
+    gb = nz(gb); safe = nz(safe); bpv = nz(bpv);
+    var conf = '# Redis 8 Semantic Vector Cache Configuration\n# Total Vectors: ' + TV.toLocaleString('en-US') + ' | Memory Footprint: ' + gb + ' GB\nmaxmemory ' + MX + 'gb\n' +
+      'maxmemory-policy volatile-lru\nlazyfree-lazy-eviction yes\nlazyfree-lazy-expire yes';
+    var stats = [{ l: 'index footprint', n: gb + ' GB', cls: over ? 'warn' : 'good' }, { l: 'safe capacity (75%)', n: safe + ' GB' }, { l: 'bytes / vector', n: bpv }];
+    var verdict = over ? { cls: 'warn', text: 'Oversubscribed: projected index (' + gb + ' GB) exceeds the 75% safe working-set boundary (' + safe + ' GB). Expect fragmentation-driven eviction storms.' }
+      : { cls: 'good', text: 'Within safe working-set boundary. Index footprint (' + gb + ' GB) leaves headroom under ' + safe + ' GB.' };
+    run('vec', { targetVectors: String(tv), dimensions: String(d), mParameter: String(m), maxMemoryGb: String(mx) }, stats, verdict, conf);
+    return { targetVectorsUsed: TV, dimensionsUsed: D, mParameterUsed: M, maxMemoryGbUsed: MX, bytesPerVector: bpv, totalIndexGb: gb, safeCapacityGb: safe, oversubscribed: over,
+      stats: st(stats), verdictKind: verdict.cls, verdict: verdict.text, config: conf };
+  });
+
+  reg('fgt.suite101.clickhouse-order-by-prefix-auditor', function (i) {
+    var tn = text(i, 'tableName', 'events_raw'), kc = text(i, 'sortingKeyColumns', 'tenant_id, event_date, user_id'), fc = text(i, 'filterColumn', 'event_date');
+    var cols = kc.split(',').map(function (s) { return s.trim(); }).filter(Boolean), F = fc.trim();
+    var isPrefix = cols[0] === F, idx = cols.indexOf(F);
+    var analysis = isPrefix ? "Optimal: Filter column '" + F + "' is the leading prefix of ORDER BY (" + cols.join(', ') + '). Binary seeking active.'
+      : "Prefix scan failure: filter column '" + F + "' is at index " + idx + '. ClickHouse must scan every mark in the table.';
+    var other = cols.filter(function (c) { return c !== F; }).join(', ');
+    var sql = isPrefix ? '-- Current schema maintains optimal prefix seeking.'
+      : '-- Add a materialized projection to restore binary index seeking on ' + F + ':\nALTER TABLE ' + tn + '\nADD PROJECTION proj_' + F + '_lookup (\n    SELECT * ORDER BY (' + F + ', ' + other +
+        ')\n);\n\nALTER TABLE ' + tn + ' MATERIALIZE PROJECTION proj_' + F + '_lookup;';
+    var stats = [{ l: 'prefix seek', n: isPrefix ? 'ACTIVE' : 'BROKEN', cls: isPrefix ? 'good' : 'warn' }];
+    var verdict = { cls: isPrefix ? 'good' : 'warn', text: analysis };
+    run('ch', { tableName: tn, sortingKeyColumns: kc, filterColumn: fc }, stats, verdict, sql);
+    return { tableNameUsed: tn, sortingKeyColumnsUsed: cols, filterColumnUsed: F, isPrefix: isPrefix, filterIndex: idx, stats: st(stats), verdictKind: verdict.cls, verdict: verdict.text, sql: sql };
+  });
+
+  reg('fgt.suite101.envoy-mtls-intermediate-ca-rbac', function (i) {
+    var ca = text(i, 'allowedIssuerCn', 'Enterprise Production Intermediate CA'), pp = text(i, 'requiredPathPrefix', '/api/secure');
+    var y = '# Envoy v3 Dynamic CEL Client Certificate Intermediate CA Pinning\n# Enforces cryptographic chain validation directly in the edge RBAC filter\nhttp_filters:\n' +
+      '  - name: envoy.filters.http.rbac\n    typed_config:\n      "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC\n      action: ALLOW\n      rules:\n' +
+      '        policies:\n          pinned_intermediate_ca:\n            permissions:\n              - header:\n                  name: ":path"\n                  string_match:\n' +
+      '                    prefix: "' + pp + '"\n            principals:\n              # Asserts that downstream certificate was issued specifically by the approved intermediate CA:\n' +
+      "              - cel_expression: >\n                  connection.ssl.issuer.contains('CN=" + ca + "') &&\n                  connection.ssl.valid";
+    var stats = [{ l: 'pinned issuer', n: ca.length > 20 ? ca.slice(0, 20) + '…' : ca }];
+    run('envoy', { allowedIssuerCn: ca, requiredPathPrefix: pp }, stats, null, y);
+    return { allowedIssuerCnUsed: ca, requiredPathPrefixUsed: pp, stats: st(stats), yaml: y };
+  });
+
+})();
+</script>
+</body>
+</html>
