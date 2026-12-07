@@ -1,4 +1,4 @@
-// PayPal payment notifications (webhooks). Each one is checked with PayPal's own verify-webhook-signature API
+// PayPal: payment notifications (webhooks) and the checkout's subscription lookup. Each notification is checked with PayPal's own verify-webhook-signature API
 // before anything is changed; an unchecked notification changes nothing.
 // Needs PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET and PAYPAL_WEBHOOK_ID in the function's environment, and
 // PAYPAL_ENV=live for real payments (anything else uses PayPal's sandbox). Without them the route answers 503.
@@ -25,8 +25,21 @@ export function paypalVerifier(env, fetchImpl = fetch) {
     tokenUntil = Date.now() + Math.max(60, (Number(j.expires_in) || 300) - 120) * 1000;
     return token;
   }
+  // Reads one subscription from PayPal: its status, plan and subscriber email. null when PayPal has no such id.
+  async function subscription(id) {
+    const r = await fetchImpl(api + '/v1/billing/subscriptions/' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + await accessToken(), Accept: 'application/json' } });
+    if (r.status === 401) token = null;
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('paypal subscription answered ' + r.status);
+    const j = await r.json();
+    return { status: String(j.status || ''), plan_id: String(j.plan_id || ''), buyer: String((j.subscriber && j.subscriber.email_address) || '').slice(0, 200) };
+  }
   return {
     env: env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox',
+    clientId: id,
+    subscription,
+    // Signs in to PayPal with the saved app settings. true when PayPal gives a token; the token is never returned.
+    async signIn() { await accessToken(); return true; },
     // headers: a function name -> value. rawBody: the notification exactly as received.
     async verify(header, rawBody) {
       const h = {};

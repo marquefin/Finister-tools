@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p release dist
-npx esbuild src/index.mjs --bundle --platform=node --target=node24 --format=esm \
+npx esbuild src/index.mjs --bundle --platform=node --target=node24 --format=esm --loader:.html=text \
   --banner:js="import{createRequire as ___cr}from'module';import{fileURLToPath as ___f}from'url';import{dirname as ___d}from'path';const require=___cr(import.meta.url);const __filename=___f(import.meta.url);const __dirname=___d(__filename);" \
   --minify --legal-comments=none --outfile=release/runner.mjs --log-level=warning
 (cd loader && rm -f ../dist/loader.zip && zip -q -9 -X ../dist/loader.zip index.mjs)

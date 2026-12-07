@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Finister Checkout</title>
+<meta name="description" content="Subscribe to a Finister runner plan with PayPal and get your key.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Served by the runner at /checkout so PayPal's Subscribe button can run (claude.ai pages can't load it).
+   Reads plans from /v1/checkout/config and hands over the key from /v1/checkout/claim. */
+:root{
+  --paper:#EEF1F4; --panel:#FFFFFF; --ink:#1B2B44; --steel:#5B6B7F; --rule:#C9D1DB;
+  --caution:#F2B807; --caution-ink:#1B2B44; --grid:rgba(27,43,68,.05); --ok:#2E7D4F; --bad:#B3261E;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#111A27; --panel:#18243A; --ink:#E6ECF3; --steel:#9AA8BA; --rule:#2C3B53;
+  --caution:#F2B807; --caution-ink:#111A27; --grid:rgba(230,236,243,.04); --ok:#6CC892; --bad:#F2B8B5; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#111A27; --panel:#18243A; --ink:#E6ECF3; --steel:#9AA8BA; --rule:#2C3B53;
+  --caution:#F2B807; --caution-ink:#111A27; --grid:rgba(230,236,243,.04); --ok:#6CC892; --bad:#F2B8B5; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 var(--body);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px}
+.wrap{max-width:560px;margin:0 auto;padding:32px max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px));display:grid;gap:24px}
+h1,h2{font-family:var(--display);text-transform:uppercase;margin:0;line-height:1.05}
+h1{font-size:clamp(2.2rem,8vw,3rem);font-weight:700;letter-spacing:.01em}
+h2{font-size:1.4rem;font-weight:700;letter-spacing:.03em}
+p{margin:0}
+.eyebrow{font:600 .78rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--steel)}
+.muted{color:var(--steel)}
+header{display:grid;gap:10px;border-bottom:3px solid var(--ink);padding-bottom:18px}
+.plans{display:grid;gap:10px}
+.plan{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--rule);padding:14px 16px;cursor:pointer;min-width:0}
+.plan input{position:absolute;opacity:0;pointer-events:none}
+.plan:has(input:checked){border:2px solid var(--ink);box-shadow:5px 5px 0 var(--caution)}
+.plan:has(input:focus-visible){outline:3px solid var(--caution);outline-offset:2px}
+.plan b{font:700 1.3rem/1 var(--display);text-transform:uppercase;letter-spacing:.03em}
+.plan .price{font:700 1.5rem/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.plan .price small{font:500 .8rem var(--body);color:var(--steel)}
+.panel{background:var(--panel);border:1px solid var(--rule);padding:18px;display:grid;gap:12px}
+#paypal{min-height:48px}
+.status{font-size:.95rem}
+.status[data-tone="bad"]{color:var(--bad)}
+.status[data-tone="ok"]{color:var(--ok)}
+.key{font:500 .95rem/1.4 var(--mono);background:var(--paper);border:1px dashed var(--ink);padding:12px;word-break:break-all;user-select:all}
+button.copy{font:600 1rem/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:12px 16px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;justify-self:start}
+button.copy:hover{background:var(--ink);color:var(--paper)}
+button:focus-visible{outline:3px solid var(--caution);outline-offset:2px}
+[hidden]{display:none!important}
+footer{font-size:.85rem;color:var(--steel)}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <span class="eyebrow">Finister Global Trust</span>
+    <h1>Runner checkout</h1>
+    <p class="muted">Pick a monthly plan and subscribe with PayPal. Your key shows here as soon as PayPal confirms.</p>
+  </header>
+
+  <section id="choose" aria-labelledby="choose-h" class="plans">
+    <h2 id="choose-h">Choose a plan</h2>
+    <div id="plan-list" class="plans" role="radiogroup" aria-label="Plans"></div>
+  </section>
+
+  <section class="panel" id="pay-panel" aria-live="polite">
+    <div id="paypal"></div>
+    <p class="status" id="status">Loading plans…</p>
+  </section>
+
+  <section class="panel" id="key-panel" hidden aria-live="polite">
+    <h2>Your key</h2>
+    <p>Copy it now and keep it somewhere safe. For your security it is shown only once.</p>
+    <div class="key" id="key"></div>
+    <button class="copy" type="button" id="copy">Copy key</button>
+    <p class="muted" id="key-note"></p>
+  </section>
+
+  <footer>Billed monthly by PayPal until you cancel. You can cancel any time from your PayPal account under automatic payments.</footer>
+</main>
+
+<script>
+(function(){
+  'use strict';
+  var statusEl=document.getElementById('status');
+  var listEl=document.getElementById('plan-list');
+  var payEl=document.getElementById('paypal');
+  var plans=[]; var chosen=null; var claimed=false;
+
+  function say(text,tone){statusEl.textContent=text; if(tone){statusEl.setAttribute('data-tone',tone)}else{statusEl.removeAttribute('data-tone')}}
+  function el(tag,attrs,kids){var n=document.createElement(tag);for(var k in attrs){if(k==='text'){n.textContent=attrs[k]}else{n.setAttribute(k,attrs[k])}}(kids||[]).forEach(function(c){n.appendChild(c)});return n}
+
+  function fetchJSON(url,opts){
+    return fetch(url,Object.assign({headers:{'Accept':'application/json'}},opts||{})).then(function(r){
+      return r.json().catch(function(){return {}}).then(function(body){ if(!r.ok){var e=new Error(body.error||('HTTP '+r.status)); e.status=r.status; e.body=body; throw e} return body });
+    });
+  }
+
+  function renderPlans(){
+    listEl.textContent='';
+    var want=(new URLSearchParams(location.search).get('plan')||'').toLowerCase();
+    plans.forEach(function(p,i){
+      var input=el('input',{type:'radio',name:'plan',value:p.plan,'aria-label':p.name+' plan'});
+      if(p.plan===want||(!want&&i===0)){input.checked=true; chosen=p}
+      input.addEventListener('change',function(){ if(input.checked){chosen=p; mountButton()} });
+      var label=el('label',{'class':'plan'},[
+        input,
+        el('span',{},[el('b',{text:p.name})]),
+        el('span',{'class':'price'},[document.createTextNode('$'+p.price),el('small',{text:' / month'})])
+      ]);
+      listEl.appendChild(label);
+    });
+    if(!chosen&&plans.length){chosen=plans[0]; listEl.querySelector('input').checked=true}
+  }
+
+  function loadSdk(clientId){
+    return new Promise(function(resolve,reject){
+      var s=document.createElement('script');
+      s.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(clientId)+'&vault=true&intent=subscription';
+      s.setAttribute('data-sdk-integration-source','button-factory');
+      s.onload=resolve; s.onerror=function(){reject(new Error('PayPal could not load'))};
+      document.head.appendChild(s);
+    });
+  }
+
+  function mountButton(){
+    if(claimed||!chosen||!window.paypal) return;
+    payEl.textContent='';
+    say('Subscribing to '+chosen.name+' for $'+chosen.price+' a month.');
+    window.paypal.Buttons({
+      style:{shape:'rect',color:'gold',layout:'vertical',label:'subscribe'},
+      createSubscription:function(data,actions){ return actions.subscription.create({plan_id:chosen.paypal_plan_id}) },
+      onApprove:function(data){ claim(data.subscriptionID,0) },
+      onCancel:function(){ say('Checkout was cancelled. Nothing was charged.') },
+      onError:function(){ say('PayPal hit a problem. Nothing was charged. Please try again.','bad') }
+    }).render('#paypal');
+  }
+
+  function claim(subscriptionId,attempt){
+    claimed=true; payEl.textContent='';
+    say('Payment approved. Getting your key…');
+    fetchJSON('/v1/checkout/claim',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({subscription_id:subscriptionId})})
+      .then(function(r){
+        if(r.status==='pending'){
+          if(attempt<10){ setTimeout(function(){claim(subscriptionId,attempt+1)},3000); return }
+          say('PayPal is still confirming. Keep this reference and write to us if no key appears: '+subscriptionId,'bad'); return;
+        }
+        if(!r.key){ say('Your subscription is active, but the key was already shown once. Reference: '+subscriptionId,'bad'); return }
+        document.getElementById('key').textContent=r.key;
+        document.getElementById('key-note').textContent='Plan: '+(r.plan_name||r.plan)+'. Reference: '+subscriptionId;
+        document.getElementById('key-panel').hidden=false;
+        say('You are subscribed.','ok');
+      })
+      .catch(function(e){
+        if(attempt<3&&(!e.status||e.status>=500)){ setTimeout(function(){claim(subscriptionId,attempt+1)},3000); return }
+        say('We could not hand over your key just now. Your reference is '+subscriptionId+'. Keep it and write to us.','bad');
+      });
+  }
+
+  document.getElementById('copy').addEventListener('click',function(){
+    var k=document.getElementById('key').textContent;
+    var btn=this;
+    (navigator.clipboard?navigator.clipboard.writeText(k):Promise.reject()).then(function(){btn.textContent='Copied'},function(){btn.textContent='Select and copy'});
+  });
+
+  fetchJSON('/v1/checkout/config')
+    .then(function(cfg){
+      plans=(cfg.plans||[]).filter(function(p){return p&&p.paypal_plan_id&&p.plan&&p.name&&p.price});
+      if(!cfg.client_id||!plans.length){ say('Monthly plans are not on sale yet.'); return }
+      renderPlans();
+      return loadSdk(cfg.client_id).then(mountButton);
+    })
+    .catch(function(){ say('Checkout is not available right now. Nothing was charged.','bad') });
+})();
+</script>
+</body>
+</html>

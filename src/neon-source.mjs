@@ -76,6 +76,9 @@ export function neonSource(env, fetchImpl = fetch) {
     // PayPal app settings, when they are kept in the database rather than the function's environment.
     paypalSettings: async () => (await sql(`select client_id, client_secret, webhook_id, env from public.runner_paypal_setting where id = 1`))[0] || null,
     paypalApply: async (event) => (await sql(`select public.runner_paypal_apply($1::jsonb) j`, [JSON.stringify(event)]))[0].j,
+    // Checkout (sql/005_checkout.sql): the plans on sale, and making a subscription's key once PayPal says it is ACTIVE.
+    checkoutPlans: async () => JSON.parse((await sql(`select public.runner_paypal_checkout_plans()::text j`))[0].j),
+    checkoutClaim: async (id, planId, status, buyer) => (await sql(`select state, key, label, plan from public.runner_paypal_claim($1, $2, $3, $4)`, [id, planId, status, buyer]))[0],
     // The runner team (sql/004_runner_team.sql): whether it runs on the hourly tick, the last round, and saving a round.
     team: {
       onTick: async () => { const r = await sql(`select on_tick from public.runner_team_setting where id = 1`); return !!(r[0] && r[0].on_tick); },

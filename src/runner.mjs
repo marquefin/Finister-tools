@@ -189,7 +189,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
   app.onError((e, c) => { log({ at: new Date().toISOString(), via: 'http', status: 500, error: 'E_SERVER' }); return c.json(err('E_SERVER', 'Something went wrong in the runner.'), 500); });
   app.notFound((c) => c.json(err('E_NOT_FOUND', 'No such route.'), 404));
 
-  app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/selftest', 'GET /v1/selftest/keyed', 'GET /v1/usage', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp', 'POST /v1/paypal/webhook', 'GET /v1/team', 'POST /v1/team/run'] }));
+  app.get('/', (c) => c.json({ ok: true, name: 'Finister tool runner', routes: ['GET /v1/health', 'GET /v1/selftest', 'GET /v1/selftest/keyed', 'GET /v1/usage', 'GET /v1/tools?q=&set=', 'GET /v1/tools/{id}', 'POST /v1/tools/{id}/run', 'POST /mcp', 'POST /v1/paypal/webhook', 'GET /checkout', 'GET /v1/checkout/config', 'POST /v1/checkout/claim', 'GET /v1/team', 'POST /v1/team/run'] }));
   app.get('/v1/health', async (c) => {
     try { const s = await current(); return c.json({ ok: true, tools: s.tools.size, runnable: [...s.tools.values()].filter(t => t.runnable).length, passed: s.tests.passed, keySet: keys.configured(s.keys), build: env.RUNNER_BUILD || null }); }
     catch { return c.json({ ok: false, tools: 0, build: env.RUNNER_BUILD || null }, 503); }
@@ -239,6 +239,16 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       // An unsigned PayPal notification: 503 while PayPal isn't set up, 400 once it is. Either way nothing changes.
       const paypalOn = !!(await paypalV());
       const unsigned = opts.paypal ? await call('unsigned PayPal notification is refused', '/v1/paypal/webhook', { id: 'WH-SELFTEST', event_type: 'SELFTEST' }, false) : null;
+      // PayPal sign-in with the saved app settings (a token, reused for hours, never shown), and the checkout.
+      let signedIn = null;
+      if (paypalOn) { const t0 = Date.now(); try { signedIn = await (await paypalV()).signIn(); steps.push({ step: 'PayPal sign-in', status: 200, ms: Date.now() - t0 }); } catch (e) { signedIn = false; steps.push({ step: 'PayPal sign-in', status: 0, error: String(e && e.message).replace(/[^\w ]/g, '').slice(0, 60) }); } }
+      let coPage = null, coCfg = null;
+      if (opts.checkout) {
+        const t0 = Date.now();
+        try { const r = await fetch(origin + '/checkout'); coPage = r.status === 200 && /Runner checkout/.test(await r.text()); steps.push({ step: 'checkout page', status: r.status, ms: Date.now() - t0 }); }
+        catch { coPage = false; steps.push({ step: 'checkout page', status: 0, error: 'E_FETCH' }); }
+        coCfg = await call('checkout plans', '/v1/checkout/config', undefined, false);
+      }
       const same = (x) => !!x && canon(x.result) === canon(pick.meta.example.output);
       const checks = {
         noKeyRefused: steps[0].status === 401 && !!noKey && noKey.ok === false,
@@ -249,7 +259,9 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
         mcpRunMatchesExample: !!ran && !!ran.result && same(ran.result.structuredContent),
         httpRunMatchesExample: same(http),
         ...(buyers ? { unknownBuyerKeyRefused: steps.find(x => x.step === 'unknown buyer key is refused').status === 401 && !!stranger && stranger.ok === false } : {}),
-        ...(opts.paypal ? { paypalUnsignedRefused: steps[steps.length - 1].status === (paypalOn ? 400 : 503) && !!unsigned && unsigned.ok === false } : {}),
+        ...(opts.paypal ? { paypalUnsignedRefused: steps.find(x => x.step === 'unsigned PayPal notification is refused').status === (paypalOn ? 400 : 503) && !!unsigned && unsigned.ok === false } : {}),
+        ...(paypalOn ? { paypalSignIn: signedIn === true } : {}),
+        ...(opts.checkout ? { checkoutPage: coPage === true, checkoutPlans: !!coCfg && coCfg.ok === true && (paypalOn ? !!coCfg.client_id && coCfg.plans.length > 0 : coCfg.plans.length === 0) } : {}),
       };
       return { ok: Object.values(checks).every(Boolean), tool: pick.meta.id, checks, steps, ...(opts.paypal ? { paypal: paypalOn ? 'on' : 'off' } : {}), at: new Date().toISOString() };
     })().catch(() => ({ ok: false, error: 'E_SELFTEST' }));
@@ -382,6 +394,69 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
     catch (e) { log({ at, event: 'paypal', type: event.event_type, error: 'E_APPLY', detail: String(e && e.message).slice(0, 120) }); return c.json(err('E_APPLY', 'The payment could not be recorded just now.'), 500); }
     log({ at, event: 'paypal', type: event.event_type, result: String(result).slice(0, 120) });
     return c.json({ ok: true, result });
+  });
+
+  // Checkout (sql/005_checkout.sql): GET /checkout serves the page, /v1/checkout/config tells it the PayPal app and
+  // plans, and /v1/checkout/claim hands over the buyer's key once PayPal itself says the subscription is ACTIVE.
+  // None of these take a runner key. The key is shown once and never logged.
+  const co = opts.checkout || null;
+  const coHtml = co && co.html ? co.html : null;
+  const coScripts = coHtml ? [...coHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => "'sha256-" + createHash('sha256').update(m[1]).digest('base64') + "'") : [];
+  const coCsp = ["default-src 'none'", "script-src " + coScripts.join(' ') + " https://www.paypal.com https://*.paypal.com", "connect-src 'self' https://*.paypal.com",
+    "frame-src https://www.paypal.com https://*.paypal.com", "img-src 'self' data: https://*.paypal.com https://*.paypalobjects.com",
+    "style-src 'unsafe-inline' https://fonts.googleapis.com", "font-src https://fonts.gstatic.com", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join('; ');
+  const ipOf = (c) => String(c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || 'unknown').split(',')[0].trim().slice(0, 64);
+  const claimLimit = (() => { const m = new Map(); return (ip) => {
+    const k = Math.floor(Date.now() / 60000), ipKey = ip + ':' + k, allKey = '*:' + k;
+    if (m.size > 5000) m.clear();
+    const a = (m.get(ipKey) || 0) + 1, b = (m.get(allKey) || 0) + 1; m.set(ipKey, a); m.set(allKey, b);
+    return a > 20 || b > 120; // per address and for the whole runner, per minute (per running copy)
+  }; })();
+  let coPlans = null, coPlansAt = 0;
+  async function checkoutPlans() {
+    if (coPlans && Date.now() - coPlansAt < 60000) return coPlans;
+    coPlans = await co.plans(); coPlansAt = Date.now();
+    return coPlans;
+  }
+  app.get('/checkout', (c) => {
+    if (!coHtml) return c.json(err('E_NOT_FOUND', 'No such route.'), 404);
+    c.header('Content-Security-Policy', coCsp);
+    c.header('Cache-Control', 'no-store');
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    return c.html(coHtml);
+  });
+  app.get('/v1/checkout/config', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (!co) return c.json({ ok: true, client_id: null, plans: [] });
+    const v = await paypalV();
+    if (!v || !v.clientId) return c.json({ ok: true, client_id: null, plans: [] });
+    try { return c.json({ ok: true, client_id: v.clientId, env: v.env, plans: await checkoutPlans() }); }
+    catch (e) { log({ at: new Date().toISOString(), event: 'checkout-config', error: String(e && e.message).slice(0, 120) }); return c.json(err('E_UNAVAILABLE', 'Plans could not be read just now.'), 503); }
+  });
+  app.post('/v1/checkout/claim', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const v = await paypalV();
+    if (!co || !v || !v.subscription) return c.json(err('E_PAYPAL_OFF', 'Checkout is not open yet.'), 503);
+    if (claimLimit(ipOf(c))) return c.json(err('E_RATE_MINUTE', 'Too many tries this minute. Wait a moment and try again.'), 429);
+    const body = await readJson(c, 4096);
+    if (body.error) return c.json(body.error[1], body.error[0]);
+    const id = body.value && body.value.subscription_id;
+    if (typeof id !== 'string' || !/^I-[A-Z0-9]{6,40}$/.test(id)) return c.json(err('E_INPUT', 'Send {"subscription_id": "I-..."}.'), 400);
+    const at = new Date().toISOString();
+    let sub;
+    try { sub = await v.subscription(id); }
+    catch (e) { log({ at, event: 'checkout-claim', error: 'E_VERIFY_UNAVAILABLE', detail: String(e && e.message).slice(0, 120) }); return c.json(err('E_VERIFY_UNAVAILABLE', 'PayPal could not be asked just now.'), 503); }
+    if (!sub) { log({ at, event: 'checkout-claim', error: 'E_NOT_FOUND' }); return c.json(err('E_NOT_FOUND', 'PayPal has no subscription with that id.'), 404); }
+    let r;
+    try { r = await co.claim(id, sub.plan_id, sub.status, sub.buyer); }
+    catch (e) { log({ at, event: 'checkout-claim', error: 'E_APPLY', detail: String(e && e.message).slice(0, 120) }); return c.json(err('E_APPLY', 'Your key could not be made just now. Try again shortly.'), 500); }
+    log({ at, event: 'checkout-claim', state: r.state, paypalStatus: sub.status.slice(0, 30), label: r.label || null }); // never the key
+    if (r.state === 'unknown_plan') return c.json(err('E_PLAN', 'That PayPal plan is not sold here.'), 400);
+    if (r.state === 'pending') return c.json({ ok: true, status: 'pending' });
+    const plan = (await checkoutPlans().catch(() => [])).find(p => p.plan === r.plan);
+    if (r.state === 'issued') return c.json({ ok: true, status: 'active', key: null, plan: r.plan, plan_name: plan ? plan.name : r.plan });
+    return c.json({ ok: true, status: 'active', key: r.key, plan: r.plan, plan_name: plan ? plan.name : r.plan });
   });
 
   app.post('/v1/tools/:id/run', async (c) => {
