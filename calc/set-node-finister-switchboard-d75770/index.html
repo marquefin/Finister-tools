@@ -1,0 +1,2842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finister Switchboard</title>
+<meta name="description" content="Five developer utilities: strict nonce CSP, Linux epoll and accept-queue sizing, PostgreSQL work_mem, git format-patch/am pipelines, and Node.js AsyncLocalStorage context propagation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://finister.app/#finister-switchboard",
+      "name": "Finister Switchboard",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (runs in the browser)",
+      "creator": { "@id": "https://finister.app/#marque-finister" },
+      "publisher": { "@id": "https://finister.app/#finister-global-trust" }
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#E3E8ED; --surface:#F2F5F8; --well:#FBFCFD; --ink:#13202C; --muted:#4D5D6C; --line:#C2CCD5;
+  --brass:#8C6510; --brass-hi:#C79A3A; --hole:#1A2430;
+  --fix:#2F6E4A; --warn:#A33D29;
+  --c-csp:#B03F2B; --c-epoll:#2A6497; --c-pg:#2E7552; --c-git:#8C6510; --c-als:#6A4E9E;
+  --ui:"Barlow Semi Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  --code:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#131C25; --surface:#1A2531; --well:#0D141B; --ink:#E0E7ED; --muted:#94A4B3; --line:#2D3B49;
+    --brass:#D8AD52; --brass-hi:#F0CB78; --hole:#05090D;
+    --fix:#79C79A; --warn:#EE8A73;
+    --c-csp:#E3765F; --c-epoll:#73AEE0; --c-pg:#6CC394; --c-git:#D8AD52; --c-als:#B39BE6;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131C25; --surface:#1A2531; --well:#0D141B; --ink:#E0E7ED; --muted:#94A4B3; --line:#2D3B49;
+  --brass:#D8AD52; --brass-hi:#F0CB78; --hole:#05090D;
+  --fix:#79C79A; --warn:#EE8A73;
+  --c-csp:#E3765F; --c-epoll:#73AEE0; --c-pg:#6CC394; --c-git:#D8AD52; --c-als:#B39BE6;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:17px;line-height:1.45;-webkit-text-size-adjust:100%}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--brass-hi);outline-offset:2px}
+
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(14px,3vw,32px)}
+header.top{padding:28px 0 0}
+.brand h1{font-size:clamp(2.2rem,6vw,3.6rem);line-height:.95;font-weight:700;letter-spacing:-.01em;margin:0}
+.brand p{margin:.5rem 0 0;color:var(--muted);max-width:60ch}
+
+/* The jack bay: the one bold element */
+.bay{margin:26px 0 0;display:flex;gap:4px;overflow-x:auto;padding:16px 14px 0;background:var(--surface);border:1px solid var(--line);border-bottom:none;border-radius:14px 14px 0 0;scrollbar-width:thin}
+.jack{flex:1 0 132px;display:grid;justify-items:center;gap:2px;padding:0 6px 14px;background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;position:relative;border-radius:10px 10px 0 0}
+.jack .hole{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 50% 50%,var(--hole) 0 34%,#6b5a35 36% 40%,var(--brass) 42% 66%,var(--brass-hi) 70% 76%,var(--brass) 80% 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);margin-bottom:6px;position:relative}
+.jack .jl{font-weight:600;font-size:1.02rem;color:var(--ink)}
+.jack .js{font-size:.86rem}
+.jack::after{content:"";position:absolute;left:50%;bottom:0;width:6px;margin-left:-3px;height:0;background:var(--cable);border-radius:3px;transition:height .25s ease}
+.jack[aria-selected="true"] .hole::after{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--cable);box-shadow:0 0 0 2px var(--hole)}
+.jack[aria-selected="true"]::after{height:12px;border-radius:3px 3px 0 0}
+.jack[aria-selected="true"] .js{color:var(--ink)}
+.jack:hover .jl{text-decoration:underline;text-decoration-color:var(--cable);text-underline-offset:3px}
+
+main{background:var(--surface);border:1px solid var(--line);border-top:6px solid var(--active,var(--brass));border-radius:0 0 14px 14px;padding:clamp(16px,3vw,32px);margin-bottom:28px}
+.engine{display:grid;grid-template-columns:minmax(260px,350px) minmax(0,1fr);gap:28px}
+.engine[hidden]{display:none}
+.ehead{grid-column:1/-1}
+.ehead h2{font-size:clamp(1.6rem,3.6vw,2.2rem);margin:0;line-height:1.05}
+.ehead .spec{font-family:var(--code);font-size:.78rem;color:var(--muted);margin:.35rem 0 0;word-break:break-all}
+.ehead .lede{margin:.6rem 0 0;max-width:72ch}
+
+form.inputs{display:flex;flex-direction:column;gap:14px;align-self:start}
+.field{display:grid;gap:4px}
+.field label,.field .lab{font-weight:600}
+.field small{color:var(--muted);font-size:.86rem;line-height:1.3}
+input[type=text],input[type=number],select,textarea{font:inherit;font-size:1rem;color:var(--ink);background:var(--well);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+textarea{font-family:var(--code);font-size:.85rem;min-height:84px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--brass)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.check{display:flex;gap:9px;align-items:flex-start;font-weight:500}
+.check input{margin-top:4px;width:18px;height:18px;accent-color:var(--brass)}
+.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--well);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn:hover{border-color:var(--brass)}
+
+.out{min-width:0;display:flex;flex-direction:column;gap:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0}
+.stat{background:var(--well);border:1px solid var(--line);border-left:4px solid var(--active);border-radius:8px;padding:10px 12px}
+.stat dt{font-size:.88rem;color:var(--muted)}
+.stat dd{margin:2px 0 0;font-size:1.45rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;word-break:break-word}
+.stat dd small{display:block;font-size:.82rem;font-weight:500;color:var(--muted)}
+.block{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--well)}
+.block .bh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.block h3{font-size:1rem;margin:0}
+.block pre{margin:0;padding:12px 14px;overflow-x:auto;font-family:var(--code);font-size:.8rem;line-height:1.55;tab-size:2}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+.notes{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.notes li{border-left:4px solid var(--line);padding:6px 0 6px 12px;max-width:80ch}
+.notes li b{font-weight:700;margin-right:.35em}
+.notes li.fix{border-color:var(--fix)} .notes li.fix b{color:var(--fix)}
+.notes li.warn{border-color:var(--warn)} .notes li.warn b{color:var(--warn)}
+.notes-h{font-size:1.15rem;margin:6px 0 0}
+
+footer{padding:0 0 32px;color:var(--muted);font-size:.95rem}
+footer .verse{font-style:italic;max-width:70ch;color:var(--ink)}
+footer p{margin:.4rem 0}
+
+@media (max-width:860px){
+  .engine{grid-template-columns:1fr}
+  .jack{flex-basis:118px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<div class="wrap">
+<header class="top">
+  <div class="brand">
+    <h1>Finister Switchboard</h1>
+    <p>Five utilities that turn a few numbers into configs you can paste. Everything runs in your browser; nothing is sent anywhere.</p>
+  </div>
+  <nav class="bay" role="tablist" aria-label="Utilities">
+    <button class="jack" role="tab" id="t-csp" aria-controls="csp" style="--cable:var(--c-csp)"><span class="hole"></span><span class="jl">Strict CSP</span><span class="js">nonce policy</span></button>
+    <button class="jack" role="tab" id="t-epoll" aria-controls="epoll" style="--cable:var(--c-epoll)"><span class="hole"></span><span class="jl">epoll</span><span class="js">Linux sysctl</span></button>
+    <button class="jack" role="tab" id="t-pg" aria-controls="pg" style="--cable:var(--c-pg)"><span class="hole"></span><span class="jl">work_mem</span><span class="js">PostgreSQL</span></button>
+    <button class="jack" role="tab" id="t-git" aria-controls="git" style="--cable:var(--c-git)"><span class="hole"></span><span class="jl">Patch mailbox</span><span class="js">format-patch / am</span></button>
+    <button class="jack" role="tab" id="t-als" aria-controls="als" style="--cable:var(--c-als)"><span class="hole"></span><span class="jl">Request context</span><span class="js">AsyncLocalStorage</span></button>
+  </nav>
+</header>
+
+<main id="main">
+<!-- 1. CSP -->
+<section class="engine" id="csp" role="tabpanel" aria-labelledby="t-csp" data-color="--c-csp">
+  <div class="ehead">
+    <h2>Strict nonce Content Security Policy</h2>
+    <p class="spec">HttpCspNonceDirectivePolicySynthesizer · W3C CSP Level 3</p>
+    <p class="lede">Builds a nonce + <code>'strict-dynamic'</code> policy with fallbacks for older browsers, plus server code that mints a new nonce for every response.</p>
+  </div>
+  <form class="inputs" onsubmit="return false">
+    <div class="field"><label for="csp-mode">Mode</label>
+      <select id="csp-mode"><option value="report_only">Report-Only (start here)</option><option value="enforce">Enforce</option></select></div>
+    <div class="field"><label for="csp-nonce">Test nonce (optional)</label>
+      <input type="text" id="csp-nonce" placeholder="Leave empty for a random sample" autocomplete="off" spellcheck="false">
+      <small>Only affects the header preview. Real nonces must change on every response.</small></div>
+    <div class="field"><label for="csp-hosts">Legacy fallback hosts</label>
+      <textarea id="csp-hosts" placeholder="https://cdn.example.com&#10;https://www.googletagmanager.com" spellcheck="false"></textarea>
+      <small>Used only by browsers without CSP3. Empty means <code>https:</code>.</small></div>
+    <label class="check"><input type="checkbox" id="csp-inline" checked> Add 'unsafe-inline' for CSP1 browsers (ignored when a nonce is present)</label>
+    <label class="check"><input type="checkbox" id="csp-http"> Also allow http: scripts in legacy browsers</label>
+    <div class="field"><label for="csp-fa">Who may frame this site</label>
+      <select id="csp-fa"><option value="none">Nobody ('none')</option><option value="self">Same origin ('self')</option><option value="list">These origins…</option></select>
+      <input type="text" id="csp-fa-list" placeholder="https://partner.example.com" hidden spellcheck="false"></div>
+    <label class="check"><input type="checkbox" id="csp-tt"> Require Trusted Types for DOM sinks</label>
+    <div class="field"><label for="csp-report">Violation report endpoint</label>
+      <input type="text" id="csp-report" placeholder="https://example.com/csp-reports" spellcheck="false"></div>
+    <button type="button" class="btn" id="csp-regen">New sample nonce</button>
+  </form>
+  <div class="out" id="csp-out" aria-live="polite"></div>
+</section>
+
+<!-- 2. epoll -->
+<section class="engine" id="epoll" role="tabpanel" aria-labelledby="t-epoll" data-color="--c-epoll" hidden>
+  <div class="ehead">
+    <h2>epoll watches and accept backlog</h2>
+    <p class="spec">LinuxSysctlSomaxconnEpollEventSizer · epoll(7), listen(2)</p>
+    <p class="lede">Checks whether the kernel defaults already cover your connection target, sizes the accept queue from connection bursts, and sets file-descriptor limits where they actually bite.</p>
+  </div>
+  <form class="inputs" onsubmit="return false">
+    <div class="row2">
+      <div class="field"><label for="ep-conn">Concurrent connections</label><input type="number" id="ep-conn" value="250000" min="1"></div>
+      <div class="field"><label for="ep-workers">Worker processes</label><input type="number" id="ep-workers" value="8" min="1"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="ep-ram">Host RAM (GB)</label><input type="number" id="ep-ram" value="32" min="0.5" step="0.5"></div>
+      <div class="field"><label for="ep-margin">Safety margin</label><input type="number" id="ep-margin" value="1.5" min="1" step="0.1"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="ep-burst">Peak new connections/s</label><input type="number" id="ep-burst" value="20000" min="1"></div>
+      <div class="field"><label for="ep-stall">Worst accept stall (ms)</label><input type="number" id="ep-stall" value="100" min="1"></div>
+    </div>
+    <small style="color:var(--muted)">The stall is how long a worker can go without calling accept() — a GC pause, a slow handler, a deploy.</small>
+    <label class="check"><input type="checkbox" id="ep-reuse" checked> Each worker has its own listen queue (SO_REUSEPORT)</label>
+    <label class="check"><input type="checkbox" id="ep-64" checked> 64-bit kernel</label>
+  </form>
+  <div class="out" id="epoll-out" aria-live="polite"></div>
+</section>
+
+<!-- 3. work_mem -->
+<section class="engine" id="pg" role="tabpanel" aria-labelledby="t-pg" data-color="--c-pg" hidden>
+  <div class="ehead">
+    <h2>PostgreSQL work_mem</h2>
+    <p class="spec">PostgresWorkMemQuerySortHashJoinSizer · PostgreSQL 13+</p>
+    <p class="lede">work_mem is a limit per sort or hash node, per process. This sizes it against the queries that really run at once, counting hash_mem_multiplier and parallel workers.</p>
+  </div>
+  <form class="inputs" onsubmit="return false">
+    <div class="row2">
+      <div class="field"><label for="pg-ram">Host RAM (GB)</label><input type="number" id="pg-ram" value="64" min="1" step="1"></div>
+      <div class="field"><label for="pg-sb">shared_buffers (GB)</label><input type="number" id="pg-sb" value="16" min="0" step="0.5"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="pg-maxconn">max_connections</label><input type="number" id="pg-maxconn" value="200" min="1"></div>
+      <div class="field"><label for="pg-active">Active queries at peak</label><input type="number" id="pg-active" value="25" min="1"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="pg-nodes">Sort/hash nodes per query</label><input type="number" id="pg-nodes" value="2.5" min="1" step="0.5"></div>
+      <div class="field"><label for="pg-hashshare">Share that are hashes (%)</label><input type="number" id="pg-hashshare" value="50" min="0" max="100"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="pg-hmm">hash_mem_multiplier</label><input type="number" id="pg-hmm" value="2" min="1" step="0.5"></div>
+      <div class="field"><label for="pg-pw">Parallel workers per query</label><input type="number" id="pg-pw" value="0" min="0"></div>
+    </div>
+    <div class="field"><label for="pg-pool">RAM for query memory (%)</label><input type="number" id="pg-pool" value="25" min="1" max="80">
+      <small>Checked against what's left after shared_buffers and an OS reserve.</small></div>
+    <div class="field"><label for="pg-role">Reporting role (optional)</label><input type="text" id="pg-role" value="reporting" spellcheck="false"></div>
+  </form>
+  <div class="out" id="pg-out" aria-live="polite"></div>
+</section>
+
+<!-- 4. git -->
+<section class="engine" id="git" role="tabpanel" aria-labelledby="t-git" data-color="--c-git" hidden>
+  <div class="ehead">
+    <h2>Patch mailbox pipeline</h2>
+    <p class="spec">GitPatchMailboxExportApplyPipelineBuilder · git format-patch / git am</p>
+    <p class="lede">Moves a commit series between repositories with no shared network, keeping authors, dates and messages. Includes a real dry run and a bundle option when commit hashes must match.</p>
+  </div>
+  <form class="inputs" onsubmit="return false">
+    <div class="field"><label for="git-range">Commits to send</label>
+      <input type="text" id="git-range" value="origin/main..feature" spellcheck="false" autocomplete="off">
+      <small>A..B, a single base like origin/main (means base..HEAD), or -3 for the last three commits.</small></div>
+    <div class="field"><label for="git-out">Output folder</label><input type="text" id="git-out" value="./patches" spellcheck="false"></div>
+    <label class="check"><input type="checkbox" id="git-base" checked> Record the base commit in the patches (--base)</label>
+    <label class="check"><input type="checkbox" id="git-cover"> Write a cover letter</label>
+    <label class="check"><input type="checkbox" id="git-signoff"> Add Signed-off-by when applying</label>
+    <label class="check"><input type="checkbox" id="git-dry" checked> Dry-run the whole series in a throwaway worktree first</label>
+  </form>
+  <div class="out" id="git-out-panel" aria-live="polite"></div>
+</section>
+
+<!-- 5. ALS -->
+<section class="engine" id="als" role="tabpanel" aria-labelledby="t-als" data-color="--c-als" hidden>
+  <div class="ehead">
+    <h2>Request context with AsyncLocalStorage</h2>
+    <p class="spec">NodeJsAsyncLocalStorageContextPropagationSizer · node:async_hooks</p>
+    <p class="lede">Generates a typed, dependency-free context module and the hook-up for your framework, so request IDs and tenant IDs reach every log line without passing them through arguments.</p>
+  </div>
+  <form class="inputs" onsubmit="return false">
+    <div class="field"><label for="als-fields">Context fields</label>
+      <textarea id="als-fields" spellcheck="false">requestId, x-request-id, uuid
+tenantId, x-tenant-id, default</textarea>
+      <small>One per line: name, request header (or blank), fallback. Fallback <code>uuid</code> generates one.</small></div>
+    <div class="field"><label for="als-fw">Framework</label>
+      <select id="als-fw"><option value="express">Express 4/5</option><option value="fastify">Fastify</option><option value="http">node:http</option></select></div>
+    <label class="check"><input type="checkbox" id="als-freeze" checked> Freeze the store (read-only fields)</label>
+    <label class="check"><input type="checkbox" id="als-echo" checked> Echo the first field back as a response header</label>
+    <label class="check"><input type="checkbox" id="als-pino" checked> Include a pino logger hook</label>
+  </form>
+  <div class="out" id="als-out" aria-live="polite"></div>
+</section>
+</main>
+
+<footer>
+  <p class="verse">And GOD is able to make all grace abound toward you, that you, always having sufficiency in all things, may have abundance for every good work. — 2 Corinthians 9:8</p>
+  <p>Built by Marque Treyvaughn Finister for Finister Global Trust, with Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar'Kayla Jataun Wheat-Finister and Alonzo James Coleman Junior.</p>
+  <p>Generated configs are starting points. Test them under real load before production.</p>
+</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- helpers ---------- */
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+const $ = id => $el(id);
+const v = id => $(id).value;
+const ck = id => $(id).checked;
+const num = (id, d) => { const x = parseFloat(v(id)); return Number.isFinite(x) ? x : d; };
+const lines = id => v(id).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const int = x => Math.round(x).toLocaleString('en-US');
+const pow2 = x => 2 ** Math.ceil(Math.log2(Math.max(1, x)));
+const roundUp = (x, m) => Math.ceil(x / m) * m;
+const sq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+const mb = x => x >= 1024 ? (x / 1024).toFixed(x >= 10240 ? 0 : 1) + ' GB' : Math.round(x) + ' MB';
+
+let blockId = 0;
+function render(target, r){
+  if (IO) { IO.put(r); return; }
+  let h = '';
+  if (r.stats && r.stats.length){
+    h += '<dl class="stats">' + r.stats.map(s => '<div class="stat"><dt>' + esc(s[0]) + '</dt><dd>' + esc(s[1]) + (s[2] ? '<small>' + esc(s[2]) + '</small>' : '') + '</dd></div>').join('') + '</dl>';
+  }
+  (r.blocks || []).forEach(b => {
+    if (b.table){
+      h += '<div class="block"><div class="bh"><h3>' + esc(b.title) + '</h3></div><div class="tablewrap"><table><thead><tr>' +
+        b.table.head.map(x => '<th scope="col">' + esc(x) + '</th>').join('') + '</tr></thead><tbody>' +
+        b.table.rows.map(r => '<tr>' + r.map(x => '<td>' + esc(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></div>';
+    } else {
+      const id = 'code' + (++blockId);
+      h += '<div class="block"><div class="bh"><h3>' + esc(b.title) + '</h3><button type="button" class="btn copy" data-for="' + id + '">Copy</button></div><pre id="' + id + '" tabindex="0"><code>' + esc(b.code) + '</code></pre></div>';
+    }
+  });
+  if (r.notes && r.notes.length){
+    h += '<h3 class="notes-h">Review notes</h3><ul class="notes">' + r.notes.map(n => '<li class="' + n.k + '"><b>' + (n.k === 'fix' ? 'Fixed:' : 'Watch:') + '</b>' + esc(n.t) + '</li>').join('') + '</ul>';
+  }
+  target.innerHTML = h;
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('.copy'); if (!b) return;
+  const text = $(b.dataset.for).innerText;
+  const done = ok => { b.textContent = ok ? 'Copied' : 'Select and copy'; setTimeout(() => b.textContent = 'Copy', 1600); };
+  const fallback = () => {
+    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} t.remove(); done(ok);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), fallback); else fallback();
+});
+
+/* ---------- 1. CSP ---------- */
+function randomNonce(){ const a = new Uint8Array(16); crypto.getRandomValues(a); return btoa(String.fromCharCode.apply(null, a)); }
+let sampleNonce = randomNonce();
+
+function engineCsp(){
+  const notes = [];
+  const enforce = v('csp-mode') === 'enforce';
+  const headerName = enforce ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only';
+  const fixed = v('csp-nonce').trim();
+  let nonce = IO && IO.sample !== undefined ? IO.sample : sampleNonce;
+  if (fixed){
+    nonce = fixed;
+    if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(fixed)) notes.push({k:'warn', t:'That nonce has characters outside the CSP base64 grammar (letters, digits, + / - _ and up to two trailing =). Browsers will not match it.'});
+    const bytes = Math.floor(fixed.replace(/=+$/, '').length * 3 / 4);
+    if (bytes < 16) notes.push({k:'warn', t:'That nonce carries about ' + bytes + ' bytes. Use at least 16 random bytes (22+ base64 characters).'});
+    notes.push({k:'warn', t:'A fixed nonce is for testing only. Served on more than one response it is as weak as unsafe-inline. The server snippets below ignore it and mint a new one per response.'});
+  }
+  const hosts = lines('csp-hosts');
+  const hostRe = /^(https?:\/\/)?(\*\.)?[a-z0-9.-]+(:\d{1,5})?(\/[^\s;,'"]*)?$/i;
+  const bad = hosts.filter(h => !hostRe.test(h));
+  const good = hosts.filter(h => hostRe.test(h));
+  if (bad.length) notes.push({k:'warn', t:'Skipped invalid host entries: ' + bad.join(', ')});
+  good.filter(h => /^http:\/\//i.test(h)).forEach(h => notes.push({k:'warn', t:h + ' is plain HTTP. Legacy browsers would load scripts from it without TLS.'}));
+
+  const fallback = good.length ? good : (ck('csp-http') ? ['https:', 'http:'] : ['https:']);
+  let fa = "'none'";
+  const faMode = v('csp-fa');
+  $('csp-fa-list').hidden = faMode !== 'list';
+  if (faMode === 'self') fa = "'self'";
+  if (faMode === 'list'){
+    const list = v('csp-fa-list').split(/[\s,]+/).filter(Boolean).filter(h => hostRe.test(h));
+    fa = list.length ? "'self' " + list.join(' ') : "'self'";
+  }
+  const report = v('csp-report').trim();
+  let reportOk = false;
+  if (report){
+    try {
+      const u = new URL(report);
+      if (u.protocol !== 'https:') notes.push({k:'warn', t:'Report endpoints should be HTTPS; browsers drop reports to insecure endpoints from secure pages.'});
+      else if (/[;,"'\s]/.test(report)) notes.push({k:'warn', t:'The report URL contains ; , quotes or spaces, which would break the header. Remove them.'});
+      else reportOk = true;
+    } catch (_) { notes.push({k:'warn', t:'The report endpoint must be an absolute URL, like https://example.com/csp-reports.'}); }
+  }
+
+  const build = token => {
+    const src = ["'nonce-" + token + "'", "'strict-dynamic'"];
+    if (ck('csp-inline')) src.push("'unsafe-inline'");
+    src.push.apply(src, fallback);
+    const d = ["default-src 'self'", 'script-src ' + src.join(' '), "object-src 'none'", "base-uri 'none'", 'frame-ancestors ' + fa];
+    if (ck('csp-tt')) d.push("require-trusted-types-for 'script'");
+    if (reportOk){ d.push('report-uri ' + report); d.push('report-to csp-endpoint'); }
+    return d;
+  };
+
+  const value = build(nonce).join('; ');
+  const endpointsHeader = reportOk ? 'Reporting-Endpoints: csp-endpoint="' + report + '"' : null;
+
+  const exprDirs = build('${nonce}').map(x => x.indexOf('${nonce}') >= 0 ? '      `' + x + '`' : '      "' + x + '"').join(',\n');
+  const express =
+"import crypto from 'node:crypto';\n\n" +
+"// Register before your routes and static HTML handlers.\n" +
+"app.use((req, res, next) => {\n" +
+"  const nonce = crypto.randomBytes(16).toString('base64'); // new nonce on every response\n" +
+"  res.locals.cspNonce = nonce; // in templates: <script nonce=\"<%= cspNonce %>\">\n" +
+"  res.setHeader(\n" +
+"    '" + headerName + "',\n" +
+"    [\n" + exprDirs + "\n    ].join('; ')\n" +
+"  );\n" +
+(reportOk ? "  res.setHeader('Reporting-Endpoints', 'csp-endpoint=\"" + report + "\"');\n" : "") +
+"  res.setHeader('Cache-Control', 'no-store'); // a cached page would replay its nonce\n" +
+"  next();\n" +
+"});";
+
+  const nginx =
+"# Per-request nonce in nginx. $request_id is 32 hex characters (128 random bits),\n" +
+"# which is valid nonce syntax. sub_filter swaps the placeholder in your HTML.\n" +
+"location / {\n" +
+"    proxy_pass http://app_upstream;\n" +
+"    proxy_set_header Accept-Encoding \"\";   # sub_filter cannot rewrite compressed bodies\n" +
+"    sub_filter_types text/html;\n" +
+"    sub_filter_once off;\n" +
+"    sub_filter \"__CSP_NONCE__\" $request_id;\n" +
+"    add_header Cache-Control \"no-store\" always;\n" +
+"    add_header " + headerName + " \"" + build('$request_id').join('; ') + "\" always;\n" +
+(reportOk ? "    add_header Reporting-Endpoints 'csp-endpoint=\"" + report + "\"' always;\n" : "") +
+"}\n\n# In your HTML:  <script nonce=\"__CSP_NONCE__\" src=\"/app.js\"><\/script>";
+
+  const fbText = fallback.join(' ');
+  const rows = [
+    ['CSP Level 3 (current Chrome, Edge, Firefox, Safari 15.4+)', 'nonce + strict-dynamic', 'Ignores unsafe-inline and every host or scheme entry. Runs nonced scripts and whatever they load.'],
+    ['CSP Level 2 (older Safari and Chromium)', 'nonce + ' + fbText, 'Ignores unsafe-inline. Runs nonced scripts and scripts from ' + fbText + '.'],
+    ['CSP Level 1 (very old browsers)', (ck('csp-inline') ? "'unsafe-inline' + " : '') + fbText, ck('csp-inline') ? 'Inline scripts run, so XSS protection here is minimal, but nothing breaks.' : 'Every inline script is blocked, nonced ones included. Pages that rely on inline scripts break.'],
+    ['No CSP support', 'none', 'Header ignored.']
+  ];
+
+  notes.push(
+    {k:'fix', t:'The spec placed the literal text ${res.locals.cspNonce} into a static header. Headers are not templates, so that text would have shipped as the nonce. The preview now uses a real random nonce and the server code mints one per response.'},
+    {k:'fix', t:'The spec\'s nginx snippet sent one nonce for every response and escaped quotes with \\\' (nginx has no such escape). Rewritten to use $request_id per request with sub_filter.'},
+    {k:'fix', t:'http: is now opt-in. CSP3 browsers ignore it, but in CSP1/2 browsers it allows scripts over plain HTTP.'},
+    {k:'fix', t:'Your fallback hosts are now used. The spec took them as input but never put them in the policy.'},
+    {k:'fix', t:'frame-ancestors is configurable; \'none\' blocks every legitimate embed, including your own iframes.'},
+    {k:'fix', t:'Reports go to both report-uri and report-to with a Reporting-Endpoints header, because not every browser supports report-to yet and report-uri is deprecated.'},
+    {k:'warn', t:'\'strict-dynamic\' gives full trust to any script a nonced script loads. A tag manager under this policy can load anything.'},
+    {k:'warn', t:'Inline event handlers (onclick="…") and javascript: URLs are blocked under a nonce policy. Move them into nonced scripts before switching to Enforce.'}
+  );
+  if (enforce) notes.push({k:'warn', t:'You chose Enforce. Run Report-Only for a few days first and watch the reports.'});
+
+  render($('csp-out'), {
+    stats: [['Header', enforce ? 'Enforce' : 'Report-Only'], ['Nonce', fixed ? 'Fixed (test)' : '128-bit', fixed ? '' : 'sample shown below'], ['Legacy fallback', fbText]],
+    blocks: [
+      {title: headerName + ' (sample value)', code: value},
+      ...(endpointsHeader ? [{title: 'Reporting-Endpoints header', code: endpointsHeader}] : []),
+      {title: 'Browser compatibility', table: {head: ['Browser support', 'What it reads', 'Result'], rows}},
+      {title: 'Express middleware', code: express},
+      {title: 'nginx (reverse proxy)', code: nginx}
+    ],
+    notes
+  });
+}
+
+/* ---------- 2. epoll ---------- */
+function engineEpoll(){
+  const notes = [];
+  const conns = Math.max(1, num('ep-conn', 1));
+  const workers = Math.max(1, Math.round(num('ep-workers', 1)));
+  const ram = Math.max(0.5, num('ep-ram', 8));
+  const margin = Math.max(1, num('ep-margin', 1.5));
+  const burst = Math.max(1, num('ep-burst', 1));
+  const stall = Math.max(1, num('ep-stall', 100));
+  const reuse = ck('ep-reuse');
+  const is64 = ck('ep-64');
+  const perWatch = is64 ? 160 : 90;
+
+  // Kernel default: 4% of low memory / per-watch cost (on 64-bit, low memory is effectively all RAM)
+  const defaultWatches = Math.floor(ram * 1024 ** 3 * 0.04 / perWatch);
+  const needed = Math.ceil((conns + workers * 64) * margin);
+  const raiseWatches = needed > defaultWatches;
+  const watchSetting = raiseWatches ? roundUp(needed, 65536) : defaultWatches;
+  const kernelMb = conns * perWatch / 1048576;
+
+  const queueDepth = burst * stall / 1000;
+  const perQueue = reuse ? queueDepth / workers : queueDepth;
+  const backlogRaw = pow2(perQueue * 2);
+  const backlog = Math.min(65535, Math.max(4096, backlogRaw));
+  if (backlogRaw > 65535) notes.push({k:'warn', t:'Your burst would need a queue deeper than 65,535 per listener. Add workers with SO_REUSEPORT, shorten the stall, or spread load across hosts.'});
+  const needSomax = backlog > 4096;
+
+  const perProc = Math.ceil(conns / workers * 1.25) + 1024;
+  const nofile = roundUp(perProc, 1024);
+  const needNrOpen = nofile > 1048576;
+
+  let sysctl = '# /etc/sysctl.d/99-connection-capacity.conf\n';
+  if (raiseWatches) sysctl += '# Default for ' + ram + ' GB is about ' + int(defaultWatches) + ' watches; you need ' + int(needed) + '.\n# Counted per user (UID): every worker running as the same user shares it.\nfs.epoll.max_user_watches = ' + watchSetting + '\n\n';
+  else sysctl += '# fs.epoll.max_user_watches: leave the default (about ' + int(defaultWatches) + ' on ' + ram + ' GB).\n# You need about ' + int(needed) + '.\n\n';
+  sysctl += '# Accept queue ceiling. Default is 4096 on kernel 5.4+.\n';
+  sysctl += needSomax ? 'net.core.somaxconn = ' + backlog + '\nnet.ipv4.tcp_max_syn_backlog = ' + backlog + '\n' : '# ' + backlog + ' is enough, which the default already provides.\n# net.core.somaxconn = 4096\n';
+  if (needNrOpen) sysctl += '\n# Per-process descriptor cap must exceed LimitNOFILE.\nfs.nr_open = ' + pow2(nofile) + '\n';
+
+  const apply = 'sudo sysctl --system\n\n# Confirm:\nsysctl fs.epoll.max_user_watches net.core.somaxconn net.ipv4.tcp_max_syn_backlog fs.nr_open fs.file-max';
+
+  const systemd = '# sudo systemctl edit your-service.service\n[Service]\nLimitNOFILE=' + nofile + '\n\n# then: sudo systemctl daemon-reload && sudo systemctl restart your-service\n# check:  grep "open files" /proc/$(pidof -s your-binary)/limits';
+
+  const listen = '# The app must ask for the backlog; somaxconn only caps it.\n\n' +
+    '# nginx\nlisten 443 ssl backlog=' + backlog + (reuse ? ' reuseport' : '') + ';\n\n' +
+    '// Node.js\nserver.listen({ port: 8080, backlog: ' + backlog + (reuse ? ', reusePort: true /* Node 22.12+ / 23.1+ */' : '') + ' });\n\n' +
+    '// Go: net.Listen reads net.core.somaxconn on Linux; raising the sysctl is enough.';
+
+  const inspect =
+'PID=<pid>\n\n' +
+'# Watches registered on each epoll instance of a process\n' +
+'for f in /proc/$PID/fd/*; do\n' +
+'  if [ "$(readlink "$f")" = "anon_inode:[eventpoll]" ]; then\n' +
+'    printf "epfd %s: %s watches\\n" "${f##*/}" "$(grep -c "^tfd:" /proc/$PID/fdinfo/${f##*/})"\n' +
+'  fi\n' +
+'done\n\n' +
+'# Accept queue: Recv-Q is waiting connections, Send-Q is the effective backlog\n' +
+'ss -lnt\n\n' +
+'# Drops caused by a full accept queue (should stay flat)\n' +
+'nstat -az TcpExtListenOverflows TcpExtListenDrops';
+
+  notes.push(
+    {k:'fix', t:'The spec charged 90 bytes per watch. That is the 32-bit figure; the kernel documents about 160 bytes on 64-bit.'},
+    {k:'fix', t:'The kernel default for max_user_watches is 4% of low memory divided by the per-watch cost — usually millions on 64-bit. The engine checks the default before telling you to raise it.'},
+    {k:'fix', t:'somaxconn now comes from burst rate × accept stall. Open, idle connections never sit in the accept queue, so dividing total connections by workers measured the wrong thing.'},
+    {k:'fix', t:'File-descriptor limits are set where they actually bite: per-process LimitNOFILE, bounded by fs.nr_open. fs.file-max is rarely the limit on current kernels; it is shown for checking only.'},
+    {k:'fix', t:'The spec\'s inspection command counted epoll instances, not watches. The new loop reads the tfd: lines in /proc/PID/fdinfo.'},
+    {k:'warn', t:'Socket buffers, not epoll, dominate kernel memory at this scale — often several KB per connection. Watch net.ipv4.tcp_mem and /proc/net/sockstat.'}
+  );
+
+  render($('epoll-out'), {
+    stats: [
+      ['max_user_watches', raiseWatches ? int(watchSetting) : 'Default OK', raiseWatches ? 'default ≈ ' + int(defaultWatches) : int(needed) + ' needed of ' + int(defaultWatches)],
+      ['Accept backlog', int(backlog), int(Math.ceil(perQueue)) + ' queued at worst' + (reuse ? ', per worker' : '')],
+      ['LimitNOFILE', int(nofile), 'per worker process'],
+      ['epoll kernel memory', mb(kernelMb), int(perWatch) + ' B × connections']
+    ],
+    blocks: [
+      {title: 'sysctl file', code: sysctl},
+      {title: 'Apply and confirm', code: apply},
+      {title: 'systemd file limit', code: systemd},
+      {title: 'Ask for the backlog in your server', code: listen},
+      {title: 'Inspect a live process', code: inspect}
+    ],
+    notes
+  });
+}
+
+/* ---------- 3. work_mem ---------- */
+function enginePg(){
+  const notes = [];
+  const ram = Math.max(1, num('pg-ram', 16));
+  const sb = Math.max(0, num('pg-sb', ram * 0.25));
+  const maxConn = Math.max(1, Math.round(num('pg-maxconn', 100)));
+  const active = Math.max(1, Math.round(num('pg-active', 25)));
+  const nodes = Math.max(1, num('pg-nodes', 2.5));
+  const hs = Math.min(100, Math.max(0, num('pg-hashshare', 50))) / 100;
+  const hmm = Math.max(1, num('pg-hmm', 2));
+  const pw = Math.max(0, Math.round(num('pg-pw', 0)));
+  const poolPct = Math.min(80, Math.max(1, num('pg-pool', 25)));
+  const roleRaw = v('pg-role').trim();
+  const role = /^[a-z_][a-z0-9_$]*$/i.test(roleRaw) ? roleRaw : '';
+  if (roleRaw && !role) notes.push({k:'warn', t:'Role name skipped: use letters, digits and underscores (or quote it yourself).'});
+
+  const ramMb = ram * 1024;
+  const reserveMb = Math.max(1024, ramMb * 0.10);
+  const headroomMb = ramMb - sb * 1024 - reserveMb;
+  let budgetMb = ramMb * poolPct / 100;
+  if (headroomMb <= 0){ notes.push({k:'warn', t:'shared_buffers plus an OS reserve already uses all RAM. Lower shared_buffers.'}); }
+  else if (budgetMb > headroomMb){ notes.push({k:'warn', t:'Your query-memory share exceeds what is left after shared_buffers and an OS reserve, so the budget was cut to ' + mb(headroomMb) + '.'}); budgetMb = headroomMb; }
+  budgetMb = Math.max(0, budgetMb);
+
+  const eff = (1 - hs) + hs * hmm;
+  const perQueryUnits = nodes * (1 + pw) * eff;
+  const raw = budgetMb / (active * perQueryUnits);
+  let wm = Math.floor(raw);
+  if (wm < 4){ notes.push({k:'warn', t:'The budget allows under 4 MB (the PostgreSQL default). Put a pooler such as PgBouncer in front to cut concurrent queries, or add RAM.'}); wm = Math.max(1, wm); }
+
+  const peakMb = active * perQueryUnits * wm;
+  const worstMb = maxConn * perQueryUnits * wm;
+  if (headroomMb > 0 && worstMb > headroomMb) notes.push({k:'warn', t:'If all ' + maxConn + ' connections ran heavy queries at once they could reach ' + mb(worstMb) + ', more than the ' + mb(headroomMb) + ' available. Cap concurrency with a pooler or lower max_connections.'});
+
+  const burst = Math.max(wm, Math.floor(ramMb * 0.10 / perQueryUnits));
+
+  const conf = "# postgresql.conf\nwork_mem = '" + wm + "MB'\nhash_mem_multiplier = " + hmm + "\nmax_parallel_workers_per_gather = " + pw + "\n\n# While investigating spills: log every temp file\nlog_temp_files = 0\n\n# Reload without restart:\n# SELECT pg_reload_conf();";
+
+  const session = "-- For one heavy report. SET LOCAL ends with the transaction, even on error,\n-- and does not leak to the next client behind a transaction-mode pooler.\nBEGIN;\nSET LOCAL work_mem = '" + burst + "MB';\n-- your report query here\nCOMMIT;" +
+    (role ? "\n\n-- Or give a reporting role its own default:\nALTER ROLE " + role + " SET work_mem = '" + burst + "MB';" : '');
+
+  const diag =
+"-- Spills per database (cumulative since stats_reset)\n" +
+"SELECT datname, temp_files, pg_size_pretty(temp_bytes) AS temp_written, stats_reset\n" +
+"FROM pg_stat_database\n" +
+"WHERE datname = current_database();\n\n" +
+"-- Which statements spill most (needs pg_stat_statements)\n" +
+"SELECT left(query, 80) AS query, calls,\n" +
+"       pg_size_pretty(temp_blks_written * current_setting('block_size')::bigint) AS temp_written\n" +
+"FROM pg_stat_statements\n" +
+"ORDER BY temp_blks_written DESC\n" +
+"LIMIT 10;\n\n" +
+"-- For one query, look for 'Sort Method: external merge  Disk:' or 'Batches: N' > 1\n" +
+"EXPLAIN (ANALYZE, BUFFERS) SELECT ...;";
+
+  notes.push(
+    {k:'fix', t:'Hash nodes may use work_mem × hash_mem_multiplier (default 2.0 since PostgreSQL 15). The spec treated every node as 1×.'},
+    {k:'fix', t:'Each parallel worker gets its own work_mem per node, so parallel queries multiply memory. The spec ignored them.'},
+    {k:'fix', t:'The report burst is now divided by the nodes in the query. The spec gave one session 10% of RAM per node, which with several hash joins could reach half of RAM.'},
+    {k:'fix', t:'Removed the 2047 MB cap. That ceiling only applies on some builds (notably Windows); on 64-bit Linux it was an arbitrary limit.'},
+    {k:'fix', t:'SET / RESET became SET LOCAL inside a transaction. RESET never runs if the query fails, and behind a pooler a session SET follows the connection to the next client.'},
+    {k:'fix', t:'The budget is now checked against RAM left after shared_buffers and an OS reserve, not just a flat 25% of RAM.'},
+    {k:'warn', t:'work_mem is a ceiling, not an allocation. The worst case is rare, but one bad plan at peak traffic is enough to trigger the OOM killer.'}
+  );
+
+  render($('pg-out'), {
+    stats: [
+      ['work_mem', wm + ' MB', 'global default'],
+      ['Report burst', burst + ' MB', 'SET LOCAL per transaction'],
+      ['Peak use at ' + active + ' queries', mb(peakMb), 'of ' + mb(budgetMb) + ' budget'],
+      ['Every connection busy', mb(worstMb), headroomMb > 0 ? mb(headroomMb) + ' available' : 'no headroom']
+    ],
+    blocks: [
+      {title: 'postgresql.conf', code: conf},
+      {title: 'Heavy reports', code: session},
+      {title: 'Find spills', code: diag}
+    ],
+    notes
+  });
+}
+
+/* ---------- 4. git ---------- */
+function engineGit(){
+  const notes = [];
+  const rawRange = v('git-range').trim();
+  const out = v('git-out').trim() || './patches';
+  let left = '', right = 'HEAD', range = '';
+  let m;
+  if (!rawRange){
+    notes.push({k:'warn', t:'Enter a commit range.'});
+    range = 'origin/main..HEAD'; left = 'origin/main';
+  } else if ((m = rawRange.match(/^-(\d+)$/))){
+    left = 'HEAD~' + m[1]; range = left + '..HEAD';
+  } else if (rawRange.indexOf('...') >= 0){
+    const p = rawRange.split('...'); left = p[0] || 'HEAD'; right = p[1] || 'HEAD';
+    range = left + '..' + right;
+    notes.push({k:'warn', t:'A...B (symmetric difference) includes commits from both sides. Converted to A..B: the commits on B that A lacks.'});
+  } else if (rawRange.indexOf('..') >= 0){
+    const p = rawRange.split('..'); left = p[0] || 'HEAD'; right = p[1] || 'HEAD'; range = left + '..' + right;
+  } else {
+    left = rawRange; range = rawRange + '..HEAD';
+  }
+  if (/[\s;&|`$<>]/.test(range)) notes.push({k:'warn', t:'The range contains spaces or shell characters. Check it — it is quoted in the scripts but probably not what you meant.'});
+
+  const cover = ck('git-cover'), base = ck('git-base'), signoff = ck('git-signoff'), dry = ck('git-dry');
+  const fpFlags = ['-o "$OUT"'];
+  if (cover) fpFlags.unshift('--cover-letter');
+  if (base) fpFlags.unshift('--base="$(git merge-base ' + sq(left) + ' ' + sq(right) + ')"');
+
+  const exportScript =
+'#!/usr/bin/env bash\n' +
+'set -euo pipefail\n' +
+'RANGE=' + sq(range) + '\n' +
+'OUT=' + sq(out) + '\n\n' +
+'count=$(git rev-list --count "$RANGE")\n' +
+'[ "$count" -gt 0 ] || { echo "No commits in $RANGE" >&2; exit 1; }\n' +
+'merges=$(git rev-list --merges --count "$RANGE")\n' +
+'[ "$merges" -eq 0 ] || echo "warning: $merges merge commit(s) will be skipped by format-patch" >&2\n\n' +
+'mkdir -p "$OUT"\n' +
+'if compgen -G "$OUT/*.patch" > /dev/null; then\n' +
+'  echo "$OUT already has .patch files; empty it so old patches are not applied" >&2; exit 1\n' +
+'fi\n\n' +
+'# format-patch keeps author, date and message, and includes binary diffs by default\n' +
+'git format-patch ' + fpFlags.join(' ') + ' "$RANGE"\n' +
+'(cd "$OUT" && sha256sum ./*.patch > SHA256SUMS)\n' +
+'echo "Exported $count patch(es) to $OUT"';
+
+  const list = cover
+    ? 'mapfile -t PATCHES < <(ls "$DIR"/*.patch | grep -v "/0000-cover-letter\\.patch$")'
+    : 'mapfile -t PATCHES < <(ls "$DIR"/*.patch)';
+
+  let applyScript =
+'#!/usr/bin/env bash\n' +
+'set -euo pipefail\n' +
+'DIR="$(cd ' + sq(out) + ' && pwd)"\n\n' +
+'(cd "$DIR" && sha256sum -c SHA256SUMS)          # catch corruption in transit\n' +
+'[ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first" >&2; exit 1; }\n' +
+list + (cover ? '   # the cover letter has no diff' : '') + '\n';
+  if (dry){
+    applyScript +=
+'\n# Dry run: apply the whole series in a throwaway worktree\n' +
+'TMP="$(mktemp -d)"\n' +
+'git worktree add --detach "$TMP" HEAD > /dev/null\n' +
+'if git -C "$TMP" am --3way "${PATCHES[@]}" > /dev/null; then\n' +
+'  echo "Dry run passed"\n' +
+'  git worktree remove --force "$TMP"\n' +
+'else\n' +
+'  git -C "$TMP" am --abort || true\n' +
+'  git worktree remove --force "$TMP"\n' +
+'  echo "Dry run failed: the series does not apply cleanly on HEAD" >&2; exit 1\n' +
+'fi\n';
+  }
+  applyScript += '\ngit am --3way' + (signoff ? ' --signoff' : '') + ' "${PATCHES[@]}"';
+
+  const recover =
+'# See what failed\n' +
+'git am --show-current-patch=diff\n' +
+'git status\n\n' +
+'# Fix the conflict markers, then:\n' +
+'git add <resolved-files>\n' +
+'git am --continue      # (--resolved is an old alias for this)\n\n' +
+'# Drop just this patch and keep going:\n' +
+'git am --skip\n\n' +
+'# Give up and return the branch to where it was:\n' +
+'git am --abort';
+
+  const bundle =
+'# Sender: one file holding the commits with their exact hashes\n' +
+'git bundle create series.bundle ' + sq(range) + '\n\n' +
+'# Receiver (must already have ' + left + '):\n' +
+'git bundle verify series.bundle\n' +
+'git fetch series.bundle ' + sq(right === 'HEAD' ? 'HEAD' : right) + ':incoming\n' +
+'git log --oneline HEAD..incoming';
+
+  notes.push(
+    {k:'fix', t:'git apply --check on *.patch tests each patch against the untouched tree, so patch 2 "fails" whenever it builds on patch 1. Replaced with a real dry run of the whole series in a temporary worktree.'},
+    {k:'fix', t:'Added checks the spec skipped: an empty range, merge commits (format-patch silently drops them), leftover patches in the output folder, and a dirty working tree.'},
+    {k:'fix', t:'Checksums travel with the patches so corruption on the transfer media shows up before anything is applied.'},
+    {k:'fix', t:'git am --resolved is a deprecated alias; the scripts use --continue and add --skip and --show-current-patch.'},
+    {k:'warn', t:'git am creates new commits with new hashes. When the receiver must end up with identical commits (signed tags, later merges back), use the bundle instead.'}
+  );
+  if (cover) notes.push({k:'fix', t:'The cover letter is excluded from git am, which would otherwise stop on it as an empty patch.'});
+
+  render($('git-out-panel'), {
+    stats: [['Range', range], ['Base', left], ['Dry run', dry ? 'On' : 'Off']],
+    blocks: [
+      {title: 'export-patches.sh (sender)', code: exportScript},
+      {title: 'apply-patches.sh (receiver)', code: applyScript},
+      {title: 'When git am stops', code: recover},
+      {title: 'Alternative: git bundle keeps commit hashes', code: bundle}
+    ],
+    notes
+  });
+}
+
+/* ---------- 5. AsyncLocalStorage ---------- */
+function engineAls(){
+  const notes = [];
+  const freeze = ck('als-freeze'), echo = ck('als-echo'), withPino = ck('als-pino');
+  const fw = v('als-fw');
+  const seen = new Set();
+  let fields = [];
+  lines('als-fields').forEach(l => {
+    const p = l.split(',').map(s => s.trim());
+    const name = p[0] || '', header = (p[1] || '').toLowerCase(), fb = p.length > 2 ? p.slice(2).join(',').trim() : 'uuid';
+    if (!/^[A-Za-z_$][\w$]*$/.test(name)){ notes.push({k:'warn', t:'Skipped "' + l + '": the name must be a valid identifier.'}); return; }
+    if (seen.has(name)){ notes.push({k:'warn', t:'Skipped duplicate field ' + name + '.'}); return; }
+    if (header && !/^[a-z0-9-]+$/.test(header)){ notes.push({k:'warn', t:'Skipped "' + l + '": header names use letters, digits and hyphens.'}); return; }
+    seen.add(name); fields.push({name, header, fb: fb || 'uuid'});
+  });
+  if (!fields.length){ notes.push({k:'warn', t:'No valid fields, so requestId was used.'}); fields = [{name:'requestId', header:'x-request-id', fb:'uuid'}]; }
+
+  const needsUuid = fields.some(f => f.fb === 'uuid');
+  const needsHeader = fields.some(f => f.header);
+  const fallbackExpr = f => f.fb === 'uuid' ? 'randomUUID()' : JSON.stringify(f.fb);
+  const ro = freeze ? 'readonly ' : '';
+  const first = fields[0];
+  const echoHeader = first.header || 'x-request-id';
+
+  const ctx =
+"// context.ts — request-scoped context with zero dependencies\n" +
+"import { AsyncLocalStorage } from 'node:async_hooks';\n" +
+(needsUuid ? "import { randomUUID } from 'node:crypto';\n" : '') +
+"import type { IncomingHttpHeaders } from 'node:http';\n\n" +
+"export interface RequestStore {\n" + fields.map(f => '  ' + ro + f.name + ': string;').join('\n') + "\n}\n\n" +
+"const als = new AsyncLocalStorage<RequestStore>();\n\n" +
+(needsHeader ?
+"// Headers come from the client. Accept only short, log-safe tokens so a\n" +
+"// forged value cannot inject log lines or huge strings.\n" +
+"const SAFE_VALUE = /^[A-Za-z0-9._:-]{1,128}$/;\n\n" +
+"function safeHeader(headers: IncomingHttpHeaders, name: string): string | undefined {\n" +
+"  const raw = headers[name];\n" +
+"  const value = Array.isArray(raw) ? raw[0] : raw;\n" +
+"  return value !== undefined && SAFE_VALUE.test(value) ? value : undefined;\n" +
+"}\n\n" : '') +
+"export function buildStore(" + (needsHeader ? 'headers' : '_headers') + ": IncomingHttpHeaders): RequestStore {\n" +
+"  const store: RequestStore = {\n" +
+fields.map(f => '    ' + f.name + ': ' + (f.header ? "safeHeader(headers, '" + f.header + "') ?? " + fallbackExpr(f) : fallbackExpr(f)) + ',').join('\n') + "\n" +
+"  };\n" +
+"  return " + (freeze ? 'Object.freeze(store)' : 'store') + ";\n" +
+"}\n\n" +
+"export function getContext(): RequestStore | undefined {\n  return als.getStore();\n}\n\n" +
+"export function requireContext(): RequestStore {\n" +
+"  const store = als.getStore();\n" +
+"  if (!store) throw new Error('No request context: called outside a request, or from a callback that lost it (wrap it with bindContext).');\n" +
+"  return store;\n}\n\n" +
+"export function runWithContext<T>(store: RequestStore, fn: () => T): T {\n  return als.run(store, fn);\n}\n\n" +
+"// For callbacks queued outside the request (connection pools, emitters created at startup).\n" +
+"// Requires Node 18.16+ / 19.8+.\n" +
+"// eslint-disable-next-line @typescript-eslint/no-explicit-any\n" +
+"export function bindContext<F extends (...args: any[]) => any>(fn: F): F {\n  return AsyncLocalStorage.bind(fn);\n}";
+
+  const echoLine = echo ? "  res.setHeader('" + echoHeader + "', store." + first.name + ");\n" : '';
+  const echoLine6 = echo ? "      res.setHeader('" + echoHeader + "', store." + first.name + ");\n" : '';
+  let hook = '', hookTitle = '';
+  if (fw === 'express'){
+    hookTitle = 'Express middleware';
+    hook =
+"import type { Request, Response, NextFunction } from 'express';\n" +
+"import { buildStore, runWithContext } from './context';\n\n" +
+"// Register first, before body parsers and routes.\n" +
+"export function requestContext(req: Request, res: Response, next: NextFunction): void {\n" +
+"  const store = buildStore(req.headers);\n" + echoLine +
+"  runWithContext(store, () => next());\n" +
+"}\n\n" +
+"// app.use(requestContext);";
+  } else if (fw === 'fastify'){
+    hookTitle = 'Fastify (wrap at the server)';
+    hook =
+"import Fastify from 'fastify';\n" +
+"import http from 'node:http';\n" +
+"import { buildStore, runWithContext } from './context';\n\n" +
+"// Wrapping the raw handler puts every hook, route and reply inside the context.\n" +
+"const app = Fastify({\n" +
+"  serverFactory: (handler) =>\n" +
+"    http.createServer((req, res) => {\n" +
+"      const store = buildStore(req.headers);\n" + echoLine6 +
+"      runWithContext(store, () => handler(req, res));\n" +
+"    }),\n" +
+"});\n\n" +
+"// await app.listen({ port: 3000 });";
+  } else {
+    hookTitle = 'node:http server';
+    hook =
+"import http from 'node:http';\n" +
+"import { buildStore, runWithContext } from './context';\n\n" +
+"const server = http.createServer((req, res) => {\n" +
+"  const store = buildStore(req.headers);\n" + echoLine +
+"  runWithContext(store, () => handle(req, res));\n" +
+"});\n\n" +
+"async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {\n" +
+"  // getContext() works anywhere below this point, across awaits.\n" +
+"  res.end('ok');\n" +
+"}\n\n" +
+"server.listen(3000);";
+  }
+
+  const pino =
+"import pino from 'pino';\n" +
+"import { getContext } from './context';\n\n" +
+"// Every log line carries the current request's fields automatically.\n" +
+"export const logger = pino({ mixin: () => ({ ...getContext() }) });\n\n" +
+"// anywhere: logger.info('charged card');  ->  {\"" + first.name + "\":\"...\",\"msg\":\"charged card\"}";
+
+  notes.push(
+    {k:'fix', t:'The spec built the interface from your fields but hard-coded requestId and tenantId in the middleware, so custom fields never got values. The store is now generated from the field list.'},
+    {k:'fix', t:'Client headers were trusted as-is. Values are now limited to 128 log-safe characters, so a forged x-request-id cannot inject log lines.'},
+    {k:'fix', t:'Corrected the cause of lost context: AsyncLocalStorage does follow promises, awaited or not. Context is lost in callbacks queued by long-lived objects (connection pools, emitters created at startup). bindContext fixes those.'},
+    {k:'fix', t:'Fastify and node:http hook-ups added; the spec offered them as choices but only produced Express.'},
+    {k:'fix', t:'"Sizer" in the spec name was a misnomer — this engine generates code; it does not size anything.'},
+    {k:'warn', t:'If an upstream proxy sets x-request-id, keep it. If clients can reach the app directly, consider ignoring their header and always generating your own ID.'}
+  );
+  if (freeze) notes.push({k:'fix', t:'The store is frozen and its fields readonly, which delivers the "immutable store" the spec described but never enforced.'});
+
+  const blocks = [{title: 'context.ts', code: ctx}, {title: hookTitle, code: hook}];
+  if (withPino) blocks.push({title: 'logger.ts (pino)', code: pino});
+  render($('als-out'), {
+    stats: [['Fields', String(fields.length)], ['Framework', {express:'Express', fastify:'Fastify', http:'node:http'}[fw]], ['Dependencies', 'None', withPino ? 'pino is optional' : '']],
+    blocks, notes
+  });
+}
+
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngineSwitchboard = Object.freeze({ run(name, values) {
+  const fn = {csp: engineCsp, epoll: engineEpoll, pg: enginePg, git: engineGit, als: engineAls}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { sample: values.__sample, put(r) { if (out.__render) throw new Error('render twice'); out.__render = JSON.parse(JSON.stringify(r)); }, el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+/* ---------- wiring ---------- */
+const engines = {csp: engineCsp, epoll: engineEpoll, pg: enginePg, git: engineGit, als: engineAls};
+const tabs = Array.from(document.querySelectorAll('.jack'));
+function show(id){
+  tabs.forEach(t => { const on = t.getAttribute('aria-controls') === id; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; });
+  Object.keys(engines).forEach(k => { $(k).hidden = k !== id; });
+  $('main').style.setProperty('--active', 'var(' + $(id).dataset.color + ')');
+  engines[id]();
+  try { localStorage.setItem('switchboard-tab', id); } catch (_) {}
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => show(t.getAttribute('aria-controls')));
+  t.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    n.focus(); show(n.getAttribute('aria-controls'));
+  });
+});
+Object.keys(engines).forEach(k => {
+  const run = () => { try { engines[k](); } catch (err) { console.error(err); } };
+  $(k).addEventListener('input', run);
+  $(k).addEventListener('change', run);
+});
+$('csp-regen').addEventListener('click', () => { sampleNonce = randomNonce(); engineCsp(); });
+
+let start = 'csp';
+try { const s = localStorage.getItem('switchboard-tab'); if (s && engines[s]) start = s; } catch (_) {}
+show(start);
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": null,
+ "setName": "Finister Switchboard",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-node-finister-switchboard-d75770/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.fu-switchboard.strict-nonce-csp-builder",
+   "name": "Strict Nonce Content Security Policy Builder",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Switchboard",
+   "description": "Builds a strict nonce-based Content-Security-Policy (or the Report-Only header): default-src 'self', script-src with the nonce and 'strict-dynamic', 'unsafe-inline' as an optional CSP1 fallback, your fallback hosts (or https:, and http: only when allowed) for CSP2 browsers, object-src and base-uri 'none', frame-ancestors 'none', 'self' or a list, optional require-trusted-types-for 'script', and report-uri plus report-to with a Reporting-Endpoints header when the endpoint is an absolute HTTPS URL without ; , quotes or spaces. Host entries that fail the page's pattern are skipped with a note; a fixed nonce is checked against the CSP base64 grammar and for at least 16 bytes and flagged as test-only. Returns the header value, a browser-support table, Express middleware that mints a nonce per response and an nginx sub_filter setup using $request_id, with the page's review notes. Without a fixed nonce the header shows a sample nonce: the one given in sampleNonce, else 16 fresh random bytes, so that output differs per call.",
+   "specs": [
+    "W3C Content Security Policy Level 3 (nonce, strict-dynamic, trusted types)",
+    "W3C Reporting API (Reporting-Endpoints, report-to)",
+    "Express (Node.js) middleware",
+    "nginx ngx_http_sub_module and $request_id"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "mode": {
+      "enum": [
+       "report_only",
+       "enforce"
+      ],
+      "default": "report_only",
+      "description": "Report-Only (Content-Security-Policy-Report-Only) or Enforce (Content-Security-Policy)."
+     },
+     "fixedNonce": {
+      "type": "string",
+      "default": "",
+      "description": "A fixed nonce for testing (trimmed); empty uses the sample nonce. Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     },
+     "fallbackHosts": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": "",
+      "description": "Fallback script hosts for CSP2 browsers, one per line (trimmed, blank lines ignored). A string, or an array of lines. Omitted or null uses the page's starting text; CRLF and CR become LF as the page's text area stores them."
+     },
+     "unsafeInlineFallback": {
+      "type": "boolean",
+      "default": true,
+      "description": "Add 'unsafe-inline' as the CSP1 fallback."
+     },
+     "allowHttpFallback": {
+      "type": "boolean",
+      "default": false,
+      "description": "Use https: and http: as the fallback when no hosts are given (else https: only)."
+     },
+     "frameAncestors": {
+      "enum": [
+       "none",
+       "self",
+       "list"
+      ],
+      "default": "none",
+      "description": "frame-ancestors: 'none', 'self', or 'self' plus the list below."
+     },
+     "frameAncestorsList": {
+      "type": "string",
+      "default": "",
+      "description": "Allowed embedding origins for the list choice, separated by spaces or commas; entries that fail the host pattern are dropped. Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     },
+     "trustedTypes": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add require-trusted-types-for 'script'."
+     },
+     "reportEndpoint": {
+      "type": "string",
+      "default": "",
+      "description": "Absolute HTTPS URL for violation reports (trimmed); empty sends none. Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     },
+     "sampleNonce": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{21}[AQgw]==$",
+      "description": "Optional: the 16-byte sample nonce (standard base64) to show when no fixed nonce is given. Omitted: 16 random bytes, as the page draws them."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "mode": {
+        "type": "string"
+       },
+       "fixedNonce": {
+        "type": "string"
+       },
+       "fallbackHosts": {
+        "type": "string"
+       },
+       "frameAncestors": {
+        "type": "string"
+       },
+       "frameAncestorsList": {
+        "type": "string"
+       },
+       "reportEndpoint": {
+        "type": "string"
+       },
+       "unsafeInlineFallback": {
+        "type": "boolean"
+       },
+       "allowHttpFallback": {
+        "type": "boolean"
+       },
+       "trustedTypes": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "mode",
+       "fixedNonce",
+       "fallbackHosts",
+       "frameAncestors",
+       "frameAncestorsList",
+       "reportEndpoint",
+       "unsafeInlineFallback",
+       "allowHttpFallback",
+       "trustedTypes"
+      ],
+      "additionalProperties": false,
+      "description": "What each box held when the page ran, as the page reads it (box text as a string, checkboxes as true or false)."
+     },
+     "headerName": {
+      "enum": [
+       "Content-Security-Policy",
+       "Content-Security-Policy-Report-Only"
+      ]
+     },
+     "headerValue": {
+      "type": "string",
+      "description": "The header value (the first block)."
+     },
+     "nonceUsed": {
+      "type": "string",
+      "description": "The nonce in the header value: the trimmed fixed nonce, else the sample."
+     },
+     "nonceKind": {
+      "enum": [
+       "fixed",
+       "sample"
+      ]
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "label",
+        "value",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's stat tiles, in order: label, value and the small note under it (null when none), as plain text."
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "code": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "table": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "head": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "rows": {
+           "type": "array",
+           "items": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "required": [
+          "head",
+          "rows"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "required": [
+        "title",
+        "code",
+        "table"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's output blocks, in order: each has a title and either code (plain text, exactly as the Copy button copies it; table null) or a table of plain-text cells (code null)."
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "fix",
+          "warn"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's review notes, in order: fix (shown as \"Fixed:\", what the page corrected in the original spec) or warn (shown as \"Watch:\"), with the plain text."
+     }
+    },
+    "required": [
+     "ok",
+     "inputsUsed",
+     "headerName",
+     "headerValue",
+     "nonceUsed",
+     "nonceKind",
+     "stats",
+     "blocks",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "mode": "report_only",
+     "fixedNonce": "",
+     "fallbackHosts": [
+      "https://cdn.example.com",
+      "https://www.googletagmanager.com"
+     ],
+     "unsafeInlineFallback": true,
+     "allowHttpFallback": false,
+     "frameAncestors": "self",
+     "frameAncestorsList": "",
+     "trustedTypes": false,
+     "reportEndpoint": "https://example.com/csp-reports",
+     "sampleNonce": "q2b7Vv3dN0r9c4F1x8LmPw=="
+    },
+    "output": {
+     "ok": true,
+     "inputsUsed": {
+      "mode": "report_only",
+      "fixedNonce": "",
+      "fallbackHosts": "https://cdn.example.com\nhttps://www.googletagmanager.com",
+      "unsafeInlineFallback": true,
+      "allowHttpFallback": false,
+      "frameAncestors": "self",
+      "frameAncestorsList": "",
+      "trustedTypes": false,
+      "reportEndpoint": "https://example.com/csp-reports"
+     },
+     "headerName": "Content-Security-Policy-Report-Only",
+     "headerValue": "default-src 'self'; script-src 'nonce-q2b7Vv3dN0r9c4F1x8LmPw==' 'strict-dynamic' 'unsafe-inline' https://cdn.example.com https://www.googletagmanager.com; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; report-uri https://example.com/csp-reports; report-to csp-endpoint",
+     "nonceUsed": "q2b7Vv3dN0r9c4F1x8LmPw==",
+     "nonceKind": "sample",
+     "stats": [
+      {
+       "label": "Header",
+       "value": "Report-Only",
+       "note": null
+      },
+      {
+       "label": "Nonce",
+       "value": "128-bit",
+       "note": "sample shown below"
+      },
+      {
+       "label": "Legacy fallback",
+       "value": "https://cdn.example.com https://www.googletagmanager.com",
+       "note": null
+      }
+     ],
+     "blocks": [
+      {
+       "title": "Content-Security-Policy-Report-Only (sample value)",
+       "code": "default-src 'self'; script-src 'nonce-q2b7Vv3dN0r9c4F1x8LmPw==' 'strict-dynamic' 'unsafe-inline' https://cdn.example.com https://www.googletagmanager.com; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; report-uri https://example.com/csp-reports; report-to csp-endpoint",
+       "table": null
+      },
+      {
+       "title": "Reporting-Endpoints header",
+       "code": "Reporting-Endpoints: csp-endpoint=\"https://example.com/csp-reports\"",
+       "table": null
+      },
+      {
+       "title": "Browser compatibility",
+       "code": null,
+       "table": {
+        "head": [
+         "Browser support",
+         "What it reads",
+         "Result"
+        ],
+        "rows": [
+         [
+          "CSP Level 3 (current Chrome, Edge, Firefox, Safari 15.4+)",
+          "nonce + strict-dynamic",
+          "Ignores unsafe-inline and every host or scheme entry. Runs nonced scripts and whatever they load."
+         ],
+         [
+          "CSP Level 2 (older Safari and Chromium)",
+          "nonce + https://cdn.example.com https://www.googletagmanager.com",
+          "Ignores unsafe-inline. Runs nonced scripts and scripts from https://cdn.example.com https://www.googletagmanager.com."
+         ],
+         [
+          "CSP Level 1 (very old browsers)",
+          "'unsafe-inline' + https://cdn.example.com https://www.googletagmanager.com",
+          "Inline scripts run, so XSS protection here is minimal, but nothing breaks."
+         ],
+         [
+          "No CSP support",
+          "none",
+          "Header ignored."
+         ]
+        ]
+       }
+      },
+      {
+       "title": "Express middleware",
+       "code": "import crypto from 'node:crypto';\n\n// Register before your routes and static HTML handlers.\napp.use((req, res, next) => {\n  const nonce = crypto.randomBytes(16).toString('base64'); // new nonce on every response\n  res.locals.cspNonce = nonce; // in templates: <script nonce=\"<%= cspNonce %>\">\n  res.setHeader(\n    'Content-Security-Policy-Report-Only',\n    [\n      \"default-src 'self'\",\n      `script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https://cdn.example.com https://www.googletagmanager.com`,\n      \"object-src 'none'\",\n      \"base-uri 'none'\",\n      \"frame-ancestors 'self'\",\n      \"report-uri https://example.com/csp-reports\",\n      \"report-to csp-endpoint\"\n    ].join('; ')\n  );\n  res.setHeader('Reporting-Endpoints', 'csp-endpoint=\"https://example.com/csp-reports\"');\n  res.setHeader('Cache-Control', 'no-store'); // a cached page would replay its nonce\n  next();\n});",
+       "table": null
+      },
+      {
+       "title": "nginx (reverse proxy)",
+       "code": "# Per-request nonce in nginx. $request_id is 32 hex characters (128 random bits),\n# which is valid nonce syntax. sub_filter swaps the placeholder in your HTML.\nlocation / {\n    proxy_pass http://app_upstream;\n    proxy_set_header Accept-Encoding \"\";   # sub_filter cannot rewrite compressed bodies\n    sub_filter_types text/html;\n    sub_filter_once off;\n    sub_filter \"__CSP_NONCE__\" $request_id;\n    add_header Cache-Control \"no-store\" always;\n    add_header Content-Security-Policy-Report-Only \"default-src 'self'; script-src 'nonce-$request_id' 'strict-dynamic' 'unsafe-inline' https://cdn.example.com https://www.googletagmanager.com; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; report-uri https://example.com/csp-reports; report-to csp-endpoint\" always;\n    add_header Reporting-Endpoints 'csp-endpoint=\"https://example.com/csp-reports\"' always;\n}\n\n# In your HTML:  <script nonce=\"__CSP_NONCE__\" src=\"/app.js\"><\/script>",
+       "table": null
+      }
+     ],
+     "notes": [
+      {
+       "kind": "fix",
+       "text": "The spec placed the literal text ${res.locals.cspNonce} into a static header. Headers are not templates, so that text would have shipped as the nonce. The preview now uses a real random nonce and the server code mints one per response."
+      },
+      {
+       "kind": "fix",
+       "text": "The spec's nginx snippet sent one nonce for every response and escaped quotes with \\' (nginx has no such escape). Rewritten to use $request_id per request with sub_filter."
+      },
+      {
+       "kind": "fix",
+       "text": "http: is now opt-in. CSP3 browsers ignore it, but in CSP1/2 browsers it allows scripts over plain HTTP."
+      },
+      {
+       "kind": "fix",
+       "text": "Your fallback hosts are now used. The spec took them as input but never put them in the policy."
+      },
+      {
+       "kind": "fix",
+       "text": "frame-ancestors is configurable; 'none' blocks every legitimate embed, including your own iframes."
+      },
+      {
+       "kind": "fix",
+       "text": "Reports go to both report-uri and report-to with a Reporting-Endpoints header, because not every browser supports report-to yet and report-uri is deprecated."
+      },
+      {
+       "kind": "warn",
+       "text": "'strict-dynamic' gives full trust to any script a nonced script loads. A tag manager under this policy can load anything."
+      },
+      {
+       "kind": "warn",
+       "text": "Inline event handlers (onclick=\"…\") and javascript: URLs are blocked under a nonce policy. Move them into nonced scripts before switching to Enforce."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-switchboard.epoll-backlog-sizer",
+   "name": "epoll Watch and Accept Backlog Sizer",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Switchboard",
+   "description": "Sizes Linux connection capacity for an event-loop server. Compares the kernel default fs.epoll.max_user_watches (4% of RAM divided by 160 bytes per watch on 64-bit, 90 on 32-bit) with what you need ((connections + 64 per worker) × margin) and raises it, rounded up to 65,536, only when short. Sizes the accept backlog from burst rate × accept stall (per worker with SO_REUSEPORT), doubled and rounded up to a power of two between 4,096 and 65,535, and LimitNOFILE per worker as connections / workers × 1.25 + 1,024 rounded up to 1,024, with fs.nr_open above 1,048,576. Returns the stat tiles, the sysctl file, apply and confirm commands, the systemd drop-in, nginx and Node.js listen settings and a /proc inspection loop, with the page's review notes. A figure the page would show as Infinity or NaN is refused (E_RANGE).",
+   "specs": [
+    "Linux epoll(7) and fs.epoll.max_user_watches",
+    "Linux listen(2), net.core.somaxconn and tcp_max_syn_backlog",
+    "SO_REUSEPORT (socket(7))",
+    "systemd.exec(5) LimitNOFILE",
+    "proc(5) fs.nr_open and /proc/PID/fdinfo"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "connections": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 250000,
+      "description": "Concurrent connections (at least 1); empty uses 1. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "workers": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 8,
+      "description": "Worker processes (rounded, at least 1); empty uses 1. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "ramGb": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 32,
+      "description": "Server RAM in GB (at least 0.5); empty uses 8. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "margin": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 1.5,
+      "description": "Safety margin multiplier (at least 1); empty uses 1.5. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "burstPerSecond": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 20000,
+      "description": "Peak new connections per second (at least 1); empty uses 1. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "acceptStallMs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 100,
+      "description": "Worst accept stall in milliseconds (at least 1); empty uses 100. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "reusePort": {
+      "type": "boolean",
+      "default": true,
+      "description": "Workers each listen with SO_REUSEPORT (one accept queue per worker)."
+     },
+     "is64Bit": {
+      "type": "boolean",
+      "default": true,
+      "description": "64-bit kernel (160 bytes per watch; else 90)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "connections": {
+        "type": "string"
+       },
+       "workers": {
+        "type": "string"
+       },
+       "ramGb": {
+        "type": "string"
+       },
+       "margin": {
+        "type": "string"
+       },
+       "burstPerSecond": {
+        "type": "string"
+       },
+       "acceptStallMs": {
+        "type": "string"
+       },
+       "reusePort": {
+        "type": "boolean"
+       },
+       "is64Bit": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "connections",
+       "workers",
+       "ramGb",
+       "margin",
+       "burstPerSecond",
+       "acceptStallMs",
+       "reusePort",
+       "is64Bit"
+      ],
+      "additionalProperties": false,
+      "description": "What each box held when the page ran, as the page reads it (box text as a string, checkboxes as true or false)."
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "label",
+        "value",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's stat tiles, in order: label, value and the small note under it (null when none), as plain text."
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "code": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "table": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "head": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "rows": {
+           "type": "array",
+           "items": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "required": [
+          "head",
+          "rows"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "required": [
+        "title",
+        "code",
+        "table"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's output blocks, in order: each has a title and either code (plain text, exactly as the Copy button copies it; table null) or a table of plain-text cells (code null)."
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "fix",
+          "warn"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's review notes, in order: fix (shown as \"Fixed:\", what the page corrected in the original spec) or warn (shown as \"Watch:\"), with the plain text."
+     }
+    },
+    "required": [
+     "ok",
+     "inputsUsed",
+     "stats",
+     "blocks",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "connections": 250000,
+     "workers": 8,
+     "ramGb": 32,
+     "margin": 1.5,
+     "burstPerSecond": 20000,
+     "acceptStallMs": 100,
+     "reusePort": true,
+     "is64Bit": true
+    },
+    "output": {
+     "ok": true,
+     "inputsUsed": {
+      "connections": "250000",
+      "workers": "8",
+      "ramGb": "32",
+      "margin": "1.5",
+      "burstPerSecond": "20000",
+      "acceptStallMs": "100",
+      "reusePort": true,
+      "is64Bit": true
+     },
+     "stats": [
+      {
+       "label": "max_user_watches",
+       "value": "Default OK",
+       "note": "375,768 needed of 8,589,934"
+      },
+      {
+       "label": "Accept backlog",
+       "value": "4,096",
+       "note": "250 queued at worst, per worker"
+      },
+      {
+       "label": "LimitNOFILE",
+       "value": "40,960",
+       "note": "per worker process"
+      },
+      {
+       "label": "epoll kernel memory",
+       "value": "38 MB",
+       "note": "160 B × connections"
+      }
+     ],
+     "blocks": [
+      {
+       "title": "sysctl file",
+       "code": "# /etc/sysctl.d/99-connection-capacity.conf\n# fs.epoll.max_user_watches: leave the default (about 8,589,934 on 32 GB).\n# You need about 375,768.\n\n# Accept queue ceiling. Default is 4096 on kernel 5.4+.\n# 4096 is enough, which the default already provides.\n# net.core.somaxconn = 4096\n",
+       "table": null
+      },
+      {
+       "title": "Apply and confirm",
+       "code": "sudo sysctl --system\n\n# Confirm:\nsysctl fs.epoll.max_user_watches net.core.somaxconn net.ipv4.tcp_max_syn_backlog fs.nr_open fs.file-max",
+       "table": null
+      },
+      {
+       "title": "systemd file limit",
+       "code": "# sudo systemctl edit your-service.service\n[Service]\nLimitNOFILE=40960\n\n# then: sudo systemctl daemon-reload && sudo systemctl restart your-service\n# check:  grep \"open files\" /proc/$(pidof -s your-binary)/limits",
+       "table": null
+      },
+      {
+       "title": "Ask for the backlog in your server",
+       "code": "# The app must ask for the backlog; somaxconn only caps it.\n\n# nginx\nlisten 443 ssl backlog=4096 reuseport;\n\n// Node.js\nserver.listen({ port: 8080, backlog: 4096, reusePort: true /* Node 22.12+ / 23.1+ */ });\n\n// Go: net.Listen reads net.core.somaxconn on Linux; raising the sysctl is enough.",
+       "table": null
+      },
+      {
+       "title": "Inspect a live process",
+       "code": "PID=<pid>\n\n# Watches registered on each epoll instance of a process\nfor f in /proc/$PID/fd/*; do\n  if [ \"$(readlink \"$f\")\" = \"anon_inode:[eventpoll]\" ]; then\n    printf \"epfd %s: %s watches\\n\" \"${f##*/}\" \"$(grep -c \"^tfd:\" /proc/$PID/fdinfo/${f##*/})\"\n  fi\ndone\n\n# Accept queue: Recv-Q is waiting connections, Send-Q is the effective backlog\nss -lnt\n\n# Drops caused by a full accept queue (should stay flat)\nnstat -az TcpExtListenOverflows TcpExtListenDrops",
+       "table": null
+      }
+     ],
+     "notes": [
+      {
+       "kind": "fix",
+       "text": "The spec charged 90 bytes per watch. That is the 32-bit figure; the kernel documents about 160 bytes on 64-bit."
+      },
+      {
+       "kind": "fix",
+       "text": "The kernel default for max_user_watches is 4% of low memory divided by the per-watch cost — usually millions on 64-bit. The engine checks the default before telling you to raise it."
+      },
+      {
+       "kind": "fix",
+       "text": "somaxconn now comes from burst rate × accept stall. Open, idle connections never sit in the accept queue, so dividing total connections by workers measured the wrong thing."
+      },
+      {
+       "kind": "fix",
+       "text": "File-descriptor limits are set where they actually bite: per-process LimitNOFILE, bounded by fs.nr_open. fs.file-max is rarely the limit on current kernels; it is shown for checking only."
+      },
+      {
+       "kind": "fix",
+       "text": "The spec's inspection command counted epoll instances, not watches. The new loop reads the tfd: lines in /proc/PID/fdinfo."
+      },
+      {
+       "kind": "warn",
+       "text": "Socket buffers, not epoll, dominate kernel memory at this scale — often several KB per connection. Watch net.ipv4.tcp_mem and /proc/net/sockstat."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-switchboard.postgres-work-mem-sizer",
+   "name": "PostgreSQL work_mem Sizer",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Switchboard",
+   "description": "Sizes PostgreSQL work_mem from a memory budget: a share of RAM for queries, cut to what is left after shared_buffers and an OS reserve (10% of RAM, at least 1 GB), divided by active queries × memory nodes per query × (1 + parallel workers) × the hash effect (non-hash nodes 1×, hash nodes × hash_mem_multiplier). Under 4 MB is flagged and floored at 1 MB. Also gives a report burst (10% of RAM over the per-query units, at least work_mem), peak use at the active query count and the worst case with every connection busy. Returns the stat tiles, postgresql.conf lines, a SET LOCAL transaction for heavy reports (and ALTER ROLE for a valid role name), spill-finding queries and the page's review notes. A figure the page would show as Infinity or NaN is refused (E_RANGE).",
+   "specs": [
+    "PostgreSQL work_mem and hash_mem_multiplier (PostgreSQL 15+ default 2.0)",
+    "PostgreSQL max_parallel_workers_per_gather",
+    "PostgreSQL SET LOCAL and ALTER ROLE ... SET",
+    "pg_stat_database and pg_stat_statements temp usage"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ramGb": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 64,
+      "description": "Server RAM in GB (at least 1); empty uses 16. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "sharedBuffersGb": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 16,
+      "description": "shared_buffers in GB (at least 0); empty uses a quarter of RAM. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "maxConnections": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 200,
+      "description": "max_connections (rounded, at least 1); empty uses 100. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "activeQueries": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 25,
+      "description": "Queries running at once at peak (rounded, at least 1); empty uses 25. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "memoryNodesPerQuery": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 2.5,
+      "description": "Sort and hash nodes per query (at least 1); empty uses 2.5. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "hashNodeSharePct": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 50,
+      "description": "Share of those nodes that are hashes, in percent (0 to 100); empty uses 50. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "hashMemMultiplier": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 2,
+      "description": "hash_mem_multiplier (at least 1); empty uses 2. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "parallelWorkersPerGather": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 0,
+      "description": "max_parallel_workers_per_gather (rounded, at least 0); empty uses 0. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "queryMemoryPct": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 25,
+      "description": "Share of RAM for query memory, in percent (1 to 80); empty uses 25. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it; the page reads the box with parseFloat and uses its own fallback for an empty box."
+     },
+     "reportingRole": {
+      "type": "string",
+      "default": "reporting",
+      "description": "Role to give the burst as its default (trimmed; letters, digits, _ and $ starting with a letter or _); empty or invalid skips ALTER ROLE. Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "ramGb": {
+        "type": "string"
+       },
+       "sharedBuffersGb": {
+        "type": "string"
+       },
+       "maxConnections": {
+        "type": "string"
+       },
+       "activeQueries": {
+        "type": "string"
+       },
+       "memoryNodesPerQuery": {
+        "type": "string"
+       },
+       "hashNodeSharePct": {
+        "type": "string"
+       },
+       "hashMemMultiplier": {
+        "type": "string"
+       },
+       "parallelWorkersPerGather": {
+        "type": "string"
+       },
+       "queryMemoryPct": {
+        "type": "string"
+       },
+       "reportingRole": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ramGb",
+       "sharedBuffersGb",
+       "maxConnections",
+       "activeQueries",
+       "memoryNodesPerQuery",
+       "hashNodeSharePct",
+       "hashMemMultiplier",
+       "parallelWorkersPerGather",
+       "queryMemoryPct",
+       "reportingRole"
+      ],
+      "additionalProperties": false,
+      "description": "What each box held when the page ran, as the page reads it (box text as a string, checkboxes as true or false)."
+     },
+     "workMemMb": {
+      "type": "number",
+      "description": "work_mem in MB (the first tile; a whole number, which JavaScript writes in exponent form from 1e21 up)."
+     },
+     "reportBurstMb": {
+      "type": "number",
+      "description": "The SET LOCAL work_mem for heavy reports, in MB (a whole number)."
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "label",
+        "value",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's stat tiles, in order: label, value and the small note under it (null when none), as plain text."
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "code": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "table": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "head": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "rows": {
+           "type": "array",
+           "items": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "required": [
+          "head",
+          "rows"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "required": [
+        "title",
+        "code",
+        "table"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's output blocks, in order: each has a title and either code (plain text, exactly as the Copy button copies it; table null) or a table of plain-text cells (code null)."
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "fix",
+          "warn"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's review notes, in order: fix (shown as \"Fixed:\", what the page corrected in the original spec) or warn (shown as \"Watch:\"), with the plain text."
+     }
+    },
+    "required": [
+     "ok",
+     "inputsUsed",
+     "workMemMb",
+     "reportBurstMb",
+     "stats",
+     "blocks",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "ramGb": 64,
+     "sharedBuffersGb": 16,
+     "maxConnections": 200,
+     "activeQueries": 25,
+     "memoryNodesPerQuery": 2.5,
+     "hashNodeSharePct": 50,
+     "hashMemMultiplier": 2,
+     "parallelWorkersPerGather": 0,
+     "queryMemoryPct": 25,
+     "reportingRole": "reporting"
+    },
+    "output": {
+     "ok": true,
+     "inputsUsed": {
+      "ramGb": "64",
+      "sharedBuffersGb": "16",
+      "maxConnections": "200",
+      "activeQueries": "25",
+      "memoryNodesPerQuery": "2.5",
+      "hashNodeSharePct": "50",
+      "hashMemMultiplier": "2",
+      "parallelWorkersPerGather": "0",
+      "queryMemoryPct": "25",
+      "reportingRole": "reporting"
+     },
+     "workMemMb": 174,
+     "reportBurstMb": 1747,
+     "stats": [
+      {
+       "label": "work_mem",
+       "value": "174 MB",
+       "note": "global default"
+      },
+      {
+       "label": "Report burst",
+       "value": "1747 MB",
+       "note": "SET LOCAL per transaction"
+      },
+      {
+       "label": "Peak use at 25 queries",
+       "value": "16 GB",
+       "note": "of 16 GB budget"
+      },
+      {
+       "label": "Every connection busy",
+       "value": "127 GB",
+       "note": "42 GB available"
+      }
+     ],
+     "blocks": [
+      {
+       "title": "postgresql.conf",
+       "code": "# postgresql.conf\nwork_mem = '174MB'\nhash_mem_multiplier = 2\nmax_parallel_workers_per_gather = 0\n\n# While investigating spills: log every temp file\nlog_temp_files = 0\n\n# Reload without restart:\n# SELECT pg_reload_conf();",
+       "table": null
+      },
+      {
+       "title": "Heavy reports",
+       "code": "-- For one heavy report. SET LOCAL ends with the transaction, even on error,\n-- and does not leak to the next client behind a transaction-mode pooler.\nBEGIN;\nSET LOCAL work_mem = '1747MB';\n-- your report query here\nCOMMIT;\n\n-- Or give a reporting role its own default:\nALTER ROLE reporting SET work_mem = '1747MB';",
+       "table": null
+      },
+      {
+       "title": "Find spills",
+       "code": "-- Spills per database (cumulative since stats_reset)\nSELECT datname, temp_files, pg_size_pretty(temp_bytes) AS temp_written, stats_reset\nFROM pg_stat_database\nWHERE datname = current_database();\n\n-- Which statements spill most (needs pg_stat_statements)\nSELECT left(query, 80) AS query, calls,\n       pg_size_pretty(temp_blks_written * current_setting('block_size')::bigint) AS temp_written\nFROM pg_stat_statements\nORDER BY temp_blks_written DESC\nLIMIT 10;\n\n-- For one query, look for 'Sort Method: external merge  Disk:' or 'Batches: N' > 1\nEXPLAIN (ANALYZE, BUFFERS) SELECT ...;",
+       "table": null
+      }
+     ],
+     "notes": [
+      {
+       "kind": "warn",
+       "text": "If all 200 connections ran heavy queries at once they could reach 127 GB, more than the 42 GB available. Cap concurrency with a pooler or lower max_connections."
+      },
+      {
+       "kind": "fix",
+       "text": "Hash nodes may use work_mem × hash_mem_multiplier (default 2.0 since PostgreSQL 15). The spec treated every node as 1×."
+      },
+      {
+       "kind": "fix",
+       "text": "Each parallel worker gets its own work_mem per node, so parallel queries multiply memory. The spec ignored them."
+      },
+      {
+       "kind": "fix",
+       "text": "The report burst is now divided by the nodes in the query. The spec gave one session 10% of RAM per node, which with several hash joins could reach half of RAM."
+      },
+      {
+       "kind": "fix",
+       "text": "Removed the 2047 MB cap. That ceiling only applies on some builds (notably Windows); on 64-bit Linux it was an arbitrary limit."
+      },
+      {
+       "kind": "fix",
+       "text": "SET / RESET became SET LOCAL inside a transaction. RESET never runs if the query fails, and behind a pooler a session SET follows the connection to the next client."
+      },
+      {
+       "kind": "fix",
+       "text": "The budget is now checked against RAM left after shared_buffers and an OS reserve, not just a flat 25% of RAM."
+      },
+      {
+       "kind": "warn",
+       "text": "work_mem is a ceiling, not an allocation. The worst case is rare, but one bad plan at peak traffic is enough to trigger the OOM killer."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-switchboard.git-patch-mailbox-pipeline",
+   "name": "Git Patch Mailbox Pipeline",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Switchboard",
+   "description": "Builds a git format-patch and git am pipeline for moving a commit series without a shared remote. Reads the range as A..B, A...B (converted to A..B with a note), -N (HEAD~N..HEAD) or a single base (base..HEAD); an empty range falls back to origin/main..HEAD with a note, and shell characters are flagged. Returns an export script (count and merge checks, refuses a folder with old patches, optional --base and --cover-letter, SHA256SUMS), an apply script (checksum check, clean-tree check, the cover letter left out, an optional dry run of the whole series in a throwaway worktree, git am --3way with optional --signoff), recovery commands for a stopped git am and a git bundle alternative that keeps commit hashes, with the page's review notes.",
+   "specs": [
+    "git-format-patch(1)",
+    "git-am(1)",
+    "git-worktree(1)",
+    "git-bundle(1)",
+    "sha256sum(1)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "range": {
+      "type": "string",
+      "default": "origin/main..feature",
+      "description": "Commit range (trimmed): A..B, A...B, -N or a base ref; empty uses origin/main..HEAD. Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     },
+     "outputDir": {
+      "type": "string",
+      "default": "./patches",
+      "description": "Patch folder (trimmed); empty uses ./patches. Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     },
+     "recordBase": {
+      "type": "boolean",
+      "default": true,
+      "description": "Record the merge base with --base."
+     },
+     "coverLetter": {
+      "type": "boolean",
+      "default": false,
+      "description": "Write a cover letter (left out when applying)."
+     },
+     "signoff": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add --signoff when applying."
+     },
+     "dryRun": {
+      "type": "boolean",
+      "default": true,
+      "description": "Dry-run the whole series in a temporary worktree before applying."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "range": {
+        "type": "string"
+       },
+       "outputDir": {
+        "type": "string"
+       },
+       "recordBase": {
+        "type": "boolean"
+       },
+       "coverLetter": {
+        "type": "boolean"
+       },
+       "signoff": {
+        "type": "boolean"
+       },
+       "dryRun": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "range",
+       "outputDir",
+       "recordBase",
+       "coverLetter",
+       "signoff",
+       "dryRun"
+      ],
+      "additionalProperties": false,
+      "description": "What each box held when the page ran, as the page reads it (box text as a string, checkboxes as true or false)."
+     },
+     "rangeUsed": {
+      "type": "string",
+      "description": "The A..B range the scripts use."
+     },
+     "baseUsed": {
+      "type": "string",
+      "description": "The left side of the range (the receiver must have it)."
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "label",
+        "value",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's stat tiles, in order: label, value and the small note under it (null when none), as plain text."
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "code": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "table": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "head": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "rows": {
+           "type": "array",
+           "items": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "required": [
+          "head",
+          "rows"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "required": [
+        "title",
+        "code",
+        "table"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's output blocks, in order: each has a title and either code (plain text, exactly as the Copy button copies it; table null) or a table of plain-text cells (code null)."
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "fix",
+          "warn"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's review notes, in order: fix (shown as \"Fixed:\", what the page corrected in the original spec) or warn (shown as \"Watch:\"), with the plain text."
+     }
+    },
+    "required": [
+     "ok",
+     "inputsUsed",
+     "rangeUsed",
+     "baseUsed",
+     "stats",
+     "blocks",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "range": "origin/main..feature",
+     "outputDir": "./patches",
+     "recordBase": true,
+     "coverLetter": false,
+     "signoff": false,
+     "dryRun": true
+    },
+    "output": {
+     "ok": true,
+     "inputsUsed": {
+      "range": "origin/main..feature",
+      "outputDir": "./patches",
+      "recordBase": true,
+      "coverLetter": false,
+      "signoff": false,
+      "dryRun": true
+     },
+     "rangeUsed": "origin/main..feature",
+     "baseUsed": "origin/main",
+     "stats": [
+      {
+       "label": "Range",
+       "value": "origin/main..feature",
+       "note": null
+      },
+      {
+       "label": "Base",
+       "value": "origin/main",
+       "note": null
+      },
+      {
+       "label": "Dry run",
+       "value": "On",
+       "note": null
+      }
+     ],
+     "blocks": [
+      {
+       "title": "export-patches.sh (sender)",
+       "code": "#!/usr/bin/env bash\nset -euo pipefail\nRANGE='origin/main..feature'\nOUT='./patches'\n\ncount=$(git rev-list --count \"$RANGE\")\n[ \"$count\" -gt 0 ] || { echo \"No commits in $RANGE\" >&2; exit 1; }\nmerges=$(git rev-list --merges --count \"$RANGE\")\n[ \"$merges\" -eq 0 ] || echo \"warning: $merges merge commit(s) will be skipped by format-patch\" >&2\n\nmkdir -p \"$OUT\"\nif compgen -G \"$OUT/*.patch\" > /dev/null; then\n  echo \"$OUT already has .patch files; empty it so old patches are not applied\" >&2; exit 1\nfi\n\n# format-patch keeps author, date and message, and includes binary diffs by default\ngit format-patch --base=\"$(git merge-base 'origin/main' 'feature')\" -o \"$OUT\" \"$RANGE\"\n(cd \"$OUT\" && sha256sum ./*.patch > SHA256SUMS)\necho \"Exported $count patch(es) to $OUT\"",
+       "table": null
+      },
+      {
+       "title": "apply-patches.sh (receiver)",
+       "code": "#!/usr/bin/env bash\nset -euo pipefail\nDIR=\"$(cd './patches' && pwd)\"\n\n(cd \"$DIR\" && sha256sum -c SHA256SUMS)          # catch corruption in transit\n[ -z \"$(git status --porcelain)\" ] || { echo \"Commit or stash your changes first\" >&2; exit 1; }\nmapfile -t PATCHES < <(ls \"$DIR\"/*.patch)\n\n# Dry run: apply the whole series in a throwaway worktree\nTMP=\"$(mktemp -d)\"\ngit worktree add --detach \"$TMP\" HEAD > /dev/null\nif git -C \"$TMP\" am --3way \"${PATCHES[@]}\" > /dev/null; then\n  echo \"Dry run passed\"\n  git worktree remove --force \"$TMP\"\nelse\n  git -C \"$TMP\" am --abort || true\n  git worktree remove --force \"$TMP\"\n  echo \"Dry run failed: the series does not apply cleanly on HEAD\" >&2; exit 1\nfi\n\ngit am --3way \"${PATCHES[@]}\"",
+       "table": null
+      },
+      {
+       "title": "When git am stops",
+       "code": "# See what failed\ngit am --show-current-patch=diff\ngit status\n\n# Fix the conflict markers, then:\ngit add <resolved-files>\ngit am --continue      # (--resolved is an old alias for this)\n\n# Drop just this patch and keep going:\ngit am --skip\n\n# Give up and return the branch to where it was:\ngit am --abort",
+       "table": null
+      },
+      {
+       "title": "Alternative: git bundle keeps commit hashes",
+       "code": "# Sender: one file holding the commits with their exact hashes\ngit bundle create series.bundle 'origin/main..feature'\n\n# Receiver (must already have origin/main):\ngit bundle verify series.bundle\ngit fetch series.bundle 'feature':incoming\ngit log --oneline HEAD..incoming",
+       "table": null
+      }
+     ],
+     "notes": [
+      {
+       "kind": "fix",
+       "text": "git apply --check on *.patch tests each patch against the untouched tree, so patch 2 \"fails\" whenever it builds on patch 1. Replaced with a real dry run of the whole series in a temporary worktree."
+      },
+      {
+       "kind": "fix",
+       "text": "Added checks the spec skipped: an empty range, merge commits (format-patch silently drops them), leftover patches in the output folder, and a dirty working tree."
+      },
+      {
+       "kind": "fix",
+       "text": "Checksums travel with the patches so corruption on the transfer media shows up before anything is applied."
+      },
+      {
+       "kind": "fix",
+       "text": "git am --resolved is a deprecated alias; the scripts use --continue and add --skip and --show-current-patch."
+      },
+      {
+       "kind": "warn",
+       "text": "git am creates new commits with new hashes. When the receiver must end up with identical commits (signed tags, later merges back), use the bundle instead."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-switchboard.async-local-storage-context-generator",
+   "name": "Node.js AsyncLocalStorage Request Context Generator",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Switchboard",
+   "description": "Generates a dependency-free request context for Node.js with AsyncLocalStorage from a field list, one field per line as \"name, header, fallback\" (fallback uuid by default, else a fixed string). Field names must be identifiers and headers letters, digits and hyphens (lower-cased); duplicates and invalid lines are skipped with a note, and an empty list falls back to requestId from x-request-id. Header values are only taken when they are 1 to 128 log-safe characters. Returns context.ts (the store interface, readonly and frozen when asked, buildStore, getContext, requireContext, runWithContext and bindContext), the hook-up for Express, Fastify (wrapping the raw server) or node:http, optionally echoing the first field as a response header, and an optional pino logger mixin, with the page's review notes.",
+   "specs": [
+    "Node.js AsyncLocalStorage (node:async_hooks)",
+    "Node.js crypto.randomUUID",
+    "Express middleware",
+    "Fastify serverFactory",
+    "pino mixin"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "fields": {
+      "type": [
+       "string",
+       "array"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": "requestId, x-request-id, uuid\ntenantId, x-tenant-id, default",
+      "description": "Fields, one per line: name, header, fallback. A string, or an array of lines. Omitted or null uses the page's starting text; CRLF and CR become LF as the page's text area stores them."
+     },
+     "framework": {
+      "enum": [
+       "express",
+       "fastify",
+       "http"
+      ],
+      "default": "express",
+      "description": "The framework to hook up."
+     },
+     "freeze": {
+      "type": "boolean",
+      "default": true,
+      "description": "Freeze the store and make its fields readonly."
+     },
+     "echoHeader": {
+      "type": "boolean",
+      "default": true,
+      "description": "Echo the first field back as a response header."
+     },
+     "pinoLogger": {
+      "type": "boolean",
+      "default": true,
+      "description": "Add a pino logger that carries the context."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "fields": {
+        "type": "string"
+       },
+       "framework": {
+        "type": "string"
+       },
+       "freeze": {
+        "type": "boolean"
+       },
+       "echoHeader": {
+        "type": "boolean"
+       },
+       "pinoLogger": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "fields",
+       "framework",
+       "freeze",
+       "echoHeader",
+       "pinoLogger"
+      ],
+      "additionalProperties": false,
+      "description": "What each box held when the page ran, as the page reads it (box text as a string, checkboxes as true or false)."
+     },
+     "fieldCount": {
+      "type": "integer",
+      "description": "Fields in the store."
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "label",
+        "value",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's stat tiles, in order: label, value and the small note under it (null when none), as plain text."
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "code": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "table": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "head": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "rows": {
+           "type": "array",
+           "items": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "required": [
+          "head",
+          "rows"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "required": [
+        "title",
+        "code",
+        "table"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's output blocks, in order: each has a title and either code (plain text, exactly as the Copy button copies it; table null) or a table of plain-text cells (code null)."
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "fix",
+          "warn"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's review notes, in order: fix (shown as \"Fixed:\", what the page corrected in the original spec) or warn (shown as \"Watch:\"), with the plain text."
+     }
+    },
+    "required": [
+     "ok",
+     "inputsUsed",
+     "fieldCount",
+     "stats",
+     "blocks",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "fields": [
+      "requestId, x-request-id, uuid",
+      "tenantId, x-tenant-id, default"
+     ],
+     "framework": "express",
+     "freeze": true,
+     "echoHeader": true,
+     "pinoLogger": true
+    },
+    "output": {
+     "ok": true,
+     "inputsUsed": {
+      "fields": "requestId, x-request-id, uuid\ntenantId, x-tenant-id, default",
+      "framework": "express",
+      "freeze": true,
+      "echoHeader": true,
+      "pinoLogger": true
+     },
+     "fieldCount": 2,
+     "stats": [
+      {
+       "label": "Fields",
+       "value": "2",
+       "note": null
+      },
+      {
+       "label": "Framework",
+       "value": "Express",
+       "note": null
+      },
+      {
+       "label": "Dependencies",
+       "value": "None",
+       "note": "pino is optional"
+      }
+     ],
+     "blocks": [
+      {
+       "title": "context.ts",
+       "code": "// context.ts — request-scoped context with zero dependencies\nimport { AsyncLocalStorage } from 'node:async_hooks';\nimport { randomUUID } from 'node:crypto';\nimport type { IncomingHttpHeaders } from 'node:http';\n\nexport interface RequestStore {\n  readonly requestId: string;\n  readonly tenantId: string;\n}\n\nconst als = new AsyncLocalStorage<RequestStore>();\n\n// Headers come from the client. Accept only short, log-safe tokens so a\n// forged value cannot inject log lines or huge strings.\nconst SAFE_VALUE = /^[A-Za-z0-9._:-]{1,128}$/;\n\nfunction safeHeader(headers: IncomingHttpHeaders, name: string): string | undefined {\n  const raw = headers[name];\n  const value = Array.isArray(raw) ? raw[0] : raw;\n  return value !== undefined && SAFE_VALUE.test(value) ? value : undefined;\n}\n\nexport function buildStore(headers: IncomingHttpHeaders): RequestStore {\n  const store: RequestStore = {\n    requestId: safeHeader(headers, 'x-request-id') ?? randomUUID(),\n    tenantId: safeHeader(headers, 'x-tenant-id') ?? \"default\",\n  };\n  return Object.freeze(store);\n}\n\nexport function getContext(): RequestStore | undefined {\n  return als.getStore();\n}\n\nexport function requireContext(): RequestStore {\n  const store = als.getStore();\n  if (!store) throw new Error('No request context: called outside a request, or from a callback that lost it (wrap it with bindContext).');\n  return store;\n}\n\nexport function runWithContext<T>(store: RequestStore, fn: () => T): T {\n  return als.run(store, fn);\n}\n\n// For callbacks queued outside the request (connection pools, emitters created at startup).\n// Requires Node 18.16+ / 19.8+.\n// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport function bindContext<F extends (...args: any[]) => any>(fn: F): F {\n  return AsyncLocalStorage.bind(fn);\n}",
+       "table": null
+      },
+      {
+       "title": "Express middleware",
+       "code": "import type { Request, Response, NextFunction } from 'express';\nimport { buildStore, runWithContext } from './context';\n\n// Register first, before body parsers and routes.\nexport function requestContext(req: Request, res: Response, next: NextFunction): void {\n  const store = buildStore(req.headers);\n  res.setHeader('x-request-id', store.requestId);\n  runWithContext(store, () => next());\n}\n\n// app.use(requestContext);",
+       "table": null
+      },
+      {
+       "title": "logger.ts (pino)",
+       "code": "import pino from 'pino';\nimport { getContext } from './context';\n\n// Every log line carries the current request's fields automatically.\nexport const logger = pino({ mixin: () => ({ ...getContext() }) });\n\n// anywhere: logger.info('charged card');  ->  {\"requestId\":\"...\",\"msg\":\"charged card\"}",
+       "table": null
+      }
+     ],
+     "notes": [
+      {
+       "kind": "fix",
+       "text": "The spec built the interface from your fields but hard-coded requestId and tenantId in the middleware, so custom fields never got values. The store is now generated from the field list."
+      },
+      {
+       "kind": "fix",
+       "text": "Client headers were trusted as-is. Values are now limited to 128 log-safe characters, so a forged x-request-id cannot inject log lines."
+      },
+      {
+       "kind": "fix",
+       "text": "Corrected the cause of lost context: AsyncLocalStorage does follow promises, awaited or not. Context is lost in callbacks queued by long-lived objects (connection pools, emitters created at startup). bindContext fixes those."
+      },
+      {
+       "kind": "fix",
+       "text": "Fastify and node:http hook-ups added; the spec offered them as choices but only produced Express."
+      },
+      {
+       "kind": "fix",
+       "text": "\"Sizer\" in the spec name was a misnomer — this engine generates code; it does not size anything."
+      },
+      {
+       "kind": "warn",
+       "text": "If an upstream proxy sets x-request-id, keep it. If clients can reach the app directly, consider ignoring their header and always generating your own ID."
+      },
+      {
+       "kind": "fix",
+       "text": "The store is frozen and its fields readonly, which delivers the \"immutable store\" the spec described but never enforced."
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Finister Switchboard (idSet fu-switchboard). The page runs five engines inside one closure (engineCsp, engineEpoll,
+  // enginePg, engineGit, engineAls); each reads its boxes and ends with render(panel, {stats, blocks, notes}): stat tiles
+  // ([label, value, small note]), blocks (a title with code, or a title with a table {head, rows}) and review notes ({k: fix or
+  // warn, t: text}). window.FinisterEngineSwitchboard.run(name, values) runs the page's own engine against a plain record and
+  // returns that render record as it was handed over. Each tool puts its JSON values into the record as the page's boxes would
+  // hold them, runs the page's engine, checks the record's shape and returns it as JSON.
+  var EN = root.FinisterEngineSwitchboard;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Switchboard engines did not load.');
+  var P = 'fgt.fu-switchboard.';
+  function bad(w) { return E('E_ENGINE', 'Unexpected page output' + (w ? ' (' + w + ')' : '') + '.'); }
+  function range(msg) { return E('E_RANGE', msg); }
+  function nb(i, k, d) {   // a number box: omitted or null is the page's starting value; '' is an empty box
+    var v = i[k];
+    if (v === undefined || v === null) return d;
+    if (v === '') return '';
+    if (typeof v !== 'number' || !isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number or "" (an empty box).');
+    return String(v);
+  }
+  function tb(i, k, d) {   // a one-line text box: drops line breaks as the box does
+    var v = i[k]; if (v === undefined || v === null) return d;
+    if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string.');
+    return v.replace(/[\r\n]/g, '');
+  }
+  function ta(i, k, d) {   // a text area: a string, or an array of lines; CRLF and CR become LF as a text area stores them
+    var v = i[k]; if (v === undefined || v === null) return d;
+    if (Array.isArray(v)) { v.forEach(function (x) { if (typeof x !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.'); }); v = v.join('\n'); }
+    else if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string or an array of strings.');
+    return v.replace(/\r\n?/g, '\n');
+  }
+  function sel(i, k, d, list) { var v = i[k]; if (v === undefined || v === null) return d;
+    if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.map(function (x) { return JSON.stringify(x); }).join(', ') + '.'); return String(v); }
+  function flag(i, k, d) { return opt(i, k, 'boolean', d); }
+  function isStr(x) { return typeof x === 'string'; }
+  function run(name, V, outId) {
+    var A; try { A = EN.run(name, V); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    var ks = Object.keys(A).sort();
+    if (ks.length !== 2 || ks[0] !== '__render' || ks[1] !== outId || Object.keys(A[outId]).length) throw bad(name);
+    var r = A.__render, rk = Object.keys(r).sort().join(',');
+    if (rk !== 'blocks,notes,stats' || !Array.isArray(r.stats) || !Array.isArray(r.blocks) || !Array.isArray(r.notes) || !r.stats.length || !r.blocks.length) throw bad(name + ' record');
+    var stats = r.stats.map(function (s) {
+      if (!Array.isArray(s) || s.length < 2 || s.length > 3 || !isStr(s[0]) || !isStr(s[1]) || (s.length === 3 && !isStr(s[2]))) throw bad(name + ' stat');
+      return { label: s[0], value: s[1], note: s[2] ? s[2] : null }; });
+    var blocks = r.blocks.map(function (b) {
+      if (!b || !isStr(b.title)) throw bad(name + ' block');
+      if (b.table) { var t = b.table;
+        if (Object.keys(b).sort().join(',') !== 'table,title' || !Array.isArray(t.head) || !t.head.every(isStr) || !Array.isArray(t.rows) || !t.rows.every(function (row) { return Array.isArray(row) && row.length === t.head.length && row.every(isStr); })) throw bad(name + ' table');
+        return { title: b.title, code: null, table: { head: t.head, rows: t.rows } }; }
+      if (Object.keys(b).sort().join(',') !== 'code,title' || !isStr(b.code)) throw bad(name + ' code');
+      return { title: b.title, code: b.code, table: null }; });
+    var notes = r.notes.map(function (n) {
+      if (!n || Object.keys(n).sort().join(',') !== 'k,t' || (n.k !== 'fix' && n.k !== 'warn') || !isStr(n.t)) throw bad(name + ' note');
+      return { kind: n.k, text: n.t }; });
+    return { stats: stats, blocks: blocks, notes: notes };
+  }
+  function used(V, keys) { var o = {}; Object.keys(keys).forEach(function (k) { o[keys[k]] = V[k]; }); return o; }
+  function finish(R, V, keys, extra) { var o = { inputsUsed: used(V, keys) }; Object.assign(o, extra || {}); o.stats = R.stats; o.blocks = R.blocks; o.notes = R.notes; return o; }
+  var NONINF = /NaN|Infinity|∞/;
+
+  // ---- 1. Strict nonce Content Security Policy ----
+  var K1 = { 'csp-mode': 'mode', 'csp-nonce': 'fixedNonce', 'csp-hosts': 'fallbackHosts', 'csp-inline': 'unsafeInlineFallback', 'csp-http': 'allowHttpFallback',
+    'csp-fa': 'frameAncestors', 'csp-fa-list': 'frameAncestorsList', 'csp-tt': 'trustedTypes', 'csp-report': 'reportEndpoint' };
+  function sample16() {
+    var c = root.crypto; if (!c || typeof c.getRandomValues !== 'function') throw E('E_RUNTIME', 'No random source here; give sampleNonce.');
+    var a = new Uint8Array(16); c.getRandomValues(a); return bytesToB64(a);
+  }
+  reg(P + 'strict-nonce-csp-builder', function (i) {
+    var V = { 'csp-mode': sel(i, 'mode', 'report_only', ['report_only', 'enforce']), 'csp-nonce': tb(i, 'fixedNonce', ''), 'csp-hosts': ta(i, 'fallbackHosts', ''),
+      'csp-inline': flag(i, 'unsafeInlineFallback', true), 'csp-http': flag(i, 'allowHttpFallback', false), 'csp-fa': sel(i, 'frameAncestors', 'none', ['none', 'self', 'list']),
+      'csp-fa-list': tb(i, 'frameAncestorsList', ''), 'csp-tt': flag(i, 'trustedTypes', false), 'csp-report': tb(i, 'reportEndpoint', '') };
+    var smp = opt(i, 'sampleNonce', 'string', undefined);
+    if (smp !== undefined && !/^[A-Za-z0-9+/]{21}[AQgw]==$/.test(smp)) throw E('E_VALUE', 'Field "sampleNonce" must be 16 bytes in standard base64 (22 characters and ==).');
+    if (smp === undefined) smp = sample16();
+    V.__sample = smp;
+    var R = run('csp', V, 'csp-out'), fixed = V['csp-nonce'].trim();
+    var h = R.blocks[0], m = /^(Content-Security-Policy(?:-Report-Only)?) \(sample value\)$/.exec(h.title);
+    if (!m || h.code === null) throw bad('csp header');
+    return finish(R, V, K1, { headerName: m[1], headerValue: h.code, nonceUsed: fixed || smp, nonceKind: fixed ? 'fixed' : 'sample' });
+  });
+
+  // ---- 2. epoll watches and accept backlog ----
+  var K2 = { 'ep-conn': 'connections', 'ep-workers': 'workers', 'ep-ram': 'ramGb', 'ep-margin': 'margin', 'ep-burst': 'burstPerSecond', 'ep-stall': 'acceptStallMs',
+    'ep-reuse': 'reusePort', 'ep-64': 'is64Bit' };
+  reg(P + 'epoll-backlog-sizer', function (i) {
+    var V = { 'ep-conn': nb(i, 'connections', '250000'), 'ep-workers': nb(i, 'workers', '8'), 'ep-ram': nb(i, 'ramGb', '32'), 'ep-margin': nb(i, 'margin', '1.5'),
+      'ep-burst': nb(i, 'burstPerSecond', '20000'), 'ep-stall': nb(i, 'acceptStallMs', '100'), 'ep-reuse': flag(i, 'reusePort', true), 'ep-64': flag(i, 'is64Bit', true) };
+    var R = run('epoll', V, 'epoll-out');
+    if (NONINF.test(JSON.stringify(R))) throw range('The page would show a watch count, backlog, file limit or memory figure as Infinity or NaN; use smaller figures.');
+    return finish(R, V, K2);
+  });
+
+  // ---- 3. PostgreSQL work_mem ----
+  var K3 = { 'pg-ram': 'ramGb', 'pg-sb': 'sharedBuffersGb', 'pg-maxconn': 'maxConnections', 'pg-active': 'activeQueries', 'pg-nodes': 'memoryNodesPerQuery',
+    'pg-hashshare': 'hashNodeSharePct', 'pg-hmm': 'hashMemMultiplier', 'pg-pw': 'parallelWorkersPerGather', 'pg-pool': 'queryMemoryPct', 'pg-role': 'reportingRole' };
+  reg(P + 'postgres-work-mem-sizer', function (i) {
+    var V = { 'pg-ram': nb(i, 'ramGb', '64'), 'pg-sb': nb(i, 'sharedBuffersGb', '16'), 'pg-maxconn': nb(i, 'maxConnections', '200'), 'pg-active': nb(i, 'activeQueries', '25'),
+      'pg-nodes': nb(i, 'memoryNodesPerQuery', '2.5'), 'pg-hashshare': nb(i, 'hashNodeSharePct', '50'), 'pg-hmm': nb(i, 'hashMemMultiplier', '2'), 'pg-pw': nb(i, 'parallelWorkersPerGather', '0'),
+      'pg-pool': nb(i, 'queryMemoryPct', '25'), 'pg-role': tb(i, 'reportingRole', 'reporting') };
+    var R = run('pg', V, 'pg-out');
+    if (R.blocks.length !== 3 || R.blocks[0].title !== 'postgresql.conf') throw bad('pg blocks');
+    if (NONINF.test(JSON.stringify([R.stats, R.notes, R.blocks[0]]))) throw range('The page would show work_mem, the report burst or a memory figure as Infinity or NaN; use smaller figures.');
+    var wm = /^(\S+) MB$/.exec(R.stats[0].value), bu = /^(\S+) MB$/.exec(R.stats[1].value);
+    if (!wm || !bu || R.stats[0].label !== 'work_mem' || R.stats[1].label !== 'Report burst' || !(+wm[1] >= 1) || !(+bu[1] >= 1) || String(+wm[1]) !== wm[1] || String(+bu[1]) !== bu[1]) throw bad('pg stats');
+    return finish(R, V, K3, { workMemMb: Number(wm[1]), reportBurstMb: Number(bu[1]) });
+  });
+
+  // ---- 4. Patch mailbox pipeline (git format-patch and git am) ----
+  var K4 = { 'git-range': 'range', 'git-out': 'outputDir', 'git-base': 'recordBase', 'git-cover': 'coverLetter', 'git-signoff': 'signoff', 'git-dry': 'dryRun' };
+  reg(P + 'git-patch-mailbox-pipeline', function (i) {
+    var V = { 'git-range': tb(i, 'range', 'origin/main..feature'), 'git-out': tb(i, 'outputDir', './patches'), 'git-base': flag(i, 'recordBase', true),
+      'git-cover': flag(i, 'coverLetter', false), 'git-signoff': flag(i, 'signoff', false), 'git-dry': flag(i, 'dryRun', true) };
+    var R = run('git', V, 'git-out-panel');
+    if (R.stats.length !== 3 || R.stats[0].label !== 'Range' || R.stats[1].label !== 'Base') throw bad('git stats');
+    return finish(R, V, K4, { rangeUsed: R.stats[0].value, baseUsed: R.stats[1].value });
+  });
+
+  // ---- 5. Request context with AsyncLocalStorage ----
+  var K5 = { 'als-fields': 'fields', 'als-fw': 'framework', 'als-freeze': 'freeze', 'als-echo': 'echoHeader', 'als-pino': 'pinoLogger' };
+  reg(P + 'async-local-storage-context-generator', function (i) {
+    var V = { 'als-fields': ta(i, 'fields', 'requestId, x-request-id, uuid\ntenantId, x-tenant-id, default'), 'als-fw': sel(i, 'framework', 'express', ['express', 'fastify', 'http']),
+      'als-freeze': flag(i, 'freeze', true), 'als-echo': flag(i, 'echoHeader', true), 'als-pino': flag(i, 'pinoLogger', true) };
+    var R = run('als', V, 'als-out');
+    if (R.stats[0].label !== 'Fields' || !/^[1-9]\d*$/.test(R.stats[0].value)) throw bad('als stats');
+    return finish(R, V, K5, { fieldCount: Number(R.stats[0].value) });
+  });
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2954 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finister Wire Utilities</title>
+<meta name="description" content="Five client-side developer utilities: DNS SRV records, Linux TCP keepalive, PostgreSQL timeouts, git log aliases, and fetch timeouts with AbortSignal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://finister.app/#marque-finister",
+      "name": "Marque Treyvaughn Finister",
+      "url": "https://finister.app/about"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://finister.app/#finister-global-trust",
+      "name": "Finister Global Trust",
+      "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://finister.app/#wire-utilities",
+      "name": "Finister Wire Utilities",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (runs in the browser)",
+      "creator": { "@id": "https://finister.app/#marque-finister" },
+      "publisher": { "@id": "https://finister.app/#finister-global-trust" },
+      "isAccessibleForFree": true
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  --bg:#E4EAEE; --surface:#F7F9FA; --ink:#17232E; --muted:#52657A; --line:#C6D1D9;
+  --accent:#1F6386; --accent-soft:#D3E4EE; --accent-ink:#FFFFFF; --brass:#9C6A16;
+  --bad:#A93434; --bad-soft:#F5DEDE; --warn:#875C00; --warn-soft:#F6EBCF; --info-soft:#DCE8F0;
+  --code-bg:#13202B; --code-ink:#D6E2EB; --code-dim:#8DA2B4;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111A22; --surface:#18242F; --ink:#DCE6ED; --muted:#93A7B8; --line:#2B3B49;
+    --accent:#6DB3D8; --accent-soft:#1E3646; --accent-ink:#0D1820; --brass:#D9A64B;
+    --bad:#EA8A8A; --bad-soft:#3A2224; --warn:#E5B95A; --warn-soft:#352C17; --info-soft:#1C2E3B;
+    --code-bg:#0B131A; --code-ink:#D6E2EB; --code-dim:#7D92A4;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111A22; --surface:#18242F; --ink:#DCE6ED; --muted:#93A7B8; --line:#2B3B49;
+  --accent:#6DB3D8; --accent-soft:#1E3646; --accent-ink:#0D1820; --brass:#D9A64B;
+  --bad:#EA8A8A; --bad-soft:#3A2224; --warn:#E5B95A; --warn-soft:#352C17; --info-soft:#1C2E3B;
+  --code-bg:#0B131A; --code-ink:#D6E2EB; --code-dim:#7D92A4;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 40px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+header.top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;justify-content:space-between}
+header.top h1{font-size:clamp(28px,4.2vw,42px);line-height:1.1;font-weight:700;letter-spacing:-0.015em;margin:0}
+header.top p{color:var(--muted);margin:8px 0 0;max-width:60ch}
+.byline{font-size:14px;color:var(--muted)}
+
+nav.tabs{display:flex;gap:2px;overflow-x:auto;margin:26px 0 0;border-bottom:2px solid var(--line);scrollbar-width:thin}
+nav.tabs button{appearance:none;border:0;background:none;color:var(--muted);font:inherit;font-weight:500;font-size:15px;padding:10px 14px 9px;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap;cursor:pointer}
+nav.tabs button:hover{color:var(--ink)}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+
+.panel{display:none;padding-top:24px}
+.panel.active{display:block}
+.panel h2{font-size:26px;line-height:1.2;margin:0 0 6px;letter-spacing:-0.01em}
+.lede{color:var(--muted);margin:0 0 22px;max-width:72ch}
+.grid{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+.form{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+.f{display:block;margin:0 0 14px;font-size:14px;font-weight:600}
+.f .hint{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px}
+.f input,.f select,.target input{display:block;width:100%;margin-top:5px;font:inherit;font-weight:400;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.f input:disabled{opacity:.5}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.check{display:flex;gap:9px;align-items:flex-start;font-size:14px;margin:0 0 12px;font-weight:500}
+.check input{margin-top:4px;accent-color:var(--accent)}
+.check .hint{display:block;font-weight:400;color:var(--muted);font-size:13px}
+fieldset{border:0;padding:0;margin:0}
+.targets-head{display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px;font-size:14px;font-weight:600}
+.target{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;padding:10px;margin:0 0 10px;background:var(--bg)}
+.target input{background:var(--surface);margin-top:3px;padding:6px 8px;font-size:14px}
+.target label{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.target .host{margin-bottom:8px}
+.target .tfoot{display:flex;justify-content:flex-end;margin-top:6px}
+button.ghost{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:500;border-radius:6px;padding:5px 10px;cursor:pointer}
+button.ghost:hover{border-color:var(--accent)}
+button.ghost.danger{color:var(--bad)}
+
+.out{min-width:0}
+.msgs{margin:0 0 16px}
+.msg{border-radius:6px;padding:9px 12px;margin:0 0 8px;font-size:14px;border-left:4px solid}
+.msg.err{background:var(--bad-soft);border-color:var(--bad)}
+.msg.warn{background:var(--warn-soft);border-color:var(--warn)}
+.msg.info{background:var(--info-soft);border-color:var(--accent)}
+.msg strong{font-weight:600}
+
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:120px}
+.stat b{display:block;font-size:22px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--muted)}
+
+.block{margin:0 0 18px}
+.block-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 6px}
+.block-head h3{font-size:15px;font-weight:600;margin:0}
+.block-head p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+pre.code{background:var(--code-bg);color:var(--code-ink);font:13px/1.6 "IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:14px 16px;border-radius:8px;overflow-x:auto;margin:0;white-space:pre;tab-size:2}
+
+.prob{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 18px}
+.prob h3{font-size:15px;margin:0 0 4px}
+.prob .note{font-size:14px;color:var(--muted);margin:0 0 14px;max-width:70ch}
+.pgroup{margin:0 0 14px}
+.pgroup:last-child{margin-bottom:0}
+.pgroup-title{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 6px;font-variant-numeric:tabular-nums}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:4px 12px;align-items:center;margin:0 0 8px}
+.prow .who{font:13px "IBM Plex Mono",ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.prow .pct{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;font-size:14px}
+.bar{grid-column:1 / -1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.pgroup.backup .bar i{background:var(--brass)}
+
+.timeline{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px 10px;margin:0 0 18px}
+.timeline h3{font-size:15px;margin:0 0 2px}
+.timeline p{font-size:13px;color:var(--muted);margin:0 0 6px}
+.timeline svg{display:block;width:100%;height:auto}
+.tl-axis{stroke:var(--line);stroke-width:2}
+.tl-idle{fill:var(--accent-soft)}
+.tl-probe{fill:var(--accent)}
+.tl-dead{stroke:var(--ink);stroke-width:2}
+.tl-nat{stroke:var(--bad);stroke-width:2;stroke-dasharray:5 4}
+.tl-text{fill:var(--muted);font:12px "IBM Plex Sans",system-ui,sans-serif}
+.tl-strong{fill:var(--ink);font:600 12px "IBM Plex Sans",system-ui,sans-serif}
+.tl-bad{fill:var(--bad);font:600 12px "IBM Plex Sans",system-ui,sans-serif}
+
+.term{background:var(--code-bg);color:var(--code-ink);font:13px/1.6 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;padding:14px 16px;border-radius:8px;overflow-x:auto;white-space:pre;margin:0}
+.term .h{color:#E3C15A}.term .d{color:#E5893F}.term .dt{color:#6FB7E8}.term .tg{color:#E5893F;font-weight:500}
+.term .a{color:#78C98E}.term .g{color:#C47AD6}.term .dim{color:var(--code-dim)}
+
+details.changes{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:0 0 18px}
+details.changes summary{cursor:pointer;font-weight:600;font-size:15px}
+details.changes ul{margin:10px 0 2px;padding-left:20px;font-size:14px}
+details.changes li{margin:0 0 6px}
+code{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:.92em}
+
+footer{margin-top:40px;padding-top:18px;border-top:2px solid var(--line);font-size:14px;color:var(--muted)}
+footer p{margin:0 0 6px;max-width:80ch}
+footer strong{color:var(--ink)}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Finister Wire Utilities</h1>
+      <p>Five tools for the settings that decide whether a connection finds its server, stays alive, and gives up on time. Everything runs in your browser.</p>
+    </div>
+    <div class="byline">A Finister Global Trust toolkit</div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Utilities">
+    <button role="tab" id="tab-srv" aria-controls="p-srv" aria-selected="true">DNS SRV records</button>
+    <button role="tab" id="tab-ka" aria-controls="p-ka" aria-selected="false" tabindex="-1">TCP keepalive</button>
+    <button role="tab" id="tab-pg" aria-controls="p-pg" aria-selected="false" tabindex="-1">Postgres timeouts</button>
+    <button role="tab" id="tab-git" aria-controls="p-git" aria-selected="false" tabindex="-1">git log alias</button>
+    <button role="tab" id="tab-abort" aria-controls="p-abort" aria-selected="false" tabindex="-1">fetch timeouts</button>
+  </nav>
+
+  <!-- ============ 1. DNS SRV ============ -->
+  <section class="panel active" id="p-srv" role="tabpanel" aria-labelledby="tab-srv">
+    <h2>DNS SRV record builder</h2>
+    <p class="lede">Build RFC 2782 SRV records for one service and see how clients will actually choose between targets. Lower priority is tried first. Weight only splits traffic among targets that share a priority.</p>
+    <div class="grid">
+      <form class="form" id="srv-form" autocomplete="off" onsubmit="return false">
+        <div class="row2">
+          <label class="f">Service
+            <span class="hint">Without the underscore</span>
+            <input id="srv-service" value="ldap" spellcheck="false">
+          </label>
+          <label class="f">Protocol
+            <span class="hint">Transport label</span>
+            <select id="srv-proto"><option value="tcp">tcp</option><option value="udp">udp</option></select>
+          </label>
+        </div>
+        <div class="row2">
+          <label class="f">Domain
+            <input id="srv-domain" value="example.com" spellcheck="false">
+          </label>
+          <label class="f">TTL (seconds)
+            <input id="srv-ttl" value="3600" inputmode="numeric">
+          </label>
+        </div>
+        <fieldset>
+          <div class="targets-head"><span>Targets</span><button type="button" class="ghost" id="srv-add">Add target</button></div>
+          <div id="srv-rows"></div>
+        </fieldset>
+      </form>
+      <div class="out" id="srv-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ============ 2. TCP keepalive ============ -->
+  <section class="panel" id="p-ka" role="tabpanel" aria-labelledby="tab-ka">
+    <h2>TCP keepalive tuner</h2>
+    <p class="lede">Linux waits 7,200 seconds before its first keepalive probe. NAT gateways and load balancers forget idle connections long before that, so sockets hang until the next write fails. Pick the device in the path and get settings that probe before it forgets.</p>
+    <div class="grid">
+      <form class="form" autocomplete="off" onsubmit="return false">
+        <label class="f">Idle timeout in the path
+          <span class="hint">Defaults shown; all of these are configurable on the provider side</span>
+          <select id="ka-preset">
+            <option value="350">AWS NAT Gateway (350 s, fixed)</option>
+            <option value="350n">AWS Network Load Balancer, TCP (350 s default)</option>
+            <option value="240">Azure Load Balancer or NAT Gateway (4 min default)</option>
+            <option value="1200">Google Cloud NAT, established TCP (1200 s default)</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label class="f">Idle timeout (seconds)
+          <input id="ka-timeout" value="350" inputmode="numeric">
+        </label>
+        <div class="row2">
+          <label class="f">Probe interval (s)
+            <span class="hint">tcp_keepalive_intvl</span>
+            <input id="ka-intvl" value="10" inputmode="numeric">
+          </label>
+          <label class="f">Probes before drop
+            <span class="hint">tcp_keepalive_probes</span>
+            <input id="ka-probes" value="3" inputmode="numeric">
+          </label>
+        </div>
+        <label class="f">Longest idle before first probe (s)
+          <span class="hint">Upper cap on tcp_keepalive_time. The tool uses a third of the timeout or this cap, whichever is smaller.</span>
+          <input id="ka-cap" value="120" inputmode="numeric">
+        </label>
+      </form>
+      <div class="out" id="ka-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ============ 3. Postgres timeouts ============ -->
+  <section class="panel" id="p-pg" role="tabpanel" aria-labelledby="tab-pg">
+    <h2>Postgres timeout guardrails</h2>
+    <p class="lede">PostgreSQL ships with no limit on statement time, lock waits, or idle open transactions. One stuck query can queue every request behind it. Set limits on the application role, not the whole server, so migrations and maintenance keep their own rules.</p>
+    <div class="grid">
+      <form class="form" autocomplete="off" onsubmit="return false">
+        <div class="row2">
+          <label class="f">Role
+            <input id="pg-role" value="app_user" spellcheck="false">
+          </label>
+          <label class="f">PostgreSQL version
+            <select id="pg-ver"><option value="17">17 or newer</option><option value="16">16 or older</option></select>
+          </label>
+        </div>
+        <label class="f">Apply to
+          <select id="pg-scope">
+            <option value="role">This role, in every database</option>
+            <option value="roledb">This role, in one database</option>
+            <option value="db">Every role in one database</option>
+          </select>
+        </label>
+        <label class="f" id="pg-db-wrap">Database
+          <input id="pg-db" value="appdb" spellcheck="false">
+        </label>
+        <label class="f">Starting point
+          <select id="pg-preset">
+            <option value="api">Interactive API (requests under 1 s)</option>
+            <option value="web" selected>Typical web app</option>
+            <option value="jobs">Background jobs and reports</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <div class="row2">
+          <label class="f">statement_timeout (ms)
+            <input id="pg-stmt" inputmode="numeric">
+          </label>
+          <label class="f">lock_timeout (ms)
+            <input id="pg-lock" inputmode="numeric">
+          </label>
+        </div>
+        <div class="row2">
+          <label class="f">idle_in_transaction_ session_timeout (ms)
+            <input id="pg-idle" inputmode="numeric">
+          </label>
+          <label class="f">transaction_timeout (ms)
+            <span class="hint">PostgreSQL 17+, 0 = off</span>
+            <input id="pg-txn" inputmode="numeric">
+          </label>
+        </div>
+      </form>
+      <div class="out" id="pg-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ============ 4. git log ============ -->
+  <section class="panel" id="p-git" role="tabpanel" aria-labelledby="tab-git">
+    <h2>git log alias builder</h2>
+    <p class="lede">Make a short alias for a colored branch graph you can actually read. The .gitconfig version avoids shell quoting entirely, so it works the same on Bash, zsh, PowerShell and cmd.</p>
+    <div class="grid">
+      <form class="form" autocomplete="off" onsubmit="return false">
+        <label class="f">Alias name
+          <span class="hint">You'll run it as git &lt;name&gt;</span>
+          <input id="git-name" value="lg" spellcheck="false">
+        </label>
+        <label class="f">Layout
+          <select id="git-style">
+            <option value="compact">Compact graph, one line per commit</option>
+            <option value="detailed">Detailed graph, subject and author on their own lines</option>
+            <option value="release">Release audit, tagged commits only</option>
+          </select>
+        </label>
+        <label class="f">Dates
+          <select id="git-date">
+            <option value="relative">Relative (2 hours ago)</option>
+            <option value="short">Short (2026-10-14)</option>
+            <option value="iso">ISO with time and zone</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="git-author" checked><span>Show author</span></label>
+        <label class="check"><input type="checkbox" id="git-all"><span>Include every branch<span class="hint">Adds --all so other branches appear in the graph</span></span></label>
+      </form>
+      <div class="out" id="git-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ============ 5. AbortSignal ============ -->
+  <section class="panel" id="p-abort" role="tabpanel" aria-labelledby="tab-abort">
+    <h2>fetch timeout and retry builder</h2>
+    <p class="lede">Generate a zero-dependency TypeScript wrapper around fetch with a hard timeout per attempt, safe retries, and cancellation that callers can tell apart from timeouts.</p>
+    <div class="grid">
+      <form class="form" autocomplete="off" onsubmit="return false">
+        <label class="f">Runtime
+          <select id="ab-rt">
+            <option value="modern">Node.js 20.3+ or current browsers</option>
+            <option value="node18">Node.js 18 (no AbortSignal.any)</option>
+          </select>
+        </label>
+        <label class="f">Timeout per attempt (ms)
+          <span class="hint">Covers connecting, headers and reading the body</span>
+          <input id="ab-timeout" value="5000" inputmode="numeric">
+        </label>
+        <label class="f">Retries
+          <span class="hint">Extra attempts, idempotent methods only</span>
+          <input id="ab-retries" value="2" inputmode="numeric">
+        </label>
+        <div class="row2">
+          <label class="f">Base backoff (ms)
+            <input id="ab-base" value="250" inputmode="numeric">
+          </label>
+          <label class="f">Max backoff (ms)
+            <input id="ab-max" value="4000" inputmode="numeric">
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="ab-user" checked><span>Let callers cancel<span class="hint">Accepts a caller's AbortSignal alongside the timeout</span></span></label>
+      </form>
+      <div class="out" id="ab-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>Finister Wire Utilities</strong> is built by Finister Global Trust, founded by Marque Treyvaughn Finister.</p>
+    <p>Members: Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar'Kayla Jataun Wheat-Finister, and Alonzo James Coleman Junior.</p>
+    <p><a href="https://finister.app">finister.app</a></p>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+let IO = null;
+const $el = (id) => IO ? IO.el(id) : document.getElementById(id);
+
+const $ = id => $el(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const int = v => { const s = String(v).trim(); return /^\d+$/.test(s) ? Number(s) : NaN; };
+
+/* ---------- tabs ---------- */
+const tabs = [...document.querySelectorAll('nav.tabs [role=tab]')];
+function selectTab(t, focus){
+  tabs.forEach(b => {
+    const on = b === t;
+    b.setAttribute('aria-selected', on);
+    b.tabIndex = on ? 0 : -1;
+    $(b.getAttribute('aria-controls')).classList.toggle('active', on);
+  });
+  if (focus) t.focus();
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => selectTab(t));
+  t.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); selectTab(tabs[(i + 1) % tabs.length], true); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); selectTab(tabs[(i - 1 + tabs.length) % tabs.length], true); }
+  });
+});
+
+/* ---------- shared output helpers ---------- */
+async function copyText(text, btn){
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+  }
+  btn.textContent = ok ? 'Copied' : 'Select and copy manually';
+  setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+}
+function block(parent, title, code, sub){
+  if (IO) { IO.put('block', {title: String(title), code: String(code), sub: sub ? String(sub) : null}); return; }
+  const wrap = document.createElement('div'); wrap.className = 'block';
+  const head = document.createElement('div'); head.className = 'block-head';
+  const h = document.createElement('div');
+  h.innerHTML = '<h3>' + esc(title) + '</h3>' + (sub ? '<p>' + esc(sub) + '</p>' : '');
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ghost'; btn.textContent = 'Copy';
+  btn.addEventListener('click', () => copyText(code, btn));
+  head.append(h, btn);
+  const pre = document.createElement('pre'); pre.className = 'code'; pre.textContent = code;
+  wrap.append(head, pre); parent.appendChild(wrap);
+}
+function messages(parent, list){
+  if (IO) { if (list.length) IO.put('messages', list); return; }
+  if (!list.length) return;
+  const box = document.createElement('div'); box.className = 'msgs';
+  list.forEach(m => {
+    const d = document.createElement('div'); d.className = 'msg ' + m.level;
+    d.innerHTML = '<strong>' + ({err:'Fix this:', warn:'Heads up:', info:'Note:'}[m.level]) + '</strong> ' + esc(m.text);
+    box.appendChild(d);
+  });
+  parent.appendChild(box);
+}
+const err = t => ({level:'err', text:t});
+const warn = t => ({level:'warn', text:t});
+const info = t => ({level:'info', text:t});
+function stats(parent, items){
+  if (IO) { IO.put('stats', items); return; }
+  const s = document.createElement('div'); s.className = 'stats';
+  s.innerHTML = items.map(([v, l]) => '<div class="stat"><b>' + esc(v) + '</b><span>' + esc(l) + '</span></div>').join('');
+  parent.appendChild(s);
+}
+function changes(parent, title, items){
+  if (IO) { IO.put('changes', {title: String(title), items}); return; }
+  const d = document.createElement('details'); d.className = 'changes';
+  d.innerHTML = '<summary>' + esc(title) + '</summary><ul>' + items.map(i => '<li>' + i + '</li>').join('') + '</ul>';
+  parent.appendChild(d);
+}
+function bind(ids, fn){ ids.forEach(id => { const el = $(id); el.addEventListener('input', fn); el.addEventListener('change', fn); }); }
+
+/* =====================================================================
+   1. DNS SRV
+   ===================================================================== */
+const HOST_RE = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const isIP = h => /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(':');
+let srvRows = [
+  {host:'dc1.example.com', port:'389', priority:'10', weight:'60'},
+  {host:'dc2.example.com', port:'389', priority:'10', weight:'40'},
+  {host:'dc-dr.example.com', port:'389', priority:'20', weight:'0'}
+];
+function renderSrvRows(){
+  const box = $('srv-rows'); box.innerHTML = '';
+  srvRows.forEach((r, i) => {
+    const n = i + 1;
+    const d = document.createElement('div'); d.className = 'target';
+    d.innerHTML =
+      '<label class="host">Target ' + n + ' hostname<input data-k="host" value="' + esc(r.host) + '" spellcheck="false"></label>' +
+      '<div class="row3">' +
+        '<label>Port<input data-k="port" value="' + esc(r.port) + '" inputmode="numeric"></label>' +
+        '<label>Priority<input data-k="priority" value="' + esc(r.priority) + '" inputmode="numeric"></label>' +
+        '<label>Weight<input data-k="weight" value="' + esc(r.weight) + '" inputmode="numeric"></label>' +
+      '</div>' +
+      (srvRows.length > 1 ? '<div class="tfoot"><button type="button" class="ghost danger" aria-label="Remove target ' + n + '">Remove</button></div>' : '');
+    d.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => { srvRows[i][inp.dataset.k] = inp.value; runSrv(); }));
+    const rm = d.querySelector('button');
+    if (rm) rm.addEventListener('click', () => { srvRows.splice(i, 1); renderSrvRows(); runSrv(); });
+    box.appendChild(d);
+  });
+}
+$('srv-add').addEventListener('click', () => {
+  const last = srvRows[srvRows.length - 1] || {port:'389', priority:'10'};
+  srvRows.push({host:'', port:last.port, priority:last.priority, weight:'10'});
+  renderSrvRows(); runSrv();
+  const inputs = $('srv-rows').querySelectorAll('input[data-k=host]'); inputs[inputs.length - 1].focus();
+});
+
+function srvProbabilities(group){
+  // RFC 2782 selection: zero-weight entries are placed first in random order, then a random
+  // integer R in [0, S] picks the first entry whose running weight sum is >= R.
+  const S = group.reduce((a, r) => a + r.w, 0);
+  const Z = group.filter(r => r.w === 0).length;
+  const N = group.length - Z;
+  return group.map(r => {
+    let p;
+    if (S === 0) p = 1 / group.length;
+    else if (Z > 0) p = r.w === 0 ? 1 / ((S + 1) * Z) : r.w / (S + 1);
+    else p = (r.w + 1 / N) / (S + 1);
+    return Object.assign({}, r, {p});
+  });
+}
+const pct = p => (p * 100 >= 1 || p === 0 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)) + '%';
+
+const srvRowsNow = () => IO ? IO.rows : srvRows;
+function runSrv(){
+  const srvRows = srvRowsNow();
+  const out = $('srv-out'); out.innerHTML = '';
+  const m = [];
+  const svc = $('srv-service').value.trim().toLowerCase().replace(/^_+/, '');
+  const proto = $('srv-proto').value;
+  const domain = $('srv-domain').value.trim().toLowerCase().replace(/^\.+/, '').replace(/\.+$/, '');
+  const ttl = int($('srv-ttl').value);
+
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(svc) || !/[a-z]/.test(svc) || svc.includes('--'))
+    m.push(err('Service names use lowercase letters, digits and single inner hyphens, with at least one letter (RFC 6335). Example: ldap, sip, xmpp-server.'));
+  else if (svc.length > 15)
+    m.push(warn('Service names longer than 15 characters break the RFC 6335 limit. Some resolvers and clients will still work, but registered names never exceed it.'));
+  if (!HOST_RE.test(domain)) m.push(err('Enter the zone domain, such as example.com.'));
+  if (isNaN(ttl) || ttl > 2147483647) m.push(err('TTL must be a whole number of seconds.'));
+
+  const recs = [];
+  srvRows.forEach((r, i) => {
+    const n = i + 1;
+    let host = String(r.host).trim().toLowerCase();
+    let ok = true;
+    if (host === '') { m.push(err('Target ' + n + ' needs a hostname.')); ok = false; }
+    else if (host !== '.') {
+      host = host.replace(/\.+$/, '');
+      if (isIP(host)) { m.push(err('Target ' + n + ' is an IP address. SRV targets must be hostnames that have their own A or AAAA records.')); ok = false; }
+      else if (!HOST_RE.test(host)) { m.push(err('Target ' + n + ' is not a valid hostname.')); ok = false; }
+    }
+    const port = int(r.port), pr = int(r.priority), w = int(r.weight);
+    [['Port', port], ['Priority', pr], ['Weight', w]].forEach(([name, v]) => {
+      if (isNaN(v) || v > 65535) { m.push(err(name + ' for target ' + n + ' must be a whole number from 0 to 65535.')); ok = false; }
+    });
+    if (ok) recs.push({n, host, port, pr, w});
+  });
+  if (recs.some(r => r.host === '.') && srvRows.length > 1)
+    m.push(err('A target of "." tells clients the service is not offered at this name. It must be the only SRV record for the name.'));
+  const keys = recs.map(r => r.host + ':' + r.port);
+  if (new Set(keys).size !== keys.length) m.push(warn('Two targets share the same host and port. Most DNS providers merge or reject duplicate SRV values.'));
+
+  if (m.some(x => x.level === 'err')) { messages(out, m); return; }
+
+  const fqdn = '_' + svc + '._' + proto + '.' + domain;
+  const tgt = h => h === '.' ? '.' : h + '.';
+
+  // Probability view
+  const groups = new Map();
+  recs.forEach(r => { if (!groups.has(r.pr)) groups.set(r.pr, []); groups.get(r.pr).push(r); });
+  const prios = [...groups.keys()].sort((a, b) => a - b);
+  prios.forEach(p => {
+    const g = groups.get(p);
+    if (g.length > 1 && g.some(r => r.w === 0) && g.some(r => r.w > 0))
+      m.push(info('At priority ' + p + ', weight-0 targets are almost never picked while a weighted target answers. RFC 2782 uses weight 0 for "only if nothing else is available".'));
+  });
+  if (recs.some(r => r.host === '.')) m.push(info('This record announces that ' + fqdn + ' is deliberately not offered.'));
+  if (ttl !== 1 && (ttl < 60 || ttl > 86400)) m.push(warn('Cloudflare accepts TTLs from 60 to 86400 seconds, or 1 for automatic. Adjust before using the Cloudflare output.'));
+  m.push(info('Point SRV targets at hostnames with A or AAAA records, not at CNAMEs (RFC 2782). Clients that ignore weighting still respect priority order, so check your client if exact traffic splits matter.'));
+  messages(out, m);
+
+  if (recs[0].host !== '.') {
+    const pv = document.createElement('div'); pv.className = 'prob';
+    let html = '<h3>How clients choose</h3><p class="note">Clients query ' + esc(fqdn) + ', try the lowest priority group first, and pick inside a group by weight. They fall back to the next group only when every target in the current one fails.</p>';
+    prios.forEach((p, gi) => {
+      const g = srvProbabilities(groups.get(p));
+      html += '<div class="pgroup' + (gi ? ' backup' : '') + '"><div class="pgroup-title">Priority ' + p + (gi === 0 ? ', tried first' : ', fallback ' + gi) + '</div>';
+      g.forEach(r => {
+        html += '<div class="prow"><span class="who">' + esc(r.host) + ':' + r.port + ' (weight ' + r.w + ')</span><span class="pct">' + pct(r.p) + '</span><span class="bar"><i style="width:' + (r.p * 100).toFixed(2) + '%"></i></span></div>';
+      });
+      html += '</div>';
+    });
+    html += '<p class="note" style="margin:10px 0 0">Percentages are each target\'s chance of being picked first within its group, using the exact RFC 2782 selection algorithm.</p>';
+    pv.innerHTML = html; if (IO) IO.put('prob', pv.innerHTML); else out.appendChild(pv);
+  }
+
+  const bind = recs.map(r => fqdn + '. ' + ttl + ' IN SRV ' + r.pr + ' ' + r.w + ' ' + r.port + ' ' + tgt(r.host)).join('\n');
+  block(out, 'BIND zone file', '; ' + fqdn + '\n; priority weight port target\n' + bind);
+
+  const r53 = {
+    Comment: 'SRV records for ' + fqdn,
+    Changes: [{ Action: 'UPSERT', ResourceRecordSet: {
+      Name: fqdn + '.', Type: 'SRV', TTL: ttl,
+      ResourceRecords: recs.map(r => ({ Value: r.pr + ' ' + r.w + ' ' + r.port + ' ' + tgt(r.host) }))
+    }}]
+  };
+  block(out, 'Route 53 change batch', JSON.stringify(r53, null, 2) + '\n\n# aws route53 change-resource-record-sets --hosted-zone-id ZXXXXXXXXXXXXX --change-batch file://srv.json',
+    'All targets live in one record set; UPSERT replaces whatever is there.');
+
+  if (recs[0].host !== '.') {
+    const cf = recs.map(r => 'curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records" \\\n' +
+      '  -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \\\n' +
+      "  --data '" + JSON.stringify({type:'SRV', name:fqdn, ttl:ttl, data:{priority:r.pr, weight:r.w, port:r.port, target:r.host}}) + "'").join('\n\n');
+    block(out, 'Cloudflare API', cf, 'One request per target. In the dashboard: Type SRV, Name ' + fqdn.replace('.' + domain, '') + ', then the same priority, weight, port and target.');
+  }
+
+  block(out, 'Check it after publishing', 'dig +short SRV ' + fqdn + '\n\n# Windows\nnslookup -type=SRV ' + fqdn);
+}
+bind(['srv-service', 'srv-proto', 'srv-domain', 'srv-ttl'], runSrv);
+renderSrvRows(); runSrv();
+
+/* =====================================================================
+   2. TCP keepalive
+   ===================================================================== */
+$('ka-preset').addEventListener('change', () => {
+  const v = $('ka-preset').value;
+  if (v !== 'custom') $('ka-timeout').value = parseInt(v, 10);
+  runKa();
+});
+$('ka-timeout').addEventListener('input', () => { $('ka-preset').value = 'custom'; });
+
+function timelineSvg(time, intvl, probes, T){
+  const dead = time + intvl * probes;
+  const maxX = Math.max(dead, T) * 1.08;
+  const W = 640, L = 14, R = 14, y = 52;
+  const x = s => L + (s / maxX) * (W - L - R);
+  let s = '<svg viewBox="0 0 ' + W + ' 112" role="img" aria-label="Keepalive timeline: first probe at ' + time + ' seconds, connection declared dead at ' + dead + ' seconds, gateway forgets idle connections at ' + T + ' seconds">';
+  s += '<rect class="tl-idle" x="' + x(0) + '" y="' + (y - 9) + '" width="' + (x(time) - x(0)) + '" height="18" rx="3"></rect>';
+  s += '<line class="tl-axis" x1="' + x(0) + '" y1="' + y + '" x2="' + x(maxX) + '" y2="' + y + '"></line>';
+  for (let k = 0; k < probes; k++) s += '<circle class="tl-probe" cx="' + x(time + k * intvl) + '" cy="' + y + '" r="5"></circle>';
+  s += '<line class="tl-dead" x1="' + x(dead) + '" y1="' + (y - 14) + '" x2="' + x(dead) + '" y2="' + (y + 14) + '"></line>';
+  s += '<line class="tl-nat" x1="' + x(T) + '" y1="10" x2="' + x(T) + '" y2="' + (y + 22) + '"></line>';
+  const anchor = px => px < 90 ? 'start' : (px > W - 90 ? 'end' : 'middle');
+  s += '<text class="tl-bad" x="' + x(T) + '" y="20" text-anchor="' + anchor(x(T)) + '" dx="' + (anchor(x(T)) === 'end' ? -6 : 6) + '">Gateway forgets at ' + T + ' s</text>';
+  s += '<text class="tl-strong" x="' + x(time) + '" y="' + (y + 32) + '" text-anchor="' + anchor(x(time)) + '">First probe ' + time + ' s</text>';
+  s += '<text class="tl-text" x="' + x(dead) + '" y="' + (y + 50) + '" text-anchor="' + anchor(x(dead)) + '">Dead peer dropped at ' + dead + ' s</text>';
+  s += '<text class="tl-text" x="' + x(0) + '" y="' + (y - 16) + '">idle</text>';
+  return s + '</svg>';
+}
+
+function runKa(){
+  const out = $('ka-out'); out.innerHTML = '';
+  const m = [];
+  const T = int($('ka-timeout').value), intvl = int($('ka-intvl').value), probes = int($('ka-probes').value), cap = int($('ka-cap').value);
+  if (isNaN(T) || T < 15) m.push(err('Idle timeout must be at least 15 seconds.'));
+  if (isNaN(intvl) || intvl < 1 || intvl > 32767) m.push(err('Probe interval must be 1 to 32767 seconds.'));
+  if (isNaN(probes) || probes < 1 || probes > 127) m.push(err('Probe count must be 1 to 127.'));
+  if (isNaN(cap) || cap < 5 || cap > 32767) m.push(err('The first-probe cap must be 5 to 32767 seconds.'));
+  if (m.length) { messages(out, m); return; }
+
+  const time = Math.max(5, Math.min(cap, Math.floor(T / 3)));
+  const dead = time + intvl * probes;
+  if (time >= T) m.push(err('The first probe would arrive after the gateway has already dropped the connection. Lower the cap.'));
+  if (time < 30) m.push(warn('Probing every ' + time + ' s keeps many idle connections busy. Fine for a few long-lived streams, wasteful for thousands of pooled sockets.'));
+  m.push(info('These kernel values only apply to sockets that turn keepalive on (SO_KEEPALIVE). Many clients leave it off. The per-language settings below turn it on.'));
+  m.push(info('Keepalive only checks idle connections. A connection with unacknowledged data in flight is governed by retransmission (tcp_retries2, about 15 minutes by default). Set TCP_USER_TIMEOUT in the application if you need faster detection there.'));
+  m.push(info('Containers have their own network namespace and do not inherit these from the host. Set them on the pod or container.'));
+  messages(out, m);
+
+  stats(out, [[time + ' s', 'tcp_keepalive_time'], [intvl + ' s', 'tcp_keepalive_intvl'], [String(probes), 'tcp_keepalive_probes'], [dead + ' s', 'idle dead peer dropped after']]);
+
+  const tl = document.createElement('div'); tl.className = 'timeline';
+  tl.innerHTML = '<h3>One idle connection, peer gone</h3><p>Linux default for comparison: first probe at 7200 s, dead peer dropped at 7275 s.</p>' + timelineSvg(time, intvl, probes, T);
+  if (IO) IO.put('timeline', tl.innerHTML); else out.appendChild(tl);
+
+  block(out, 'Persistent kernel settings', '# /etc/sysctl.d/99-tcp-keepalive.conf\n' +
+    '# Send the first probe after ' + time + ' s idle, before the ' + T + ' s gateway timeout\n' +
+    'net.ipv4.tcp_keepalive_time = ' + time + '\n' +
+    '# Then probe every ' + intvl + ' s while unanswered\n' +
+    'net.ipv4.tcp_keepalive_intvl = ' + intvl + '\n' +
+    '# Drop the connection after ' + probes + ' unanswered probes\n' +
+    'net.ipv4.tcp_keepalive_probes = ' + probes);
+  block(out, 'Apply now and verify', 'sudo sysctl --system\n\n# or one at a time, not persisted across reboot\nsudo sysctl -w net.ipv4.tcp_keepalive_time=' + time + ' net.ipv4.tcp_keepalive_intvl=' + intvl + ' net.ipv4.tcp_keepalive_probes=' + probes +
+    '\n\n# Confirm values\nsysctl net.ipv4.tcp_keepalive_time net.ipv4.tcp_keepalive_intvl net.ipv4.tcp_keepalive_probes\n\n# Sockets that actually have keepalive on show timer:(keepalive,...)\nss -tno state established | grep keepalive',
+    'New sockets pick up the values; existing sockets keep what they started with.');
+  block(out, 'Kubernetes pod and Docker',
+    'apiVersion: v1\nkind: Pod\nmetadata:\n  name: my-app\nspec:\n  securityContext:\n    sysctls:\n      - name: net.ipv4.tcp_keepalive_time\n        value: "' + time + '"\n      - name: net.ipv4.tcp_keepalive_intvl\n        value: "' + intvl + '"\n      - name: net.ipv4.tcp_keepalive_probes\n        value: "' + probes + '"\n  containers:\n    - name: app\n      image: my-app:latest\n\n# Docker\ndocker run --sysctl net.ipv4.tcp_keepalive_time=' + time + ' --sysctl net.ipv4.tcp_keepalive_intvl=' + intvl + ' --sysctl net.ipv4.tcp_keepalive_probes=' + probes + ' my-app:latest',
+    'Kubernetes 1.29+ treats these three as safe sysctls. Older clusters need them allowed with --allowed-unsafe-sysctls on the kubelet.');
+  block(out, 'Node.js',
+    '// Node can turn keepalive on and set the idle time per socket.\n// Interval and probe count come from the kernel settings above.\nimport net from "node:net";\nimport http from "node:http";\nimport https from "node:https";\n\nconst socket = net.connect({ host: "db.internal", port: 5432, keepAlive: true, keepAliveInitialDelay: ' + time * 1000 + ' });\n\n// HTTP clients: keepAliveMsecs is the TCP keepalive idle time when keepAlive is true\nexport const agent = new https.Agent({ keepAlive: true, keepAliveMsecs: ' + time * 1000 + ' });\n\n// node-postgres\n// new pg.Pool({ keepAlive: true, keepAliveInitialDelayMillis: ' + time * 1000 + ' })');
+  block(out, 'Go 1.23+',
+    'dialer := &net.Dialer{\n\tKeepAliveConfig: net.KeepAliveConfig{\n\t\tEnable:   true,\n\t\tIdle:     ' + time + ' * time.Second,\n\t\tInterval: ' + intvl + ' * time.Second,\n\t\tCount:    ' + probes + ',\n\t},\n}\nconn, err := dialer.DialContext(ctx, "tcp", "db.internal:5432")');
+  block(out, 'Python and libpq',
+    'import socket\n\ns = socket.create_connection(("db.internal", 5432))\ns.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)\ns.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, ' + time + ')\ns.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, ' + intvl + ')\ns.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, ' + probes + ')\n\n# libpq connection string (psql, psycopg, most Postgres drivers built on libpq)\n# host=db.internal dbname=appdb keepalives=1 keepalives_idle=' + time + ' keepalives_interval=' + intvl + ' keepalives_count=' + probes);
+}
+bind(['ka-timeout', 'ka-intvl', 'ka-probes', 'ka-cap'], runKa);
+runKa();
+
+/* =====================================================================
+   3. Postgres timeouts
+   ===================================================================== */
+const PG_PRESETS = {
+  api:  {stmt: 5000,   lock: 1000,  idle: 15000, txn: 30000},
+  web:  {stmt: 15000,  lock: 3000,  idle: 30000, txn: 60000},
+  jobs: {stmt: 300000, lock: 10000, idle: 60000, txn: 900000}
+};
+function applyPgPreset(){
+  const p = PG_PRESETS[$('pg-preset').value];
+  if (!p) return;
+  $('pg-stmt').value = p.stmt; $('pg-lock').value = p.lock; $('pg-idle').value = p.idle; $('pg-txn').value = p.txn;
+}
+$('pg-preset').addEventListener('change', () => { applyPgPreset(); runPg(); });
+['pg-stmt', 'pg-lock', 'pg-idle', 'pg-txn'].forEach(id => $(id).addEventListener('input', () => { $('pg-preset').value = 'custom'; }));
+applyPgPreset();
+
+const PG_RESERVED = new Set(['all','analyse','analyze','and','any','array','as','asc','asymmetric','both','case','cast','check','collate','column','constraint','create','current_catalog','current_date','current_role','current_time','current_timestamp','current_user','default','deferrable','desc','distinct','do','else','end','except','false','fetch','for','foreign','from','grant','group','having','in','initially','intersect','into','lateral','leading','limit','localtime','localtimestamp','not','null','offset','on','only','or','order','placing','primary','references','returning','select','session_user','some','symmetric','system_user','table','then','to','trailing','true','union','unique','user','using','variadic','when','where','window','with','public','none']);
+const qid = s => (/^[a-z_][a-z0-9_$]*$/.test(s) && !PG_RESERVED.has(s)) ? s : '"' + s.replace(/"/g, '""') + '"';
+const qlit = s => "'" + String(s).replace(/'/g, "''") + "'";
+function pgDur(ms){
+  if (ms === 0) return '0';
+  if (ms % 3600000 === 0) return (ms / 3600000) + 'h';
+  if (ms % 60000 === 0) return (ms / 60000) + 'min';
+  if (ms % 1000 === 0) return (ms / 1000) + 's';
+  return ms + 'ms';
+}
+function runPg(){
+  const out = $('pg-out'); out.innerHTML = '';
+  const m = [];
+  const role = $('pg-role').value.trim();
+  const db = $('pg-db').value.trim();
+  const scope = $('pg-scope').value;
+  const v17 = $('pg-ver').value === '17';
+  $('pg-db-wrap').style.display = scope === 'role' ? 'none' : '';
+  $('pg-txn').disabled = !v17;
+  const stmt = int($('pg-stmt').value), lock = int($('pg-lock').value), idle = int($('pg-idle').value);
+  const txn = v17 ? int($('pg-txn').value) : 0;
+
+  if (scope !== 'db' && !role) m.push(err('Enter the application role name.'));
+  if (scope !== 'role' && !db) m.push(err('Enter the database name.'));
+  [['statement_timeout', stmt], ['lock_timeout', lock], ['idle_in_transaction_session_timeout', idle], ['transaction_timeout', txn]].forEach(([n, v]) => {
+    if (isNaN(v) || v > 2147483647) m.push(err(n + ' must be a whole number of milliseconds (0 turns it off).'));
+  });
+  if (m.length) { messages(out, m); return; }
+
+  if (stmt === 0) m.push(warn('statement_timeout is off, so a runaway query can still run forever.'));
+  if (stmt > 0 && lock >= stmt) m.push(warn('lock_timeout is not shorter than statement_timeout, so lock waits will be reported as statement timeouts and you lose the clearer error.'));
+  if (lock === 0) m.push(warn('lock_timeout is off. A query stuck behind a lock waits until statement_timeout, holding a pool connection the whole time.'));
+  if (idle === 0) m.push(warn('idle_in_transaction_session_timeout is off. A forgotten open transaction holds its locks and stops vacuum from cleaning up.'));
+  else if (idle < 5000) m.push(warn('Under 5 seconds for idle-in-transaction can kill sessions that are just waiting on a slow app step between queries.'));
+  if (v17 && txn > 0) {
+    if (stmt > 0 && txn <= stmt) m.push(warn('transaction_timeout is at or below statement_timeout, so PostgreSQL ignores statement_timeout.'));
+    if (idle > 0 && txn <= idle) m.push(warn('transaction_timeout is at or below idle_in_transaction_session_timeout, so PostgreSQL ignores the idle timeout.'));
+  }
+  if (['postgres', 'rds_superuser', 'azure_pg_admin', 'cloudsqlsuperuser', 'rdsadmin'].includes(role.toLowerCase()) && scope !== 'db')
+    m.push(warn('Avoid tight limits on the admin role you use for migrations, backups and emergency fixes. Create a separate application role instead.'));
+  if (scope === 'db') m.push(warn('Database-level settings hit every role, including migration and maintenance jobs that connect to it. Prefer a role-level setting.'));
+  m.push(info('Role and database settings apply to new sessions. Connections already in a pool keep their old values until they reconnect, so recycle the pool after applying.'));
+  messages(out, m);
+
+  stats(out, [[pgDur(stmt), 'statement_timeout'], [pgDur(lock), 'lock_timeout'], [pgDur(idle), 'idle in transaction']].concat(v17 ? [[pgDur(txn), 'transaction_timeout']] : []));
+
+  const target = scope === 'role' ? 'ROLE ' + qid(role) : scope === 'roledb' ? 'ROLE ' + qid(role) + ' IN DATABASE ' + qid(db) : 'DATABASE ' + qid(db);
+  const settings = [['statement_timeout', stmt], ['lock_timeout', lock], ['idle_in_transaction_session_timeout', idle]].concat(v17 ? [['transaction_timeout', txn]] : []);
+  const who = scope === 'role' ? 'role ' + role : scope === 'roledb' ? 'role ' + role + ' in database ' + db : 'every role in database ' + db;
+  block(out, 'Apply', '-- Guardrails for ' + who + '. Takes effect on new sessions.\n' + settings.map(([k, v]) => 'ALTER ' + target + ' SET ' + k + ' = ' + qlit(pgDur(v)) + ';').join('\n'),
+    'ALTER ROLE and ALTER DATABASE only update the catalog; they do not lock your tables.');
+  block(out, 'Undo', settings.map(([k]) => 'ALTER ' + target + ' RESET ' + k + ';').join('\n'));
+
+  const filt = scope === 'role' ? 'WHERE r.rolname = ' + qlit(role) : scope === 'roledb' ? 'WHERE r.rolname = ' + qlit(role) + ' AND d.datname = ' + qlit(db) : 'WHERE d.datname = ' + qlit(db) + ' AND s.setrole = 0';
+  block(out, 'Confirm',
+    'SELECT coalesce(r.rolname, \'(every role)\') AS role,\n       coalesce(d.datname, \'(every database)\') AS database,\n       s.setconfig\nFROM pg_db_role_setting s\nLEFT JOIN pg_roles r ON r.oid = s.setrole\nLEFT JOIN pg_database d ON d.oid = s.setdatabase\n' + filt + ';\n\n-- From a fresh connection as the application role:\nSHOW statement_timeout;\nSHOW lock_timeout;\nSHOW idle_in_transaction_session_timeout;' + (v17 ? '\nSHOW transaction_timeout;' : ''));
+
+  block(out, 'Migrations: give up on locks instead of blocking reads',
+    '-- An ALTER TABLE waiting for its lock makes every later query on that table wait behind it.\n-- Cap the wait and retry the migration when it fails with SQLSTATE 55P03 (lock_not_available).\nBEGIN;\nSET LOCAL lock_timeout = \'' + pgDur(Math.min(lock || 3000, 5000)) + '\';\nSET LOCAL statement_timeout = \'0\';  -- only if the DDL itself may legitimately run long\nALTER TABLE orders ADD COLUMN note text;\nCOMMIT;',
+    'Run migrations as a separate role so the application limits above do not apply to them.');
+
+  const flag = stmt > 0 ? Math.max(1, Math.round(stmt / 2000)) : 5;
+  block(out, 'Find what is stuck right now',
+    '-- Statements running longer than ' + flag + ' s, and who is blocking them\nSELECT pid, usename, datname,\n       now() - query_start AS running_for,\n       wait_event_type, wait_event,\n       pg_blocking_pids(pid) AS blocked_by,\n       left(query, 200) AS query\nFROM pg_stat_activity\nWHERE state = \'active\'\n  AND pid <> pg_backend_pid()\n  AND now() - query_start > interval \'' + flag + ' seconds\'\nORDER BY running_for DESC;\n\n' +
+    '-- Sessions sitting idle inside an open transaction (they hold locks and block vacuum)\nSELECT pid, usename, datname,\n       now() - xact_start  AS transaction_age,\n       now() - state_change AS idle_for,\n       left(query, 200) AS last_query\nFROM pg_stat_activity\nWHERE state IN (\'idle in transaction\', \'idle in transaction (aborted)\')\nORDER BY transaction_age DESC;\n\n' +
+    '-- Blocked and blocking pairs\nSELECT blocked.pid  AS blocked_pid,  blocked.usename  AS blocked_user,\n       blocker.pid  AS blocker_pid,  blocker.usename  AS blocker_user,\n       blocker.state AS blocker_state,\n       left(blocked.query, 120) AS blocked_query,\n       left(blocker.query, 120) AS blocker_query\nFROM pg_stat_activity blocked\nCROSS JOIN LATERAL unnest(pg_blocking_pids(blocked.pid)) AS b(pid)\nJOIN pg_stat_activity blocker ON blocker.pid = b.pid;\n\n' +
+    '-- To stop one, cancel the query first; terminate the session only if cancel does not work\n-- SELECT pg_cancel_backend(<pid>);\n-- SELECT pg_terminate_backend(<pid>);');
+}
+bind(['pg-role', 'pg-db', 'pg-scope', 'pg-ver', 'pg-stmt', 'pg-lock', 'pg-idle', 'pg-txn'], runPg);
+runPg();
+
+/* =====================================================================
+   4. git log alias
+   ===================================================================== */
+const SAMPLE = [
+  {g:'*   ', h:'3f9c2ab', d:'HEAD -> main, origin/main', s:'Merge branch \'feature/search\'', a:'Dana Ruiz', e:'dana@example.com', rel:'2 hours ago', short:'2026-10-14', iso:'2026-10-14 09:12:44 -0700', tag:null},
+  {g:'|\\  ', line:true},
+  {g:'| * ', h:'9e1d4c0', d:'feature/search', s:'Add fuzzy matching to search box', a:'Sam Okafor', e:'sam@example.com', rel:'5 hours ago', short:'2026-10-14', iso:'2026-10-14 06:40:02 -0700', tag:null},
+  {g:'| * ', h:'5b7a113', d:'', s:'Index product titles', a:'Sam Okafor', e:'sam@example.com', rel:'1 day ago', short:'2026-10-13', iso:'2026-10-13 15:22:19 -0700', tag:null},
+  {g:'|/  ', line:true},
+  {g:'*   ', h:'c41e8f2', d:'tag: v1.4.0', s:'Release 1.4.0', a:'Dana Ruiz', e:'dana@example.com', rel:'3 days ago', short:'2026-10-11', iso:'2026-10-11 11:05:37 -0700', tag:'v1.4.0'},
+  {g:'*   ', h:'07ad9b3', d:'', s:'Fix rounding in invoice totals', a:'Lee Park', e:'lee@example.com', rel:'4 days ago', short:'2026-10-10', iso:'2026-10-10 17:48:51 -0700', tag:null},
+  {g:'*   ', h:'e28f6d1', d:'tag: v1.3.2', s:'Release 1.3.2', a:'Dana Ruiz', e:'dana@example.com', rel:'2 weeks ago', short:'2026-09-29', iso:'2026-09-29 10:30:00 -0700', tag:'v1.3.2'}
+];
+function runGit(){
+  const out = $('git-out'); out.innerHTML = '';
+  const m = [];
+  const name = $('git-name').value.trim();
+  const style = $('git-style').value, dmode = $('git-date').value;
+  const author = $('git-author').checked, all = $('git-all').checked;
+  $('git-all').disabled = style === 'release';
+  if (!/^[A-Za-z][A-Za-z0-9-]*$/.test(name)) m.push(err('Alias names start with a letter and use only letters, digits and hyphens.'));
+  if (['log', 'status', 'commit', 'branch', 'diff', 'show', 'add', 'push', 'pull', 'fetch', 'merge', 'rebase', 'checkout', 'switch', 'tag', 'reset'].includes(name.toLowerCase()))
+    m.push(err('Git ignores aliases that share a name with a built-in command. Pick something like lg or tree.'));
+  if (m.some(x => x.level === 'err')) { messages(out, m); return; }
+
+  const dateTok = dmode === 'relative' ? '%ar' : '%ad';
+  const dateFlag = dmode === 'short' ? ' --date=short' : dmode === 'iso' ? ' --date=iso' : '';
+  let flags, fmt;
+  if (style === 'compact') {
+    flags = '--graph' + (all ? ' --all' : '') + dateFlag;
+    fmt = '%C(auto)%h%d %s' + (author ? ' %C(blue)%an%C(reset)' : '') + ' %C(green)(' + dateTok + ')%C(reset)';
+  } else if (style === 'detailed') {
+    flags = '--graph' + (all ? ' --all' : '') + dateFlag;
+    fmt = '%C(auto)%h%d%C(reset) %C(green)' + dateTok + '%C(reset)%n%s' + (author ? '%n%C(blue)%an <%ae>%C(reset)' : '') + '%n';
+  } else {
+    flags = '--tags --no-walk' + dateFlag;
+    fmt = '%C(auto)%h%d %s' + (author ? ' %C(blue)%an%C(reset)' : '') + ' %C(green)(' + dateTok + ')%C(reset)';
+    m.push(info('Release audit lists the commit behind each tag, newest first. It has no graph because tagged commits are not a connected history.'));
+  }
+  const body = 'log ' + flags + " --pretty=format:'" + fmt + "'";
+  m.push(info('Run it with git ' + name + '. Extra arguments pass through, for example git ' + name + ' -20 or git ' + name + ' main..feature.'));
+  messages(out, m);
+
+  // Preview
+  const dateOf = c => dmode === 'relative' ? c.rel : dmode === 'short' ? c.short : c.iso;
+  const deco = c => c.d ? ' <span class="d">(' + esc(c.d).replace(/tag: ([^,)]+)/g, '<span class="tg">tag: $1</span>') + ')</span>' : '';
+  let lines = [];
+  if (style === 'release') {
+    SAMPLE.filter(c => c.tag).forEach(c => lines.push('<span class="h">' + c.h + '</span>' + deco(c) + ' ' + esc(c.s) + (author ? ' <span class="a">' + esc(c.a) + '</span>' : '') + ' <span class="dt">(' + esc(dateOf(c)) + ')</span>'));
+  } else {
+    SAMPLE.forEach(c => {
+      const g = '<span class="g">' + esc(c.g) + '</span>';
+      if (c.line) { lines.push(g); return; }
+      if (style === 'compact') {
+        lines.push(g + '<span class="h">' + c.h + '</span>' + deco(c) + ' ' + esc(c.s) + (author ? ' <span class="a">' + esc(c.a) + '</span>' : '') + ' <span class="dt">(' + esc(dateOf(c)) + ')</span>');
+      } else {
+        const cont = '<span class="g">' + esc(c.g.replace('*', '|')) + '</span>';
+        lines.push(g + '<span class="h">' + c.h + '</span>' + deco(c) + ' <span class="dt">' + esc(dateOf(c)) + '</span>');
+        lines.push(cont + esc(c.s));
+        if (author) lines.push(cont + '<span class="a">' + esc(c.a) + ' &lt;' + esc(c.e) + '&gt;</span>');
+        lines.push(cont);
+      }
+    });
+  }
+  const pv = document.createElement('div'); pv.className = 'block';
+  pv.innerHTML = '<div class="block-head"><div><h3>What it looks like</h3><p>Sample history, showing your chosen layout and colors</p></div></div><div class="term">' + lines.join('\n') + '</div>';
+  if (IO) IO.put('preview', pv.innerHTML); else out.appendChild(pv);
+
+  block(out, 'Install with one command', 'git config --global alias.' + name + ' "' + body + '"',
+    'Works as-is in Bash, zsh, PowerShell and cmd. The format has no characters those shells treat specially.');
+  block(out, 'Or add to ~/.gitconfig', '[alias]\n\t' + name + ' = ' + body);
+  block(out, 'Run once without an alias', 'git ' + body);
+  block(out, 'Remove it later', 'git config --global --unset alias.' + name);
+}
+bind(['git-name', 'git-style', 'git-date', 'git-author', 'git-all'], runGit);
+runGit();
+
+/* =====================================================================
+   5. fetch timeout + retry
+   ===================================================================== */
+function runAbort(){
+  const out = $('ab-out'); out.innerHTML = '';
+  const m = [];
+  const T = int($('ab-timeout').value), R = int($('ab-retries').value), B = int($('ab-base').value), M = int($('ab-max').value);
+  const userCancel = $('ab-user').checked, node18 = $('ab-rt').value === 'node18';
+  if (isNaN(T) || T < 50) m.push(err('Timeout must be at least 50 ms.'));
+  if (isNaN(R) || R > 10) m.push(err('Retries must be 0 to 10.'));
+  if (isNaN(B) || B < 1) m.push(err('Base backoff must be at least 1 ms.'));
+  if (isNaN(M) || M < B) m.push(err('Max backoff must be at least the base backoff.'));
+  if (m.length) { messages(out, m); return; }
+
+  const worst = T * (R + 1) + (R > 0 ? Array.from({length: R}, (_, i) => Math.min(M, B * 2 ** i)).reduce((a, b) => a + b, 0) : 0);
+  if (worst > 60000) m.push(warn('A caller could wait up to ' + (worst / 1000).toFixed(1) + ' s in the worst case. Upstream timeouts (load balancers, serverless limits) may cut it off first.'));
+  messages(out, m);
+  stats(out, [[T + ' ms', 'per attempt'], [String(R + 1), 'max attempts'], [(worst / 1000).toFixed(1) + ' s', 'worst-case wait']]);
+
+  const L = [];
+  L.push('// fetch with a hard per-attempt timeout, safe retries' + (userCancel ? ' and caller cancellation' : '') + '. No dependencies.');
+  L.push(node18 ? '// Requires Node.js 18+ (global fetch and AbortSignal.timeout).' : '// Requires Node.js 20.3+ or a current browser (AbortSignal.timeout' + (userCancel ? ' and AbortSignal.any' : '') + ').');
+  L.push('');
+  L.push('export class HttpError extends Error {');
+  L.push('  readonly status: number;');
+  L.push('  readonly response: Response;');
+  L.push('  constructor(response: Response) {');
+  L.push('    super(`HTTP ${response.status} ${response.statusText}`.trim());');
+  L.push('    this.name = "HttpError";');
+  L.push('    this.status = response.status;');
+  L.push('    this.response = response;');
+  L.push('  }');
+  L.push('}');
+  L.push('');
+  L.push('export interface FetchTimeoutInit extends RequestInit {');
+  L.push('  /** Hard limit per attempt, covering connect, headers and body. */');
+  L.push('  timeoutMs?: number;');
+  L.push('  /** Extra attempts. Only idempotent methods are ever retried. */');
+  L.push('  retries?: number;');
+  L.push('}');
+  L.push('');
+  L.push('const IDEMPOTENT = new Set(["GET", "HEAD", "OPTIONS", "PUT", "DELETE"]);');
+  L.push('const RETRY_STATUS = new Set([408, 429, 500, 502, 503, 504]);');
+  L.push('const BASE_DELAY_MS = ' + B + ';');
+  L.push('const MAX_DELAY_MS = ' + M + ';');
+  L.push('');
+  L.push('// Full jitter: a random wait between 0 and the capped exponential step.');
+  L.push('function backoffMs(attempt: number): number {');
+  L.push('  return Math.random() * Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** attempt);');
+  L.push('}');
+  L.push('');
+  L.push('// Honor Retry-After (seconds or HTTP date) on 429 and 503, capped at MAX_DELAY_MS.');
+  L.push('function retryAfterMs(res: Response): number | undefined {');
+  L.push('  const header = res.headers.get("retry-after");');
+  L.push('  if (!header) return undefined;');
+  L.push('  const secs = Number(header);');
+  L.push('  const ms = Number.isFinite(secs) ? secs * 1000 : Date.parse(header) - Date.now();');
+  L.push('  return Number.isFinite(ms) ? Math.min(Math.max(0, ms), MAX_DELAY_MS) : undefined;');
+  L.push('}');
+  L.push('');
+  L.push('function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {');
+  L.push('  return new Promise((resolve, reject) => {');
+  L.push('    if (signal?.aborted) return reject(signal.reason);');
+  L.push('    const onAbort = () => { clearTimeout(timer); reject(signal!.reason); };');
+  L.push('    const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, ms);');
+  L.push('    signal?.addEventListener("abort", onAbort, { once: true });');
+  L.push('  });');
+  L.push('}');
+  L.push('');
+  if (userCancel && node18) {
+    L.push('// Node 18 has no AbortSignal.any, so link the caller signal and the timeout by hand.');
+    L.push('// The listener lives as long as the caller signal; pass a fresh signal per request.');
+    L.push('function linkSignals(a: AbortSignal, b: AbortSignal): AbortSignal {');
+    L.push('  const ctrl = new AbortController();');
+    L.push('  if (a.aborted) { ctrl.abort(a.reason); return ctrl.signal; }');
+    L.push('  if (b.aborted) { ctrl.abort(b.reason); return ctrl.signal; }');
+    L.push('  a.addEventListener("abort", () => ctrl.abort(a.reason), { once: true });');
+    L.push('  b.addEventListener("abort", () => ctrl.abort(b.reason), { once: true });');
+    L.push('  return ctrl.signal;');
+    L.push('}');
+    L.push('');
+  }
+  L.push('export async function fetchWithTimeout(input: string | URL, init: FetchTimeoutInit = {}): Promise<Response> {');
+  if (userCancel) {
+    L.push('  const { timeoutMs = ' + T + ', retries = ' + R + ', signal: callerSignal, ...rest } = init;');
+  } else {
+    L.push('  const { timeoutMs = ' + T + ', retries = ' + R + ', signal: _ignored, ...rest } = init;');
+  }
+  L.push('  const method = (rest.method ?? "GET").toUpperCase();');
+  L.push('  // Streams cannot be replayed, so a streamed body is never retried.');
+  L.push('  const canRetry = IDEMPOTENT.has(method) && !(rest.body instanceof ReadableStream);');
+  L.push('');
+  L.push('  for (let attempt = 0; ; attempt++) {');
+  L.push('    const timeout = AbortSignal.timeout(timeoutMs);');
+  if (userCancel) {
+    L.push('    const signal = callerSignal ? ' + (node18 ? 'linkSignals(callerSignal, timeout)' : 'AbortSignal.any([callerSignal, timeout])') + ' : timeout;');
+  } else {
+    L.push('    const signal = timeout;');
+  }
+  L.push('');
+  L.push('    let res: Response;');
+  L.push('    try {');
+  L.push('      res = await fetch(input, { ...rest, signal });');
+  L.push('    } catch (err) {');
+  L.push('      const name = (err as { name?: string } | null)?.name;');
+  L.push('      // AbortError means the caller cancelled: never retry that.');
+  L.push('      // TimeoutError and TypeError (DNS, refused, reset) are worth another try.');
+  L.push('      const transient = name === "TimeoutError" || err instanceof TypeError;');
+  L.push('      if (!transient || !canRetry || attempt >= retries) throw err;');
+  L.push('      await sleep(backoffMs(attempt)' + (userCancel ? ', callerSignal' : '') + ');');
+  L.push('      continue;');
+  L.push('    }');
+  L.push('');
+  L.push('    if (res.ok) return res;');
+  L.push('    if (!canRetry || !RETRY_STATUS.has(res.status) || attempt >= retries) throw new HttpError(res);');
+  L.push('    await res.body?.cancel().catch(() => {}); // free the connection before waiting');
+  L.push('    await sleep(retryAfterMs(res) ?? backoffMs(attempt)' + (userCancel ? ', callerSignal' : '') + ');');
+  L.push('  }');
+  L.push('}');
+  L.push('');
+  L.push('/** JSON helper. Reading the body counts against the same per-attempt timeout. */');
+  L.push('export async function fetchJson<T = unknown>(input: string | URL, init: FetchTimeoutInit = {}): Promise<T | null> {');
+  L.push('  const headers = new Headers(init.headers);');
+  L.push('  if (!headers.has("accept")) headers.set("accept", "application/json");');
+  L.push('  const res = await fetchWithTimeout(input, { ...init, headers });');
+  L.push('  if (res.status === 204 || res.status === 205 || res.headers.get("content-length") === "0") return null;');
+  L.push('  return (await res.json()) as T;');
+  L.push('}');
+  block(out, 'fetch-with-timeout.ts', L.join('\n'));
+
+  const U = [];
+  U.push('import { fetchJson, HttpError } from "./fetch-with-timeout";');
+  U.push('');
+  if (userCancel) {
+    U.push('// Wire this to a Cancel button, or to req.on("close") on a server.');
+    U.push('const controller = new AbortController();');
+    U.push('');
+  }
+  U.push('try {');
+  U.push('  const user = await fetchJson<{ id: number; name: string }>("https://api.example.com/users/42"' + (userCancel ? ', {\n    signal: controller.signal,\n  }' : '') + ');');
+  U.push('  console.log(user);');
+  U.push('} catch (err) {');
+  U.push('  if (err instanceof HttpError) {');
+  U.push('    // 4xx, or 5xx that kept failing after retries. err.status has the code.');
+  U.push('  } else if ((err as Error).name === "TimeoutError") {');
+  U.push('    // Every attempt ran out of time.');
+  if (userCancel) {
+    U.push('  } else if ((err as Error).name === "AbortError") {');
+    U.push('    // The caller cancelled. Usually nothing to report.');
+  }
+  U.push('  } else {');
+  U.push('    // Network failure after retries, or a body that was not valid JSON.');
+  U.push('  }');
+  U.push('  throw err;');
+  U.push('}');
+  block(out, 'Usage', U.join('\n'));
+
+  changes(out, 'What this fixes compared with the original snippet', [
+    'Retries existed only as an input. They now run, with jittered backoff and Retry-After support, and only for idempotent methods so a POST is never sent twice.',
+    'HTTP errors were caught by the same block and logged as "Network or parsing error". They now surface as <code>HttpError</code> with the status code.',
+    'Caller cancellation could not be combined with the timeout. <code>AbortSignal.any</code> (or a manual link on Node 18) now merges the two, and a cancel stops any pending retry wait.',
+    'A 204 No Content response made <code>response.json()</code> throw. The JSON helper returns <code>null</code> instead.',
+    'The wrapper no longer logs to the console. Callers decide what to log, which keeps it usable in libraries and servers.'
+  ]);
+}
+bind(['ab-rt', 'ab-timeout', 'ab-retries', 'ab-base', 'ab-max', 'ab-user'], runAbort);
+runAbort();
+/* ---- engines for the link-ready tools ---- */
+window.FinisterEngineWire = Object.freeze({ run(name, values) {
+  const fn = {srv: runSrv, ka: runKa, pg: runPg, git: runGit, abort: runAbort}[name];
+  if (!fn) throw new Error('unknown engine ' + name);
+  const out = {};
+  const io = { rows: values.__rows, put(kind, v) { (out.__seq = out.__seq || []).push([kind, JSON.parse(JSON.stringify(v))]); }, el(id) {
+    if (Object.prototype.hasOwnProperty.call(values, id)) { const v = values[id]; return typeof v === 'boolean' ? { get checked() { return v; }, get value() { return 'on'; } } : { get value() { return v; } }; }
+    const rec = out[id] = out[id] || {};
+    const cl = { add(...c) { rec.cls = (rec.cls || []).concat(c.map(String)); }, remove(...c) { rec.clsRemoved = (rec.clsRemoved || []).concat(c.map(String)); }, toggle(c, f) { rec.clsToggled = (rec.clsToggled || []).concat([[String(c), f]]); }, contains() { return false; } };
+    return { set textContent(v) { rec.textContent = String(v); }, set innerHTML(v) { rec.innerHTML = String(v); }, set innerText(v) { rec.textContent = String(v); },
+      set className(v) { rec.className = String(v); }, get classList() { return cl; }, style: {}, setAttribute(k, v) { (rec.attrs = rec.attrs || {})[k] = String(v); } };
+  } };
+  const prev = IO; IO = io;
+  try { fn(); } finally { IO = prev; }
+  return out;
+} });
+
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": null,
+ "setName": "Finister Wire Utilities",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-node-finister-wire-utilities-f6dbb8/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.fu-wire.dns-srv-record-builder",
+   "name": "DNS SRV Record Builder",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Wire Utilities",
+   "description": "Builds the SRV record set for _service._proto.domain from a list of targets (hostname, port, priority, weight). Checks the service name against RFC 6335 (warning past 15 characters), the zone domain, the TTL, each target (a hostname rather than an IP address, ports, priorities and weights 0 to 65535), a lone \".\" target meaning the service is not offered, and duplicate host and port pairs. Returns each target's chance of being picked first within its priority group under the RFC 2782 selection algorithm, the BIND zone lines, a Route 53 UPSERT change batch, Cloudflare API requests and the dig and nslookup checks, with the page's messages.",
+   "specs": [
+    "RFC 2782",
+    "RFC 6335",
+    "BIND zone file",
+    "Amazon Route 53 ChangeResourceRecordSets",
+    "Cloudflare DNS records API"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "service": {
+      "type": "string",
+      "default": "ldap",
+      "description": "Service name, without the leading underscore (lower-cased and leading underscores dropped by the page). Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     },
+     "protocol": {
+      "enum": [
+       "tcp",
+       "udp"
+      ],
+      "default": "tcp",
+      "description": "Transport label."
+     },
+     "domain": {
+      "type": "string",
+      "default": "example.com",
+      "description": "Zone domain (lower-cased; leading and trailing dots dropped). Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     },
+     "ttl": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 3600,
+      "description": "TTL in seconds. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "targets": {
+      "type": "array",
+      "minItems": 1,
+      "default": [
+       {
+        "host": "dc1.example.com",
+        "port": 389,
+        "priority": 10,
+        "weight": 60
+       },
+       {
+        "host": "dc2.example.com",
+        "port": 389,
+        "priority": 10,
+        "weight": 40
+       },
+       {
+        "host": "dc-dr.example.com",
+        "port": 389,
+        "priority": 20,
+        "weight": 0
+       }
+      ],
+      "items": {
+       "type": "object",
+       "properties": {
+        "host": {
+         "type": "string",
+         "default": "",
+         "description": "Target hostname, or \".\" for \"service not offered\". Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+        },
+        "port": {
+         "type": [
+          "number",
+          "string"
+         ],
+         "default": 389,
+         "description": "Port. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+        },
+        "priority": {
+         "type": [
+          "number",
+          "string"
+         ],
+         "default": 10,
+         "description": "Priority. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+        },
+        "weight": {
+         "type": [
+          "number",
+          "string"
+         ],
+         "default": 10,
+         "description": "Weight. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+        }
+       },
+       "required": [],
+       "additionalProperties": false
+      },
+      "description": "Targets, in order. A field left out is filled as the page's Add target button fills a new row: an empty hostname, the previous target's port and priority (389 and 10 for the first), and weight 10. Omitted or null uses the page's three starting targets."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "True when the page produced its output; false when it only listed what to fix."
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "service": {
+        "type": "string"
+       },
+       "protocol": {
+        "type": "string"
+       },
+       "domain": {
+        "type": "string"
+       },
+       "ttl": {
+        "type": "string"
+       },
+       "targets": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "host": {
+           "type": "string"
+          },
+          "port": {
+           "type": "string"
+          },
+          "priority": {
+           "type": "string"
+          },
+          "weight": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "host",
+          "port",
+          "priority",
+          "weight"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "required": [
+       "service",
+       "protocol",
+       "domain",
+       "ttl",
+       "targets"
+      ],
+      "additionalProperties": false,
+      "description": "What each box held when the page ran, as the page reads it (box text as a string, checkboxes as true or false)."
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "err",
+          "warn",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's messages, in order: err (shown as \"Fix this:\"), warn (\"Heads up:\") or info (\"Note:\"), with the plain text. When valid is false they say what to fix."
+     },
+     "fqdn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The record name, _service._proto.domain (null when valid is false)."
+     },
+     "records": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "priority": {
+         "type": "integer"
+        },
+        "weight": {
+         "type": "integer"
+        },
+        "port": {
+         "type": "integer"
+        },
+        "target": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "priority",
+        "weight",
+        "port",
+        "target"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The SRV records as the BIND lines give them; target ends with a dot, or is \".\" alone."
+     },
+     "clientChoice": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "priority": {
+         "type": "integer"
+        },
+        "order": {
+         "type": "string"
+        },
+        "targets": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "host": {
+            "type": "string"
+           },
+           "port": {
+            "type": "integer"
+           },
+           "weight": {
+            "type": "integer"
+           },
+           "percent": {
+            "type": "string"
+           },
+           "chancePercent": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "host",
+           "port",
+           "weight",
+           "percent",
+           "chancePercent"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "priority",
+        "order",
+        "targets"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's \"How clients choose\" view: each priority group in the order clients try them (\"tried first\", then \"fallback 1\" and on), with each target's chance of being picked first in its group as the page shows it (percent) and as its bar width in percent with two decimals (chancePercent). Empty for a \".\" record and when valid is false."
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "code": {
+         "type": "string"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "title",
+        "code",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's code blocks, in order: title, the code exactly as the Copy button copies it, and the small note under the title (null when none). Empty when valid is false."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "inputsUsed",
+     "messages",
+     "fqdn",
+     "records",
+     "clientChoice",
+     "blocks"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {},
+    "output": {
+     "ok": true,
+     "valid": true,
+     "inputsUsed": {
+      "service": "ldap",
+      "protocol": "tcp",
+      "domain": "example.com",
+      "ttl": "3600",
+      "targets": [
+       {
+        "host": "dc1.example.com",
+        "port": "389",
+        "priority": "10",
+        "weight": "60"
+       },
+       {
+        "host": "dc2.example.com",
+        "port": "389",
+        "priority": "10",
+        "weight": "40"
+       },
+       {
+        "host": "dc-dr.example.com",
+        "port": "389",
+        "priority": "20",
+        "weight": "0"
+       }
+      ]
+     },
+     "messages": [
+      {
+       "level": "info",
+       "text": "Point SRV targets at hostnames with A or AAAA records, not at CNAMEs (RFC 2782). Clients that ignore weighting still respect priority order, so check your client if exact traffic splits matter."
+      }
+     ],
+     "fqdn": "_ldap._tcp.example.com",
+     "records": [
+      {
+       "priority": 10,
+       "weight": 60,
+       "port": 389,
+       "target": "dc1.example.com."
+      },
+      {
+       "priority": 10,
+       "weight": 40,
+       "port": 389,
+       "target": "dc2.example.com."
+      },
+      {
+       "priority": 20,
+       "weight": 0,
+       "port": 389,
+       "target": "dc-dr.example.com."
+      }
+     ],
+     "clientChoice": [
+      {
+       "priority": 10,
+       "order": "tried first",
+       "targets": [
+        {
+         "host": "dc1.example.com",
+         "port": 389,
+         "weight": 60,
+         "percent": "59.9%",
+         "chancePercent": 59.9
+        },
+        {
+         "host": "dc2.example.com",
+         "port": 389,
+         "weight": 40,
+         "percent": "40.1%",
+         "chancePercent": 40.1
+        }
+       ]
+      },
+      {
+       "priority": 20,
+       "order": "fallback 1",
+       "targets": [
+        {
+         "host": "dc-dr.example.com",
+         "port": 389,
+         "weight": 0,
+         "percent": "100.0%",
+         "chancePercent": 100
+        }
+       ]
+      }
+     ],
+     "blocks": [
+      {
+       "title": "BIND zone file",
+       "code": "; _ldap._tcp.example.com\n; priority weight port target\n_ldap._tcp.example.com. 3600 IN SRV 10 60 389 dc1.example.com.\n_ldap._tcp.example.com. 3600 IN SRV 10 40 389 dc2.example.com.\n_ldap._tcp.example.com. 3600 IN SRV 20 0 389 dc-dr.example.com.",
+       "note": null
+      },
+      {
+       "title": "Route 53 change batch",
+       "code": "{\n  \"Comment\": \"SRV records for _ldap._tcp.example.com\",\n  \"Changes\": [\n    {\n      \"Action\": \"UPSERT\",\n      \"ResourceRecordSet\": {\n        \"Name\": \"_ldap._tcp.example.com.\",\n        \"Type\": \"SRV\",\n        \"TTL\": 3600,\n        \"ResourceRecords\": [\n          {\n            \"Value\": \"10 60 389 dc1.example.com.\"\n          },\n          {\n            \"Value\": \"10 40 389 dc2.example.com.\"\n          },\n          {\n            \"Value\": \"20 0 389 dc-dr.example.com.\"\n          }\n        ]\n      }\n    }\n  ]\n}\n\n# aws route53 change-resource-record-sets --hosted-zone-id ZXXXXXXXXXXXXX --change-batch file://srv.json",
+       "note": "All targets live in one record set; UPSERT replaces whatever is there."
+      },
+      {
+       "title": "Cloudflare API",
+       "code": "curl -sS -X POST \"https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records\" \\\n  -H \"Authorization: Bearer $CF_API_TOKEN\" -H \"Content-Type: application/json\" \\\n  --data '{\"type\":\"SRV\",\"name\":\"_ldap._tcp.example.com\",\"ttl\":3600,\"data\":{\"priority\":10,\"weight\":60,\"port\":389,\"target\":\"dc1.example.com\"}}'\n\ncurl -sS -X POST \"https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records\" \\\n  -H \"Authorization: Bearer $CF_API_TOKEN\" -H \"Content-Type: application/json\" \\\n  --data '{\"type\":\"SRV\",\"name\":\"_ldap._tcp.example.com\",\"ttl\":3600,\"data\":{\"priority\":10,\"weight\":40,\"port\":389,\"target\":\"dc2.example.com\"}}'\n\ncurl -sS -X POST \"https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records\" \\\n  -H \"Authorization: Bearer $CF_API_TOKEN\" -H \"Content-Type: application/json\" \\\n  --data '{\"type\":\"SRV\",\"name\":\"_ldap._tcp.example.com\",\"ttl\":3600,\"data\":{\"priority\":20,\"weight\":0,\"port\":389,\"target\":\"dc-dr.example.com\"}}'",
+       "note": "One request per target. In the dashboard: Type SRV, Name _ldap._tcp, then the same priority, weight, port and target."
+      },
+      {
+       "title": "Check it after publishing",
+       "code": "dig +short SRV _ldap._tcp.example.com\n\n# Windows\nnslookup -type=SRV _ldap._tcp.example.com",
+       "note": null
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-wire.tcp-keepalive-tuner",
+   "name": "TCP Keepalive Tuner",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Wire Utilities",
+   "description": "Sizes Linux TCP keepalive so the first probe goes out before a NAT gateway or load balancer forgets an idle connection. The first probe comes at a third of the idle timeout, capped (at least 5 s); checks the timeout (at least 15 s), the probe interval (1 to 32767 s), the probe count (1 to 127) and the cap (5 to 32767 s). Returns tcp_keepalive_time, tcp_keepalive_intvl, tcp_keepalive_probes and when a dead peer is dropped, a timeline drawing, the sysctl.d file, the commands to apply and check it, a Kubernetes pod and Docker setup, and Node.js, Go and Python or libpq settings, with the page's messages.",
+   "specs": [
+    "Linux tcp(7) keepalive sysctls",
+    "Kubernetes safe sysctls",
+    "Node.js net and https keepAlive",
+    "Go net.KeepAliveConfig",
+    "libpq keepalives"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "preset": {
+      "enum": [
+       "350",
+       "350n",
+       "240",
+       "1200",
+       "custom"
+      ],
+      "default": "350",
+      "description": "The idle timeout in the path: 350 AWS NAT Gateway (350 s), 350n AWS Network Load Balancer TCP (350 s), 240 Azure Load Balancer or NAT Gateway (240 s), 1200 Google Cloud NAT (1200 s), or custom. It fills the idle timeout unless idleTimeoutSeconds is given."
+     },
+     "idleTimeoutSeconds": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 350,
+      "description": "Idle timeout in seconds. When given it overrides the preset, which then reads custom as on the page. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "probeIntervalSeconds": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 10,
+      "description": "Probe interval (tcp_keepalive_intvl), seconds. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "probes": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 3,
+      "description": "Probes before drop (tcp_keepalive_probes). Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "firstProbeCapSeconds": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 120,
+      "description": "Longest idle before the first probe, seconds (the cap on tcp_keepalive_time). Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "True when the page produced its output; false when it only listed what to fix."
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "preset": {
+        "type": "string"
+       },
+       "idleTimeoutSeconds": {
+        "type": "string"
+       },
+       "probeIntervalSeconds": {
+        "type": "string"
+       },
+       "probes": {
+        "type": "string"
+       },
+       "firstProbeCapSeconds": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "preset",
+       "idleTimeoutSeconds",
+       "probeIntervalSeconds",
+       "probes",
+       "firstProbeCapSeconds"
+      ],
+      "additionalProperties": false,
+      "description": "What each box held when the page ran, as the page reads it (box text as a string, checkboxes as true or false)."
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "err",
+          "warn",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's messages, in order: err (shown as \"Fix this:\"), warn (\"Heads up:\") or info (\"Note:\"), with the plain text. When valid is false they say what to fix."
+     },
+     "settings": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "tcp_keepalive_time": {
+        "type": "number"
+       },
+       "tcp_keepalive_intvl": {
+        "type": "number"
+       },
+       "tcp_keepalive_probes": {
+        "type": "number"
+       },
+       "deadPeerDroppedAfterSeconds": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "tcp_keepalive_time",
+       "tcp_keepalive_intvl",
+       "tcp_keepalive_probes",
+       "deadPeerDroppedAfterSeconds"
+      ],
+      "additionalProperties": false,
+      "description": "The four stat tiles as numbers (null when valid is false)."
+     },
+     "timeline": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "svg": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "title",
+       "text",
+       "svg"
+      ],
+      "additionalProperties": false,
+      "description": "The page's timeline panel: its heading, its line of text and the SVG drawing as the page builds it (null when valid is false)."
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "value",
+        "label"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's stat tiles, in order, as plain text."
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "code": {
+         "type": "string"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "title",
+        "code",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's code blocks, in order: title, the code exactly as the Copy button copies it, and the small note under the title (null when none). Empty when valid is false."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "inputsUsed",
+     "messages",
+     "settings",
+     "timeline",
+     "stats",
+     "blocks"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {},
+    "output": {
+     "ok": true,
+     "valid": true,
+     "inputsUsed": {
+      "preset": "350",
+      "idleTimeoutSeconds": "350",
+      "probeIntervalSeconds": "10",
+      "probes": "3",
+      "firstProbeCapSeconds": "120"
+     },
+     "messages": [
+      {
+       "level": "info",
+       "text": "These kernel values only apply to sockets that turn keepalive on (SO_KEEPALIVE). Many clients leave it off. The per-language settings below turn it on."
+      },
+      {
+       "level": "info",
+       "text": "Keepalive only checks idle connections. A connection with unacknowledged data in flight is governed by retransmission (tcp_retries2, about 15 minutes by default). Set TCP_USER_TIMEOUT in the application if you need faster detection there."
+      },
+      {
+       "level": "info",
+       "text": "Containers have their own network namespace and do not inherit these from the host. Set them on the pod or container."
+      }
+     ],
+     "settings": {
+      "tcp_keepalive_time": 116,
+      "tcp_keepalive_intvl": 10,
+      "tcp_keepalive_probes": 3,
+      "deadPeerDroppedAfterSeconds": 146
+     },
+     "timeline": {
+      "title": "One idle connection, peer gone",
+      "text": "Linux default for comparison: first probe at 7200 s, dead peer dropped at 7275 s.",
+      "svg": "<svg viewBox=\"0 0 640 112\" role=\"img\" aria-label=\"Keepalive timeline: first probe at 116 seconds, connection declared dead at 146 seconds, gateway forgets idle connections at 350 seconds\"><rect class=\"tl-idle\" x=\"14\" y=\"43\" width=\"187.8095238095238\" height=\"18\" rx=\"3\"><\/rect><line class=\"tl-axis\" x1=\"14\" y1=\"52\" x2=\"626\" y2=\"52\"><\/line><circle class=\"tl-probe\" cx=\"201.8095238095238\" cy=\"52\" r=\"5\"><\/circle><circle class=\"tl-probe\" cx=\"218\" cy=\"52\" r=\"5\"><\/circle><circle class=\"tl-probe\" cx=\"234.19047619047618\" cy=\"52\" r=\"5\"><\/circle><line class=\"tl-dead\" x1=\"250.38095238095238\" y1=\"38\" x2=\"250.38095238095238\" y2=\"66\"><\/line><line class=\"tl-nat\" x1=\"580.6666666666666\" y1=\"10\" x2=\"580.6666666666666\" y2=\"74\"><\/line><text class=\"tl-bad\" x=\"580.6666666666666\" y=\"20\" text-anchor=\"end\" dx=\"-6\">Gateway forgets at 350 s<\/text><text class=\"tl-strong\" x=\"201.8095238095238\" y=\"84\" text-anchor=\"middle\">First probe 116 s<\/text><text class=\"tl-text\" x=\"250.38095238095238\" y=\"102\" text-anchor=\"middle\">Dead peer dropped at 146 s<\/text><text class=\"tl-text\" x=\"14\" y=\"36\">idle<\/text><\/svg>"
+     },
+     "stats": [
+      {
+       "value": "116 s",
+       "label": "tcp_keepalive_time"
+      },
+      {
+       "value": "10 s",
+       "label": "tcp_keepalive_intvl"
+      },
+      {
+       "value": "3",
+       "label": "tcp_keepalive_probes"
+      },
+      {
+       "value": "146 s",
+       "label": "idle dead peer dropped after"
+      }
+     ],
+     "blocks": [
+      {
+       "title": "Persistent kernel settings",
+       "code": "# /etc/sysctl.d/99-tcp-keepalive.conf\n# Send the first probe after 116 s idle, before the 350 s gateway timeout\nnet.ipv4.tcp_keepalive_time = 116\n# Then probe every 10 s while unanswered\nnet.ipv4.tcp_keepalive_intvl = 10\n# Drop the connection after 3 unanswered probes\nnet.ipv4.tcp_keepalive_probes = 3",
+       "note": null
+      },
+      {
+       "title": "Apply now and verify",
+       "code": "sudo sysctl --system\n\n# or one at a time, not persisted across reboot\nsudo sysctl -w net.ipv4.tcp_keepalive_time=116 net.ipv4.tcp_keepalive_intvl=10 net.ipv4.tcp_keepalive_probes=3\n\n# Confirm values\nsysctl net.ipv4.tcp_keepalive_time net.ipv4.tcp_keepalive_intvl net.ipv4.tcp_keepalive_probes\n\n# Sockets that actually have keepalive on show timer:(keepalive,...)\nss -tno state established | grep keepalive",
+       "note": "New sockets pick up the values; existing sockets keep what they started with."
+      },
+      {
+       "title": "Kubernetes pod and Docker",
+       "code": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: my-app\nspec:\n  securityContext:\n    sysctls:\n      - name: net.ipv4.tcp_keepalive_time\n        value: \"116\"\n      - name: net.ipv4.tcp_keepalive_intvl\n        value: \"10\"\n      - name: net.ipv4.tcp_keepalive_probes\n        value: \"3\"\n  containers:\n    - name: app\n      image: my-app:latest\n\n# Docker\ndocker run --sysctl net.ipv4.tcp_keepalive_time=116 --sysctl net.ipv4.tcp_keepalive_intvl=10 --sysctl net.ipv4.tcp_keepalive_probes=3 my-app:latest",
+       "note": "Kubernetes 1.29+ treats these three as safe sysctls. Older clusters need them allowed with --allowed-unsafe-sysctls on the kubelet."
+      },
+      {
+       "title": "Node.js",
+       "code": "// Node can turn keepalive on and set the idle time per socket.\n// Interval and probe count come from the kernel settings above.\nimport net from \"node:net\";\nimport http from \"node:http\";\nimport https from \"node:https\";\n\nconst socket = net.connect({ host: \"db.internal\", port: 5432, keepAlive: true, keepAliveInitialDelay: 116000 });\n\n// HTTP clients: keepAliveMsecs is the TCP keepalive idle time when keepAlive is true\nexport const agent = new https.Agent({ keepAlive: true, keepAliveMsecs: 116000 });\n\n// node-postgres\n// new pg.Pool({ keepAlive: true, keepAliveInitialDelayMillis: 116000 })",
+       "note": null
+      },
+      {
+       "title": "Go 1.23+",
+       "code": "dialer := &net.Dialer{\n\tKeepAliveConfig: net.KeepAliveConfig{\n\t\tEnable:   true,\n\t\tIdle:     116 * time.Second,\n\t\tInterval: 10 * time.Second,\n\t\tCount:    3,\n\t},\n}\nconn, err := dialer.DialContext(ctx, \"tcp\", \"db.internal:5432\")",
+       "note": null
+      },
+      {
+       "title": "Python and libpq",
+       "code": "import socket\n\ns = socket.create_connection((\"db.internal\", 5432))\ns.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)\ns.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 116)\ns.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10)\ns.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)\n\n# libpq connection string (psql, psycopg, most Postgres drivers built on libpq)\n# host=db.internal dbname=appdb keepalives=1 keepalives_idle=116 keepalives_interval=10 keepalives_count=3",
+       "note": null
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-wire.postgres-timeout-guardrails",
+   "name": "Postgres Timeout Guardrails",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Wire Utilities",
+   "description": "Writes PostgreSQL statement_timeout, lock_timeout, idle_in_transaction_session_timeout and, on 17 or newer, transaction_timeout for a role, a role in one database or every role in one database, starting from a preset (api, web or jobs). Checks the names and that each value is a whole number of milliseconds up to 2147483647 (0 turns it off), and warns about settings that cancel each other, admin roles and database-wide limits. Returns the four values in PostgreSQL units, the ALTER ROLE or ALTER DATABASE statements, the RESET statements, a pg_db_role_setting check, a lock_timeout migration pattern and queries for what is stuck right now, with the page's messages.",
+   "specs": [
+    "PostgreSQL ALTER ROLE ... SET",
+    "PostgreSQL ALTER DATABASE ... SET",
+    "PostgreSQL client connection defaults (statement_timeout, lock_timeout, idle_in_transaction_session_timeout, transaction_timeout)",
+    "pg_db_role_setting",
+    "pg_stat_activity"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "role": {
+      "type": "string",
+      "default": "app_user",
+      "description": "Application role name (trimmed). Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     },
+     "postgresVersion": {
+      "enum": [
+       "17",
+       "16"
+      ],
+      "default": "17",
+      "description": "17 for 17 or newer (adds transaction_timeout), 16 for 16 or older."
+     },
+     "scope": {
+      "enum": [
+       "role",
+       "roledb",
+       "db"
+      ],
+      "default": "role",
+      "description": "role: this role in every database; roledb: this role in one database; db: every role in one database."
+     },
+     "database": {
+      "type": "string",
+      "default": "appdb",
+      "description": "Database name (trimmed). Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     },
+     "preset": {
+      "enum": [
+       "api",
+       "web",
+       "jobs",
+       "custom"
+      ],
+      "default": "web",
+      "description": "Starting point that fills the four timeouts: api 5000, 1000, 15000, 30000 ms; web 15000, 3000, 30000, 60000 ms; jobs 300000, 10000, 60000, 900000 ms; custom keeps the web values the page starts with. A timeout given below overrides its preset value, and the preset then reads custom as on the page."
+     },
+     "statementTimeoutMs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 15000,
+      "description": "statement_timeout in milliseconds; omitted or null uses the preset's value. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "lockTimeoutMs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 3000,
+      "description": "lock_timeout in milliseconds; omitted or null uses the preset's value. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "idleInTransactionTimeoutMs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 30000,
+      "description": "idle_in_transaction_session_timeout in milliseconds; omitted or null uses the preset's value. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "transactionTimeoutMs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 60000,
+      "description": "transaction_timeout in milliseconds (PostgreSQL 17+; ignored for 16); omitted or null uses the preset's value. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "True when the page produced its output; false when it only listed what to fix."
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "role": {
+        "type": "string"
+       },
+       "postgresVersion": {
+        "type": "string"
+       },
+       "scope": {
+        "type": "string"
+       },
+       "database": {
+        "type": "string"
+       },
+       "preset": {
+        "type": "string"
+       },
+       "statementTimeoutMs": {
+        "type": "string"
+       },
+       "lockTimeoutMs": {
+        "type": "string"
+       },
+       "idleInTransactionTimeoutMs": {
+        "type": "string"
+       },
+       "transactionTimeoutMs": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "role",
+       "postgresVersion",
+       "scope",
+       "database",
+       "preset",
+       "statementTimeoutMs",
+       "lockTimeoutMs",
+       "idleInTransactionTimeoutMs",
+       "transactionTimeoutMs"
+      ],
+      "additionalProperties": false,
+      "description": "What each box held when the page ran, as the page reads it (box text as a string, checkboxes as true or false)."
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "err",
+          "warn",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's messages, in order: err (shown as \"Fix this:\"), warn (\"Heads up:\") or info (\"Note:\"), with the plain text. When valid is false they say what to fix."
+     },
+     "target": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "What the ALTER statements change, as written in them (ROLE name, ROLE name IN DATABASE name, or DATABASE name; null when valid is false)."
+     },
+     "settings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "name",
+        "value"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Each setting and the value the Apply block sets, in PostgreSQL units (for example 15s, 1min, 0)."
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "value",
+        "label"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's stat tiles, in order, as plain text."
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "code": {
+         "type": "string"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "title",
+        "code",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's code blocks, in order: title, the code exactly as the Copy button copies it, and the small note under the title (null when none). Empty when valid is false."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "inputsUsed",
+     "messages",
+     "target",
+     "settings",
+     "stats",
+     "blocks"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {},
+    "output": {
+     "ok": true,
+     "valid": true,
+     "inputsUsed": {
+      "role": "app_user",
+      "postgresVersion": "17",
+      "scope": "role",
+      "database": "appdb",
+      "preset": "web",
+      "statementTimeoutMs": "15000",
+      "lockTimeoutMs": "3000",
+      "idleInTransactionTimeoutMs": "30000",
+      "transactionTimeoutMs": "60000"
+     },
+     "messages": [
+      {
+       "level": "info",
+       "text": "Role and database settings apply to new sessions. Connections already in a pool keep their old values until they reconnect, so recycle the pool after applying."
+      }
+     ],
+     "target": "ROLE app_user",
+     "settings": [
+      {
+       "name": "statement_timeout",
+       "value": "15s"
+      },
+      {
+       "name": "lock_timeout",
+       "value": "3s"
+      },
+      {
+       "name": "idle_in_transaction_session_timeout",
+       "value": "30s"
+      },
+      {
+       "name": "transaction_timeout",
+       "value": "1min"
+      }
+     ],
+     "stats": [
+      {
+       "value": "15s",
+       "label": "statement_timeout"
+      },
+      {
+       "value": "3s",
+       "label": "lock_timeout"
+      },
+      {
+       "value": "30s",
+       "label": "idle in transaction"
+      },
+      {
+       "value": "1min",
+       "label": "transaction_timeout"
+      }
+     ],
+     "blocks": [
+      {
+       "title": "Apply",
+       "code": "-- Guardrails for role app_user. Takes effect on new sessions.\nALTER ROLE app_user SET statement_timeout = '15s';\nALTER ROLE app_user SET lock_timeout = '3s';\nALTER ROLE app_user SET idle_in_transaction_session_timeout = '30s';\nALTER ROLE app_user SET transaction_timeout = '1min';",
+       "note": "ALTER ROLE and ALTER DATABASE only update the catalog; they do not lock your tables."
+      },
+      {
+       "title": "Undo",
+       "code": "ALTER ROLE app_user RESET statement_timeout;\nALTER ROLE app_user RESET lock_timeout;\nALTER ROLE app_user RESET idle_in_transaction_session_timeout;\nALTER ROLE app_user RESET transaction_timeout;",
+       "note": null
+      },
+      {
+       "title": "Confirm",
+       "code": "SELECT coalesce(r.rolname, '(every role)') AS role,\n       coalesce(d.datname, '(every database)') AS database,\n       s.setconfig\nFROM pg_db_role_setting s\nLEFT JOIN pg_roles r ON r.oid = s.setrole\nLEFT JOIN pg_database d ON d.oid = s.setdatabase\nWHERE r.rolname = 'app_user';\n\n-- From a fresh connection as the application role:\nSHOW statement_timeout;\nSHOW lock_timeout;\nSHOW idle_in_transaction_session_timeout;\nSHOW transaction_timeout;",
+       "note": null
+      },
+      {
+       "title": "Migrations: give up on locks instead of blocking reads",
+       "code": "-- An ALTER TABLE waiting for its lock makes every later query on that table wait behind it.\n-- Cap the wait and retry the migration when it fails with SQLSTATE 55P03 (lock_not_available).\nBEGIN;\nSET LOCAL lock_timeout = '3s';\nSET LOCAL statement_timeout = '0';  -- only if the DDL itself may legitimately run long\nALTER TABLE orders ADD COLUMN note text;\nCOMMIT;",
+       "note": "Run migrations as a separate role so the application limits above do not apply to them."
+      },
+      {
+       "title": "Find what is stuck right now",
+       "code": "-- Statements running longer than 8 s, and who is blocking them\nSELECT pid, usename, datname,\n       now() - query_start AS running_for,\n       wait_event_type, wait_event,\n       pg_blocking_pids(pid) AS blocked_by,\n       left(query, 200) AS query\nFROM pg_stat_activity\nWHERE state = 'active'\n  AND pid <> pg_backend_pid()\n  AND now() - query_start > interval '8 seconds'\nORDER BY running_for DESC;\n\n-- Sessions sitting idle inside an open transaction (they hold locks and block vacuum)\nSELECT pid, usename, datname,\n       now() - xact_start  AS transaction_age,\n       now() - state_change AS idle_for,\n       left(query, 200) AS last_query\nFROM pg_stat_activity\nWHERE state IN ('idle in transaction', 'idle in transaction (aborted)')\nORDER BY transaction_age DESC;\n\n-- Blocked and blocking pairs\nSELECT blocked.pid  AS blocked_pid,  blocked.usename  AS blocked_user,\n       blocker.pid  AS blocker_pid,  blocker.usename  AS blocker_user,\n       blocker.state AS blocker_state,\n       left(blocked.query, 120) AS blocked_query,\n       left(blocker.query, 120) AS blocker_query\nFROM pg_stat_activity blocked\nCROSS JOIN LATERAL unnest(pg_blocking_pids(blocked.pid)) AS b(pid)\nJOIN pg_stat_activity blocker ON blocker.pid = b.pid;\n\n-- To stop one, cancel the query first; terminate the session only if cancel does not work\n-- SELECT pg_cancel_backend(<pid>);\n-- SELECT pg_terminate_backend(<pid>);",
+       "note": null
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-wire.git-log-alias-builder",
+   "name": "git log Alias Builder",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Wire Utilities",
+   "description": "Builds a git log alias with a compact graph, a detailed graph or a release audit of tagged commits, with relative, short or ISO dates, optional author and optional --all. Checks the alias name (a letter, then letters, digits and hyphens) and refuses names of built-in commands that git would ignore. Returns the log arguments, a preview of a sample history in the chosen layout, the git config command, the ~/.gitconfig lines, the one-off command and the command to remove it, with the page's messages.",
+   "specs": [
+    "git-log(1) --pretty=format",
+    "git-config(1) alias.*"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "aliasName": {
+      "type": "string",
+      "default": "lg",
+      "description": "Alias name (trimmed); you run it as git <name>. Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+     },
+     "layout": {
+      "enum": [
+       "compact",
+       "detailed",
+       "release"
+      ],
+      "default": "compact",
+      "description": "compact: one line per commit with a graph; detailed: subject and author on their own lines; release: tagged commits only, no graph."
+     },
+     "dates": {
+      "enum": [
+       "relative",
+       "short",
+       "iso"
+      ],
+      "default": "relative",
+      "description": "Date style."
+     },
+     "showAuthor": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show the author."
+     },
+     "allBranches": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add --all so every branch appears (not used by the release layout)."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "True when the page produced its output; false when it only listed what to fix."
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "aliasName": {
+        "type": "string"
+       },
+       "layout": {
+        "type": "string"
+       },
+       "dates": {
+        "type": "string"
+       },
+       "showAuthor": {
+        "type": "boolean"
+       },
+       "allBranches": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "aliasName",
+       "layout",
+       "dates",
+       "showAuthor",
+       "allBranches"
+      ],
+      "additionalProperties": false,
+      "description": "What each box held when the page ran, as the page reads it (box text as a string, checkboxes as true or false)."
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "err",
+          "warn",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's messages, in order: err (shown as \"Fix this:\"), warn (\"Heads up:\") or info (\"Note:\"), with the plain text. When valid is false they say what to fix."
+     },
+     "logArgs": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The alias body, starting with log (null when valid is false)."
+     },
+     "preview": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "lines": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "title",
+       "text",
+       "lines"
+      ],
+      "additionalProperties": false,
+      "description": "The page's preview of a sample history: heading, its line of text and the terminal lines as plain text (null when valid is false)."
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "code": {
+         "type": "string"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "title",
+        "code",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's code blocks, in order: title, the code exactly as the Copy button copies it, and the small note under the title (null when none). Empty when valid is false."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "inputsUsed",
+     "messages",
+     "logArgs",
+     "preview",
+     "blocks"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {},
+    "output": {
+     "ok": true,
+     "valid": true,
+     "inputsUsed": {
+      "aliasName": "lg",
+      "layout": "compact",
+      "dates": "relative",
+      "showAuthor": true,
+      "allBranches": false
+     },
+     "messages": [
+      {
+       "level": "info",
+       "text": "Run it with git lg. Extra arguments pass through, for example git lg -20 or git lg main..feature."
+      }
+     ],
+     "logArgs": "log --graph --pretty=format:'%C(auto)%h%d %s %C(blue)%an%C(reset) %C(green)(%ar)%C(reset)'",
+     "preview": {
+      "title": "What it looks like",
+      "text": "Sample history, showing your chosen layout and colors",
+      "lines": [
+       "*   3f9c2ab (HEAD -> main, origin/main) Merge branch 'feature/search' Dana Ruiz (2 hours ago)",
+       "|\\  ",
+       "| * 9e1d4c0 (feature/search) Add fuzzy matching to search box Sam Okafor (5 hours ago)",
+       "| * 5b7a113 Index product titles Sam Okafor (1 day ago)",
+       "|/  ",
+       "*   c41e8f2 (tag: v1.4.0) Release 1.4.0 Dana Ruiz (3 days ago)",
+       "*   07ad9b3 Fix rounding in invoice totals Lee Park (4 days ago)",
+       "*   e28f6d1 (tag: v1.3.2) Release 1.3.2 Dana Ruiz (2 weeks ago)"
+      ]
+     },
+     "blocks": [
+      {
+       "title": "Install with one command",
+       "code": "git config --global alias.lg \"log --graph --pretty=format:'%C(auto)%h%d %s %C(blue)%an%C(reset) %C(green)(%ar)%C(reset)'\"",
+       "note": "Works as-is in Bash, zsh, PowerShell and cmd. The format has no characters those shells treat specially."
+      },
+      {
+       "title": "Or add to ~/.gitconfig",
+       "code": "[alias]\n\tlg = log --graph --pretty=format:'%C(auto)%h%d %s %C(blue)%an%C(reset) %C(green)(%ar)%C(reset)'",
+       "note": null
+      },
+      {
+       "title": "Run once without an alias",
+       "code": "git log --graph --pretty=format:'%C(auto)%h%d %s %C(blue)%an%C(reset) %C(green)(%ar)%C(reset)'",
+       "note": null
+      },
+      {
+       "title": "Remove it later",
+       "code": "git config --global --unset alias.lg",
+       "note": null
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-wire.fetch-timeout-retry-builder",
+   "name": "fetch Timeout and Retry Builder",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Finister Wire Utilities",
+   "description": "Generates a dependency-free TypeScript fetch wrapper with a hard per-attempt timeout (AbortSignal.timeout), retries for idempotent methods only with full-jitter exponential backoff and Retry-After support, an HttpError class, optional caller cancellation (AbortSignal.any, or a manual link for Node.js 18) and a JSON helper that handles 204. Checks the timeout (at least 50 ms), retries (0 to 10) and the backoff limits, and warns when the worst-case wait passes 60 s. Returns the attempts and the worst-case wait, the wrapper, a usage example and the list of fixes, with the page's messages.",
+   "specs": [
+    "WHATWG Fetch",
+    "DOM AbortSignal.timeout and AbortSignal.any",
+    "RFC 9110 Retry-After"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "runtime": {
+      "enum": [
+       "modern",
+       "node18"
+      ],
+      "default": "modern",
+      "description": "modern: Node.js 20.3+ or current browsers; node18: Node.js 18 (no AbortSignal.any)."
+     },
+     "timeoutMs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 5000,
+      "description": "Timeout per attempt in milliseconds (connect, headers and body). Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "retries": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 2,
+      "description": "Extra attempts, idempotent methods only. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "baseBackoffMs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 250,
+      "description": "Base backoff in milliseconds. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "maxBackoffMs": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 4000,
+      "description": "Max backoff in milliseconds. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's box as JavaScript writes it; the page accepts only whole numbers written with digits, so a negative, fractional or exponent value is reported as a message to fix."
+     },
+     "callerCancel": {
+      "type": "boolean",
+      "default": true,
+      "description": "Let callers cancel with their own AbortSignal alongside the timeout."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "True when the page produced its output; false when it only listed what to fix."
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "runtime": {
+        "type": "string"
+       },
+       "timeoutMs": {
+        "type": "string"
+       },
+       "retries": {
+        "type": "string"
+       },
+       "baseBackoffMs": {
+        "type": "string"
+       },
+       "maxBackoffMs": {
+        "type": "string"
+       },
+       "callerCancel": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "runtime",
+       "timeoutMs",
+       "retries",
+       "baseBackoffMs",
+       "maxBackoffMs",
+       "callerCancel"
+      ],
+      "additionalProperties": false,
+      "description": "What each box held when the page ran, as the page reads it (box text as a string, checkboxes as true or false)."
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "err",
+          "warn",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's messages, in order: err (shown as \"Fix this:\"), warn (\"Heads up:\") or info (\"Note:\"), with the plain text. When valid is false they say what to fix."
+     },
+     "maxAttempts": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Retries plus one (null when valid is false)."
+     },
+     "worstCaseSeconds": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "The worst-case wait in seconds, as the page rounds it to one decimal (null when valid is false)."
+     },
+     "changes": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "title",
+       "items"
+      ],
+      "additionalProperties": false,
+      "description": "The page's list of what this fixes compared with the original snippet, as plain text (null when valid is false)."
+     },
+     "stats": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "value",
+        "label"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's stat tiles, in order, as plain text."
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "code": {
+         "type": "string"
+        },
+        "note": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "title",
+        "code",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's code blocks, in order: title, the code exactly as the Copy button copies it, and the small note under the title (null when none). Empty when valid is false."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "inputsUsed",
+     "messages",
+     "maxAttempts",
+     "worstCaseSeconds",
+     "changes",
+     "stats",
+     "blocks"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {},
+    "output": {
+     "ok": true,
+     "valid": true,
+     "inputsUsed": {
+      "runtime": "modern",
+      "timeoutMs": "5000",
+      "retries": "2",
+      "baseBackoffMs": "250",
+      "maxBackoffMs": "4000",
+      "callerCancel": true
+     },
+     "messages": [],
+     "maxAttempts": 3,
+     "worstCaseSeconds": 15.8,
+     "changes": {
+      "title": "What this fixes compared with the original snippet",
+      "items": [
+       "Retries existed only as an input. They now run, with jittered backoff and Retry-After support, and only for idempotent methods so a POST is never sent twice.",
+       "HTTP errors were caught by the same block and logged as \"Network or parsing error\". They now surface as HttpError with the status code.",
+       "Caller cancellation could not be combined with the timeout. AbortSignal.any (or a manual link on Node 18) now merges the two, and a cancel stops any pending retry wait.",
+       "A 204 No Content response made response.json() throw. The JSON helper returns null instead.",
+       "The wrapper no longer logs to the console. Callers decide what to log, which keeps it usable in libraries and servers."
+      ]
+     },
+     "stats": [
+      {
+       "value": "5000 ms",
+       "label": "per attempt"
+      },
+      {
+       "value": "3",
+       "label": "max attempts"
+      },
+      {
+       "value": "15.8 s",
+       "label": "worst-case wait"
+      }
+     ],
+     "blocks": [
+      {
+       "title": "fetch-with-timeout.ts",
+       "code": "// fetch with a hard per-attempt timeout, safe retries and caller cancellation. No dependencies.\n// Requires Node.js 20.3+ or a current browser (AbortSignal.timeout and AbortSignal.any).\n\nexport class HttpError extends Error {\n  readonly status: number;\n  readonly response: Response;\n  constructor(response: Response) {\n    super(`HTTP ${response.status} ${response.statusText}`.trim());\n    this.name = \"HttpError\";\n    this.status = response.status;\n    this.response = response;\n  }\n}\n\nexport interface FetchTimeoutInit extends RequestInit {\n  /** Hard limit per attempt, covering connect, headers and body. */\n  timeoutMs?: number;\n  /** Extra attempts. Only idempotent methods are ever retried. */\n  retries?: number;\n}\n\nconst IDEMPOTENT = new Set([\"GET\", \"HEAD\", \"OPTIONS\", \"PUT\", \"DELETE\"]);\nconst RETRY_STATUS = new Set([408, 429, 500, 502, 503, 504]);\nconst BASE_DELAY_MS = 250;\nconst MAX_DELAY_MS = 4000;\n\n// Full jitter: a random wait between 0 and the capped exponential step.\nfunction backoffMs(attempt: number): number {\n  return Math.random() * Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** attempt);\n}\n\n// Honor Retry-After (seconds or HTTP date) on 429 and 503, capped at MAX_DELAY_MS.\nfunction retryAfterMs(res: Response): number | undefined {\n  const header = res.headers.get(\"retry-after\");\n  if (!header) return undefined;\n  const secs = Number(header);\n  const ms = Number.isFinite(secs) ? secs * 1000 : Date.parse(header) - Date.now();\n  return Number.isFinite(ms) ? Math.min(Math.max(0, ms), MAX_DELAY_MS) : undefined;\n}\n\nfunction sleep(ms: number, signal?: AbortSignal | null): Promise<void> {\n  return new Promise((resolve, reject) => {\n    if (signal?.aborted) return reject(signal.reason);\n    const onAbort = () => { clearTimeout(timer); reject(signal!.reason); };\n    const timer = setTimeout(() => { signal?.removeEventListener(\"abort\", onAbort); resolve(); }, ms);\n    signal?.addEventListener(\"abort\", onAbort, { once: true });\n  });\n}\n\nexport async function fetchWithTimeout(input: string | URL, init: FetchTimeoutInit = {}): Promise<Response> {\n  const { timeoutMs = 5000, retries = 2, signal: callerSignal, ...rest } = init;\n  const method = (rest.method ?? \"GET\").toUpperCase();\n  // Streams cannot be replayed, so a streamed body is never retried.\n  const canRetry = IDEMPOTENT.has(method) && !(rest.body instanceof ReadableStream);\n\n  for (let attempt = 0; ; attempt++) {\n    const timeout = AbortSignal.timeout(timeoutMs);\n    const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;\n\n    let res: Response;\n    try {\n      res = await fetch(input, { ...rest, signal });\n    } catch (err) {\n      const name = (err as { name?: string } | null)?.name;\n      // AbortError means the caller cancelled: never retry that.\n      // TimeoutError and TypeError (DNS, refused, reset) are worth another try.\n      const transient = name === \"TimeoutError\" || err instanceof TypeError;\n      if (!transient || !canRetry || attempt >= retries) throw err;\n      await sleep(backoffMs(attempt), callerSignal);\n      continue;\n    }\n\n    if (res.ok) return res;\n    if (!canRetry || !RETRY_STATUS.has(res.status) || attempt >= retries) throw new HttpError(res);\n    await res.body?.cancel().catch(() => {}); // free the connection before waiting\n    await sleep(retryAfterMs(res) ?? backoffMs(attempt), callerSignal);\n  }\n}\n\n/** JSON helper. Reading the body counts against the same per-attempt timeout. */\nexport async function fetchJson<T = unknown>(input: string | URL, init: FetchTimeoutInit = {}): Promise<T | null> {\n  const headers = new Headers(init.headers);\n  if (!headers.has(\"accept\")) headers.set(\"accept\", \"application/json\");\n  const res = await fetchWithTimeout(input, { ...init, headers });\n  if (res.status === 204 || res.status === 205 || res.headers.get(\"content-length\") === \"0\") return null;\n  return (await res.json()) as T;\n}",
+       "note": null
+      },
+      {
+       "title": "Usage",
+       "code": "import { fetchJson, HttpError } from \"./fetch-with-timeout\";\n\n// Wire this to a Cancel button, or to req.on(\"close\") on a server.\nconst controller = new AbortController();\n\ntry {\n  const user = await fetchJson<{ id: number; name: string }>(\"https://api.example.com/users/42\", {\n    signal: controller.signal,\n  });\n  console.log(user);\n} catch (err) {\n  if (err instanceof HttpError) {\n    // 4xx, or 5xx that kept failing after retries. err.status has the code.\n  } else if ((err as Error).name === \"TimeoutError\") {\n    // Every attempt ran out of time.\n  } else if ((err as Error).name === \"AbortError\") {\n    // The caller cancelled. Usually nothing to report.\n  } else {\n    // Network failure after retries, or a body that was not valid JSON.\n  }\n  throw err;\n}",
+       "note": null
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Finister Wire Utilities (idSet fu-wire). The page runs five engines inside one closure (runSrv, runKa, runPg, runGit,
+  // runAbort); each reads its boxes and draws its panel with messages ({level: err, warn or info; text}), stat tiles
+  // ([value, label]), code blocks (title, code, small note), a list of changes and three panels of its own (the SRV "How
+  // clients choose" view, the keepalive timeline and the git log preview). window.FinisterEngineWire.run(name, values) runs
+  // the page's own engine against a plain record and returns, in order, what it would have drawn. Each tool puts its JSON
+  // values into the record as the page's boxes would hold them, runs the page's engine, checks the shape of what came back
+  // and returns it as JSON.
+  var EN = root.FinisterEngineWire;
+  if (!EN || typeof EN.run !== 'function') throw new Error('Wire engines did not load.');
+  var P = 'fgt.fu-wire.';
+  function bad(w) { return E('E_ENGINE', 'Unexpected page output' + (w ? ' (' + w + ')' : '') + '.'); }
+  function nb(i, k, d) {   // a number box: omitted or null is the page's starting value; '' is an empty box
+    var v = i[k];
+    if (v === undefined || v === null) return d;
+    if (v === '') return '';
+    if (typeof v !== 'number' || !isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number or "" (an empty box).');
+    return String(v);
+  }
+  function tb(i, k, d) {   // a one-line text box: drops line breaks as the box does
+    var v = i[k]; if (v === undefined || v === null) return d;
+    if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string.');
+    return v.replace(/[\r\n]/g, '');
+  }
+  function sel(i, k, d, list) { var v = i[k]; if (v === undefined || v === null) return d;
+    if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.map(function (x) { return JSON.stringify(x); }).join(', ') + '.'); return v; }
+  function flag(i, k, d) { return opt(i, k, 'boolean', d); }
+  function given(i, k) { return i[k] !== undefined && i[k] !== null; }
+  function isStr(x) { return typeof x === 'string'; }
+  var ENT = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
+  function unesc(s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, function (m, k) { return ENT[k]; }); }
+  function plainText(h) { return unesc(h.replace(/<[^>]*>/g, '')); }
+  var NONFIN = /NaN|Infinity/;
+
+  // Runs one engine; returns its drawing as typed lists, and the kinds in the order drawn.
+  function run(name, V, outId) {
+    var A; try { A = EN.run(name, V); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); }
+    if (!A[outId] || Object.keys(A[outId]).join(',') !== 'innerHTML' || A[outId].innerHTML !== '') throw bad(name + ' panel');
+    Object.keys(A).forEach(function (k) { if (k !== outId && k !== '__seq' && !(name === 'pg' && k === 'pg-db-wrap')) throw bad(name + ' write ' + k); });
+    var seq = A.__seq || [], R = { kinds: [], messages: [], stats: [], blocks: [], changes: null, panel: null };
+    seq.forEach(function (e) {
+      var k = e[0], v = e[1]; R.kinds.push(k);
+      if (k === 'messages') {
+        if (!Array.isArray(v) || !v.length) throw bad(name + ' messages');
+        v.forEach(function (m) { if (!m || Object.keys(m).sort().join(',') !== 'level,text' || ['err', 'warn', 'info'].indexOf(m.level) < 0 || !isStr(m.text)) throw bad(name + ' message');
+          R.messages.push({ level: m.level, text: m.text }); });
+      } else if (k === 'stats') {
+        if (!Array.isArray(v) || !v.length) throw bad(name + ' stats');
+        v.forEach(function (s) { if (!Array.isArray(s) || s.length !== 2 || !isStr(s[0]) || !isStr(s[1])) throw bad(name + ' stat');
+          if (NONFIN.test(s[0])) throw E('E_RANGE', 'The page would show ' + s[1] + ' as ' + s[0] + ', which is not a finite number; use smaller inputs.');
+          R.stats.push({ value: s[0], label: s[1] }); });
+      } else if (k === 'block') {
+        if (!v || Object.keys(v).sort().join(',') !== 'code,sub,title' || !isStr(v.title) || !isStr(v.code) || !(v.sub === null || isStr(v.sub))) throw bad(name + ' block');
+        R.blocks.push({ title: v.title, code: v.code, note: v.sub });
+      } else if (k === 'changes') {
+        if (!v || !isStr(v.title) || !Array.isArray(v.items) || !v.items.every(isStr) || R.changes) throw bad(name + ' changes');
+        R.changes = { title: v.title, items: v.items.map(plainText) };
+      } else if (k === 'prob' || k === 'timeline' || k === 'preview') {
+        if (!isStr(v) || R.panel) throw bad(name + ' panel html'); R.panel = v;
+      } else throw bad(name + ' kind ' + k);
+    });
+    return R;
+  }
+  function shape(R, name, re) { if (!re.test(R.kinds.join(','))) throw bad(name + ' order ' + R.kinds.join(',')); }
+  function used(V, keys) { var o = {}; Object.keys(keys).forEach(function (k) { o[keys[k]] = V[k]; }); return o; }
+  function finish(R, V, keys, extra, valid, noStats) {
+    var o = { valid: valid, inputsUsed: used(V, keys), messages: R.messages };
+    Object.assign(o, extra || {});
+    if (!noStats) o.stats = R.stats;
+    o.blocks = R.blocks; return o;
+  }
+  function invalid(R, name) {   // the page only lists what to fix
+    shape(R, name, /^messages$/);
+    if (!R.messages.some(function (m) { return m.level === 'err'; })) throw bad(name + ' no error');
+  }
+  function title(R, n, t) { if (!R.blocks[n] || R.blocks[n].title !== t) throw bad('block ' + n + ' ' + t); return R.blocks[n].code; }
+
+  // ---- 1. DNS SRV record builder ----
+  var K1 = { 'srv-service': 'service', 'srv-proto': 'protocol', 'srv-domain': 'domain', 'srv-ttl': 'ttl' };
+  var SRV_START = [{ host: 'dc1.example.com', port: '389', priority: '10', weight: '60' }, { host: 'dc2.example.com', port: '389', priority: '10', weight: '40' },
+    { host: 'dc-dr.example.com', port: '389', priority: '20', weight: '0' }];
+  function targets(i) {
+    if (!given(i, 'targets')) return SRV_START.map(function (r) { return Object.assign({}, r); });
+    var a = typed(i, 'targets', 'array'); if (!a.length) throw E('E_VALUE', 'Field "targets" needs at least one target; the page always keeps one.');
+    var out = [];
+    a.forEach(function (t, n) {
+      if (t === null || typeof t !== 'object' || Array.isArray(t)) throw E('E_TYPE', 'targets[' + n + '] must be an object.');
+      Object.keys(t).forEach(function (k) { if (['host', 'port', 'priority', 'weight'].indexOf(k) < 0) throw E('E_INPUT', 'targets[' + n + '] has an unknown field "' + k + '".'); });
+      var last = out[out.length - 1] || { port: '389', priority: '10' };   // as the page's Add target button fills a new row
+      out.push({ host: tb(t, 'host', ''), port: nb(t, 'port', last.port), priority: nb(t, 'priority', last.priority), weight: nb(t, 'weight', '10') });
+    });
+    return out;
+  }
+  var PROB = /^<h3>How clients choose<\/h3><p class="note">Clients query ([^<]*), try the lowest priority group first, and pick inside a group by weight\. They fall back to the next group only when every target in the current one fails\.<\/p>((?:<div class="pgroup(?: backup)?">[\s\S]*?<\/div><\/div>)+)<p class="note" style="margin:10px 0 0">Percentages are each target's chance of being picked first within its group, using the exact RFC 2782 selection algorithm\.<\/p>$/;
+  function probGroups(h, fqdn) {
+    var m = PROB.exec(h); if (!m || unesc(m[1]) !== fqdn) throw bad('srv view');
+    var gs = [], re = /<div class="pgroup( backup)?"><div class="pgroup-title">Priority (\d+), (tried first|fallback (\d+))<\/div>((?:<div class="prow">[\s\S]*?<\/span><\/div>)+)<\/div>/g, g, q = 0;
+    while ((g = re.exec(m[2]))) {
+      if (g.index !== q || (!!g[1]) !== (gs.length > 0) || (gs.length ? +g[4] !== gs.length : g[4] !== undefined)) throw bad('srv group');
+      var ts = [], tr = /<div class="prow"><span class="who">([^<]*):(\d+) \(weight (\d+)\)<\/span><span class="pct">([0-9.]+%)<\/span><span class="bar"><i style="width:([0-9.]+)%"><\/i><\/span><\/div>/g, t, p = 0;
+      while ((t = tr.exec(g[5]))) { if (t.index !== p) throw bad('srv row');
+        ts.push({ host: unesc(t[1]), port: +t[2], weight: +t[3], percent: t[4], chancePercent: +t[5] }); p = tr.lastIndex; }
+      if (p !== g[5].length || !ts.length) throw bad('srv rows');
+      gs.push({ priority: +g[2], order: g[3], targets: ts }); q = re.lastIndex;
+    }
+    if (q !== m[2].length) throw bad('srv groups');
+    return gs;
+  }
+  reg(P + 'dns-srv-record-builder', function (i) {
+    var V = { 'srv-service': tb(i, 'service', 'ldap'), 'srv-proto': sel(i, 'protocol', 'tcp', ['tcp', 'udp']), 'srv-domain': tb(i, 'domain', 'example.com'), 'srv-ttl': nb(i, 'ttl', '3600') };
+    V.__rows = targets(i);
+    var R = run('srv', V, 'srv-out'), u = used(V, K1); u.targets = V.__rows;
+    if (!R.blocks.length) { invalid(R, 'srv');
+      return { valid: false, inputsUsed: u, messages: R.messages, fqdn: null, records: [], clientChoice: [], blocks: [] }; }
+    var dot = R.panel === null;
+    shape(R, 'srv', dot ? /^messages,block,block,block$/ : /^messages,prob,block,block,block,block$/);
+    var bind = title(R, 0, 'BIND zone file').split('\n'), f = /^; (\S+)$/.exec(bind[0]);
+    if (!f || bind[1] !== '; priority weight port target' || bind.length !== 2 + V.__rows.length) throw bad('srv bind');
+    var recs = bind.slice(2).map(function (l) {
+      var r = /^(\S+)\. (\d+) IN SRV (\d+) (\d+) (\d+) (\S+)$/.exec(l); if (!r || r[1] !== f[1]) throw bad('srv record');
+      return { priority: +r[3], weight: +r[4], port: +r[5], target: r[6] }; });
+    title(R, 1, 'Route 53 change batch');
+    if (!dot) title(R, 2, 'Cloudflare API');
+    title(R, dot ? 2 : 3, 'Check it after publishing');
+    return { valid: true, inputsUsed: u, messages: R.messages, fqdn: f[1], records: recs, clientChoice: dot ? [] : probGroups(R.panel, f[1]), blocks: R.blocks };
+  });
+
+  // ---- 2. TCP keepalive tuner ----
+  var K2 = { 'ka-preset': 'preset', 'ka-timeout': 'idleTimeoutSeconds', 'ka-intvl': 'probeIntervalSeconds', 'ka-probes': 'probes', 'ka-cap': 'firstProbeCapSeconds' };
+  var TL = /^<h3>(One idle connection, peer gone)<\/h3><p>(Linux default for comparison: first probe at 7200 s, dead peer dropped at 7275 s\.)<\/p>(<svg viewBox="0 0 640 112" role="img" aria-label="Keepalive timeline: [^"]*">[\s\S]*<\/svg>)$/;
+  reg(P + 'tcp-keepalive-tuner', function (i) {
+    var preset = sel(i, 'preset', '350', ['350', '350n', '240', '1200', 'custom']);
+    var V = { 'ka-preset': preset, 'ka-timeout': preset === 'custom' ? '350' : String(parseInt(preset, 10)), 'ka-intvl': nb(i, 'probeIntervalSeconds', '10'),
+      'ka-probes': nb(i, 'probes', '3'), 'ka-cap': nb(i, 'firstProbeCapSeconds', '120') };
+    if (given(i, 'idleTimeoutSeconds')) { V['ka-timeout'] = nb(i, 'idleTimeoutSeconds', '350'); V['ka-preset'] = 'custom'; }   // typing in the box switches the preset to Custom
+    var R = run('ka', V, 'ka-out');
+    if (!R.blocks.length) { invalid(R, 'ka'); return finish(R, V, K2, { settings: null, timeline: null }, false); }
+    shape(R, 'ka', /^messages,stats,timeline,block,block,block,block,block,block$/);
+    var t = TL.exec(R.panel); if (!t || NONFIN.test(t[3])) throw bad('ka timeline');
+    var s = R.stats, n = function (j, unit, label) { var m = new RegExp('^([0-9.e+]+)' + unit + '$').exec(s[j].value); if (!m || s[j].label !== label) throw bad('ka stat ' + j); return +m[1]; };
+    if (s.length !== 4) throw bad('ka stats');
+    var settings = { tcp_keepalive_time: n(0, ' s', 'tcp_keepalive_time'), tcp_keepalive_intvl: n(1, ' s', 'tcp_keepalive_intvl'), tcp_keepalive_probes: n(2, '', 'tcp_keepalive_probes'),
+      deadPeerDroppedAfterSeconds: n(3, ' s', 'idle dead peer dropped after') };
+    ['Persistent kernel settings', 'Apply now and verify', 'Kubernetes pod and Docker', 'Node.js', 'Go 1.23+', 'Python and libpq'].forEach(function (x, j) { title(R, j, x); });
+    return finish(R, V, K2, { settings: settings, timeline: { title: t[1], text: t[2], svg: t[3] } }, true);
+  });
+
+  // ---- 3. Postgres timeout guardrails ----
+  var K3 = { 'pg-role': 'role', 'pg-ver': 'postgresVersion', 'pg-scope': 'scope', 'pg-db': 'database', 'pg-preset': 'preset', 'pg-stmt': 'statementTimeoutMs',
+    'pg-lock': 'lockTimeoutMs', 'pg-idle': 'idleInTransactionTimeoutMs', 'pg-txn': 'transactionTimeoutMs' };
+  var PG_PRESETS = { api: [5000, 1000, 15000, 30000], web: [15000, 3000, 30000, 60000], jobs: [300000, 10000, 60000, 900000] };
+  reg(P + 'postgres-timeout-guardrails', function (i) {
+    var preset = sel(i, 'preset', 'web', ['api', 'web', 'jobs', 'custom']), d = PG_PRESETS[preset] || PG_PRESETS.web;   // Custom keeps what the boxes held (the page starts on web)
+    var V = { 'pg-role': tb(i, 'role', 'app_user'), 'pg-ver': sel(i, 'postgresVersion', '17', ['17', '16']), 'pg-scope': sel(i, 'scope', 'role', ['role', 'roledb', 'db']),
+      'pg-db': tb(i, 'database', 'appdb'), 'pg-preset': preset };
+    ['pg-stmt', 'pg-lock', 'pg-idle', 'pg-txn'].forEach(function (id, j) { var k = K3[id]; V[id] = nb(i, k, String(d[j])); if (given(i, k)) V['pg-preset'] = 'custom'; });
+    var R = run('pg', V, 'pg-out');
+    if (!R.blocks.length) { invalid(R, 'pg'); return finish(R, V, K3, { target: null, settings: [] }, false); }
+    shape(R, 'pg', /^messages,stats,block,block,block,block,block$/);
+    var ap = title(R, 0, 'Apply').split('\n');
+    ['Undo', 'Confirm', 'Migrations: give up on locks instead of blocking reads', 'Find what is stuck right now'].forEach(function (x, j) { title(R, j + 1, x); });
+    var tgt = null, settings = ap.slice(1).map(function (l) {
+      var m = /^ALTER (.+) SET (\w+) = '([^']*)';$/.exec(l); if (!m || (tgt !== null && tgt !== m[1])) throw bad('pg apply'); tgt = m[1];
+      return { name: m[2], value: m[3] }; });
+    if (settings.length !== (V['pg-ver'] === '17' ? 4 : 3)) throw bad('pg settings');
+    return finish(R, V, K3, { target: tgt, settings: settings }, true);
+  });
+
+  // ---- 4. git log alias builder ----
+  var K4 = { 'git-name': 'aliasName', 'git-style': 'layout', 'git-date': 'dates', 'git-author': 'showAuthor', 'git-all': 'allBranches' };
+  var PV = /^<div class="block-head"><div><h3>(What it looks like)<\/h3><p>(Sample history, showing your chosen layout and colors)<\/p><\/div><\/div><div class="term">([\s\S]*)<\/div>$/;
+  reg(P + 'git-log-alias-builder', function (i) {
+    var V = { 'git-name': tb(i, 'aliasName', 'lg'), 'git-style': sel(i, 'layout', 'compact', ['compact', 'detailed', 'release']),
+      'git-date': sel(i, 'dates', 'relative', ['relative', 'short', 'iso']), 'git-author': flag(i, 'showAuthor', true), 'git-all': flag(i, 'allBranches', false) };
+    var R = run('git', V, 'git-out');
+    if (!R.blocks.length) { invalid(R, 'git'); return finish(R, V, K4, { logArgs: null, preview: null }, false, true); }
+    shape(R, 'git', /^messages,preview,block,block,block,block$/);
+    var p = PV.exec(R.panel); if (!p) throw bad('git preview');
+    title(R, 0, 'Install with one command'); title(R, 1, 'Or add to ~/.gitconfig'); title(R, 3, 'Remove it later');
+    var once = title(R, 2, 'Run once without an alias'); if (once.slice(0, 8) !== 'git log ') throw bad('git once');
+    return finish(R, V, K4, { logArgs: once.slice(4), preview: { title: p[1], text: p[2], lines: p[3].split('\n').map(plainText) } }, true, true);
+  });
+
+  // ---- 5. fetch timeout and retry builder ----
+  var K5 = { 'ab-rt': 'runtime', 'ab-timeout': 'timeoutMs', 'ab-retries': 'retries', 'ab-base': 'baseBackoffMs', 'ab-max': 'maxBackoffMs', 'ab-user': 'callerCancel' };
+  reg(P + 'fetch-timeout-retry-builder', function (i) {
+    var V = { 'ab-rt': sel(i, 'runtime', 'modern', ['modern', 'node18']), 'ab-timeout': nb(i, 'timeoutMs', '5000'), 'ab-retries': nb(i, 'retries', '2'),
+      'ab-base': nb(i, 'baseBackoffMs', '250'), 'ab-max': nb(i, 'maxBackoffMs', '4000'), 'ab-user': flag(i, 'callerCancel', true) };
+    var R = run('abort', V, 'ab-out');
+    if (!R.blocks.length) { invalid(R, 'abort'); return finish(R, V, K5, { maxAttempts: null, worstCaseSeconds: null, changes: null }, false); }
+    shape(R, 'abort', /^(messages,)?stats,block,block,changes$/);
+    title(R, 0, 'fetch-with-timeout.ts'); title(R, 1, 'Usage');
+    var s = R.stats; if (s.length !== 3 || s[0].label !== 'per attempt' || s[1].label !== 'max attempts' || s[2].label !== 'worst-case wait') throw bad('abort stats');
+    var w = /^([0-9.e+]+) s$/.exec(s[2].value), a = /^\d+$/.exec(s[1].value); if (!w || !a) throw bad('abort stat values');
+    return finish(R, V, K5, { maxAttempts: +a[0], worstCaseSeconds: +w[1], changes: R.changes }, true);
+  });
+
+})();
+</script>
+</body>
+</html>
