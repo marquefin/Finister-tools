@@ -1,0 +1,2266 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<title>Dev Utility Engines Set 48: Brightwork</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Five in-browser developer tools: did:key and CID inspector, CoAP and SenML decoder, BLE advertising builder, systemd OnCalendar and sandbox simulator, USB HID report descriptor parser. A Finister Global Trust tool.">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://finister.app/#marque-finister","name":"Marque Treyvaughn Finister","url":"https://finister.app/about"},{"@type":"Organization","@id":"https://finister.app/#finister-global-trust","name":"Finister Global Trust","url":"https://finister.app","founder":{"@id":"https://finister.app/#marque-finister"},"member":[{"@type":"Person","@id":"https://finister.app/#billy-bell-jr","name":"Billy Earl Bell Junior"},{"@type":"Person","@id":"https://finister.app/#gretta-marshall","name":"Gretta Janeen Marshall"},{"@type":"Person","@id":"https://finister.app/#vandre-pendergrass","name":"Vandre Lequan Pendergrass"},{"@type":"Person","@id":"https://finister.app/#markayla-wheat-finister","name":"Mar'Kayla Jataun Wheat-Finister"},{"@type":"Person","@id":"https://finister.app/#alonzo-coleman-jr","name":"Alonzo James Coleman Junior"}]}]}</script>
+<script type="application/json" id="finister-tools-manifest">{
+  "manifestVersion": "1.0.0",
+  "set": 48,
+  "setName": "Brightwork",
+  "title": "Dev Utility Engines Set 48",
+  "publisher": "Finister Global Trust",
+  "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+  "registry": "window.FinisterTools",
+  "tools": [
+    {
+      "id": "fgt.set48.did-key-cid-inspector",
+      "name": "did:key and CID Multicodec Inspector",
+      "version": "1.0.0",
+      "set": 48,
+      "setName": "Brightwork",
+      "description": "Decodes a did:key, Multikey, CIDv0 or CIDv1, reads its multibase prefix and unsigned-varint multicodec tags, checks key and digest lengths, upgrades CIDv0 to CIDv1 base32 and builds the DID document.",
+      "specs": [
+        "W3C Decentralized Identifiers (DID) v1.0",
+        "W3C CCG did:key Method v0.7+",
+        "W3C Controlled Identifiers v1.0 (Multikey)",
+        "IPFS/Multiformats CID specification",
+        "Multiformats multicodec table and unsigned-varint",
+        "Multiformats multibase and multihash"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "What to inspect.",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "A did:key:z..., a Multikey multibase string (z6Mk..., zDn...), a CIDv0 (Qm...) or a multibase CIDv1 (bafy..., z..., f01...)."
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "Inspection result.",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the input passed every check; false when errors were found."
+          },
+          "errors": {
+            "type": "array",
+            "description": "Present when ok is false: problems found, each with a stable code and a plain message.",
+            "items": {
+              "type": "object",
+              "description": "One error.",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Stable machine-readable error code."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Human-readable explanation and fix."
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-fatal notes about the input.",
+            "items": {
+              "type": "string",
+              "description": "One warning."
+            }
+          },
+          "result": {
+            "type": "object",
+            "description": "Decoded identifier.",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "did:key, multikey or cid."
+              },
+              "multibase": {
+                "type": "string",
+                "description": "Multibase encoding name."
+              },
+              "codec": {
+                "type": "string",
+                "description": "Multicodec name."
+              },
+              "codecCode": {
+                "type": "string",
+                "description": "Multicodec code in hex."
+              },
+              "codecPrefixHex": {
+                "type": "string",
+                "description": "The varint prefix bytes as written."
+              },
+              "keyLength": {
+                "type": "integer",
+                "description": "Public key length in bytes."
+              },
+              "keyHex": {
+                "type": "string",
+                "description": "Raw public key bytes in hex."
+              },
+              "curve": {
+                "type": "string",
+                "description": "Key type or curve."
+              },
+              "did": {
+                "type": "string",
+                "description": "The full did:key."
+              },
+              "didDocument": {
+                "type": "object",
+                "description": "DID document with one Multikey verification method."
+              },
+              "version": {
+                "type": "integer",
+                "description": "CID version."
+              },
+              "hash": {
+                "type": "string",
+                "description": "Multihash function name."
+              },
+              "digestHex": {
+                "type": "string",
+                "description": "Hash digest in hex."
+              },
+              "cidV0": {
+                "type": "string",
+                "description": "CIDv0 form when representable."
+              },
+              "cidV1Base32": {
+                "type": "string",
+                "description": "CIDv1 in base32 lower (subdomain safe)."
+              },
+              "cidV1Base58": {
+                "type": "string",
+                "description": "CIDv1 in base58btc."
+              }
+            }
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "example": {
+        "input": {
+          "value": "QmbWqxBEKC3P8tqsKc98xmWNzrzDtRLMiMPL8wBuTGsMnR"
+        },
+        "output": {
+          "ok": true,
+          "result": {
+            "kind": "cid",
+            "version": 0,
+            "codec": "dag-pb",
+            "codecCode": "0x70",
+            "hash": "sha2-256",
+            "digestHex": "c3c4733ec8affd06cf9e9ff50ffc6bcd2ec85a6170004bb709669c31de94391a",
+            "cidV0": "QmbWqxBEKC3P8tqsKc98xmWNzrzDtRLMiMPL8wBuTGsMnR",
+            "cidV1Base32": "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi",
+            "cidV1Base58": "zdj7Wic6KcJAfWz1c9o4M6kq9Lwd5BfbxkVafnrojaaGiSFxM"
+          },
+          "warnings": [
+            "CIDv0 is base58btc and case-sensitive, so it breaks in lower-cased hostnames; use cidV1Base32 for subdomain gateways."
+          ]
+        }
+      },
+      "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+    },
+    {
+      "id": "fgt.set48.coap-senml-decoder",
+      "name": "CoAP Message, Block and SenML Decoder",
+      "version": "1.0.0",
+      "set": 48,
+      "setName": "Brightwork",
+      "description": "Decodes a CoAP message header, token and options (with extended delta and length nibbles), Block1/Block2/Q-Block values, and SenML JSON or CBOR packs with base name, time and value resolution.",
+      "specs": [
+        "IETF RFC 7252 (CoAP)",
+        "IETF RFC 7959 (Block-wise transfers)",
+        "IETF RFC 9177 (Q-Block1/Q-Block2)",
+        "IETF RFC 8428 (SenML)",
+        "IETF RFC 8949 (CBOR)",
+        "IETF RFC 8323 (CoAP over TCP, BERT)"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "Give a message, a SenML pack, or both.",
+        "properties": {
+          "hex": {
+            "type": "string",
+            "description": "CoAP UDP message bytes as hex."
+          },
+          "base64": {
+            "type": "string",
+            "description": "CoAP message bytes as base64 (use instead of hex, e.g. for a file)."
+          },
+          "senml": {
+            "type": "string",
+            "description": "A SenML JSON pack to resolve on its own."
+          },
+          "transport": {
+            "type": "string",
+            "description": "udp (default) or tcp; affects whether Block SZX 7 means BERT.",
+            "enum": [
+              "udp",
+              "tcp"
+            ]
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "Decode result.",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the input passed every check; false when errors were found."
+          },
+          "errors": {
+            "type": "array",
+            "description": "Present when ok is false: problems found, each with a stable code and a plain message.",
+            "items": {
+              "type": "object",
+              "description": "One error.",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Stable machine-readable error code."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Human-readable explanation and fix."
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-fatal notes about the input.",
+            "items": {
+              "type": "string",
+              "description": "One warning."
+            }
+          },
+          "message": {
+            "type": "object",
+            "description": "Decoded CoAP message.",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "description": "Must be 1."
+              },
+              "type": {
+                "type": "string",
+                "description": "CON, NON, ACK or RST."
+              },
+              "tokenLength": {
+                "type": "integer",
+                "description": "TKL."
+              },
+              "tokenHex": {
+                "type": "string",
+                "description": "Token bytes."
+              },
+              "code": {
+                "type": "string",
+                "description": "Code as c.dd."
+              },
+              "codeName": {
+                "type": "string",
+                "description": "Method or response name."
+              },
+              "messageId": {
+                "type": "integer",
+                "description": "Message ID."
+              },
+              "messageIdHex": {
+                "type": "string",
+                "description": "Message ID in hex."
+              },
+              "options": {
+                "type": "array",
+                "description": "Options in order, with number, name, delta, length, valueHex, value, block and criticality."
+              },
+              "uriPath": {
+                "type": "string",
+                "description": "Joined Uri-Path."
+              },
+              "payloadHex": {
+                "type": "string",
+                "description": "Payload bytes."
+              },
+              "payloadText": {
+                "type": "string",
+                "description": "Payload as text when printable."
+              }
+            }
+          },
+          "senml": {
+            "type": "array",
+            "description": "Resolved SenML records with full name, time, unit and value.",
+            "items": {
+              "type": "object",
+              "description": "One resolved record."
+            }
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "example": {
+        "input": {
+          "hex": "40017d34bb74656d7065726174757265"
+        },
+        "output": {
+          "message": {
+            "version": 1,
+            "type": "CON",
+            "tokenLength": 0,
+            "code": "0.01",
+            "codeName": "GET",
+            "messageId": 32052,
+            "messageIdHex": "0x7d34",
+            "options": [
+              {
+                "number": 11,
+                "name": "Uri-Path",
+                "delta": 11,
+                "length": 11,
+                "valueHex": "74656d7065726174757265",
+                "critical": true,
+                "unsafeToForward": true,
+                "noCacheKey": false,
+                "value": "temperature"
+              }
+            ],
+            "tokenHex": "",
+            "uriPath": "/temperature"
+          },
+          "warnings": [],
+          "ok": true
+        }
+      },
+      "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+    },
+    {
+      "id": "fgt.set48.ble-adv-builder",
+      "name": "BLE Advertising Packet Builder and Decoder",
+      "version": "1.0.0",
+      "set": 48,
+      "setName": "Brightwork",
+      "description": "Builds or decodes 31-byte Bluetooth LE advertising and scan response data, laying out AD structures with little-endian UUIDs and company IDs, shortening names to fit, and emitting C arrays.",
+      "specs": [
+        "Bluetooth Core Specification v5.4 Vol 3 Part C §11",
+        "Core Specification Supplement v11 Part A",
+        "Bluetooth Assigned Numbers (AD types, company identifiers, 16-bit UUIDs)"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "Build from fields or decode from hex.",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "build or decode.",
+            "enum": [
+              "build",
+              "decode"
+            ]
+          },
+          "advHex": {
+            "type": "string",
+            "description": "Advertising data hex to decode."
+          },
+          "scanResponseHex": {
+            "type": "string",
+            "description": "Scan response data hex to decode."
+          },
+          "fields": {
+            "type": "object",
+            "description": "What to advertise when building.",
+            "properties": {
+              "flags": {
+                "type": "integer",
+                "description": "Flags byte; default 6 (LE General Discoverable, BR/EDR not supported); 0 omits it."
+              },
+              "uuid16": {
+                "type": "array",
+                "description": "16-bit service UUIDs as hex strings.",
+                "items": {
+                  "type": "string",
+                  "description": "e.g. 180D."
+                }
+              },
+              "uuid128": {
+                "type": "array",
+                "description": "128-bit service UUIDs in canonical form.",
+                "items": {
+                  "type": "string",
+                  "description": "e.g. 6E400001-B5A3-F393-E0A9-E50E24DCCA9E."
+                }
+              },
+              "txPower": {
+                "type": "integer",
+                "description": "Tx power level in dBm."
+              },
+              "manufacturer": {
+                "type": "object",
+                "description": "Manufacturer specific data.",
+                "properties": {
+                  "companyId": {
+                    "type": "string",
+                    "description": "Company identifier, e.g. 0x0059."
+                  },
+                  "dataHex": {
+                    "type": "string",
+                    "description": "Payload after the company ID."
+                  }
+                }
+              },
+              "serviceData16": {
+                "type": "object",
+                "description": "Service data for a 16-bit UUID.",
+                "properties": {
+                  "uuid": {
+                    "type": "string",
+                    "description": "16-bit UUID hex."
+                  },
+                  "dataHex": {
+                    "type": "string",
+                    "description": "Service data bytes."
+                  }
+                }
+              },
+              "name": {
+                "type": "string",
+                "description": "Local name; shortened (AD 0x08) if it does not fit."
+              }
+            }
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "Build or decode result.",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the input passed every check; false when errors were found."
+          },
+          "errors": {
+            "type": "array",
+            "description": "Present when ok is false: problems found, each with a stable code and a plain message.",
+            "items": {
+              "type": "object",
+              "description": "One error.",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Stable machine-readable error code."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Human-readable explanation and fix."
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-fatal notes about the input.",
+            "items": {
+              "type": "string",
+              "description": "One warning."
+            }
+          },
+          "mode": {
+            "type": "string",
+            "description": "build or decode."
+          },
+          "advHex": {
+            "type": "string",
+            "description": "Built advertising data."
+          },
+          "scanResponseHex": {
+            "type": "string",
+            "description": "Built scan response data."
+          },
+          "advLength": {
+            "type": "integer",
+            "description": "Advertising data length."
+          },
+          "scanResponseLength": {
+            "type": "integer",
+            "description": "Scan response length."
+          },
+          "advBytesFree": {
+            "type": "integer",
+            "description": "Bytes left of 31 in advertising data."
+          },
+          "scanResponseBytesFree": {
+            "type": "integer",
+            "description": "Bytes left of 31 in scan response."
+          },
+          "placement": {
+            "type": "array",
+            "description": "Which packet each item went into."
+          },
+          "cAdvData": {
+            "type": "string",
+            "description": "C uint8_t array for advertising data."
+          },
+          "cScanRspData": {
+            "type": "string",
+            "description": "C uint8_t array for scan response."
+          },
+          "advertising": {
+            "type": "array",
+            "description": "Decoded AD structures in advertising data."
+          },
+          "scanResponse": {
+            "type": "array",
+            "description": "Decoded AD structures in scan response."
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "example": {
+        "input": {
+          "mode": "build",
+          "fields": {
+            "flags": 6,
+            "uuid16": [
+              "180D"
+            ],
+            "name": "Finister"
+          }
+        },
+        "output": {
+          "ok": true,
+          "mode": "build",
+          "advHex": "02 01 06 03 03 0D 18 09 09 46 69 6E 69 73 74 65 72",
+          "scanResponseHex": "",
+          "advLength": 17,
+          "scanResponseLength": 0,
+          "advBytesFree": 14,
+          "scanResponseBytesFree": 31,
+          "placement": [
+            {
+              "item": "Flags",
+              "packet": "advertising",
+              "bytes": 3
+            },
+            {
+              "item": "16-bit UUIDs",
+              "packet": "advertising",
+              "bytes": 4
+            },
+            {
+              "item": "Complete Local Name",
+              "packet": "advertising",
+              "bytes": 10
+            }
+          ],
+          "cAdvData": "static const uint8_t adv_data[17] = {0x02, 0x01, 0x06, 0x03, 0x03, 0x0D, 0x18, 0x09, 0x09, 0x46, 0x69, 0x6E, 0x69, 0x73, 0x74, 0x65, 0x72};",
+          "cScanRspData": "static const uint8_t scan_rsp_data[0] = {};",
+          "warnings": []
+        }
+      },
+      "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+    },
+    {
+      "id": "fgt.set48.systemd-calendar-sandbox",
+      "name": "systemd OnCalendar and Sandbox Simulator",
+      "version": "1.0.0",
+      "set": 48,
+      "setName": "Brightwork",
+      "description": "Normalizes systemd OnCalendar= expressions and lists the next fire times with AccuracySec= and RandomizedDelaySec= windows in any time zone, and resolves CapabilityBoundingSet=, SystemCallFilter= and hardening options into an exposure matrix.",
+      "specs": [
+        "systemd.time(7)",
+        "systemd.timer(5)",
+        "systemd.exec(5)",
+        "capabilities(7)"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "Schedule and/or sandbox to evaluate.",
+        "properties": {
+          "onCalendar": {
+            "type": "array",
+            "description": "OnCalendar= values in unit-file order; an empty string resets earlier ones.",
+            "items": {
+              "type": "string",
+              "description": "One calendar expression."
+            }
+          },
+          "from": {
+            "type": "string",
+            "description": "ISO 8601 instant to compute from; defaults to now."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA time zone for entries without their own; default UTC."
+          },
+          "count": {
+            "type": "integer",
+            "description": "How many next fire times (1-50, default 5)."
+          },
+          "accuracySec": {
+            "type": "string",
+            "description": "AccuracySec= time span; default 1min."
+          },
+          "randomizedDelaySec": {
+            "type": "string",
+            "description": "RandomizedDelaySec= time span; default 0."
+          },
+          "sandbox": {
+            "type": "object",
+            "description": "Service hardening settings by directive name, e.g. CapabilityBoundingSet (string or array of lines), SystemCallFilter, NoNewPrivileges, ProtectSystem, ProtectHome, PrivateTmp, PrivateDevices, PrivateNetwork, RestrictAddressFamilies, ProtectKernelTunables, ProtectKernelModules, ProtectKernelLogs, ProtectControlGroups, ProtectClock, ProtectHostname, RestrictNamespaces, MemoryDenyWriteExecute, User, DynamicUser."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "Simulation result.",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the input passed every check; false when errors were found."
+          },
+          "errors": {
+            "type": "array",
+            "description": "Present when ok is false: problems found, each with a stable code and a plain message.",
+            "items": {
+              "type": "object",
+              "description": "One error.",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Stable machine-readable error code."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Human-readable explanation and fix."
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-fatal notes about the input.",
+            "items": {
+              "type": "string",
+              "description": "One warning."
+            }
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Default zone used."
+          },
+          "from": {
+            "type": "string",
+            "description": "Start instant."
+          },
+          "accuracyMs": {
+            "type": "number",
+            "description": "AccuracySec in ms."
+          },
+          "randomizedDelayMs": {
+            "type": "number",
+            "description": "RandomizedDelaySec in ms."
+          },
+          "entries": {
+            "type": "array",
+            "description": "Each active entry with its normalized form and zone."
+          },
+          "next": {
+            "type": "array",
+            "description": "Merged next fire times: utc, local, entry and latestUtc (end of accuracy plus delay window)."
+          },
+          "note": {
+            "type": "string",
+            "description": "How the window is computed."
+          },
+          "sandbox": {
+            "type": "object",
+            "description": "capabilityBoundingSet, systemCallFilter, matrix rows (area, status locked/reduced/exposed, why) and exposureScore."
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "example": {
+        "input": {
+          "onCalendar": [
+            "*-*~01 09:00"
+          ],
+          "from": "2026-12-01T00:00:00Z",
+          "timezone": "America/Los_Angeles",
+          "count": 3
+        },
+        "output": {
+          "ok": true,
+          "timezone": "America/Los_Angeles",
+          "from": "2026-12-01T00:00:00.000Z",
+          "accuracyMs": 60000,
+          "randomizedDelayMs": 0,
+          "entries": [
+            {
+              "input": "*-*~01 09:00",
+              "normalized": "*-*~01 09:00:00",
+              "timezone": "America/Los_Angeles",
+              "nextCount": 3
+            }
+          ],
+          "next": [
+            {
+              "utc": "2026-12-31T17:00:00.000Z",
+              "local": "2026-12-31 09:00:00 America/Los_Angeles",
+              "entry": "*-*~01 09:00",
+              "latestUtc": "2026-12-31T17:01:00.000Z"
+            },
+            {
+              "utc": "2027-01-31T17:00:00.000Z",
+              "local": "2027-01-31 09:00:00 America/Los_Angeles",
+              "entry": "*-*~01 09:00",
+              "latestUtc": "2027-01-31T17:01:00.000Z"
+            },
+            {
+              "utc": "2027-02-28T17:00:00.000Z",
+              "local": "2027-02-28 09:00:00 America/Los_Angeles",
+              "entry": "*-*~01 09:00",
+              "latestUtc": "2027-02-28T17:01:00.000Z"
+            }
+          ],
+          "warnings": [],
+          "note": "systemd may fire anywhere from the elapse time up to AccuracySec= later (it coalesces wakeups), plus up to RandomizedDelaySec= of random delay; latestUtc is the end of that window."
+        }
+      },
+      "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+    },
+    {
+      "id": "fgt.set48.usb-hid-descriptor",
+      "name": "USB HID Report Descriptor Parser",
+      "version": "1.0.0",
+      "set": 48,
+      "setName": "Brightwork",
+      "description": "Parses a USB HID 1.11 report descriptor item by item, tracks global, Push/Pop and local state, lays out every report's bit offsets, generates C and Rust structs and decodes a sample report.",
+      "specs": [
+        "USB Device Class Definition for HID v1.11 (§6.2.2)",
+        "USB HID Usage Tables v1.5"
+      ],
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "Descriptor to parse.",
+        "properties": {
+          "hex": {
+            "type": "string",
+            "description": "Report descriptor bytes as hex."
+          },
+          "base64": {
+            "type": "string",
+            "description": "Report descriptor bytes as base64 (e.g. from a .bin file)."
+          },
+          "sampleReportHex": {
+            "type": "string",
+            "description": "Optional report bytes to decode, including the report ID byte when IDs are used."
+          },
+          "sampleReportType": {
+            "type": "string",
+            "description": "Input (default), Output or Feature.",
+            "enum": [
+              "Input",
+              "Output",
+              "Feature"
+            ]
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "Parse result.",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the input passed every check; false when errors were found."
+          },
+          "errors": {
+            "type": "array",
+            "description": "Present when ok is false: problems found, each with a stable code and a plain message.",
+            "items": {
+              "type": "object",
+              "description": "One error.",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Stable machine-readable error code."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Human-readable explanation and fix."
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-fatal notes about the input.",
+            "items": {
+              "type": "string",
+              "description": "One warning."
+            }
+          },
+          "itemCount": {
+            "type": "integer",
+            "description": "Number of items."
+          },
+          "items": {
+            "type": "array",
+            "description": "Each item: offset, raw bytes, type, tag, value, nesting depth."
+          },
+          "collections": {
+            "type": "array",
+            "description": "Collections still open at the end (empty when balanced)."
+          },
+          "reports": {
+            "type": "array",
+            "description": "Reports by type and ID with bits, bytes and fields (bitOffset, size, count, flags, usages, logical range)."
+          },
+          "cStructs": {
+            "type": "string",
+            "description": "Packed C structs."
+          },
+          "rustStructs": {
+            "type": "string",
+            "description": "repr(C, packed) Rust structs."
+          },
+          "usesReportIds": {
+            "type": "boolean",
+            "description": "Whether report IDs are used."
+          },
+          "sampleDecode": {
+            "type": "object",
+            "description": "Field values decoded from sampleReportHex."
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "example": {
+        "input": {
+          "hex": "05 01 09 02 A1 01 09 01 A1 00 05 09 19 01 29 03 15 00 25 01 95 03 75 01 81 02 95 01 75 05 81 01 05 01 09 30 09 31 15 81 25 7F 75 08 95 02 81 06 C0 C0",
+          "sampleReportHex": "01 05 FB"
+        },
+        "output": {
+          "ok": true,
+          "itemCount": 26,
+          "items": [
+            {
+              "offset": 0,
+              "raw": "05 01",
+              "depth": 0,
+              "type": "Global",
+              "tag": "Usage Page",
+              "value": "Generic Desktop"
+            },
+            {
+              "offset": 2,
+              "raw": "09 02",
+              "depth": 0,
+              "type": "Local",
+              "tag": "Usage",
+              "value": "Mouse"
+            },
+            {
+              "offset": 4,
+              "raw": "A1 01",
+              "depth": 0,
+              "type": "Main",
+              "tag": "Collection",
+              "value": "Application"
+            },
+            {
+              "offset": 6,
+              "raw": "09 01",
+              "depth": 1,
+              "type": "Local",
+              "tag": "Usage",
+              "value": "Pointer"
+            },
+            {
+              "offset": 8,
+              "raw": "A1 00",
+              "depth": 1,
+              "type": "Main",
+              "tag": "Collection",
+              "value": "Physical"
+            },
+            {
+              "offset": 10,
+              "raw": "05 09",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Usage Page",
+              "value": "Button"
+            },
+            {
+              "offset": 12,
+              "raw": "19 01",
+              "depth": 2,
+              "type": "Local",
+              "tag": "Usage Minimum",
+              "value": "Button 1"
+            },
+            {
+              "offset": 14,
+              "raw": "29 03",
+              "depth": 2,
+              "type": "Local",
+              "tag": "Usage Maximum",
+              "value": "Button 3"
+            },
+            {
+              "offset": 16,
+              "raw": "15 00",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Logical Minimum",
+              "value": 0
+            },
+            {
+              "offset": 18,
+              "raw": "25 01",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Logical Maximum",
+              "value": 1
+            },
+            {
+              "offset": 20,
+              "raw": "95 03",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Report Count",
+              "value": 3
+            },
+            {
+              "offset": 22,
+              "raw": "75 01",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Report Size",
+              "value": 1
+            },
+            {
+              "offset": 24,
+              "raw": "81 02",
+              "depth": 2,
+              "type": "Main",
+              "tag": "Input",
+              "value": "Data, Variable, Absolute"
+            },
+            {
+              "offset": 26,
+              "raw": "95 01",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Report Count",
+              "value": 1
+            },
+            {
+              "offset": 28,
+              "raw": "75 05",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Report Size",
+              "value": 5
+            },
+            {
+              "offset": 30,
+              "raw": "81 01",
+              "depth": 2,
+              "type": "Main",
+              "tag": "Input",
+              "value": "Constant, Array, Absolute"
+            },
+            {
+              "offset": 32,
+              "raw": "05 01",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Usage Page",
+              "value": "Generic Desktop"
+            },
+            {
+              "offset": 34,
+              "raw": "09 30",
+              "depth": 2,
+              "type": "Local",
+              "tag": "Usage",
+              "value": "X"
+            },
+            {
+              "offset": 36,
+              "raw": "09 31",
+              "depth": 2,
+              "type": "Local",
+              "tag": "Usage",
+              "value": "Y"
+            },
+            {
+              "offset": 38,
+              "raw": "15 81",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Logical Minimum",
+              "value": -127
+            },
+            {
+              "offset": 40,
+              "raw": "25 7F",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Logical Maximum",
+              "value": 127
+            },
+            {
+              "offset": 42,
+              "raw": "75 08",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Report Size",
+              "value": 8
+            },
+            {
+              "offset": 44,
+              "raw": "95 02",
+              "depth": 2,
+              "type": "Global",
+              "tag": "Report Count",
+              "value": 2
+            },
+            {
+              "offset": 46,
+              "raw": "81 06",
+              "depth": 2,
+              "type": "Main",
+              "tag": "Input",
+              "value": "Data, Variable, Relative"
+            },
+            {
+              "offset": 48,
+              "raw": "C0",
+              "depth": 1,
+              "type": "Main",
+              "tag": "End Collection"
+            },
+            {
+              "offset": 49,
+              "raw": "C0",
+              "depth": 0,
+              "type": "Main",
+              "tag": "End Collection"
+            }
+          ],
+          "collections": [],
+          "reports": [
+            {
+              "type": "Input",
+              "reportId": 0,
+              "bits": 24,
+              "fields": [
+                {
+                  "bitOffset": 0,
+                  "size": 1,
+                  "count": 3,
+                  "flags": [
+                    "Data",
+                    "Variable",
+                    "Absolute"
+                  ],
+                  "constant": false,
+                  "variable": true,
+                  "relative": false,
+                  "usagePage": 9,
+                  "usages": [
+                    "Button 1",
+                    "Button 2",
+                    "Button 3"
+                  ],
+                  "logicalMin": 0,
+                  "logicalMax": 1,
+                  "signed": false,
+                  "name": "button_1_button_3"
+                },
+                {
+                  "bitOffset": 3,
+                  "size": 5,
+                  "count": 1,
+                  "flags": [
+                    "Constant",
+                    "Array",
+                    "Absolute"
+                  ],
+                  "constant": true,
+                  "variable": false,
+                  "relative": false,
+                  "usagePage": 9,
+                  "usages": [],
+                  "logicalMin": 0,
+                  "logicalMax": 1,
+                  "signed": false,
+                  "name": "padding"
+                },
+                {
+                  "bitOffset": 8,
+                  "size": 8,
+                  "count": 2,
+                  "flags": [
+                    "Data",
+                    "Variable",
+                    "Relative"
+                  ],
+                  "constant": false,
+                  "variable": true,
+                  "relative": true,
+                  "usagePage": 1,
+                  "usages": [
+                    "X",
+                    "Y"
+                  ],
+                  "logicalMin": -127,
+                  "logicalMax": 127,
+                  "signed": true,
+                  "name": "x_y"
+                }
+              ],
+              "bytes": 3,
+              "bytesIncludeReportId": false
+            }
+          ],
+          "cStructs": "/* Input report: 3 bytes */\ntypedef struct __attribute__((packed)) {\n    uint8_t bits_0[1]; /* button_1_button_3 bits 0..2; padding bits 3..7 */\n    int8_t x_y[2]; /* -127..127 */\n} input_report_t;",
+          "rustStructs": "/// Input report: 3 bytes\n#[repr(C, packed)]\npub struct InputReport {\n    pub bits_0: [u8; 1], // button_1_button_3 bits 0..2; padding bits 3..7\n    pub x_y: [i8; 2], // -127..127\n}",
+          "usesReportIds": false,
+          "warnings": [],
+          "sampleDecode": {
+            "type": "Input",
+            "reportId": 0,
+            "values": [
+              {
+                "field": "Button 1",
+                "value": 1
+              },
+              {
+                "field": "Button 2",
+                "value": 0
+              },
+              {
+                "field": "Button 3",
+                "value": 0
+              },
+              {
+                "field": "X",
+                "value": 5
+              },
+              {
+                "field": "Y",
+                "value": -5
+              }
+            ]
+          }
+        }
+      },
+      "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+    }
+  ]
+}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: brass-plate header, then five instrument panels stacked; each panel = input column + readout column, stacking on phones. */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --ink:#14202e; --muted:#566476; --line:#d3dae3;
+  --brass:#a8741a; --brass-soft:#f6ecd8; --navy:#1b2f4a;
+  --ok:#1f7a4d; --ok-soft:#e3f3ea; --bad:#b3261e; --bad-soft:#fbe7e5; --warn:#8a5a00; --warn-soft:#fdf1d8;
+  --code-bg:#f5f7fa;
+  --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d141d; --panel:#141e2a; --ink:#e4e9f0; --muted:#94a2b4; --line:#26354a;
+  --brass:#e0a948; --brass-soft:#2b2418; --navy:#9cb6d8;
+  --ok:#5fcf93; --ok-soft:#14291f; --bad:#ff8a80; --bad-soft:#341a19; --warn:#f2c160; --warn-soft:#2f2614;
+  --code-bg:#0f1823; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d141d; --panel:#141e2a; --ink:#e4e9f0; --muted:#94a2b4; --line:#26354a;
+  --brass:#e0a948; --brass-soft:#2b2418; --navy:#9cb6d8;
+  --ok:#5fcf93; --ok-soft:#14291f; --bad:#ff8a80; --bad-soft:#341a19; --warn:#f2c160; --warn-soft:#2f2614;
+  --code-bg:#0f1823; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.wrap{max-width:1180px;margin:0 auto}
+header.plate{padding-block:36px 24px;border-bottom:2px solid var(--brass);display:grid;gap:10px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--brass)}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(2.2rem,6vw,3.6rem);line-height:1;margin:0;letter-spacing:.01em;text-wrap:balance;color:var(--navy)}
+.lede{max-width:68ch;color:var(--muted);margin:0}
+nav.index{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+nav.index a{font-family:var(--f-mono);font-size:13px;color:var(--ink);text-decoration:none;border:1px solid var(--line);padding:4px 10px;border-radius:3px;background:var(--panel)}
+nav.index a:hover,nav.index a:focus-visible{border-color:var(--brass);outline:none}
+.agent-note{font-size:13px;color:var(--muted);max-width:80ch}
+.agent-note code{font-family:var(--f-mono);font-size:12.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+section.tool{margin-top:32px;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.tool-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.tool-head h2{font-family:var(--f-display);font-weight:600;font-size:1.65rem;margin:0;line-height:1.1;text-wrap:balance}
+.tool-head .tid{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.tool-desc{padding:12px 20px 0;margin:0;color:var(--muted);max-width:90ch}
+.specs{padding:6px 20px 0;display:flex;flex-wrap:wrap;gap:6px}
+.specs span{font-family:var(--f-mono);font-size:11.5px;color:var(--brass);background:var(--brass-soft);padding:2px 7px;border-radius:3px}
+.tool-body{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;padding:18px 20px 20px}
+@media (max-width:820px){.tool-body{grid-template-columns:minmax(0,1fr)}}
+.inputs{display:grid;gap:12px;align-content:start;min-width:0}
+.field{display:grid;gap:4px;min-width:0}
+.field label{font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.field .hint{font-size:12.5px;color:var(--muted)}
+textarea,input[type=text],input[type=number],select{width:100%;font-family:var(--f-mono);font-size:13.5px;color:var(--ink);background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+textarea{resize:vertical;min-height:2.6em}
+textarea:focus,input:focus,select:focus{outline:2px solid var(--brass);outline-offset:1px}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font-family:var(--f-body);font-size:14px;font-weight:600;border-radius:4px;padding:8px 14px;cursor:pointer;border:1px solid var(--navy);background:var(--navy);color:var(--panel)}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.filebox{font-size:13px}
+.readout{min-width:0;display:grid;gap:12px;align-content:start}
+.status{display:inline-flex;align-items:center;gap:8px;font-family:var(--f-mono);font-size:12.5px;font-weight:500;padding:4px 10px;border-radius:999px;justify-self:start}
+.status.ok{background:var(--ok-soft);color:var(--ok)}.status.bad{background:var(--bad-soft);color:var(--bad)}
+.msgs{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.msgs li{font-size:13.5px;padding:7px 10px;border-radius:4px;border-left:3px solid}
+.msgs li.e{background:var(--bad-soft);border-color:var(--bad)}.msgs li.w{background:var(--warn-soft);border-color:var(--warn)}
+.msgs code{font-family:var(--f-mono);font-size:12px;font-weight:500}
+.kv{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:4px 14px;margin:0;font-size:13.5px}
+.kv dt{color:var(--muted);white-space:nowrap}.kv dd{margin:0;font-family:var(--f-mono);font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;background:var(--code-bg)}
+td.m{font-family:var(--f-mono);white-space:nowrap}
+.pill{font-family:var(--f-mono);font-size:11.5px;padding:1px 7px;border-radius:3px}
+.pill.locked{background:var(--ok-soft);color:var(--ok)}.pill.reduced{background:var(--warn-soft);color:var(--warn)}.pill.exposed{background:var(--bad-soft);color:var(--bad)}
+.budget{display:grid;gap:4px}
+.bar{height:12px;border-radius:2px;background:var(--code-bg);border:1px solid var(--line);position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--brass)}
+.bar.full i{background:var(--bad)}
+.budget span{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+pre{margin:0;font-family:var(--f-mono);font-size:12.5px;line-height:1.5;background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:10px 12px;overflow-x:auto;white-space:pre}
+details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+details[open] summary{margin-bottom:6px}
+.sub{font-size:12.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0}
+footer.credits{margin-top:40px;padding-top:20px;border-top:2px solid var(--brass);display:grid;gap:10px;max-width:80ch}
+footer h2{font-family:var(--f-display);font-size:1.5rem;margin:0;color:var(--navy)}
+footer p{margin:0}
+.blessing{font-style:italic;color:var(--ink);border-left:3px solid var(--brass);padding-left:12px}
+.members{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+<header class="plate">
+  <div class="eyebrow">Finister Global Trust · Dev Utility Engines · Set 48</div>
+  <h1>Brightwork</h1>
+  <p class="lede">Five byte-level tools for identity keys, constrained-device messages, Bluetooth adverts, Linux timers and USB input devices. Everything runs in this tab; nothing you paste or open leaves your browser.</p>
+  <nav class="index" aria-label="Tools">
+    <a href="#did-key-cid">did:key + CID</a><a href="#coap-senml">CoAP + SenML</a><a href="#ble-adv">BLE advertising</a><a href="#systemd-calendar">systemd OnCalendar</a><a href="#usb-hid">USB HID descriptor</a>
+  </nav>
+  <p class="agent-note">Link-ready: each tool is a pure JSON-in, JSON-out function at <code>window.FinisterTools["fgt.set48.…"].run(input)</code>, described in the <code>finister-tools-manifest</code> block in this page. The panels below call the same functions.</p>
+</header>
+<main id="tools"></main>
+<footer class="credits">
+  <h2>A Finister Global Trust tool</h2>
+  <p><strong>Founder:</strong> Marque Treyvaughn Finister</p>
+  <p class="members"><strong>Trust members:</strong> Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar'Kayla Jataun Wheat-Finister and Alonzo James Coleman Junior</p>
+  <p class="blessing">GOD has the Bible explain and Holy Spirit breathe life into in Jesus Christ the Christ name amen And GOD is able to make all grace abound toward you, that you,always having sufficiency in all things, may have abundance for every good work.</p>
+</footer>
+</div>
+
+<script>
+(function (root) {
+"use strict";
+/* ---------- shared helpers ---------- */
+function E(code, message) { return { code: code, message: message }; }
+function fail(errors) { return { ok: false, errors: errors }; }
+function hexOf(bytes, sep) { var s = []; for (var i = 0; i < bytes.length; i++) s.push((bytes[i] < 16 ? "0" : "") + bytes[i].toString(16)); return s.join(sep === undefined ? "" : sep); }
+function parseHex(str) {
+  if (typeof str !== "string") return null;
+  var s = str.replace(/0x/gi, "").replace(/[\s,:;{}\[\]-]/g, "");
+  if (s.length % 2 || /[^0-9a-fA-F]/.test(s)) return null;
+  var out = new Uint8Array(s.length / 2);
+  for (var i = 0; i < out.length; i++) out[i] = parseInt(s.substr(i * 2, 2), 16);
+  return out;
+}
+var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function b64decode(str) {
+  if (typeof str !== "string") return null;
+  var s = str.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  if (/[^A-Za-z0-9+\/]/.test(s) || s.length % 4 === 1) return null;
+  var out = [], buf = 0, bits = 0;
+  for (var i = 0; i < s.length; i++) { buf = (buf << 6) | B64.indexOf(s[i]); bits += 6; if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 255); } }
+  return new Uint8Array(out);
+}
+function b64encode(bytes, url) {
+  var out = "", i;
+  for (i = 0; i + 2 < bytes.length; i += 3) { var n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2]; out += B64[n >> 18] + B64[(n >> 12) & 63] + B64[(n >> 6) & 63] + B64[n & 63]; }
+  var r = bytes.length - i;
+  if (r === 1) { var a = bytes[i] << 16; out += B64[a >> 18] + B64[(a >> 12) & 63] + (url ? "" : "=="); }
+  else if (r === 2) { var b = (bytes[i] << 16) | (bytes[i + 1] << 8); out += B64[b >> 18] + B64[(b >> 12) & 63] + B64[(b >> 6) & 63] + (url ? "" : "="); }
+  return url ? out.replace(/\+/g, "-").replace(/\//g, "_") : out;
+}
+function bytesInput(input, hexKey, b64Key) {
+  if (input[b64Key] !== undefined && input[b64Key] !== "") { var b = b64decode(String(input[b64Key])); return b ? { bytes: b } : { error: E("BAD_BASE64", "Field " + b64Key + " is not valid base64.") }; }
+  if (input[hexKey] !== undefined && input[hexKey] !== "") { var h = parseHex(String(input[hexKey])); return h ? { bytes: h } : { error: E("BAD_HEX", "Field " + hexKey + " is not valid hex (an even number of 0-9 a-f digits).") }; }
+  return { error: E("NO_INPUT", "Give bytes as " + hexKey + " (hex) or " + b64Key + " (base64).") };
+}
+function utf8Encode(s) { return Array.from(unescape(encodeURIComponent(s)), function (c) { return c.charCodeAt(0); }); }
+function utf8Decode(bytes) { try { return decodeURIComponent(escape(String.fromCharCode.apply(null, Array.from(bytes)))); } catch (e) { return null; } }
+
+/* ---------- base58btc / base32 / varint ---------- */
+var B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function b58decode(s) {
+  var lead = 0; while (lead < s.length && s[lead] === "1") lead++;
+  var bytes = [];
+  for (var i = lead; i < s.length; i++) {
+    var v = B58.indexOf(s[i]); if (v < 0) return null;
+    var carry = v;
+    for (var j = 0; j < bytes.length; j++) { carry += bytes[j] * 58; bytes[j] = carry & 255; carry >>= 8; }
+    while (carry) { bytes.push(carry & 255); carry >>= 8; }
+  }
+  for (var k = 0; k < lead; k++) bytes.push(0);
+  return new Uint8Array(bytes.reverse());
+}
+function b58encodeClean(bytes) {
+  var zeros = 0; while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+  var digits = [];
+  for (var i = zeros; i < bytes.length; i++) {
+    var carry = bytes[i];
+    for (var j = 0; j < digits.length; j++) { carry += digits[j] << 8; digits[j] = carry % 58; carry = (carry / 58) | 0; }
+    while (carry) { digits.push(carry % 58); carry = (carry / 58) | 0; }
+  }
+  var out = ""; for (var k = 0; k < zeros; k++) out += "1";
+  for (var d = digits.length - 1; d >= 0; d--) out += B58[digits[d]];
+  return out;
+}
+var B32 = "abcdefghijklmnopqrstuvwxyz234567";
+function b32encode(bytes) { var out = "", buf = 0, bits = 0; for (var i = 0; i < bytes.length; i++) { buf = (buf << 8) | bytes[i]; bits += 8; while (bits >= 5) { bits -= 5; out += B32[(buf >> bits) & 31]; } buf &= 255; } if (bits > 0) out += B32[(buf << (5 - bits)) & 31]; return out; }
+function b32decode(s) { s = s.toLowerCase().replace(/=+$/, ""); var out = [], buf = 0, bits = 0; for (var i = 0; i < s.length; i++) { var v = B32.indexOf(s[i]); if (v < 0) return null; buf = (buf << 5) | v; bits += 5; if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 255); } buf &= 4095; } return new Uint8Array(out); }
+function readVarint(bytes, pos) {
+  var val = 0, shift = 0, start = pos;
+  while (pos < bytes.length) {
+    var b = bytes[pos++]; val += (b & 127) * Math.pow(2, shift); shift += 7;
+    if (!(b & 128)) { if (pos - start > 1 && b === 0) return { error: "non-minimal varint encoding" }; return { value: val, next: pos, len: pos - start }; }
+    if (pos - start >= 9) return { error: "varint longer than 9 bytes" };
+  }
+  return { error: "truncated varint" };
+}
+function writeVarint(n) { var out = []; do { var b = n % 128; n = Math.floor(n / 128); out.push(n ? b | 128 : b); } while (n); return out; }
+
+/* ============ Tool A: did:key + CID inspector ============ */
+var KEY_CODECS = {
+  0xed: { name: "ed25519-pub", lens: [32], vm: "Ed25519" },
+  0xec: { name: "x25519-pub", lens: [32], vm: "X25519" },
+  0xe7: { name: "secp256k1-pub", lens: [33], vm: "secp256k1", ec: true },
+  0xeb: { name: "bls12_381-g2-pub", lens: [96], vm: "BLS12-381 G2" },
+  0x1200: { name: "p256-pub", lens: [33], vm: "P-256", ec: true },
+  0x1201: { name: "p384-pub", lens: [49], vm: "P-384", ec: true },
+  0x1202: { name: "p521-pub", lens: [67], vm: "P-521", ec: true },
+  0x1205: { name: "rsa-pub", lens: null, vm: "RSA (PKCS#1 DER)" }
+};
+var CONTENT_CODECS = { 0x55: "raw", 0x70: "dag-pb", 0x71: "dag-cbor", 0x0129: "dag-json", 0x0200: "json", 0x72: "libp2p-key", 0x51: "cbor" };
+var HASHES = { 0x00: { name: "identity", len: null }, 0x12: { name: "sha2-256", len: 32 }, 0x13: { name: "sha2-512", len: 64 }, 0x16: { name: "sha3-256", len: 32 }, 0x1e: { name: "blake3", len: 32 }, 0xb220: { name: "blake2b-256", len: 32 } };
+function mbDecode(s) {
+  var p = s[0], body = s.slice(1);
+  if (p === "z") return { base: "base58btc", bytes: b58decode(body) };
+  if (p === "b") return { base: "base32", bytes: /^[a-z2-7]*$/.test(body) ? b32decode(body) : null };
+  if (p === "B") return { base: "base32upper", bytes: /^[A-Z2-7]*$/.test(body) ? b32decode(body) : null };
+  if (p === "f" || p === "F") return { base: p === "f" ? "base16" : "base16upper", bytes: parseHex(body) };
+  if (p === "u") return { base: "base64url", bytes: /^[A-Za-z0-9_-]*$/.test(body) ? b64decode(body) : null };
+  if (p === "m") return { base: "base64", bytes: /^[A-Za-z0-9+\/]*$/.test(body) ? b64decode(body) : null };
+  return null;
+}
+function hex2(n) { return "0x" + n.toString(16); }
+function inspectKey(bytes, mb, base, errors, warnings, asDid) {
+  if (bytes.length >= 2 && bytes[0] === 0x12 && (bytes[1] === 0x00 || bytes[1] === 0x01 || bytes[1] === 0x02))
+    errors.push(E("BIG_ENDIAN_CODEC", "Prefix bytes " + hexOf(bytes.slice(0, 2), " ") + " look like the codec written big-endian. Multicodec tags are unsigned varints: p256-pub 0x1200 is bytes 80 24, p384-pub 0x1201 is 81 24, p521-pub 0x1202 is 82 24."));
+  var v = readVarint(bytes, 0);
+  if (v.error) { errors.push(E("BAD_VARINT", "Multicodec prefix: " + v.error + ".")); return null; }
+  var codec = KEY_CODECS[v.value];
+  var key = bytes.slice(v.next);
+  var res = { kind: asDid ? "did:key" : "multikey", multibase: base, codec: codec ? codec.name : "unknown", codecCode: hex2(v.value), codecPrefixHex: hexOf(bytes.slice(0, v.next), " "), keyLength: key.length, keyHex: hexOf(key) };
+  if (!codec) { if (!errors.length) errors.push(E("UNKNOWN_KEY_CODEC", "Multicodec " + hex2(v.value) + " is not a public-key codec this tool knows (ed25519-pub, x25519-pub, secp256k1-pub, bls12_381-g2-pub, p256-pub, p384-pub, p521-pub, rsa-pub).")); return res; }
+  res.curve = codec.vm;
+  if (codec.ec && key.length >= 1 && key[0] === 0x04 && (key.length === 65 || key.length === 97 || key.length === 133))
+    errors.push(E("UNCOMPRESSED_EC_KEY", "This " + codec.name + " key is " + key.length + " bytes starting 04, the uncompressed SEC1 form. did:key requires the compressed point (02 or 03 prefix, " + codec.lens[0] + " bytes)."));
+  else if (codec.lens && codec.lens.indexOf(key.length) < 0)
+    errors.push(E("BAD_KEY_LENGTH", codec.name + " keys must be " + codec.lens.join(" or ") + " bytes; got " + key.length + "."));
+  else if (codec.ec && key[0] !== 0x02 && key[0] !== 0x03)
+    errors.push(E("BAD_POINT_PREFIX", "Compressed EC points start with 02 or 03; this one starts " + hexOf([key[0]]) + "."));
+  if (asDid && base !== "base58btc") errors.push(E("DID_KEY_NOT_BASE58", "did:key method-specific ids must be base58btc multibase (prefix z)."));
+  if (asDid) {
+    var did = "did:key:" + mb, vmId = did + "#" + mb;
+    res.did = did;
+    res.didDocument = { "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"], id: did, verificationMethod: [{ id: vmId, type: "Multikey", controller: did, publicKeyMultibase: mb }], authentication: [vmId], assertionMethod: [vmId], capabilityDelegation: [vmId], capabilityInvocation: [vmId] };
+    if (v.value === 0xec) { res.didDocument.authentication = []; res.didDocument.assertionMethod = []; res.didDocument.capabilityDelegation = []; res.didDocument.capabilityInvocation = []; res.didDocument.keyAgreement = [vmId]; }
+    if (v.value === 0xed) warnings.push("The did:key spec also lets resolvers derive an X25519 keyAgreement key from Ed25519 (enableEncryptionKeyDerivation); this document shows only the signing key.");
+  }
+  return res;
+}
+function inspectCid(bytes, errors, warnings, original) {
+  if (bytes.length === 34 && bytes[0] === 0x12 && bytes[1] === 0x20) {
+    var v1 = [1, 0x70].concat(Array.from(bytes));
+    return { kind: "cid", version: 0, codec: "dag-pb", codecCode: "0x70", hash: "sha2-256", digestHex: hexOf(bytes.slice(2)), cidV0: b58encodeClean(bytes), cidV1Base32: "b" + b32encode(v1), cidV1Base58: "z" + b58encodeClean(v1) };
+  }
+  var ver = readVarint(bytes, 0); if (ver.error) { errors.push(E("BAD_VARINT", "CID version: " + ver.error)); return null; }
+  if (ver.value !== 1) { errors.push(E("BAD_CID_VERSION", "CID version " + ver.value + " is not 1 (and the bytes are not a 34-byte CIDv0 multihash).")); return null; }
+  var cod = readVarint(bytes, ver.next); if (cod.error) { errors.push(E("BAD_VARINT", "CID codec: " + cod.error)); return null; }
+  var fn = readVarint(bytes, cod.next); if (fn.error) { errors.push(E("BAD_VARINT", "Multihash function: " + fn.error)); return null; }
+  var ln = readVarint(bytes, fn.next); if (ln.error) { errors.push(E("BAD_VARINT", "Multihash length: " + ln.error)); return null; }
+  var digest = bytes.slice(ln.next);
+  var h = HASHES[fn.value];
+  var res = { kind: "cid", version: 1, codec: CONTENT_CODECS[cod.value] || "unknown", codecCode: hex2(cod.value), hash: h ? h.name : "unknown", hashCode: hex2(fn.value), digestLength: ln.value, digestHex: hexOf(digest), cidV1Base32: "b" + b32encode(bytes), cidV1Base58: "z" + b58encodeClean(bytes) };
+  if (digest.length !== ln.value) errors.push(E("DIGEST_LENGTH_MISMATCH", "Multihash says " + ln.value + " digest bytes but " + digest.length + " follow."));
+  if (h && h.len && ln.value !== h.len) errors.push(E("BAD_DIGEST_LENGTH", h.name + " digests are " + h.len + " bytes; header says " + ln.value + "."));
+  if (!CONTENT_CODECS[cod.value]) warnings.push("Content codec " + hex2(cod.value) + " is not in this tool's short table (raw, dag-pb, dag-cbor, dag-json, json, cbor, libp2p-key).");
+  if (cod.value === 0x70 && fn.value === 0x12 && ln.value === 32 && !errors.length) res.cidV0 = b58encodeClean(bytes.slice(2));
+  return res;
+}
+function runDidCid(input) {
+  if (!input || typeof input.value !== "string" || !input.value.trim()) return fail([E("NO_INPUT", "Give value: a did:key, a Multikey multibase string, a CIDv0 (Qm...) or a CIDv1.")]);
+  var s = input.value.trim(), errors = [], warnings = [], res;
+  if (/^did:key:/.test(s)) {
+    var mb = s.slice(8), d = mbDecode(mb);
+    if (!d || !d.bytes) return fail([E("BAD_MULTIBASE", "Could not decode the multibase after did:key:.")]);
+    res = inspectKey(d.bytes, mb, d.base, errors, warnings, true);
+  } else if (/^did:/.test(s)) {
+    return fail([E("NOT_DID_KEY", "Only the did:key method is inspected here.")]);
+  } else if (/^qm[a-z0-9]{44}$/.test(s) && s.length === 46) {
+    return fail([E("CIDV0_LOWERCASED", "This looks like a CIDv0 that was lower-cased (base58 is case-sensitive, e.g. by a subdomain gateway host). It cannot be recovered; use the CIDv1 base32 form (bafy...) for subdomains.")]);
+  } else if (/^Qm[1-9A-HJ-NP-Za-km-z]{44}$/.test(s)) {
+    var b = b58decode(s);
+    if (!b || b.length !== 34) return fail([E("BAD_CIDV0", "Not a valid 34-byte base58btc CIDv0.")]);
+    res = inspectCid(b, errors, warnings, s);
+    warnings.push("CIDv0 is base58btc and case-sensitive, so it breaks in lower-cased hostnames; use cidV1Base32 for subdomain gateways.");
+  } else {
+    var dd = mbDecode(s);
+    if (!dd || !dd.bytes || !dd.bytes.length) return fail([E("BAD_MULTIBASE", "Unrecognized input. Supported multibase prefixes: z (base58btc), b/B (base32), f/F (base16), u (base64url), m (base64).")]);
+    var first = readVarint(dd.bytes, 0);
+    if (!first.error && first.value === 1) res = inspectCid(dd.bytes, errors, warnings, s);
+    else res = inspectKey(dd.bytes, s, dd.base, errors, warnings, false);
+  }
+  if (errors.length) return { ok: false, errors: errors, warnings: warnings, result: res };
+  return { ok: true, result: res, warnings: warnings };
+}
+
+/* ============ Tool B: CoAP + Block + SenML ============ */
+var COAP_TYPES = ["CON", "NON", "ACK", "RST"];
+var COAP_CODES = { "0.00": "Empty", "0.01": "GET", "0.02": "POST", "0.03": "PUT", "0.04": "DELETE", "0.05": "FETCH", "0.06": "PATCH", "0.07": "iPATCH", "2.01": "Created", "2.02": "Deleted", "2.03": "Valid", "2.04": "Changed", "2.05": "Content", "2.31": "Continue", "4.00": "Bad Request", "4.01": "Unauthorized", "4.02": "Bad Option", "4.03": "Forbidden", "4.04": "Not Found", "4.05": "Method Not Allowed", "4.06": "Not Acceptable", "4.08": "Request Entity Incomplete", "4.09": "Conflict", "4.12": "Precondition Failed", "4.13": "Request Entity Too Large", "4.15": "Unsupported Content-Format", "4.22": "Unprocessable Entity", "4.29": "Too Many Requests", "5.00": "Internal Server Error", "5.01": "Not Implemented", "5.02": "Bad Gateway", "5.03": "Service Unavailable", "5.04": "Gateway Timeout", "5.05": "Proxying Not Supported" };
+var COAP_OPTS = { 1: ["If-Match", "opaque"], 3: ["Uri-Host", "string"], 4: ["ETag", "opaque"], 5: ["If-None-Match", "empty"], 6: ["Observe", "uint"], 7: ["Uri-Port", "uint"], 8: ["Location-Path", "string"], 9: ["OSCORE", "opaque"], 11: ["Uri-Path", "string"], 12: ["Content-Format", "uint"], 14: ["Max-Age", "uint"], 15: ["Uri-Query", "string"], 17: ["Accept", "uint"], 19: ["Q-Block1", "block"], 20: ["Location-Query", "string"], 23: ["Block2", "block"], 27: ["Block1", "block"], 28: ["Size2", "uint"], 31: ["Q-Block2", "block"], 35: ["Proxy-Uri", "string"], 39: ["Proxy-Scheme", "string"], 60: ["Size1", "uint"], 252: ["Echo", "opaque"], 258: ["No-Response", "uint"], 292: ["Request-Tag", "opaque"] };
+var CONTENT_FORMATS = { 0: "text/plain; charset=utf-8", 40: "application/link-format", 41: "application/xml", 42: "application/octet-stream", 47: "application/exi", 50: "application/json", 60: "application/cbor", 110: "application/senml+json", 111: "application/sensml+json", 112: "application/senml+cbor", 113: "application/sensml+cbor" };
+function uintOf(b) { var v = 0; for (var i = 0; i < b.length; i++) v = v * 256 + b[i]; return v; }
+function decodeBlock(v, transport) { var szx = v & 7, r = { num: Math.floor(v / 16), more: !!((v >> 3) & 1), szx: szx, blockSize: szx === 7 ? null : Math.pow(2, szx + 4) }; if (szx === 7) r.note = transport === "tcp" ? "SZX 7 = BERT (RFC 8323): one or more 1024-byte blocks" : "SZX 7 is reserved over UDP"; else r.byteOffset = r.num * r.blockSize; return r; }
+/* minimal CBOR decoder (RFC 8949) */
+function cborDecode(bytes) {
+  var pos = 0;
+  function need(n) { if (pos + n > bytes.length) throw new Error("CBOR truncated"); }
+  function arg(ai) { if (ai < 24) return ai; if (ai === 24) { need(1); return bytes[pos++]; } if (ai === 25) { need(2); var v = bytes[pos] * 256 + bytes[pos + 1]; pos += 2; return v; } if (ai === 26) { need(4); var w = uintOf(bytes.slice(pos, pos + 4)); pos += 4; return w; } if (ai === 27) { need(8); var x = uintOf(bytes.slice(pos, pos + 8)); pos += 8; return x; } throw new Error("CBOR indefinite length or reserved info " + ai + " not supported"); }
+  function half(h) { var e = (h >> 10) & 31, f = h & 1023, s = h >> 15 ? -1 : 1; if (e === 0) return s * Math.pow(2, -14) * (f / 1024); if (e === 31) return f ? NaN : s * Infinity; return s * Math.pow(2, e - 15) * (1 + f / 1024); }
+  function item() {
+    need(1); var ib = bytes[pos++], mt = ib >> 5, ai = ib & 31;
+    if (mt === 7) {
+      if (ai === 20) return false; if (ai === 21) return true; if (ai === 22) return null; if (ai === 23) return undefined;
+      if (ai === 25) { need(2); var h = bytes[pos] * 256 + bytes[pos + 1]; pos += 2; return half(h); }
+      if (ai === 26) { need(4); var dv = new DataView(new Uint8Array(bytes.slice(pos, pos + 4)).buffer); pos += 4; return dv.getFloat32(0); }
+      if (ai === 27) { need(8); var dv2 = new DataView(new Uint8Array(bytes.slice(pos, pos + 8)).buffer); pos += 8; return dv2.getFloat64(0); }
+      throw new Error("CBOR simple value " + ai + " not supported");
+    }
+    var n = arg(ai);
+    if (mt === 0) return n; if (mt === 1) return -1 - n;
+    if (mt === 2) { need(n); var bs = bytes.slice(pos, pos + n); pos += n; return { __bytes: hexOf(bs) }; }
+    if (mt === 3) { need(n); var t = utf8Decode(bytes.slice(pos, pos + n)); pos += n; if (t === null) throw new Error("CBOR text is not valid UTF-8"); return t; }
+    if (mt === 4) { var a = []; for (var i = 0; i < n; i++) a.push(item()); return a; }
+    if (mt === 5) { var m = {}; for (var j = 0; j < n; j++) { var k = item(); m[String(k)] = item(); } return m; }
+    if (mt === 6) return item();
+  }
+  var v = item(); if (pos !== bytes.length) throw new Error("CBOR has " + (bytes.length - pos) + " trailing bytes"); return v;
+}
+var SENML_CBOR = { "-1": "bver", "-2": "bn", "-3": "bt", "-4": "bu", "-5": "bv", "-6": "bs", "0": "n", "1": "u", "2": "v", "3": "vs", "4": "vb", "5": "s", "6": "t", "7": "ut", "8": "vd" };
+function resolveSenml(pack, errors, warnings) {
+  if (!Array.isArray(pack)) { errors.push(E("SENML_NOT_ARRAY", "A SenML pack must be an array of records.")); return []; }
+  var bn = "", bt = 0, bu, bv = 0, bs = 0, bver, out = [];
+  pack.forEach(function (rec, i) {
+    if (typeof rec !== "object" || rec === null || Array.isArray(rec)) { errors.push(E("SENML_BAD_RECORD", "Record " + i + " is not an object.")); return; }
+    if (rec.bn !== undefined) bn = String(rec.bn); if (rec.bt !== undefined) bt = Number(rec.bt); if (rec.bu !== undefined) bu = rec.bu; if (rec.bv !== undefined) bv = Number(rec.bv); if (rec.bs !== undefined) bs = Number(rec.bs);
+    if (rec.bver !== undefined) { if (bver !== undefined && rec.bver !== bver) errors.push(E("SENML_BVER_CHANGE", "Record " + i + " changes bver; it must be the same throughout a pack.")); bver = rec.bver; }
+    var valueKeys = ["v", "vs", "vb", "vd"].filter(function (k) { return rec[k] !== undefined; });
+    var hasBaseOnly = valueKeys.length === 0 && rec.s === undefined;
+    if (valueKeys.length > 1) errors.push(E("SENML_MULTIPLE_VALUES", "Record " + i + " has more than one of v, vs, vb, vd."));
+    if (hasBaseOnly && rec.n === undefined && Object.keys(rec).every(function (k) { return k[0] === "b"; })) return; // pure base record
+    if (hasBaseOnly) { errors.push(E("SENML_NO_VALUE", "Record " + i + " has no value (v, vs, vb, vd) and no sum (s).")); return; }
+    var name = bn + (rec.n !== undefined ? String(rec.n) : "");
+    if (!name) errors.push(E("SENML_EMPTY_NAME", "Record " + i + " resolves to an empty name."));
+    else if (!/^[A-Za-z0-9][A-Za-z0-9\-:._\/]*$/.test(name)) errors.push(E("SENML_BAD_NAME", "Resolved name \"" + name + "\" (record " + i + ") uses characters outside A-Z a-z 0-9 - : . / _ or does not start with a letter or digit."));
+    var t = bt + (rec.t !== undefined ? Number(rec.t) : 0);
+    var r = { name: name, time: t, timeKind: t >= 268435456 ? "absolute" : "relative to now" };
+    if (t >= 268435456) r.timeIso = new Date(t * 1000).toISOString();
+    var u = rec.u !== undefined ? rec.u : bu; if (u !== undefined) r.unit = u;
+    if (rec.v !== undefined) r.value = bv + Number(rec.v);
+    if (rec.vs !== undefined) r.stringValue = String(rec.vs);
+    if (rec.vb !== undefined) r.boolValue = !!rec.vb;
+    if (rec.vd !== undefined) r.dataValue = rec.vd;
+    if (rec.s !== undefined) r.sum = bs + Number(rec.s);
+    if (rec.ut !== undefined) r.updateTime = Number(rec.ut);
+    out.push(r);
+  });
+  return out;
+}
+function runCoap(input) {
+  input = input || {};
+  var transport = input.transport === "tcp" ? "tcp" : "udp";
+  var errors = [], warnings = [], result = {};
+  var hasMsg = (input.hex && String(input.hex).trim()) || (input.base64 && String(input.base64).trim());
+  if (!hasMsg && !input.senml) return fail([E("NO_INPUT", "Give a CoAP message as hex or base64, and/or a SenML pack as senml (JSON text).")]);
+  if (hasMsg) {
+    if (transport === "tcp") return fail([E("TCP_FRAMING", "This decoder reads the RFC 7252 UDP header. For RFC 8323 TCP framing, strip the Len/TKL framing first or use transport udp.")]);
+    var bi = bytesInput(input, "hex", "base64"); if (bi.error) return fail([bi.error]);
+    var b = bi.bytes;
+    if (b.length < 4) return fail([E("TOO_SHORT", "A CoAP message is at least 4 bytes; got " + b.length + ".")]);
+    var ver = b[0] >> 6, type = (b[0] >> 4) & 3, tkl = b[0] & 15, cls = b[1] >> 5, det = b[1] & 31;
+    var code = cls + "." + (det < 10 ? "0" : "") + det;
+    var msg = { version: ver, type: COAP_TYPES[type], tokenLength: tkl, code: code, codeName: COAP_CODES[code] || (cls === 0 ? "Unassigned method" : "Unassigned response"), messageId: (b[2] << 8) | b[3], messageIdHex: "0x" + hexOf([b[2], b[3]]), options: [] };
+    if (ver !== 1) errors.push(E("BAD_VERSION", "Version must be 1; got " + ver + "."));
+    if (tkl > 8) return fail([E("RESERVED_TKL", "Token Length " + tkl + " is reserved (9-15) and must be processed as a message format error.")]);
+    if (4 + tkl > b.length) return fail([E("TRUNCATED_TOKEN", "Token runs past the end of the message.")]);
+    msg.tokenHex = hexOf(b.slice(4, 4 + tkl));
+    if (cls === 1 || cls === 6 || cls === 7) errors.push(E("RESERVED_CLASS", "Code class " + cls + " is reserved."));
+    if (code === "0.00" && (tkl !== 0 || b.length > 4)) errors.push(E("EMPTY_NOT_EMPTY", "An Empty message (0.00) must have TKL 0 and nothing after the 4-byte header."));
+    var pos = 4 + tkl, num = 0;
+    while (pos < b.length) {
+      if (b[pos] === 0xff) {
+        pos++;
+        if (pos >= b.length) errors.push(E("EMPTY_PAYLOAD_AFTER_MARKER", "Payload marker 0xFF followed by a zero-length payload is a message format error."));
+        msg.payloadHex = hexOf(b.slice(pos)); msg.payloadLength = b.length - pos; pos = b.length; break;
+      }
+      var start = pos, dn = b[pos] >> 4, ln = b[pos] & 15; pos++;
+      if (dn === 15 || ln === 15) { errors.push(E("RESERVED_NIBBLE", "Option at byte " + start + " uses nibble 15 without being the 0xFF payload marker.")); break; }
+      var delta = dn, len = ln;
+      if (dn === 13) { if (pos >= b.length) { errors.push(E("TRUNCATED_OPTION", "Extended delta byte missing.")); break; } delta = b[pos++] + 13; }
+      else if (dn === 14) { if (pos + 1 >= b.length) { errors.push(E("TRUNCATED_OPTION", "Extended delta bytes missing.")); break; } delta = ((b[pos] << 8) | b[pos + 1]) + 269; pos += 2; }
+      if (ln === 13) { if (pos >= b.length) { errors.push(E("TRUNCATED_OPTION", "Extended length byte missing.")); break; } len = b[pos++] + 13; }
+      else if (ln === 14) { if (pos + 1 >= b.length) { errors.push(E("TRUNCATED_OPTION", "Extended length bytes missing.")); break; } len = ((b[pos] << 8) | b[pos + 1]) + 269; pos += 2; }
+      if (pos + len > b.length) { errors.push(E("TRUNCATED_OPTION", "Option at byte " + start + " says " + len + " value bytes but the message ends first.")); break; }
+      num += delta;
+      var val = b.slice(pos, pos + len); pos += len;
+      var def = COAP_OPTS[num], o = { number: num, name: def ? def[0] : "Unknown", delta: delta, length: len, valueHex: hexOf(val), critical: !!(num & 1), unsafeToForward: !!(num & 2), noCacheKey: (num & 0x1e) === 0x1c };
+      if (def) {
+        if (def[1] === "string") { var str = utf8Decode(val); o.value = str === null ? null : str; if (str === null) errors.push(E("BAD_UTF8", def[0] + " is not valid UTF-8.")); }
+        else if (def[1] === "uint" || def[1] === "block") {
+          if (len > 4 || (def[1] === "block" && len > 3)) errors.push(E("UINT_TOO_LONG", def[0] + " value is " + len + " bytes; the limit is " + (def[1] === "block" ? 3 : 4) + "."));
+          if (len && val[0] === 0) warnings.push(def[0] + " has a leading zero byte; uint options should use the shortest form.");
+          o.value = uintOf(val);
+          if (def[1] === "block") { o.block = decodeBlock(o.value, transport); if (o.block.szx === 7 && transport === "udp") errors.push(E("RESERVED_SZX", def[0] + " uses SZX 7, which is reserved over UDP (BERT is only for CoAP over TCP, RFC 8323).")); }
+          if (num === 12 || num === 17) o.contentFormat = CONTENT_FORMATS[o.value] || "unregistered in this tool's table";
+        } else if (def[1] === "empty" && len) errors.push(E("NOT_EMPTY", def[0] + " must be empty."));
+      } else if (o.critical) errors.push(E("UNKNOWN_CRITICAL", "Unknown critical option " + num + ": a receiver must reject the message (4.02 Bad Option for a CON request)."));
+      msg.options.push(o);
+    }
+    var cf = msg.options.filter(function (o) { return o.number === 12; })[0];
+    if (msg.payloadHex !== undefined && cf && (cf.value === 110 || cf.value === 112) && !input.senml) {
+      try {
+        var pb = parseHex(msg.payloadHex), pack;
+        if (cf.value === 110) pack = JSON.parse(utf8Decode(pb));
+        else { var raw = cborDecode(pb); pack = Array.isArray(raw) ? raw.map(function (r) { var o2 = {}; Object.keys(r || {}).forEach(function (k) { o2[SENML_CBOR[k] || k] = r[k]; }); return o2; }) : raw; }
+        result.senml = resolveSenml(pack, errors, warnings);
+      } catch (e) { errors.push(E("SENML_PARSE", "Payload says SenML but could not be parsed: " + e.message)); }
+    } else if (msg.payloadHex !== undefined) { var txt = utf8Decode(parseHex(msg.payloadHex)); if (txt !== null && /^[\x20-\x7e\r\n\t]*$/.test(txt)) msg.payloadText = txt; }
+    var paths = msg.options.filter(function (o) { return o.number === 11; }).map(function (o) { return o.value; });
+    if (paths.length) msg.uriPath = "/" + paths.join("/");
+    result.message = msg;
+  }
+  if (input.senml) {
+    var pk;
+    if (typeof input.senml === "string") { try { pk = JSON.parse(input.senml); } catch (e) { return fail([E("SENML_JSON", "senml is not valid JSON: " + e.message)]); } } else pk = input.senml;
+    result.senml = resolveSenml(pk, errors, warnings);
+  }
+  result.warnings = warnings;
+  if (errors.length) { result.ok = false; result.errors = errors; return result; }
+  result.ok = true; return result;
+}
+
+/* ============ Tool C: BLE advertising ============ */
+var AD_TYPES = { 0x01: "Flags", 0x02: "Incomplete List of 16-bit Service UUIDs", 0x03: "Complete List of 16-bit Service UUIDs", 0x04: "Incomplete List of 32-bit Service UUIDs", 0x05: "Complete List of 32-bit Service UUIDs", 0x06: "Incomplete List of 128-bit Service UUIDs", 0x07: "Complete List of 128-bit Service UUIDs", 0x08: "Shortened Local Name", 0x09: "Complete Local Name", 0x0A: "Tx Power Level", 0x0D: "Class of Device", 0x12: "Peripheral Connection Interval Range", 0x14: "List of 16-bit Service Solicitation UUIDs", 0x15: "List of 128-bit Service Solicitation UUIDs", 0x16: "Service Data - 16-bit UUID", 0x19: "Appearance", 0x1A: "Advertising Interval", 0x1B: "LE Bluetooth Device Address", 0x1C: "LE Role", 0x20: "Service Data - 32-bit UUID", 0x21: "Service Data - 128-bit UUID", 0x24: "URI", 0xFF: "Manufacturer Specific Data" };
+var COMPANIES = { 0x0000: "Ericsson AB", 0x0001: "Nokia Mobile Phones", 0x0002: "Intel Corp.", 0x0006: "Microsoft", 0x000D: "Texas Instruments Inc.", 0x000F: "Broadcom Corporation", 0x004C: "Apple, Inc.", 0x0059: "Nordic Semiconductor ASA", 0x0075: "Samsung Electronics Co. Ltd.", 0x00E0: "Google" };
+var FLAG_BITS = ["LE Limited Discoverable Mode", "LE General Discoverable Mode", "BR/EDR Not Supported", "Simultaneous LE and BR/EDR (Controller)", "Previously used (Host)"];
+function uuid128ToLE(s) { var h = String(s).replace(/-/g, ""); if (!/^[0-9a-fA-F]{32}$/.test(h)) return null; return Array.from(parseHex(h)).reverse(); }
+function leToUuid128(b) { var h = hexOf(Array.from(b).reverse()); return (h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20)).toUpperCase(); }
+function u16hex(v) { return "0x" + ("000" + v.toString(16).toUpperCase()).slice(-4); }
+function walkAd(bytes, label, errors, warnings) {
+  var out = [], i = 0;
+  while (i < bytes.length) {
+    var len = bytes[i];
+    if (len === 0) { var rest = Array.from(bytes.slice(i)); if (rest.some(function (x) { return x; })) errors.push(E("DATA_AFTER_TERMINATOR", label + ": a zero length byte at " + i + " ends the data, but non-zero bytes follow.")); break; }
+    if (i + 1 + len > bytes.length) {
+      errors.push(E("LENGTH_OVERRUN", label + ": structure at byte " + i + " claims " + len + " bytes but only " + (bytes.length - i - 1) + " remain." + (i + len <= bytes.length ? " The length byte may be counting itself; it should count the AD type plus data only." : "")));
+      break;
+    }
+    var type = bytes[i + 1], data = bytes.slice(i + 2, i + 1 + len), s = { offset: i, length: len, type: "0x" + hexOf([type]).toUpperCase(), typeName: AD_TYPES[type] || "Unknown AD type", dataHex: hexOf(data, " ").toUpperCase() };
+    if (type === 0x01) { s.flags = FLAG_BITS.filter(function (_, k) { return data[0] & (1 << k); }); if (label === "scanResponse") warnings.push("Flags should not appear in a scan response (Core Supplement Part A 1.3)."); }
+    else if (type === 0x02 || type === 0x03 || type === 0x14) { if (data.length % 2) errors.push(E("BAD_UUID_LIST", label + ": 16-bit UUID list has an odd length.")); s.uuids = []; for (var k = 0; k + 1 < data.length; k += 2) s.uuids.push(u16hex(data[k] | (data[k + 1] << 8))); }
+    else if (type === 0x04 || type === 0x05) { s.uuids = []; for (var k3 = 0; k3 + 3 < data.length; k3 += 4) s.uuids.push("0x" + hexOf(Array.from(data.slice(k3, k3 + 4)).reverse()).toUpperCase()); }
+    else if (type === 0x06 || type === 0x07 || type === 0x15) {
+      if (data.length % 16) errors.push(E("BAD_UUID_LIST", label + ": 128-bit UUID list length is not a multiple of 16."));
+      s.uuids = [];
+      for (var k2 = 0; k2 + 15 < data.length; k2 += 16) {
+        var chunk = data.slice(k2, k2 + 16), u = leToUuid128(chunk); s.uuids.push(u);
+        var asWritten = hexOf(chunk);
+        if (/^0000[0-9a-f]{4}00001000800000805f9b34fb$/.test(asWritten)) errors.push(E("BIG_ENDIAN_UUID128", label + ": a 128-bit UUID is stored big-endian (" + asWritten + "). AD data is little-endian; reverse the 16 bytes. It is also a Bluetooth-base UUID, so the 16-bit form 0x" + asWritten.slice(4, 8).toUpperCase() + " saves 14 bytes."));
+        else if (/-0000-1000-8000-00805F9B34FB$/.test(u)) warnings.push(label + ": " + u + " is on the Bluetooth base UUID; use the 16-bit form 0x" + u.slice(4, 8) + " to save 14 bytes.");
+      }
+    }
+    else if (type === 0x08 || type === 0x09) { s.name = utf8Decode(data); if (s.name === null) errors.push(E("BAD_UTF8", label + ": local name is not valid UTF-8.")); }
+    else if (type === 0x0A) s.txPowerDbm = data[0] > 127 ? data[0] - 256 : data[0];
+    else if (type === 0x19 && data.length === 2) s.appearance = u16hex(data[0] | (data[1] << 8));
+    else if (type === 0x16 && data.length >= 2) { s.serviceUuid = u16hex(data[0] | (data[1] << 8)); s.serviceDataHex = hexOf(data.slice(2), " ").toUpperCase(); }
+    else if (type === 0xFF) {
+      if (data.length < 2) errors.push(E("SHORT_MANUFACTURER", label + ": manufacturer data needs at least the 2-byte company ID."));
+      else {
+        var cid = data[0] | (data[1] << 8), swapped = (data[0] << 8) | data[1];
+        s.companyId = u16hex(cid); s.company = COMPANIES[cid] || "not in this tool's short table"; s.payloadHex = hexOf(data.slice(2), " ").toUpperCase();
+        if (!COMPANIES[cid] && COMPANIES[swapped]) errors.push(E("BIG_ENDIAN_COMPANY_ID", label + ": company ID bytes " + hexOf(data.slice(0, 2), " ").toUpperCase() + " look big-endian; " + COMPANIES[swapped] + " " + u16hex(swapped) + " is written " + hexOf([swapped & 255, swapped >> 8], " ").toUpperCase() + "."));
+        if (cid === 0x004C && data[2] === 0x02 && data[3] === 0x15 && data.length >= 25) { var pd = data.slice(4); s.iBeacon = { proximityUuid: (function (h) { return (h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20)).toUpperCase(); })(hexOf(pd.slice(0, 16))), major: (pd[16] << 8) | pd[17], minor: (pd[18] << 8) | pd[19], measuredPowerDbm: pd[20] > 127 ? pd[20] - 256 : pd[20] }; }
+      }
+    }
+    out.push(s); i += 1 + len;
+  }
+  if (bytes.length > 31) errors.push(E("OVER_31_BYTES", label + " is " + bytes.length + " bytes; legacy advertising and scan response data are limited to 31 bytes each."));
+  var types = out.map(function (x) { return x.type; });
+  types.forEach(function (t, k) { if (types.indexOf(t) !== k && t !== "0xFF" && t !== "0x16") warnings.push(label + ": AD type " + t + " appears more than once."); });
+  return out;
+}
+function cArray(name, bytes) { return "static const uint8_t " + name + "[" + bytes.length + "] = {" + bytes.map(function (x) { return "0x" + hexOf([x]).toUpperCase(); }).join(", ") + "};"; }
+function runBle(input) {
+  input = input || {};
+  var errors = [], warnings = [];
+  if (input.mode === "decode" || (input.mode !== "build" && (input.advHex || input.scanResponseHex))) {
+    var adv = input.advHex ? parseHex(input.advHex) : new Uint8Array(0), sr = input.scanResponseHex ? parseHex(input.scanResponseHex) : new Uint8Array(0);
+    if (!adv || !sr) return fail([E("BAD_HEX", "advHex and scanResponseHex must be hex.")]);
+    if (!adv.length && !sr.length) return fail([E("NO_INPUT", "Give advHex (and optionally scanResponseHex) to decode.")]);
+    var r = { ok: true, mode: "decode", advertising: walkAd(adv, "advertising", errors, warnings), scanResponse: walkAd(sr, "scanResponse", errors, warnings), advLength: adv.length, scanResponseLength: sr.length, warnings: warnings };
+    if (errors.length) { r.ok = false; r.errors = errors; }
+    return r;
+  }
+  var f = input.fields;
+  if (!f || typeof f !== "object") return fail([E("NO_INPUT", "Give fields to build (flags, uuid16, uuid128, txPower, manufacturer, serviceData16, name), or advHex to decode.")]);
+  var structs = [];
+  function add(type, data, pri, label) { structs.push({ type: type, data: data, pri: pri, label: label }); }
+  var flags = f.flags === undefined ? 0x06 : Number(f.flags);
+  if (flags !== null && !isNaN(flags) && flags !== 0) add(0x01, [flags & 255], 0, "Flags");
+  if (Array.isArray(f.uuid16) && f.uuid16.length) {
+    var d16 = []; for (var i = 0; i < f.uuid16.length; i++) { var v = parseInt(String(f.uuid16[i]).replace(/^0x/i, ""), 16); if (isNaN(v) || v > 0xffff) return fail([E("BAD_UUID16", "16-bit UUID " + f.uuid16[i] + " is not 4 hex digits.")]); d16.push(v & 255, v >> 8); }
+    add(0x03, d16, 1, "16-bit UUIDs");
+  }
+  if (Array.isArray(f.uuid128) && f.uuid128.length) {
+    var d128 = []; for (var j = 0; j < f.uuid128.length; j++) { var le = uuid128ToLE(f.uuid128[j]); if (!le) return fail([E("BAD_UUID128", "128-bit UUID " + f.uuid128[j] + " is not 32 hex digits.")]); if (/0000[0-9a-f]{4}-?0000-?1000-?8000-?00805f9b34fb/i.test(f.uuid128[j])) warnings.push(f.uuid128[j] + " is on the Bluetooth base UUID; put 0x" + String(f.uuid128[j]).replace(/-/g, "").slice(4, 8).toUpperCase() + " in uuid16 instead."); d128 = d128.concat(le); }
+    add(0x07, d128, 2, "128-bit UUIDs");
+  }
+  if (f.txPower !== undefined && f.txPower !== null && f.txPower !== "") { var tp = Number(f.txPower); if (tp < -127 || tp > 127 || isNaN(tp)) return fail([E("BAD_TX_POWER", "txPower must be -127..127 dBm.")]); add(0x0A, [tp & 255], 3, "Tx Power"); }
+  if (f.manufacturer && f.manufacturer.companyId !== undefined) {
+    var c = typeof f.manufacturer.companyId === "number" ? f.manufacturer.companyId : parseInt(String(f.manufacturer.companyId).replace(/^0x/i, ""), 16);
+    var md = parseHex(f.manufacturer.dataHex || ""); if (isNaN(c) || c > 0xffff || !md) return fail([E("BAD_MANUFACTURER", "manufacturer needs companyId (16-bit) and dataHex.")]);
+    add(0xFF, [c & 255, c >> 8].concat(Array.from(md)), 4, "Manufacturer data");
+  }
+  if (f.serviceData16 && f.serviceData16.uuid) { var su = parseInt(String(f.serviceData16.uuid).replace(/^0x/i, ""), 16), sd = parseHex(f.serviceData16.dataHex || ""); if (isNaN(su) || !sd) return fail([E("BAD_SERVICE_DATA", "serviceData16 needs uuid and dataHex.")]); add(0x16, [su & 255, su >> 8].concat(Array.from(sd)), 5, "Service data"); }
+  var advB = [], srB = [], placed = [];
+  structs.sort(function (a, b) { return a.pri - b.pri; }).forEach(function (s) {
+    var size = 2 + s.data.length, blob = [1 + s.data.length, s.type].concat(s.data);
+    if (size > 31) { errors.push(E("STRUCT_TOO_BIG", s.label + " needs " + size + " bytes, more than one 31-byte packet.")); return; }
+    if (advB.length + size <= 31) { advB = advB.concat(blob); placed.push({ item: s.label, packet: "advertising", bytes: size }); }
+    else if (s.type !== 0x01 && srB.length + size <= 31) { srB = srB.concat(blob); placed.push({ item: s.label, packet: "scanResponse", bytes: size }); }
+    else errors.push(E("NO_ROOM", s.label + " (" + size + " bytes) does not fit in either packet."));
+  });
+  if (f.name) {
+    var nb = utf8Encode(String(f.name)), need = 2 + nb.length;
+    if (advB.length + need <= 31) { advB = advB.concat([1 + nb.length, 0x09], nb); placed.push({ item: "Complete Local Name", packet: "advertising", bytes: need }); }
+    else if (srB.length + need <= 31) { srB = srB.concat([1 + nb.length, 0x09], nb); placed.push({ item: "Complete Local Name", packet: "scanResponse", bytes: need }); }
+    else {
+      var toSr = (31 - srB.length) >= (31 - advB.length), room = (toSr ? 31 - srB.length : 31 - advB.length) - 2;
+      var cut = nb.slice(0, Math.max(0, room)); while (cut.length && (cut[cut.length - 1] & 0xC0) === 0x80) cut.pop(); if (cut.length && cut[cut.length - 1] >= 0xC0) cut.pop();
+      if (cut.length < 1) errors.push(E("NO_ROOM_FOR_NAME", "No room left for even a shortened name."));
+      else { var blobN = [1 + cut.length, 0x08].concat(cut); if (toSr) srB = srB.concat(blobN); else advB = advB.concat(blobN); placed.push({ item: "Shortened Local Name", packet: toSr ? "scanResponse" : "advertising", bytes: blobN.length }); warnings.push("Name \"" + f.name + "\" (" + nb.length + " bytes) did not fit; sent as Shortened Local Name (0x08) \"" + utf8Decode(cut) + "\". Put the full name in the GAP Device Name characteristic."); }
+    }
+  }
+  var res = { ok: !errors.length, mode: "build", advHex: hexOf(advB, " ").toUpperCase(), scanResponseHex: hexOf(srB, " ").toUpperCase(), advLength: advB.length, scanResponseLength: srB.length, advBytesFree: 31 - advB.length, scanResponseBytesFree: 31 - srB.length, placement: placed, cAdvData: cArray("adv_data", advB), cScanRspData: cArray("scan_rsp_data", srB), warnings: warnings };
+  if (errors.length) res.errors = errors;
+  return res;
+}
+
+/* ============ Tool D: systemd OnCalendar + sandbox ============ */
+var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+var DOW_LONG = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
+var SHORTHANDS = { minutely: "*-*-* *:*:00", hourly: "*-*-* *:00:00", daily: "*-*-* 00:00:00", monthly: "*-*-01 00:00:00", weekly: "Mon *-*-* 00:00:00", yearly: "*-01-01 00:00:00", annually: "*-01-01 00:00:00", quarterly: "*-01,04,07,10-01 00:00:00", semiannually: "*-01,07-01 00:00:00" };
+function dowIndex(t) { var l = t.toLowerCase(); for (var k in DOW_LONG) if (k === l || k.slice(0, 3) === l) return DOW_LONG[k]; return -1; }
+function parseComp(s, min, max, what) {
+  // returns {all:bool, vals:Set-like array}
+  if (s === "*") return { all: true, vals: range(min, max, 1) };
+  var vals = [];
+  var parts = s.split(",");
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i], step = null, m = p.match(/^(.*)\/(\d+)$/);
+    if (m) { p = m[1]; step = parseInt(m[2], 10); if (!step) throw new Error(what + ": repetition step must be positive"); }
+    var a, b;
+    if (p === "*") { a = min; b = max; }
+    else if (/^\d+\.\.\d+$/.test(p)) { var ab = p.split(".."); a = +ab[0]; b = +ab[1]; if (step === null) step = 1; }
+    else if (/^\d+$/.test(p)) { a = +p; b = step ? max : a; if (!step) step = 1; }
+    else throw new Error(what + ": cannot parse \"" + parts[i] + "\"");
+    if (a < min || b > max || a > b) throw new Error(what + " value " + parts[i] + " outside " + min + ".." + max);
+    vals = vals.concat(range(a, b, step || 1));
+  }
+  vals = vals.filter(function (v, k) { return vals.indexOf(v) === k; }).sort(function (x, y) { return x - y; });
+  return { all: false, vals: vals };
+}
+function range(a, b, s) { var r = []; for (var i = a; i <= b; i += s) r.push(i); return r; }
+function isTz(z) { try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; } catch (e) { return false; } }
+function parseCalendar(spec) {
+  var orig = spec.trim(), s = orig, tz = null;
+  if (SHORTHANDS[s.toLowerCase()]) s = SHORTHANDS[s.toLowerCase()];
+  var toks = s.split(/\s+/);
+  if (toks.length > 1) { var last = toks[toks.length - 1]; if (/^(UTC|GMT)$/i.test(last) || (/^[A-Za-z_]+(\/[A-Za-z_+\-0-9]+)+$/.test(last) && isTz(last))) { tz = /^(UTC|GMT)$/i.test(last) ? "UTC" : last; toks.pop(); } }
+  if (toks.length && SHORTHANDS[toks[0].toLowerCase()]) toks = SHORTHANDS[toks[0].toLowerCase()].split(/\s+/);
+  var dow = null, datePart = null, timePart = null;
+  if (toks.length && /^[A-Za-z]/.test(toks[0])) {
+    dow = [];
+    toks.shift().split(",").forEach(function (p) {
+      if (p.indexOf("..") > 0) { var ab = p.split(".."), a = dowIndex(ab[0]), b = dowIndex(ab[1]); if (a < 0 || b < 0) throw new Error("bad weekday range " + p); var ma = a === 0 ? 7 : a, mb = b === 0 ? 7 : b; if (ma > mb) throw new Error("weekday range " + p + " runs backwards"); for (var d = ma; d <= mb; d++) dow.push(d % 7); }
+      else { var x = dowIndex(p); if (x < 0) throw new Error("bad weekday " + p); dow.push(x); }
+    });
+  }
+  toks.forEach(function (t) { if (t.indexOf(":") >= 0) { if (timePart) throw new Error("two time parts"); timePart = t; } else { if (datePart) throw new Error("two date parts"); datePart = t; } });
+  var year, month, day, reverse = false;
+  if (!datePart) datePart = "*-*-*";
+  var dm = datePart.match(/^(?:([^-~]+)-)?([^-~]+)([-~])([^-~]+)$/);
+  if (!dm) throw new Error("cannot parse date \"" + datePart + "\"");
+  reverse = dm[3] === "~";
+  year = parseComp(dm[1] === undefined ? "*" : dm[1], 1970, 2199, "year");
+  if (dm[1] !== undefined && dm[1] !== "*" && !/\d{4}/.test(dm[1])) throw new Error("use four-digit years");
+  month = parseComp(dm[2], 1, 12, "month");
+  var dayRaw = dm[4];
+  if (reverse) {
+    var rv = [];
+    dayRaw.split(",").forEach(function (p) { var m2 = p.match(/^(\d+)(?:\/(\d+))?$/); if (!m2) throw new Error("cannot parse ~ day \"" + p + "\""); var st = +m2[1], step = m2[2] ? +m2[2] : 0; if (st < 1 || st > 31) throw new Error("~ day out of range"); if (step) { for (var d = st; d >= 1; d -= step) rv.push(d); } else rv.push(st); });
+    day = { all: false, vals: rv, reverse: true };
+  } else day = parseComp(dayRaw, 1, 31, "day");
+  if (!timePart) timePart = "00:00:00";
+  var tp = timePart.split(":"); if (tp.length === 2) tp.push("00"); if (tp.length !== 3) throw new Error("cannot parse time \"" + timePart + "\"");
+  if (/\./.test(tp[2])) { if (!/^\d+\.0*$/.test(tp[2]) && !/^\*/.test(tp[2])) throw new Error("fractional seconds are not supported by this tool"); tp[2] = tp[2].replace(/\.0*$/, ""); }
+  var hour = parseComp(tp[0], 0, 23, "hour"), minute = parseComp(tp[1], 0, 59, "minute"), second = parseComp(tp[2], 0, 59, "second");
+  return { original: orig, dow: dow, year: year, month: month, day: day, hour: hour, minute: minute, second: second, tz: tz };
+}
+function fmtList(c, pad, isDow) {
+  if (isDow) {
+    var v = c.map(function (x) { return x || 7; }).filter(function (x, k, a) { return a.indexOf(x) === k; }).sort(function (a, b) { return a - b; }), parts = [], i = 0;
+    while (i < v.length) { var j = i; while (j + 1 < v.length && v[j + 1] === v[j] + 1) j++; if (j - i >= 2) parts.push(DOW[v[i] % 7] + ".." + DOW[v[j] % 7]); else for (var k = i; k <= j; k++) parts.push(DOW[v[k] % 7]); i = j + 1; }
+    return parts.join(",");
+  }
+  if (c.all) return "*";
+  return c.vals.map(function (x) { return pad ? ("0" + x).slice(-2) : String(x); }).join(",");
+}
+function normalized(p) { return (p.dow ? fmtList(p.dow, false, true) + " " : "") + fmtList(p.year) + "-" + fmtList(p.month, true) + (p.day.reverse ? "~" : "-") + fmtList(p.day, true) + " " + fmtList(p.hour, true) + ":" + fmtList(p.minute, true) + ":" + fmtList(p.second, true) + (p.tz ? " " + p.tz : ""); }
+var dtfCache = {};
+function wallOf(ms, tz) {
+  var f = dtfCache[tz] || (dtfCache[tz] = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+  var o = {}; f.formatToParts(new Date(ms)).forEach(function (x) { o[x.type] = x.value; });
+  return { y: +o.year, mo: +o.month, d: +o.day, h: +o.hour % 24, mi: +o.minute, s: +o.second };
+}
+function wallToUtc(y, mo, d, h, mi, s, tz) {
+  var guess = Date.UTC(y, mo - 1, d, h, mi, s);
+  if (tz === "UTC") return guess;
+  for (var k = 0; k < 3; k++) { var w = wallOf(guess, tz), asUtc = Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s), diff = asUtc - Date.UTC(y, mo - 1, d, h, mi, s); if (!diff) return guess; guess -= diff; }
+  var w2 = wallOf(guess, tz); if (w2.y === y && w2.mo === mo && w2.d === d && w2.h === h && w2.mi === mi && w2.s === s) return guess;
+  return null; // nonexistent wall time (DST gap)
+}
+function isoLocal(ms, tz) { var w = wallOf(ms, tz); function p(n) { return ("0" + n).slice(-2); } return w.y + "-" + p(w.mo) + "-" + p(w.d) + " " + p(w.h) + ":" + p(w.mi) + ":" + p(w.s) + " " + tz; }
+function nextFires(p, fromMs, count, tz) {
+  var out = [], w = wallOf(fromMs, tz), cur = Date.UTC(w.y, w.mo - 1, w.d), skipped = 0;
+  for (var di = 0; di < 366 * 60 && out.length < count; di++) {
+    var dt = new Date(cur + di * 86400000), y = dt.getUTCFullYear(), mo = dt.getUTCMonth() + 1, d = dt.getUTCDate(), wd = dt.getUTCDay();
+    if (y > 2199) break;
+    if (p.year.vals.indexOf(y) < 0 || p.month.vals.indexOf(mo) < 0) continue;
+    if (p.day.reverse) { var last = new Date(Date.UTC(y, mo, 0)).getUTCDate(); if (p.day.vals.indexOf(last - d + 1) < 0) continue; }
+    else if (p.day.vals.indexOf(d) < 0) continue;
+    if (p.dow && p.dow.indexOf(wd) < 0) continue;
+    for (var a = 0; a < p.hour.vals.length && out.length < count; a++) for (var b = 0; b < p.minute.vals.length && out.length < count; b++) for (var c = 0; c < p.second.vals.length && out.length < count; c++) {
+      var ms = wallToUtc(y, mo, d, p.hour.vals[a], p.minute.vals[b], p.second.vals[c], tz);
+      if (ms === null) { skipped++; continue; }
+      if (ms > fromMs) out.push(ms);
+    }
+  }
+  return { times: out, skippedNonexistent: skipped };
+}
+function parseSpan(s, dflt) {
+  if (s === undefined || s === null || s === "") return dflt;
+  if (typeof s === "number") return s * 1000;
+  var str = String(s).trim(); if (/^\d+(\.\d+)?$/.test(str)) return parseFloat(str) * 1000;
+  var units = { us: 0.001, usec: 0.001, ms: 1, msec: 1, s: 1000, sec: 1000, second: 1000, seconds: 1000, m: 60000, min: 60000, minute: 60000, minutes: 60000, h: 3600000, hr: 3600000, hour: 3600000, hours: 3600000, d: 86400000, day: 86400000, days: 86400000, w: 604800000, week: 604800000, weeks: 604800000, M: 2629800000, month: 2629800000, months: 2629800000, y: 31557600000, year: 31557600000, years: 31557600000 };
+  var total = 0, re = /(\d+(?:\.\d+)?)\s*([A-Za-z]+)/g, m, used = "";
+  while ((m = re.exec(str))) { if (units[m[2]] === undefined) return NaN; total += parseFloat(m[1]) * units[m[2]]; used += m[0]; }
+  return used.replace(/\s/g, "") === str.replace(/\s/g, "") ? total : NaN;
+}
+var CAPS = ["CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_DAC_READ_SEARCH", "CAP_FOWNER", "CAP_FSETID", "CAP_KILL", "CAP_SETGID", "CAP_SETUID", "CAP_SETPCAP", "CAP_LINUX_IMMUTABLE", "CAP_NET_BIND_SERVICE", "CAP_NET_BROADCAST", "CAP_NET_ADMIN", "CAP_NET_RAW", "CAP_IPC_LOCK", "CAP_IPC_OWNER", "CAP_SYS_MODULE", "CAP_SYS_RAWIO", "CAP_SYS_CHROOT", "CAP_SYS_PTRACE", "CAP_SYS_PACCT", "CAP_SYS_ADMIN", "CAP_SYS_BOOT", "CAP_SYS_NICE", "CAP_SYS_RESOURCE", "CAP_SYS_TIME", "CAP_SYS_TTY_CONFIG", "CAP_MKNOD", "CAP_LEASE", "CAP_AUDIT_WRITE", "CAP_AUDIT_CONTROL", "CAP_SETFCAP", "CAP_MAC_OVERRIDE", "CAP_MAC_ADMIN", "CAP_SYSLOG", "CAP_WAKE_ALARM", "CAP_BLOCK_SUSPEND", "CAP_AUDIT_READ", "CAP_PERFMON", "CAP_BPF", "CAP_CHECKPOINT_RESTORE"];
+var DANGEROUS_CAPS = ["CAP_SYS_ADMIN", "CAP_SYS_MODULE", "CAP_SYS_RAWIO", "CAP_SYS_PTRACE", "CAP_DAC_OVERRIDE", "CAP_DAC_READ_SEARCH", "CAP_SETUID", "CAP_SETGID", "CAP_NET_ADMIN", "CAP_BPF", "CAP_SYS_BOOT", "CAP_MAC_ADMIN", "CAP_MAC_OVERRIDE", "CAP_SETPCAP", "CAP_SETFCAP", "CAP_CHOWN", "CAP_FOWNER"];
+function asLines(v) { if (v === undefined || v === null) return null; return Array.isArray(v) ? v.map(String) : String(v).split("\n"); }
+function yes(v) { return v === true || /^(yes|true|on|1)$/i.test(String(v)); }
+function sandbox(sb, errors, warnings) {
+  var r = { matrix: [] };
+  // capabilities
+  var capLines = asLines(sb.CapabilityBoundingSet), caps = CAPS.slice(), capSet = false;
+  if (capLines) capLines.forEach(function (line) {
+    line = line.trim();
+    if (line === "") { caps = []; capSet = true; return; }
+    var inv = line[0] === "~", names = line.replace(/^~/, "").trim().split(/\s+/).filter(Boolean).map(function (n) { n = n.toUpperCase(); return n.indexOf("CAP_") === 0 ? n : "CAP_" + n; });
+    names.forEach(function (n) { if (CAPS.indexOf(n) < 0) errors.push(E("UNKNOWN_CAPABILITY", "Unknown capability " + n + ".")); });
+    if (inv) caps = caps.filter(function (c) { return names.indexOf(c) < 0; });
+    else caps = capSet ? caps.concat(names.filter(function (n) { return caps.indexOf(n) < 0; })) : names.slice();
+    capSet = true;
+  });
+  caps = CAPS.filter(function (c) { return caps.indexOf(c) >= 0; });
+  r.capabilityBoundingSet = { configured: capSet, count: caps.length, capabilities: caps, dangerousRetained: caps.filter(function (c) { return DANGEROUS_CAPS.indexOf(c) >= 0; }) };
+  // syscall filter
+  var scLines = asLines(sb.SystemCallFilter), mode = null, list = [];
+  if (scLines) scLines.forEach(function (line) {
+    line = line.trim(); if (line === "") { mode = null; list = []; return; }
+    var inv = line[0] === "~", names = line.replace(/^~/, "").trim().split(/\s+/).filter(Boolean);
+    if (mode === null) { mode = inv ? "deny" : "allow"; list = names.slice(); }
+    else if ((mode === "deny") === inv) names.forEach(function (n) { if (list.indexOf(n) < 0) list.push(n); });
+    else list = list.filter(function (n) { return names.indexOf(n) < 0; });
+  });
+  r.systemCallFilter = { mode: mode || "none", entries: list };
+  if (mode === "allow" && list.indexOf("@system-service") < 0 && list.indexOf("@default") < 0) warnings.push("SystemCallFilter is an allow-list without @system-service; most services need it as a base.");
+  var user = sb.User || sb.DynamicUser;
+  var nnp = yes(sb.NoNewPrivileges) || (mode && (yes(sb.DynamicUser) || (sb.User && sb.User !== "root")));
+  if (mode && !yes(sb.NoNewPrivileges) && nnp) warnings.push("SystemCallFilter with a non-root User= implies NoNewPrivileges=yes (systemd.exec).");
+  function row(area, status, why) { r.matrix.push({ area: area, status: status, why: why }); }
+  var ps = String(sb.ProtectSystem || "no").toLowerCase(), ph = String(sb.ProtectHome || "no").toLowerCase();
+  row("Filesystem", ps === "strict" ? "locked" : (ps === "full" || ps === "yes" || ph !== "no" || yes(sb.PrivateTmp)) ? "reduced" : "exposed", "ProtectSystem=" + ps + ", ProtectHome=" + ph + ", PrivateTmp=" + (yes(sb.PrivateTmp) ? "yes" : "no"));
+  row("Devices", yes(sb.PrivateDevices) ? "locked" : "exposed", "PrivateDevices=" + (yes(sb.PrivateDevices) ? "yes" : "no"));
+  var raf = sb.RestrictAddressFamilies ? String(sb.RestrictAddressFamilies) : "";
+  row("Network", yes(sb.PrivateNetwork) ? "locked" : raf && raf !== "none" ? "reduced" : raf === "none" ? "locked" : "exposed", yes(sb.PrivateNetwork) ? "PrivateNetwork=yes" : raf ? "RestrictAddressFamilies=" + raf : "no network restriction");
+  var kt = ["ProtectKernelTunables", "ProtectKernelModules", "ProtectKernelLogs", "ProtectControlGroups", "ProtectClock", "ProtectHostname"].filter(function (k) { return yes(sb[k]); });
+  row("Kernel", kt.length >= 4 ? "locked" : kt.length ? "reduced" : "exposed", kt.length ? kt.join(", ") : "no kernel protections");
+  var dang = r.capabilityBoundingSet.dangerousRetained;
+  row("Privilege", !dang.length && nnp ? "locked" : (!dang.length || nnp || user) ? "reduced" : "exposed", (capSet ? caps.length + " capabilities in bounding set" + (dang.length ? " incl. " + dang.slice(0, 4).join(", ") + (dang.length > 4 ? "..." : "") : "") : "bounding set not limited") + "; NoNewPrivileges=" + (nnp ? "yes" : "no") + (user ? "; runs as " + (yes(sb.DynamicUser) ? "dynamic user" : sb.User) : "; runs as root"));
+  row("Syscalls", mode === "allow" ? "locked" : mode === "deny" ? "reduced" : "exposed", mode ? mode + "-list: " + list.join(" ") : "no SystemCallFilter");
+  var rn = sb.RestrictNamespaces === undefined ? "no" : String(sb.RestrictNamespaces);
+  row("Namespaces", yes(rn) ? "locked" : /^(no|false|off|0)$/i.test(rn) ? "exposed" : "reduced", "RestrictNamespaces=" + rn);
+  var mdwe = yes(sb.MemoryDenyWriteExecute);
+  row("Memory", mdwe ? "locked" : "exposed", "MemoryDenyWriteExecute=" + (mdwe ? "yes" : "no"));
+  var sc = { locked: 0, reduced: 1, exposed: 2 }; r.exposureScore = r.matrix.reduce(function (a, x) { return a + sc[x.status]; }, 0); r.exposureScoreMax = r.matrix.length * 2;
+  return r;
+}
+function runSystemd(input) {
+  input = input || {};
+  var errors = [], warnings = [];
+  var lines = asLines(input.onCalendar);
+  var tzDefault = input.timezone || "UTC";
+  if (!isTz(tzDefault)) return fail([E("BAD_TIMEZONE", "Unknown time zone " + tzDefault + ".")]);
+  var count = Math.min(Math.max(parseInt(input.count || 5, 10) || 5, 1), 50);
+  var fromMs = input.from ? Date.parse(input.from) : Date.now();
+  if (isNaN(fromMs)) return fail([E("BAD_FROM", "from must be an ISO 8601 date-time.")]);
+  var acc = parseSpan(input.accuracySec, 60000), rnd = parseSpan(input.randomizedDelaySec, 0);
+  if (isNaN(acc)) return fail([E("BAD_TIMESPAN", "AccuracySec= value is not a systemd time span.")]);
+  if (isNaN(rnd)) return fail([E("BAD_TIMESPAN", "RandomizedDelaySec= value is not a systemd time span.")]);
+  var result = { ok: true, timezone: tzDefault, from: new Date(fromMs).toISOString(), accuracyMs: acc, randomizedDelayMs: rnd, entries: [], next: [], warnings: warnings };
+  if (lines) {
+    var active = [];
+    lines.forEach(function (l, i) { if (l.trim() === "") { if (active.length) warnings.push("Empty OnCalendar= on line " + (i + 1) + " resets the " + active.length + " earlier entr" + (active.length === 1 ? "y" : "ies") + "; only later lines count."); active = []; } else active.push(l); });
+    if (!active.length && !input.sandbox) return fail([E("NO_SCHEDULE", "No OnCalendar= entries remain after resets.")]);
+    var all = [];
+    active.forEach(function (l) {
+      var p; try { p = parseCalendar(l); } catch (e) { errors.push(E("BAD_CALENDAR", "\"" + l.trim() + "\": " + e.message)); return; }
+      var tz = p.tz || tzDefault, nx = nextFires(p, fromMs, count, tz);
+      var ent = { input: l.trim(), normalized: normalized(p), timezone: tz, nextCount: nx.times.length };
+      if (!p.day.reverse && p.month.all && p.day.vals.length === 1 && p.day.vals[0] >= 29) warnings.push("\"" + l.trim() + "\" fires only in months that have day " + p.day.vals[0] + "; for the last day of every month use *-*~01.");
+      if (nx.skippedNonexistent) warnings.push("\"" + l.trim() + "\": " + nx.skippedNonexistent + " wall-clock time(s) fell in a DST gap and do not exist in " + tz + ".");
+      if (!nx.times.length) errors.push(E("NEVER_FIRES", "\"" + l.trim() + "\" never elapses after " + result.from + " (e.g. a date that does not exist)."));
+      result.entries.push(ent);
+      nx.times.forEach(function (t) { all.push({ t: t, tz: tz, entry: l.trim() }); });
+    });
+    all.sort(function (a, b) { return a.t - b.t; });
+    var seen = {};
+    all.forEach(function (x) { if (result.next.length < count && !seen[x.t]) { seen[x.t] = 1; result.next.push({ utc: new Date(x.t).toISOString(), local: isoLocal(x.t, x.tz), entry: x.entry, latestUtc: new Date(x.t + acc + rnd).toISOString() }); } });
+    if (acc > 0) result.note = "systemd may fire anywhere from the elapse time up to AccuracySec= later (it coalesces wakeups), plus up to RandomizedDelaySec= of random delay; latestUtc is the end of that window.";
+  }
+  if (input.sandbox && typeof input.sandbox === "object") result.sandbox = sandbox(input.sandbox, errors, warnings);
+  if (!lines && !input.sandbox) return fail([E("NO_INPUT", "Give onCalendar (one entry per line or an array) and/or sandbox settings.")]);
+  if (errors.length) { result.ok = false; result.errors = errors; }
+  return result;
+}
+
+/* ============ Tool E: USB HID report descriptor ============ */
+var MAIN = { 8: "Input", 9: "Output", 11: "Feature", 10: "Collection", 12: "End Collection" };
+var GLOBAL = { 0: "Usage Page", 1: "Logical Minimum", 2: "Logical Maximum", 3: "Physical Minimum", 4: "Physical Maximum", 5: "Unit Exponent", 6: "Unit", 7: "Report Size", 8: "Report ID", 9: "Report Count", 10: "Push", 11: "Pop" };
+var LOCAL = { 0: "Usage", 1: "Usage Minimum", 2: "Usage Maximum", 3: "Designator Index", 4: "Designator Minimum", 5: "Designator Maximum", 7: "String Index", 8: "String Minimum", 9: "String Maximum", 10: "Delimiter" };
+var COLL = ["Physical", "Application", "Logical", "Report", "Named Array", "Usage Switch", "Usage Modifier"];
+var PAGES = { 0x01: "Generic Desktop", 0x02: "Simulation Controls", 0x05: "Game Controls", 0x06: "Generic Device Controls", 0x07: "Keyboard/Keypad", 0x08: "LED", 0x09: "Button", 0x0C: "Consumer", 0x0D: "Digitizers", 0x0F: "Physical Input Device", 0x14: "Auxiliary Display", 0x20: "Sensors", 0x84: "Power Device", 0x85: "Battery System" };
+var GD_USAGES = { 0x01: "Pointer", 0x02: "Mouse", 0x04: "Joystick", 0x05: "Gamepad", 0x06: "Keyboard", 0x07: "Keypad", 0x30: "X", 0x31: "Y", 0x32: "Z", 0x33: "Rx", 0x34: "Ry", 0x35: "Rz", 0x36: "Slider", 0x37: "Dial", 0x38: "Wheel", 0x39: "Hat switch", 0x80: "System Control" };
+function usageName(page, u) { if (page === 1 && GD_USAGES[u]) return GD_USAGES[u]; if (page === 9) return "Button " + u; if (page === 8) return ["", "Num Lock", "Caps Lock", "Scroll Lock", "Compose", "Kana"][u] || "LED " + u; return (PAGES[page] || "Page 0x" + page.toString(16)) + ":0x" + u.toString(16); }
+function mainFlags(v, tag) {
+  var f = [(v & 1) ? "Constant" : "Data", (v & 2) ? "Variable" : "Array", (v & 4) ? "Relative" : "Absolute"];
+  if (v & 8) f.push("Wrap"); if (v & 16) f.push("Non Linear"); if (v & 32) f.push("No Preferred"); if (v & 64) f.push("Null State"); if (tag !== 8 && (v & 128)) f.push("Volatile"); if (v & 256) f.push("Buffered Bytes");
+  return f;
+}
+function signedOf(u, size) { var bits = size * 8; return u >= Math.pow(2, bits - 1) ? u - Math.pow(2, bits) : u; }
+function cIdent(s) { return s.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").toLowerCase() || "field"; }
+function runHid(input) {
+  input = input || {};
+  var bi = bytesInput(input, "hex", "base64"); if (bi.error) return fail([bi.error]);
+  var b = bi.bytes, errors = [], warnings = [], items = [];
+  var g = { usagePage: null, logicalMin: null, logicalMinRaw: null, logicalMinSize: 0, logicalMax: null, logicalMaxRaw: null, logicalMaxSize: 0, reportSize: null, reportCount: null, reportId: 0, unit: 0, unitExponent: 0 }, stack = [];
+  var loc = { usages: [], min: null, max: null }, depth = 0, collections = [], reports = {}, usedIds = false, fieldsBeforeId = false, fieldCount = 0;
+  function resetLocal() { loc = { usages: [], min: null, max: null }; }
+  var pos = 0;
+  while (pos < b.length) {
+    var start = pos, pre = b[pos++];
+    if (pre === 0xFE) { if (pos + 1 >= b.length) { errors.push(E("TRUNCATED_ITEM", "Long item at byte " + start + " is cut off.")); break; } var ds = b[pos], lt = b[pos + 1]; pos += 2 + ds; if (pos > b.length) { errors.push(E("TRUNCATED_ITEM", "Long item at byte " + start + " runs past the end.")); break; } items.push({ offset: start, raw: hexOf(b.slice(start, pos), " ").toUpperCase(), type: "Long", tag: "Long item 0x" + lt.toString(16), value: ds + " data bytes", depth: depth }); warnings.push("Long item at byte " + start + ": HID 1.11 defines no long item tags; hosts ignore it."); continue; }
+    var bSize = pre & 3, size = bSize === 3 ? 4 : bSize, bType = (pre >> 2) & 3, bTag = pre >> 4;
+    if (pos + size > b.length) { errors.push(E("TRUNCATED_ITEM", "Item at byte " + start + " needs " + size + " data bytes; the descriptor ends first.")); break; }
+    var data = b.slice(pos, pos + size); pos += size;
+    var u = 0; for (var k = size - 1; k >= 0; k--) u = u * 256 + data[k];
+    var it = { offset: start, raw: hexOf(b.slice(start, pos), " ").toUpperCase(), depth: depth };
+    if (bType === 0) {
+      it.type = "Main"; it.tag = MAIN[bTag] || "Reserved main 0x" + bTag.toString(16);
+      if (bTag === 10) { it.value = COLL[u] || (u >= 0x80 ? "Vendor-defined" : "Reserved"); collections.push({ kind: it.value, usage: loc.usages[0] !== undefined ? usageName(loc.usages[0].page, loc.usages[0].id) : null, offset: start }); depth++; resetLocal(); }
+      else if (bTag === 12) { it.depth = Math.max(0, depth - 1); if (!depth) errors.push(E("UNBALANCED_COLLECTION", "End Collection at byte " + start + " has no open Collection.")); else { depth--; collections.pop(); } resetLocal(); }
+      else if (bTag === 8 || bTag === 9 || bTag === 11) {
+        it.value = mainFlags(u, bTag).join(", ");
+        var kind = MAIN[bTag];
+        if (g.reportSize === null || g.reportCount === null) errors.push(E("MISSING_GLOBAL", kind + " at byte " + start + " comes before Report Size and Report Count are set."));
+        else {
+          var isConst = !!(u & 1);
+          if (!isConst && g.usagePage === null && !loc.usages.length) errors.push(E("MISSING_USAGE_PAGE", kind + " at byte " + start + " has no Usage Page."));
+          if (!isConst && g.logicalMin === null) warnings.push(kind + " at byte " + start + " has no Logical Minimum/Maximum set.");
+          var key = kind + ":" + g.reportId;
+          if (!reports[key]) reports[key] = { type: kind, reportId: g.reportId, bits: 0, fields: [] };
+          if (g.reportId === 0) fieldsBeforeId = true;
+          var rep = reports[key], usages = loc.usages.slice();
+          if (loc.min !== null && loc.max !== null) for (var x = loc.min.id; x <= loc.max.id && usages.length < 1024; x++) usages.push({ page: loc.min.page, id: x });
+          var fld = { bitOffset: rep.bits, size: g.reportSize, count: g.reportCount, flags: mainFlags(u, bTag), constant: isConst, variable: !!(u & 2), relative: !!(u & 4), usagePage: g.usagePage, usages: usages.map(function (q) { return usageName(q.page, q.id); }), logicalMin: g.logicalMin, logicalMax: g.logicalMax, signed: g.logicalMin !== null && g.logicalMin < 0 };
+          if (g.logicalMin !== null && g.logicalMax !== null && g.logicalMax < g.logicalMin) {
+            var unsignedMax = g.logicalMaxRaw;
+            errors.push(E("SIGNED_LOGICAL_RANGE", "At byte " + start + ", Logical Maximum " + g.logicalMax + " is below Logical Minimum " + g.logicalMin + ": " + g.logicalMaxSize + "-byte 0x" + unsignedMax.toString(16).toUpperCase() + " is two's complement. To mean " + unsignedMax + ", use a " + (g.logicalMaxSize * 2 > 4 ? 4 : g.logicalMaxSize * 2) + "-byte item (e.g. 26 FF 00 for 255)."));
+            if (g.logicalMin >= 0) fld.logicalMax = unsignedMax;
+          }
+          if (g.logicalMin !== null && fld.logicalMax !== null && !isConst) { var needBits = fld.signed ? Math.ceil(Math.log2(Math.max(-g.logicalMin, fld.logicalMax + 1))) + 1 : Math.ceil(Math.log2(fld.logicalMax + 1)); if (needBits > g.reportSize) errors.push(E("RANGE_EXCEEDS_SIZE", "At byte " + start + ", logical range " + g.logicalMin + ".." + fld.logicalMax + " needs " + needBits + " bits but Report Size is " + g.reportSize + ".")); }
+          fld.name = isConst ? "padding" : (fld.usages[0] ? cIdent(fld.usages[0]) + (fld.variable && fld.count > 1 && fld.usages.length > 1 ? "_" + cIdent(fld.usages[fld.usages.length - 1]) : "") : "field");
+          rep.fields.push(fld); rep.bits += g.reportSize * g.reportCount; fieldCount++;
+        }
+        resetLocal();
+      }
+      else resetLocal();
+    } else if (bType === 1) {
+      it.type = "Global"; it.tag = GLOBAL[bTag] || "Reserved global 0x" + bTag.toString(16);
+      if (bTag === 0) { g.usagePage = u; it.value = PAGES[u] || "0x" + u.toString(16); }
+      else if (bTag === 1) { g.logicalMin = signedOf(u, size || 1); g.logicalMinRaw = u; g.logicalMinSize = size; it.value = g.logicalMin; if (size === 0) g.logicalMin = 0; }
+      else if (bTag === 2) { g.logicalMax = size ? signedOf(u, size) : 0; g.logicalMaxRaw = u; g.logicalMaxSize = size; it.value = g.logicalMax; }
+      else if (bTag === 3 || bTag === 4) it.value = size ? signedOf(u, size) : 0;
+      else if (bTag === 5) { g.unitExponent = u; it.value = u > 7 ? u - 16 : u; }
+      else if (bTag === 6) { g.unit = u; it.value = "0x" + u.toString(16); }
+      else if (bTag === 7) { g.reportSize = u; it.value = u; if (!u) errors.push(E("ZERO_REPORT_SIZE", "Report Size 0 at byte " + start + ".")); }
+      else if (bTag === 8) { it.value = u; if (u === 0) errors.push(E("REPORT_ID_ZERO", "Report ID 0 is reserved (byte " + start + ").")); if (fieldsBeforeId && !usedIds) errors.push(E("MIXED_REPORT_IDS", "Report ID appears at byte " + start + " after fields were declared without one; if any report uses an ID, all must.")); usedIds = true; g.reportId = u; }
+      else if (bTag === 9) { g.reportCount = u; it.value = u; }
+      else if (bTag === 10) { stack.push(JSON.parse(JSON.stringify(g))); it.value = "depth " + stack.length; }
+      else if (bTag === 11) { if (!stack.length) errors.push(E("UNBALANCED_PUSH", "Pop at byte " + start + " without a matching Push.")); else g = stack.pop(); it.value = "depth " + stack.length; }
+    } else if (bType === 2) {
+      it.type = "Local"; it.tag = LOCAL[bTag] || "Reserved local 0x" + bTag.toString(16);
+      var page = size === 4 ? u >>> 16 : g.usagePage, id = size === 4 ? u & 0xffff : u;
+      if (bTag === 0) { loc.usages.push({ page: page, id: id }); it.value = usageName(page, id); }
+      else if (bTag === 1) { loc.min = { page: page, id: id }; it.value = usageName(page, id); }
+      else if (bTag === 2) { loc.max = { page: page, id: id }; it.value = usageName(page, id); }
+      else it.value = u;
+    } else { it.type = "Reserved"; it.tag = "Reserved type"; errors.push(E("RESERVED_ITEM_TYPE", "Item type 3 at byte " + start + " is reserved.")); }
+    items.push(it);
+  }
+  if (depth) errors.push(E("UNBALANCED_COLLECTION", depth + " Collection(s) never closed with End Collection (C0)."));
+  if (stack.length) errors.push(E("UNBALANCED_PUSH", stack.length + " Push item(s) without a matching Pop."));
+  var repList = Object.keys(reports).map(function (k) { return reports[k]; });
+  repList.forEach(function (r) {
+    if (r.bits % 8) errors.push(E("NOT_BYTE_ALIGNED", r.type + " report " + (r.reportId || "(no ID)") + " is " + r.bits + " bits; pad with a Constant field of " + (8 - r.bits % 8) + " bits (e.g. 75 01 95 0" + (8 - r.bits % 8) + " 81 03)."));
+    r.bytes = Math.ceil(r.bits / 8) + (r.reportId ? 1 : 0);
+    r.bytesIncludeReportId = !!r.reportId;
+  });
+  // structs
+  function structFor(r, lang) {
+    var nm = (r.type + "_report" + (r.reportId ? "_" + r.reportId : "")).toLowerCase(), lines = [], used = {};
+    function uniq(n) { var base = n, i = 2; while (used[n]) n = base + "_" + i++; used[n] = 1; return n; }
+    if (lang === "c") { lines.push("/* " + r.type + " report" + (r.reportId ? " ID " + r.reportId : "") + ": " + r.bytes + " bytes */", "typedef struct __attribute__((packed)) {"); if (r.reportId) lines.push("    uint8_t report_id; /* = 0x" + r.reportId.toString(16).toUpperCase() + " */"); }
+    else { lines.push("/// " + r.type + " report" + (r.reportId ? " ID " + r.reportId : "") + ": " + r.bytes + " bytes", "#[repr(C, packed)]", "pub struct " + nm.replace(/(^|_)(\w)/g, function (m, a, c) { return c.toUpperCase(); }) + " {"); if (r.reportId) lines.push("    pub report_id: u8, // = 0x" + r.reportId.toString(16).toUpperCase()); }
+    var bitRun = [];
+    function flushBits() { if (!bitRun.length) return; var first = bitRun[0].bitOffset, total = bitRun.reduce(function (a, f) { return a + f.size * f.count; }, 0), bytes = Math.ceil(total / 8), n = uniq("bits_" + (first / 8 | 0)); var desc = bitRun.map(function (f) { return f.name + " bits " + (f.bitOffset - first) + ".." + (f.bitOffset - first + f.size * f.count - 1); }).join("; "); lines.push(lang === "c" ? "    uint8_t " + n + "[" + bytes + "]; /* " + desc + " */" : "    pub " + n + ": [u8; " + bytes + "], // " + desc); bitRun = []; }
+    r.fields.forEach(function (f) {
+      var aligned = f.bitOffset % 8 === 0 && [8, 16, 32].indexOf(f.size) >= 0 && !bitRun.length;
+      if (aligned) { var ty = lang === "c" ? (f.signed ? "int" : "uint") + f.size + "_t" : (f.signed ? "i" : "u") + f.size, n = uniq(f.constant ? "padding" : f.name); lines.push(lang === "c" ? "    " + ty + " " + n + (f.count > 1 ? "[" + f.count + "]" : "") + ";" + (f.logicalMin !== null && !f.constant ? " /* " + f.logicalMin + ".." + f.logicalMax + " */" : "") : "    pub " + n + ": " + (f.count > 1 ? "[" + ty + "; " + f.count + "]" : ty) + "," + (f.logicalMin !== null && !f.constant ? " // " + f.logicalMin + ".." + f.logicalMax : "")); }
+      else { bitRun.push(f); var end = f.bitOffset + f.size * f.count; if (end % 8 === 0) flushBits(); }
+    });
+    flushBits();
+    lines.push(lang === "c" ? "} " + nm + "_t;" : "}");
+    return lines.join("\n");
+  }
+  var res = { ok: true, itemCount: items.length, items: items, collections: collections, reports: repList, cStructs: repList.map(function (r) { return structFor(r, "c"); }).join("\n\n"), rustStructs: repList.map(function (r) { return structFor(r, "rust"); }).join("\n\n"), usesReportIds: usedIds, warnings: warnings };
+  // sample decode
+  if (input.sampleReportHex) {
+    var sb2 = parseHex(input.sampleReportHex);
+    if (!sb2) errors.push(E("BAD_HEX", "sampleReportHex is not hex."));
+    else {
+      var target = null, body = sb2;
+      var kindWanted = input.sampleReportType || "Input";
+      if (usedIds) { target = repList.filter(function (r) { return r.type === kindWanted && r.reportId === sb2[0]; })[0]; body = sb2.slice(1); if (!target) errors.push(E("UNKNOWN_REPORT_ID", "No " + kindWanted + " report with ID " + sb2[0] + ".")); }
+      else { target = repList.filter(function (r) { return r.type === kindWanted; })[0]; if (!target) errors.push(E("NO_REPORT", "Descriptor has no " + kindWanted + " report.")); }
+      if (target) {
+        if (body.length * 8 < target.bits) errors.push(E("SAMPLE_TOO_SHORT", "Sample has " + body.length + " bytes after any report ID; the report needs " + Math.ceil(target.bits / 8) + "."));
+        else {
+          var vals = [];
+          target.fields.forEach(function (f) {
+            if (f.constant) return;
+            for (var i = 0; i < f.count; i++) {
+              var off = f.bitOffset + i * f.size, v = 0;
+              for (var bit = 0; bit < f.size; bit++) { var abs = off + bit; if (body[abs >> 3] & (1 << (abs & 7))) v += Math.pow(2, bit); }
+              if (f.signed && v >= Math.pow(2, f.size - 1)) v -= Math.pow(2, f.size);
+              var label = f.variable ? (f.usages[i] || f.usages[f.usages.length - 1] || f.name + "[" + i + "]") : f.name + "[" + i + "]";
+              var entry = { field: label, value: v };
+              if (!f.variable && f.usages.length && f.logicalMin !== null) { var idx = v - f.logicalMin; entry.usage = v === 0 && f.logicalMin === 0 ? "none" : (f.usages[idx] || "out of range"); }
+              vals.push(entry);
+            }
+          });
+          res.sampleDecode = { type: target.type, reportId: target.reportId, values: vals };
+        }
+      }
+    }
+  }
+  if (errors.length) { res.ok = false; res.errors = errors; }
+  return res;
+}
+
+var TOOLS = {
+  "fgt.set48.did-key-cid-inspector": { id: "fgt.set48.did-key-cid-inspector", run: runDidCid },
+  "fgt.set48.coap-senml-decoder": { id: "fgt.set48.coap-senml-decoder", run: runCoap },
+  "fgt.set48.ble-adv-builder": { id: "fgt.set48.ble-adv-builder", run: runBle },
+  "fgt.set48.systemd-calendar-sandbox": { id: "fgt.set48.systemd-calendar-sandbox", run: runSystemd },
+  "fgt.set48.usb-hid-descriptor": { id: "fgt.set48.usb-hid-descriptor", run: runHid }
+};
+// Wrap every run so nothing ever throws.
+Object.keys(TOOLS).forEach(function (k) { var inner = TOOLS[k].run; TOOLS[k].run = function (input) { try { return inner(input); } catch (e) { return fail([E("INTERNAL", String(e && e.message || e))]); } }; });
+TOOLS.__helpers = { b58encode: b58encodeClean, b58decode: b58decode, b32encode: b32encode, writeVarint: writeVarint, hexOf: hexOf, parseHex: parseHex };
+if (typeof module !== "undefined" && module.exports) module.exports = TOOLS;
+else { root.FinisterTools = root.FinisterTools || {}; Object.keys(TOOLS).forEach(function (k) { if (k !== "__helpers") root.FinisterTools[k] = TOOLS[k]; }); }
+})(typeof window !== "undefined" ? window : this);
+
+</script>
+<script>
+(function () {
+"use strict";
+var MANIFEST = JSON.parse(document.getElementById("finister-tools-manifest").textContent);
+function esc(s) { return String(s === undefined || s === null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function kv(pairs) { var h = '<dl class="kv">'; pairs.forEach(function (p) { if (p[1] !== undefined && p[1] !== null && p[1] !== "") h += "<dt>" + esc(p[0]) + "</dt><dd>" + esc(p[1]) + "</dd>"; }); return h + "</dl>"; }
+function table(cols, rows) { var h = '<div class="tbl-wrap"><table><thead><tr>' + cols.map(function (c) { return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>"; rows.forEach(function (r) { h += "<tr>" + r.map(function (c, i) { return (i === 0 ? '<td class="m">' : "<td>") + (c && c.__html ? c.__html : esc(c)) + "</td>"; }).join("") + "</tr>"; }); return h + "</tbody></table></div>"; }
+function pre(t) { return "<pre>" + esc(t) + "</pre>"; }
+function bar(label, used) { return '<div class="budget"><span>' + esc(label) + ": " + used + " / 31 bytes</span><div class=\"bar" + (used > 31 ? " full" : "") + '"><i style="width:' + Math.min(100, used / 31 * 100).toFixed(1) + '%"></i></div></div>'; }
+function opt(v) { return v === undefined || v === null || v === "" ? undefined : v; }
+function lines(v) { return v.split("\n"); }
+
+var UI = [
+ { anchor: "did-key-cid", id: "fgt.set48.did-key-cid-inspector",
+   fields: [{ key: "value", label: "did:key, Multikey or CID", type: "textarea", rows: 3, sample: "did:key:zDnaerDaTF5BXEavCrfRZEk316dpbLsfPDZ3WJ5hRTPFU2169", hint: "Try QmbWqxBEKC3P8tqsKc98xmWNzrzDtRLMiMPL8wBuTGsMnR to upgrade a CIDv0." }],
+   input: function (v) { return { value: v.value }; },
+   render: function (o) {
+     var r = o.result; if (!r) return "";
+     var h = kv([["Kind", r.kind], ["Multibase", r.multibase], ["Codec", r.codec && (r.codec + " (" + r.codecCode + ")")], ["Prefix bytes", r.codecPrefixHex], ["Key type", r.curve], ["Key length", r.keyLength !== undefined ? r.keyLength + " bytes" : undefined], ["Key hex", r.keyHex], ["CID version", r.version], ["Hash", r.hash], ["Digest", r.digestHex], ["CIDv0", r.cidV0], ["CIDv1 base32", r.cidV1Base32], ["CIDv1 base58", r.cidV1Base58]]);
+     if (r.didDocument) h += '<p class="sub">DID document</p>' + pre(JSON.stringify(r.didDocument, null, 2));
+     return h;
+   } },
+ { anchor: "coap-senml", id: "fgt.set48.coap-senml-decoder",
+   fields: [{ key: "hex", label: "CoAP message (hex)", type: "textarea", rows: 3, sample: "41 01 00 2a 5c bb 74 65 6d 70 65 72 61 74 75 72 65 d1 0a 0a", file: "base64", hint: "Or open a captured .bin payload." },
+            { key: "senml", label: "SenML JSON pack (optional)", type: "textarea", rows: 4, sample: '[{"bn":"urn:dev:ow:10e2073a01080063:","bt":1.276020076001e+09,"bu":"A","n":"voltage","u":"V","v":120.1},{"n":"current","t":-5,"v":1.2}]' },
+            { key: "transport", label: "Transport", type: "select", options: ["udp", "tcp"], sample: "udp" }],
+   input: function (v) { var o = { transport: v.transport }; if (v.__file) o.base64 = v.__file; else if (v.hex.trim()) o.hex = v.hex; if (v.senml.trim()) o.senml = v.senml; return o; },
+   render: function (o) {
+     var h = "", m = o.message;
+     if (m) {
+       h += kv([["Type", m.type], ["Code", m.code + " " + m.codeName], ["Message ID", m.messageId + " (" + m.messageIdHex + ")"], ["Token", m.tokenHex || "(none)"], ["Uri-Path", m.uriPath], ["Payload", m.payloadText !== undefined ? m.payloadText : m.payloadHex]]);
+       if (m.options.length) h += table(["#", "Option", "Len", "Value", "Notes"], m.options.map(function (x) { var note = []; if (x.block) note.push("NUM " + x.block.num + ", M " + (x.block.more ? 1 : 0) + ", SZX " + x.block.szx + (x.block.blockSize ? " = " + x.block.blockSize + " B, offset " + x.block.byteOffset : " (" + x.block.note + ")")); if (x.contentFormat) note.push(x.contentFormat); if (x.critical) note.push("critical"); return [x.number, x.name, x.length, x.value !== undefined ? x.value : x.valueHex, note.join("; ")]; }));
+     }
+     if (o.senml && o.senml.length) { h += '<p class="sub">SenML records</p>' + table(["Name", "Value", "Unit", "Time"], o.senml.map(function (r) { var val = r.value !== undefined ? r.value : r.stringValue !== undefined ? r.stringValue : r.boolValue !== undefined ? r.boolValue : r.sum !== undefined ? "sum " + r.sum : r.dataValue; return [r.name, val, r.unit || "", r.timeIso ? r.timeIso : r.time + " s (" + r.timeKind + ")"]; })); }
+     return h;
+   } },
+ { anchor: "ble-adv", id: "fgt.set48.ble-adv-builder",
+   fields: [{ key: "mode", label: "Mode", type: "select", options: ["build", "decode"], sample: "build" },
+            { key: "name", label: "Local name", type: "text", sample: "Brightwork Node", show: "build" },
+            { key: "uuid16", label: "16-bit service UUIDs", type: "text", sample: "180F", hint: "Comma separated, e.g. 180D, 180F", show: "build" },
+            { key: "uuid128", label: "128-bit service UUIDs", type: "textarea", rows: 2, sample: "6E400001-B5A3-F393-E0A9-E50E24DCCA9E", hint: "One per line, canonical (big-endian) form", show: "build" },
+            { key: "companyId", label: "Manufacturer company ID", type: "text", sample: "0x0059", show: "build" },
+            { key: "mfgData", label: "Manufacturer data (hex)", type: "text", sample: "01 02 03 04", show: "build" },
+            { key: "txPower", label: "Tx power (dBm)", type: "text", sample: "", show: "build" },
+            { key: "flags", label: "Flags byte", type: "text", sample: "0x06", show: "build" },
+            { key: "advHex", label: "Advertising data (hex)", type: "textarea", rows: 3, sample: "02 01 06 1A FF 4C 00 02 15 E2 C5 6D B5 DF FB 48 D2 B0 60 D0 F5 A7 10 96 E0 00 01 00 02 C5", show: "decode" },
+            { key: "scanResponseHex", label: "Scan response (hex, optional)", type: "textarea", rows: 2, sample: "", show: "decode" }],
+   input: function (v) {
+     if (v.mode === "decode") return { mode: "decode", advHex: v.advHex, scanResponseHex: opt(v.scanResponseHex) };
+     var f = { name: opt(v.name) };
+     f.flags = v.flags.trim() === "" ? 0 : parseInt(v.flags, /^0x/i.test(v.flags.trim()) ? 16 : 10);
+     var u16 = v.uuid16.split(/[\s,]+/).filter(Boolean); if (u16.length) f.uuid16 = u16;
+     var u128 = v.uuid128.split(/[\s,]+/).filter(Boolean); if (u128.length) f.uuid128 = u128;
+     if (v.companyId.trim()) f.manufacturer = { companyId: v.companyId.trim(), dataHex: v.mfgData };
+     if (v.txPower.trim()) f.txPower = Number(v.txPower);
+     return { mode: "build", fields: f };
+   },
+   render: function (o) {
+     function sTable(list) { return table(["Offset", "AD type", "Len", "Decoded"], list.map(function (s) { var d = s.name || (s.uuids && s.uuids.join(", ")) || (s.flags && s.flags.join(", ")) || (s.iBeacon ? "iBeacon " + s.iBeacon.proximityUuid + " major " + s.iBeacon.major + " minor " + s.iBeacon.minor + " power " + s.iBeacon.measuredPowerDbm + " dBm" : s.company ? s.company + " (" + s.companyId + ") " + s.payloadHex : s.txPowerDbm !== undefined ? s.txPowerDbm + " dBm" : s.dataHex); return [s.offset, s.type + " " + s.typeName, s.length, d]; })); }
+     if (o.mode === "decode") return bar("Advertising data", o.advLength || 0) + (o.advertising ? sTable(o.advertising) : "") + (o.scanResponseLength ? bar("Scan response", o.scanResponseLength) + sTable(o.scanResponse) : "");
+     if (!o.advHex && !o.placement) return "";
+     return bar("Advertising data", o.advLength) + bar("Scan response", o.scanResponseLength) + kv([["Advertising", o.advHex], ["Scan response", o.scanResponseHex || "(empty)"]]) + table(["Packet", "Item", "Bytes"], o.placement.map(function (p) { return [p.packet, p.item, p.bytes]; })) + '<p class="sub">C arrays</p>' + pre(o.cAdvData + "\n" + o.cScanRspData);
+   } },
+ { anchor: "systemd-calendar", id: "fgt.set48.systemd-calendar-sandbox",
+   fields: [{ key: "onCalendar", label: "OnCalendar= lines (unit-file order)", type: "textarea", rows: 3, sample: "Mon..Fri *-*-* 09:00\n*-*~01 18:30", hint: "A blank line acts like an empty OnCalendar= and resets earlier lines." },
+            { key: "timezone", label: "Time zone", type: "text", sample: "__TZ__" },
+            { key: "count", label: "Next fire times", type: "number", sample: "6" },
+            { key: "accuracySec", label: "AccuracySec=", type: "text", sample: "1min" },
+            { key: "randomizedDelaySec", label: "RandomizedDelaySec=", type: "text", sample: "5min" },
+            { key: "sandbox", label: "Hardening directives (one per line)", type: "textarea", rows: 8, sample: "User=backup\nCapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_NET_BIND_SERVICE\nCapabilityBoundingSet=~CAP_NET_BIND_SERVICE\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\nNoNewPrivileges=yes\nProtectSystem=strict\nProtectHome=read-only\nPrivateTmp=yes\nPrivateDevices=yes\nRestrictAddressFamilies=AF_UNIX AF_INET AF_INET6\nProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectControlGroups=yes" }],
+   input: function (v) {
+     var o = { timezone: opt(v.timezone.trim()), count: Number(v.count) || 5, accuracySec: opt(v.accuracySec), randomizedDelaySec: opt(v.randomizedDelaySec) };
+     if (v.onCalendar.trim()) o.onCalendar = lines(v.onCalendar).map(function (l) { return l.replace(/^OnCalendar=/, ""); });
+     if (v.sandbox.trim()) { var sb = {}; lines(v.sandbox).forEach(function (l) { var m = l.match(/^\s*([A-Za-z]+)\s*=\s*(.*)$/); if (!m) return; var k = m[1]; if (k === "CapabilityBoundingSet" || k === "SystemCallFilter") (sb[k] = sb[k] || []).push(m[2]); else sb[k] = m[2]; }); o.sandbox = sb; }
+     return o;
+   },
+   render: function (o) {
+     var h = "";
+     if (o.entries && o.entries.length) h += table(["Entry", "Normalized", "Zone"], o.entries.map(function (e) { return [e.input, e.normalized, e.timezone]; }));
+     if (o.next && o.next.length) h += '<p class="sub">Next elapses</p>' + table(["Local", "UTC", "Latest (accuracy + delay)"], o.next.map(function (n) { return [n.local, n.utc.replace(".000Z", "Z"), n.latestUtc.replace(".000Z", "Z")]; }));
+     if (o.sandbox) { var s = o.sandbox; h += '<p class="sub">Exposure matrix (score ' + s.exposureScore + " of " + s.exposureScoreMax + ", lower is tighter)</p>" + table(["Area", "Status", "Why"], s.matrix.map(function (r) { return [r.area, { __html: '<span class="pill ' + r.status + '">' + r.status + "</span>" }, r.why]; })) + kv([["Bounding set", s.capabilityBoundingSet.configured ? s.capabilityBoundingSet.capabilities.join(" ") || "(empty)" : "all " + s.capabilityBoundingSet.count + " capabilities"], ["Syscall filter", s.systemCallFilter.mode + (s.systemCallFilter.entries.length ? ": " + s.systemCallFilter.entries.join(" ") : "")]]); }
+     return h;
+   } },
+ { anchor: "usb-hid", id: "fgt.set48.usb-hid-descriptor",
+   fields: [{ key: "hex", label: "Report descriptor (hex)", type: "textarea", rows: 5, sample: "05 01 09 02 A1 01 09 01 A1 00 05 09 19 01 29 03 15 00 25 01 95 03 75 01 81 02 95 01 75 05 81 01 05 01 09 30 09 31 09 38 15 81 25 7F 75 08 95 03 81 06 C0 C0", file: "base64", hint: "Paste from usbhid-dump or open a .bin descriptor." },
+            { key: "sampleReportHex", label: "Sample report to decode (hex)", type: "text", sample: "03 0A F6 FF" },
+            { key: "sampleReportType", label: "Report type", type: "select", options: ["Input", "Output", "Feature"], sample: "Input" }],
+   input: function (v) { var o = {}; if (v.__file) o.base64 = v.__file; else o.hex = v.hex; if (v.sampleReportHex.trim()) { o.sampleReportHex = v.sampleReportHex; o.sampleReportType = v.sampleReportType; } return o; },
+   render: function (o) {
+     var h = "";
+     if (o.reports) h += table(["Report", "ID", "Bits", "Bytes"], o.reports.map(function (r) { return [r.type, r.reportId || "none", r.bits, r.bytes]; }));
+     if (o.sampleDecode) h += '<p class="sub">Sample report</p>' + table(["Field", "Value"], o.sampleDecode.values.map(function (v) { return [v.field, v.value + (v.usage ? " (" + v.usage + ")" : "")]; }));
+     if (o.reports && o.reports.length) h += "<details><summary>Fields with bit offsets</summary>" + table(["Report", "Bit", "Size x Count", "Usages", "Logical range", "Flags"], [].concat.apply([], o.reports.map(function (r) { return r.fields.map(function (f) { return [r.type + (r.reportId ? " #" + r.reportId : ""), f.bitOffset, f.size + " x " + f.count, f.constant ? "padding" : f.usages.slice(0, 6).join(", ") + (f.usages.length > 6 ? " ..." : ""), f.logicalMin === null ? "" : f.logicalMin + ".." + f.logicalMax, f.flags.join(", ")]; }); }))) + "</details>";
+     if (o.cStructs) h += "<details><summary>C structs</summary>" + pre(o.cStructs) + "</details><details><summary>Rust structs</summary>" + pre(o.rustStructs) + "</details>";
+     if (o.items) h += "<details><summary>Item listing (" + o.itemCount + " items)</summary>" + pre(o.items.map(function (it) { return ("    " + it.offset).slice(-4) + "  " + (it.raw + "               ").slice(0, 15) + "  " + new Array(it.depth + 1).join("  ") + it.tag + (it.value !== undefined ? " (" + it.value + ")" : ""); }).join("\n")) + "</details>";
+     return h;
+   } }
+];
+
+var tz = "UTC"; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) {}
+var main = document.getElementById("tools");
+UI.forEach(function (cfg) {
+  var meta = MANIFEST.tools.filter(function (t) { return t.id === cfg.id; })[0];
+  var sec = document.createElement("section"); sec.className = "tool"; sec.id = cfg.anchor;
+  var h = '<div class="tool-head"><h2>' + esc(meta.name) + '</h2><span class="tid">' + esc(meta.id) + "</span></div>";
+  h += '<p class="tool-desc">' + esc(meta.description) + '</p><div class="specs">' + meta.specs.map(function (s) { return "<span>" + esc(s) + "</span>"; }).join("") + "</div>";
+  h += '<div class="tool-body"><form class="inputs" novalidate>';
+  cfg.fields.forEach(function (f) {
+    var fid = cfg.anchor + "-" + f.key, val = f.sample === "__TZ__" ? tz : f.sample;
+    h += '<div class="field" data-show="' + (f.show || "") + '"><label for="' + fid + '">' + esc(f.label) + "</label>";
+    if (f.type === "textarea") h += '<textarea id="' + fid + '" rows="' + (f.rows || 3) + '" spellcheck="false">' + esc(val) + "</textarea>";
+    else if (f.type === "select") h += '<select id="' + fid + '">' + f.options.map(function (o) { return "<option" + (o === val ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select>";
+    else h += '<input id="' + fid + '" type="' + (f.type === "number" ? "number" : "text") + '" value="' + esc(val) + '" spellcheck="false">';
+    if (f.file) h += '<input class="filebox" id="' + fid + '-file" type="file" aria-label="Open a file for ' + esc(f.label) + '">';
+    if (f.hint) h += '<span class="hint">' + esc(f.hint) + "</span>";
+    h += "</div>";
+  });
+  h += '<div class="btns"><button type="submit">Run</button><button type="button" class="ghost" data-act="copy">Copy JSON output</button></div>';
+  h += '<details><summary>JSON input sent to run()</summary><pre class="jin"></pre></details></form>';
+  h += '<div class="readout" aria-live="polite"></div></div>';
+  sec.innerHTML = h; main.appendChild(sec);
+  var form = sec.querySelector("form"), readout = sec.querySelector(".readout"), fileB64 = null, last = null;
+  function values() { var v = {}; cfg.fields.forEach(function (f) { v[f.key] = document.getElementById(cfg.anchor + "-" + f.key).value; }); v.__file = fileB64; return v; }
+  function syncShow() { var modeEl = document.getElementById(cfg.anchor + "-mode"); if (!modeEl) return; sec.querySelectorAll("[data-show]").forEach(function (el) { var s = el.getAttribute("data-show"); el.hidden = !!s && s !== modeEl.value; }); }
+  function run() {
+    var input = cfg.input(values());
+    Object.keys(input).forEach(function (k) { if (input[k] === undefined) delete input[k]; });
+    sec.querySelector(".jin").textContent = JSON.stringify(input, null, 2);
+    var out = window.FinisterTools[cfg.id].run(input); last = out;
+    var r = '<span class="status ' + (out.ok ? "ok" : "bad") + '">' + (out.ok ? "ok: passed every check" : "not ok: " + (out.errors ? out.errors.length : 0) + " problem" + (out.errors && out.errors.length === 1 ? "" : "s")) + "</span>";
+    if (out.errors && out.errors.length) r += '<ul class="msgs">' + out.errors.map(function (e) { return '<li class="e"><code>' + esc(e.code) + "</code> " + esc(e.message) + "</li>"; }).join("") + "</ul>";
+    if (out.warnings && out.warnings.length) r += '<ul class="msgs">' + out.warnings.map(function (w) { return '<li class="w">' + esc(w) + "</li>"; }).join("") + "</ul>";
+    try { r += cfg.render(out); } catch (e) { }
+    r += "<details><summary>Full JSON output</summary>" + pre(JSON.stringify(out, null, 2)) + "</details>";
+    readout.innerHTML = r;
+  }
+  form.addEventListener("submit", function (e) { e.preventDefault(); run(); });
+  var modeEl = document.getElementById(cfg.anchor + "-mode"); if (modeEl) modeEl.addEventListener("change", function () { syncShow(); run(); });
+  cfg.fields.forEach(function (f) {
+    if (!f.file) return;
+    var fi = document.getElementById(cfg.anchor + "-" + f.key + "-file"), ta = document.getElementById(cfg.anchor + "-" + f.key);
+    fi.addEventListener("change", function () { var file = fi.files[0]; if (!file) { fileB64 = null; return; } var rd = new FileReader(); rd.onload = function () { var b = new Uint8Array(rd.result), s = ""; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); fileB64 = btoa(s); var hx = []; for (var j = 0; j < Math.min(b.length, 4096); j++) hx.push((b[j] < 16 ? "0" : "") + b[j].toString(16)); ta.value = hx.join(" ") + (b.length > 4096 ? " ..." : ""); run(); }; rd.readAsArrayBuffer(file); });
+    ta.addEventListener("input", function () { fileB64 = null; fi.value = ""; });
+  });
+  sec.querySelector('[data-act="copy"]').addEventListener("click", function () { var t = JSON.stringify(last, null, 2), btn = this; function done(m) { btn.textContent = m; setTimeout(function () { btn.textContent = "Copy JSON output"; }, 1500); } try { navigator.clipboard.writeText(t).then(function () { done("Copied"); }, function () { done("Copy blocked: open Full JSON output"); }); } catch (e) { done("Copy blocked: open Full JSON output"); } });
+  syncShow(); run();
+});
+})();
+
+</script>
+
+</body></html>

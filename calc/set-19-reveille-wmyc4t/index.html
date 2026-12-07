@@ -1,0 +1,2287 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body><div style="font:14px/1.4 system-ui,-apple-system,sans-serif;background:#1B2B44;color:#fff;padding:8px 16px;position:relative;z-index:2147483647"><a href="https://marquefin.github.io/Finister-tools/" style="color:#fff;text-decoration:underline">Finister Tools</a> &middot; <a href="https://claude.ai/artifact/K6rZD9azXszusUv27vg1XL" rel="noopener" style="color:#fff;text-decoration:underline">Pricing</a></div>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reveille: Dev Utility Engines, Set 19 | Finister Global Trust · runner copy</title>
+<meta name="description" content="Five client-side engines: DNS CERT records, Linux PLPMTUD re-probing, PostgreSQL logical_decoding_work_mem, git maintenance schedules, and an AsyncLocalStorage leak watchdog.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Person", "@id": "https://finister.app/#marque-finister", "name": "Marque Treyvaughn Finister", "url": "https://finister.app/about" },
+    {
+      "@type": "Organization", "@id": "https://finister.app/#finister-global-trust", "name": "Finister Global Trust", "url": "https://finister.app",
+      "founder": { "@id": "https://finister.app/#marque-finister" },
+      "member": [
+        { "@type": "Person", "@id": "https://finister.app/#billy-bell-jr", "name": "Billy Earl Bell Junior" },
+        { "@type": "Person", "@id": "https://finister.app/#gretta-marshall", "name": "Gretta Janeen Marshall" },
+        { "@type": "Person", "@id": "https://finister.app/#vandre-pendergrass", "name": "Vandre Lequan Pendergrass" },
+        { "@type": "Person", "@id": "https://finister.app/#markayla-wheat-finister", "name": "Mar'Kayla Jataun Wheat-Finister" },
+        { "@type": "Person", "@id": "https://finister.app/#alonzo-coleman-jr", "name": "Alonzo James Coleman Junior" }
+      ]
+    },
+    {
+      "@type": "SoftwareApplication", "name": "Reveille: Dev Utility Engines, Set 19", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in the browser)",
+      "publisher": { "@id": "https://finister.app/#finister-global-trust" }, "author": { "@id": "https://finister.app/#marque-finister" },
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    }
+  ]
+}
+</script>
+<style>
+:root {
+  --deck: #E3E7EA; --plate: #F6F8F9; --ink: #13243B; --muted: #4A5A6C; --rule: #B8C2CB;
+  --signal: #1F4E9C; --alert: #A8231B; --ok: #2D6A38; --brass: #8C6A1E;
+  --code: #13243B; --code-ink: #E5ECF2; --code-dim: #93A6BA; --field: #FFFFFF;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --deck: #0D1725; --plate: #15233A; --ink: #E4EBF1; --muted: #9CAEC1; --rule: #2B3D58;
+    --signal: #86AEEB; --alert: #F08C82; --ok: #8CCB97; --brass: #D9B35C;
+    --code: #08101B; --code-ink: #DCE6EF; --code-dim: #7E93A9; --field: #0F1B2D;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --deck: #0D1725; --plate: #15233A; --ink: #E4EBF1; --muted: #9CAEC1; --rule: #2B3D58;
+  --signal: #86AEEB; --alert: #F08C82; --ok: #8CCB97; --brass: #D9B35C;
+  --code: #08101B; --code-ink: #DCE6EF; --code-dim: #7E93A9; --field: #0F1B2D;
+  color-scheme: dark;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  margin: 0; background: var(--deck); color: var(--ink);
+  font: 400 17px/1.5 "Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+}
+a { color: var(--signal); }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+/* Masthead: the halyard and its hoist are the one bold element */
+.mast { padding-top: 36px; }
+.mast .set { margin: 0; color: var(--muted); font-weight: 500; font-size: 1.05rem; }
+.mast h1 { margin: 2px 0 4px; font-weight: 700; font-size: clamp(3.2rem, 11vw, 6.5rem); line-height: .9; letter-spacing: -.01em; }
+.mast .call { margin: 10px 0 0; max-width: 60ch; color: var(--muted); }
+.halyard { position: relative; margin: 30px 0 0; padding: 0 0 4px; overflow-x: auto; scrollbar-width: thin; }
+.halyard::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; border-top: 2px solid var(--brass); min-width: 640px; }
+.hoist { display: flex; gap: 10px; min-width: 640px; list-style: none; margin: 0; padding: 0; }
+.hoist li { flex: 1 1 0; }
+.hoist a {
+  display: grid; grid-template-rows: auto auto auto; justify-items: start; gap: 6px;
+  padding: 6px 10px 12px; text-decoration: none; color: var(--ink); border-radius: 4px;
+}
+.hoist a::before { content: ""; width: 2px; height: 12px; background: var(--brass); margin-left: 21px; }
+.hoist a[aria-current="page"] { background: var(--plate); box-shadow: inset 0 -3px 0 var(--signal); }
+.hoist a:hover .flag { transform: rotate(-3deg); }
+.hoist .lbl { font-weight: 600; font-size: .98rem; line-height: 1.2; }
+.hoist .sub { font-size: .85rem; color: var(--muted); line-height: 1.2; }
+.flag { width: 46px; height: 31px; transition: transform .2s; filter: drop-shadow(0 0 .6px rgba(0,0,0,.55)); transform-origin: left center; }
+@media (prefers-reduced-motion: reduce) { .flag { transition: none; } }
+.flag.c { background: linear-gradient(#1F4E9C 0 20%, #fff 0 40%, #C8231B 0 60%, #fff 0 80%, #1F4E9C 0); }
+.flag.p { background: linear-gradient(#fff, #fff) center / 36% 36% no-repeat, #1F4E9C; }
+.flag.l { background: conic-gradient(#101010 0 25%, #F2C200 0 50%, #101010 0 75%, #F2C200 0); }
+.flag.g { background: repeating-linear-gradient(90deg, #F2C200 0 16.66%, #1F4E9C 0 33.33%); }
+.flag.a { background: linear-gradient(90deg, #fff 50%, #1F4E9C 0); clip-path: polygon(0 0, 100% 0, 74% 50%, 100% 100%, 0 100%); }
+
+/* Engine panels */
+main { padding: 8px 0 40px; }
+.engine { display: none; background: var(--plate); border-radius: 6px; padding: 26px 24px 28px; }
+.engine.on { display: block; }
+.engine > header h2 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.1; font-weight: 700; }
+.engine > header .id { margin: 4px 0 0; font: 400 .85rem/1.4 "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; color: var(--muted); overflow-wrap: anywhere; }
+.engine > header .lede { margin: 12px 0 0; max-width: 72ch; }
+details.fix { margin: 16px 0 0; border-left: 3px solid var(--brass); padding: 2px 0 2px 14px; max-width: 80ch; }
+details.fix summary { cursor: pointer; font-weight: 600; }
+details.fix ul { margin: 8px 0 4px; padding-left: 20px; }
+details.fix li { margin: 4px 0; }
+.work { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 28px; margin-top: 24px; }
+@media (max-width: 880px) { .work { grid-template-columns: minmax(0, 1fr); } .engine { padding: 20px 16px 22px; } }
+.inputs { display: grid; gap: 14px; align-content: start; }
+.inputs label, .inputs .grp > span { display: grid; gap: 4px; font-weight: 600; font-size: .95rem; }
+.inputs .hint { font-weight: 400; color: var(--muted); font-size: .85rem; line-height: 1.35; }
+input[type=text], input[type=number], select, textarea {
+  width: 100%; font: 400 .95rem/1.4 "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color: var(--ink); background: var(--field); border: 1px solid var(--rule); border-radius: 4px; padding: 8px 10px;
+}
+textarea { min-height: 150px; resize: vertical; font-size: .8rem; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.check { display: flex !important; grid-template-columns: none; align-items: center; gap: 8px; font-weight: 500 !important; }
+.check input { width: 18px; height: 18px; accent-color: var(--signal); }
+.btn { font: 600 .9rem/1 "Barlow Semi Condensed", system-ui, sans-serif; color: var(--signal); background: transparent; border: 1px solid currentColor; border-radius: 4px; padding: 8px 12px; cursor: pointer; justify-self: start; }
+.btn:hover { background: color-mix(in srgb, var(--signal) 10%, transparent); }
+.tasks { display: grid; gap: 6px; }
+.tasks label { grid-template-columns: 1fr 120px; align-items: center; font-family: "JetBrains Mono", ui-monospace, monospace; font-weight: 400 !important; font-size: .85rem !important; }
+
+.outputs { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
+.block { min-width: 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0; margin: 0; border-top: 1px solid var(--rule); }
+.facts div { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); min-width: 0; }
+.facts dt { font-size: .82rem; color: var(--muted); line-height: 1.25; }
+.facts dd { margin: 2px 0 0; font: 500 .95rem/1.3 "JetBrains Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
+.notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.notes li { padding-left: 14px; border-left: 3px solid var(--brass); font-size: .95rem; max-width: 80ch; }
+.notes li.err { border-color: var(--alert); color: var(--alert); font-weight: 600; }
+.block h3 { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 6px; font-size: 1.02rem; font-weight: 600; }
+.block pre { margin: 0; background: var(--code); color: var(--code-ink); border-radius: 4px; padding: 14px 16px; overflow-x: auto; font: 400 .8rem/1.55 "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; tab-size: 4; max-height: 520px; }
+.copy { font: 600 .82rem/1 "Barlow Semi Condensed", system-ui, sans-serif; color: var(--signal); background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+.copy[data-done] { color: var(--ok); border-color: var(--ok); }
+
+footer { border-top: 2px solid var(--brass); margin-top: 8px; padding-top: 26px; padding-bottom: 40px; color: var(--muted); }
+footer blockquote { margin: 0 0 16px; max-width: 62ch; font-size: 1.1rem; color: var(--ink); }
+footer blockquote cite { display: block; margin-top: 4px; font-style: normal; font-size: .92rem; color: var(--muted); }
+footer p { margin: 6px 0; max-width: 80ch; }
+footer .members { color: var(--ink); }
+</style>
+</head>
+<body>
+<header class="wrap mast">
+  <p class="set">Dev Utility Engines, Set 19</p>
+  <h1>Reveille</h1>
+  <p class="call">Five engines that turn a spec into records, kernel settings, SQL, scripts and code you can ship. Everything runs in this page; nothing you paste leaves your browser.</p>
+  <nav class="halyard" aria-label="Engines">
+    <ul class="hoist">
+      <li><a href="#cert"><span class="flag c" aria-hidden="true"></span><span class="lbl">DNS CERT records</span><span class="sub">RFC 4398</span></a></li>
+      <li><a href="#probe"><span class="flag p" aria-hidden="true"></span><span class="lbl">MTU re-probe tuner</span><span class="sub">RFC 4821, Linux</span></a></li>
+      <li><a href="#decoding"><span class="flag l" aria-hidden="true"></span><span class="lbl">Logical decoding memory</span><span class="sub">PostgreSQL 14+</span></a></li>
+      <li><a href="#maintenance"><span class="flag g" aria-hidden="true"></span><span class="lbl">Git maintenance schedule</span><span class="sub">Git 2.30+</span></a></li>
+      <li><a href="#watchdog"><span class="flag a" aria-hidden="true"></span><span class="lbl">Context leak watchdog</span><span class="sub">Node AsyncLocalStorage</span></a></li>
+    </ul>
+  </nav>
+</header>
+
+<main class="wrap">
+<!-- 1 CERT -->
+<section class="engine" id="v-cert" aria-labelledby="h-cert">
+  <header>
+    <h2 id="h-cert">DNS CERT record synthesizer</h2>
+    <p class="id">DnsCertRecordPgpX509Synthesizer</p>
+    <p class="lede">Publish an X.509 certificate or OpenPGP public key in DNS. Paste the certificate or key; the engine parses it, checks it, computes the key tag, and writes the zone line in both standard and RFC 3597 form.</p>
+    <details class="fix"><summary>What changed from the spec</summary><ul>
+      <li>Type 6 is IPGP (a fingerprint plus URL), not certificate revocation lists. SPKI (type 2) means Simple Public Key Infrastructure, not an X.509 SubjectPublicKeyInfo, so it’s left out.</li>
+      <li>The key tag isn’t typed in: it’s computed from the certificate’s key as RFC 4398 §2.1 requires, or set to 0/0 when the key has no DNSSEC algorithm.</li>
+      <li>OpenPGP armor is fully parsed: header lines are dropped, the CRC-24 checksum is verified rather than stripped by regex, and private key blocks are refused.</li>
+      <li>Email owners follow §3: the local part becomes one label with dots escaped, so first.last@example.com becomes first\.last.example.com.</li>
+    </ul></details>
+  </header>
+  <div class="work">
+    <div class="inputs">
+      <div class="row2">
+        <label>Owner is
+          <select id="c-ownerMode"><option value="email">an email address</option><option value="domain">a domain name</option></select></label>
+        <label>TTL (seconds)<input type="number" id="c-ttl" value="3600" min="0"></label>
+      </div>
+      <label>Owner<input type="text" id="c-owner" value="alice@example.com" autocomplete="off" spellcheck="false"></label>
+      <label>Record type
+        <select id="c-type">
+          <option value="PKIX">PKIX (1): X.509 certificate</option>
+          <option value="PGP">PGP (3): OpenPGP public key</option>
+          <option value="IPKIX">IPKIX (4): URL of a certificate</option>
+          <option value="IPGP">IPGP (6): fingerprint and/or URL</option>
+        </select></label>
+      <label id="c-payload-wrap">Certificate or key
+        <span class="hint" id="c-payload-hint">PEM or Base64 DER. Only the first certificate is used.</span>
+        <textarea id="c-payload" spellcheck="false" autocomplete="off"></textarea></label>
+      <button class="btn" type="button" id="c-sample">Load a sample</button>
+      <label id="c-fp-wrap" hidden>Fingerprint (hex, optional)<input type="text" id="c-fp" spellcheck="false" autocomplete="off"></label>
+      <label id="c-url-wrap" hidden>URL<input type="text" id="c-url" value="https://example.com/keys/alice.asc" spellcheck="false" autocomplete="off"></label>
+      <label id="c-tag-wrap">Key tag and algorithm
+        <select id="c-tagMode">
+          <option value="compute">Compute from the key</option>
+          <option value="zero">0 and 0 (key not usable as DNSSEC)</option>
+          <option value="manual">Enter them myself</option>
+        </select></label>
+      <div class="row2" id="c-rsa-wrap">
+        <label>RSA algorithm<select id="c-rsaAlg"><option value="8">8 RSASHA256</option><option value="10">10 RSASHA512</option></select></label>
+        <label>DNSKEY flags <span class="hint">for the tag math</span><input type="number" id="c-flags" value="256" min="0" max="65535"></label>
+      </div>
+      <div class="row2" id="c-manual-wrap" hidden>
+        <label>Key tag<input type="number" id="c-manualTag" value="0" min="0" max="65535"></label>
+        <label>Algorithm<input type="number" id="c-manualAlg" value="0" min="0" max="255"></label>
+      </div>
+    </div>
+    <div class="outputs" id="o-cert" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 2 PROBE -->
+<section class="engine" id="v-probe" aria-labelledby="h-probe">
+  <header>
+    <h2 id="h-probe">PLPMTUD re-probe tuner</h2>
+    <p class="id">LinuxTcpPlpmtudProbeRecoveryTuner</p>
+    <p class="lede">After a black hole knocks a connection down to a small MSS, Linux only re-tests for a bigger MTU every tcp_probe_interval seconds. This sizes that interval and the search threshold for how long your connections live, and shows the cost of each choice.</p>
+    <details class="fix"><summary>What changed from the spec</summary><ul>
+      <li>tcp_probe_threshold isn’t a packet count. It’s the width, in bytes, at which the binary search stops (default 8). The spec’s 4 would add probes, not speed recovery.</li>
+      <li>The default interval of 600 s is kept for short-lived traffic: those connections close before any re-probe fires.</li>
+      <li>Mode 2 is flagged: it caps every new connection’s MSS at tcp_base_mss until probing succeeds.</li>
+      <li>Renamed from “Chocoball”. Sets 12 and 17 cover black-hole detection; this engine covers recovery.</li>
+    </ul></details>
+  </header>
+  <div class="work">
+    <div class="inputs">
+      <div class="row2">
+        <label>Interface MTU<input type="number" id="p-mtu" value="1500" min="576"></label>
+        <label>IP version<select id="p-ipver"><option value="4">IPv4</option><option value="6">IPv6</option></select></label>
+      </div>
+      <label>Connections are mostly
+        <select id="p-profile">
+          <option value="stream">long-lived: gRPC, replication, websockets</option>
+          <option value="mixed">mixed: pooled HTTP keep-alive</option>
+          <option value="short">short-lived: one-shot HTTP</option>
+        </select></label>
+      <div class="row2">
+        <label>Typical RTT (ms)<input type="number" id="p-rtt" value="40" min="1"></label>
+        <label>tcp_base_mss<input type="number" id="p-baseMss" value="1024" min="48"></label>
+      </div>
+      <label>tcp_mtu_probing
+        <select id="p-mode"><option value="1">1: after a black hole is detected</option><option value="2">2: always</option></select></label>
+      <div class="row2">
+        <label>Interval override (s)<input type="number" id="p-interval" placeholder="auto" min="1"></label>
+        <label>Threshold override (bytes)<input type="number" id="p-threshold" placeholder="auto" min="1"></label>
+      </div>
+    </div>
+    <div class="outputs" id="o-probe" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 3 DECODING -->
+<section class="engine" id="v-decoding" aria-labelledby="h-decoding">
+  <header>
+    <h2 id="h-decoding">Logical decoding memory sizer</h2>
+    <p class="id">PostgresLogicalDecodingWorkMemReplicationSizer</p>
+    <p class="lede">Size logical_decoding_work_mem so your largest CDC transactions decode in memory instead of spilling to disk, within a RAM budget you set, and cap how much WAL a lagging slot can pin.</p>
+    <details class="fix"><summary>What changed from the spec</summary><ul>
+      <li>The size comes from your largest transaction (the spec collected it but never used it), not a flat 5% of RAM split across slots.</li>
+      <li>Spill files land in pg_replslot/&lt;slot&gt;/, not pg_logical/work/.</li>
+      <li>The limit covers everything one walsender holds at once, so concurrent large transactions are counted.</li>
+      <li>max_slot_wal_keep_size isn’t hard-coded to 32 GB. It’s sized from your free WAL space, with the slot-invalidation trade stated, because a cap that’s too small forces a full CDC re-snapshot.</li>
+    </ul></details>
+  </header>
+  <div class="work">
+    <div class="inputs">
+      <div class="row2">
+        <label>PostgreSQL<select id="d-pg"><option>14</option><option>15</option><option selected>16</option><option>17</option><option>18</option></select></label>
+        <label>Host RAM (GB)<input type="number" id="d-ram" value="64" min="1"></label>
+      </div>
+      <div class="row2">
+        <label>Decoding connections<span class="hint">active slots</span><input type="number" id="d-slots" value="3" min="1"></label>
+        <label>RAM budget (%)<span class="hint">for all of them</span><input type="number" id="d-budget" value="5" min="0.5" max="25" step="0.5"></label>
+      </div>
+      <div class="row2">
+        <label>Largest transaction (MB)<span class="hint">WAL it writes</span><input type="number" id="d-txn" value="300" min="1"></label>
+        <label>At the same time<span class="hint">large txns in flight</span><input type="number" id="d-concurrent" value="1" min="1"></label>
+      </div>
+      <label>Overhead factor <span class="hint">Decoded changes take more memory than the WAL they came from. 2 is a safe start; calibrate with the second query on the right.</span><input type="number" id="d-factor" value="2" min="1" max="10" step="0.1"></label>
+      <label>Consumer
+        <select id="d-consumer">
+          <option value="debezium">Debezium or another external CDC tool</option>
+          <option value="pgoutput">PostgreSQL subscription (pgoutput)</option>
+          <option value="other">wal2json or another output plugin</option>
+        </select></label>
+      <div class="row2">
+        <label>Free WAL space (GB)<span class="hint">optional</span><input type="number" id="d-walFree" value="200" min="0"></label>
+        <label>CDC role<input type="text" id="d-role" value="debezium" spellcheck="false"></label>
+      </div>
+    </div>
+    <div class="outputs" id="o-decoding" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 4 MAINTENANCE -->
+<section class="engine" id="v-maintenance" aria-labelledby="h-maintenance">
+  <header>
+    <h2 id="h-maintenance">Git maintenance schedule builder</h2>
+    <p class="id">GitMaintenanceRegisterBackgroundScheduleBuilder</p>
+    <p class="lede">Move repository upkeep off your command line and onto the OS scheduler. Pick your Git version, scheduler and task cadences; get a setup script, the checks that prove it’s running, and the way back out.</p>
+    <details class="fix"><summary>What changed from the spec</summary><ul>
+      <li>There’s no git maintenance status command. Verification reads maintenance.repo and the scheduler itself.</li>
+      <li>maintenance.prefetch.remote doesn’t exist. Prefetch fetches every remote into refs/prefetch/; to skip one, set remote.&lt;name&gt;.skipFetchAll.</li>
+      <li>Commands are gated by Git version: start/register need 2.30, launchd and Task Scheduler 2.31, systemd timers and --scheduler 2.34.</li>
+      <li>systemd user timers stop at logout, so servers get loginctl enable-linger.</li>
+    </ul></details>
+  </header>
+  <div class="work">
+    <div class="inputs">
+      <div class="row2">
+        <label>Git version<input type="text" id="g-version" value="2.47.1" spellcheck="false"></label>
+        <label>Scheduler
+          <select id="g-scheduler">
+            <option value="auto">Git’s default</option>
+            <option value="systemd-timer" selected>systemd timers</option>
+            <option value="crontab">cron</option>
+            <option value="launchctl">launchd (macOS)</option>
+            <option value="schtasks">Task Scheduler (Windows)</option>
+          </select></label>
+      </div>
+      <label>Repositories <span class="hint">one path per line; leave empty to run inside one repo</span>
+        <textarea id="g-repos" spellcheck="false" style="min-height:80px">/srv/monorepo</textarea></label>
+      <label class="check"><input type="checkbox" id="g-prefetch" checked> Prefetch remotes in the background</label>
+      <label>Remotes to skip in prefetch <span class="hint">comma-separated</span><input type="text" id="g-skipRemotes" placeholder="upstream" spellcheck="false"></label>
+      <label class="check" id="g-linger-wrap"><input type="checkbox" id="g-linger" checked> Keep timers running after logout (servers)</label>
+      <div class="grp"><span>Task cadence</span>
+        <div class="tasks" id="g-tasks"></div></div>
+    </div>
+    <div class="outputs" id="o-maintenance" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 5 WATCHDOG -->
+<section class="engine" id="v-watchdog" aria-labelledby="h-watchdog">
+  <header>
+    <h2 id="h-watchdog">AsyncLocalStorage context leak watchdog</h2>
+    <p class="id">NodeJsAsyncLocalStorageContextLeakWatchdogAuditor</p>
+    <p class="lede">Generate a dependency-free TypeScript module that notices when request contexts stop being garbage-collected, names what each leaked context is holding, and gives your tests a deterministic check.</p>
+    <details class="fix"><summary>What changed from the spec</summary><ul>
+      <li>The spec’s check would fire on every request. Its setTimeout is created inside run(), so the timer itself keeps the context alive until it fires.</li>
+      <li>One uncollected context 10 s later proves nothing; V8 collects when it wants to. This version alerts only when the overdue count rises for several sweeps in a row.</li>
+      <li>In Express, next() returns before the response ends, so the try/finally fired too early. Contexts now close on the response’s close event.</li>
+      <li>Tests get assertNoRetainedContexts(), which forces GC under --expose-gc. Both generated tests were run on Node 22 and pass.</li>
+    </ul></details>
+  </header>
+  <div class="work">
+    <div class="inputs">
+      <div class="row2">
+        <label>Storage export<input type="text" id="w-storeName" value="requestContext" spellcheck="false"></label>
+        <label>Framework<select id="w-framework"><option value="express">Express</option><option value="fastify">Fastify</option><option value="http">node:http</option></select></label>
+      </div>
+      <label>Store fields <span class="hint">comma-separated; reported when a leaked context still holds them</span><input type="text" id="w-keys" value="userId, tenantId, dbClient, span" spellcheck="false"></label>
+      <div class="row2">
+        <label>Sample rate<span class="hint">0–1</span><input type="number" id="w-rate" value="0.02" min="0.001" max="1" step="0.01"></label>
+        <label>Overdue after (ms)<input type="number" id="w-deadline" value="30000" min="1000" step="1000"></label>
+      </div>
+      <div class="row2">
+        <label>Sweep every (ms)<input type="number" id="w-window" value="60000" min="1000" step="1000"></label>
+        <label>Rising sweeps to alert<input type="number" id="w-streak" value="5" min="2" max="20"></label>
+      </div>
+    </div>
+    <div class="outputs" id="o-watchdog" aria-live="polite"></div>
+  </div>
+</section>
+</main>
+
+<footer class="wrap">
+  <blockquote>And God is able to make all grace abound toward you; that ye, always having all sufficiency in all things, may abound to every good work.<cite>2 Corinthians 9:8</cite></blockquote>
+  <p>Built under <strong>Finister Global Trust</strong>, founded by Marque Treyvaughn Finister, a veteran-owned business. <a href="https://finister.app">finister.app</a></p>
+  <p class="members">Trust members: Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar’Kayla Jataun Wheat-Finister, Alonzo James Coleman Junior.</p>
+  <p>Output is generated from public specifications (RFC 4398, RFC 4034, RFC 4821, RFC 9580, PostgreSQL and Git documentation). Review it before applying to production systems.</p>
+</footer>
+
+<script>
+/* Reveille engines — pure logic, no DOM. Finister Global Trust. */
+"use strict";
+
+/* ---------- shared byte helpers ---------- */
+function b64ToBytes(s) {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s) || s.length % 4 !== 0) throw new Error("The payload isn’t valid Base64 (after removing whitespace it must use A–Z, a–z, 0–9, + and /, with = padding only at the end).");
+  const bin = atob(s); const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+function bytesToB64(u) {
+  let s = "";
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function toHex(u, sep) { return Array.from(u, b => b.toString(16).padStart(2, "0")).join(sep || ""); }
+function chunk(str, n) { const out = []; for (let i = 0; i < str.length; i += n) out.push(str.slice(i, i + n)); return out; }
+
+/* ---------- DER ---------- */
+function tlv(b, off) {
+  if (off + 2 > b.length) throw new Error("The certificate ends early; it looks truncated.");
+  const tag = b[off]; let p = off + 1; let len = b[p++];
+  if (len & 0x80) {
+    const n = len & 0x7f;
+    if (n === 0 || n > 4) throw new Error("Unsupported DER length encoding.");
+    len = 0; for (let i = 0; i < n; i++) len = len * 256 + b[p++];
+  }
+  const end = p + len;
+  if (end > b.length) throw new Error("A DER length runs past the end of the data; the certificate looks truncated.");
+  return { tag, start: p, end };
+}
+function kids(b, node) { const out = []; let o = node.start; while (o < node.end) { const c = tlv(b, o); out.push(c); o = c.end; } return out; }
+function oidStr(b, node) {
+  const v = b.subarray(node.start, node.end);
+  const parts = [Math.min(2, Math.floor(v[0] / 40)), v[0] - Math.min(2, Math.floor(v[0] / 40)) * 40];
+  let n = 0;
+  for (let i = 1; i < v.length; i++) { n = n * 128 + (v[i] & 0x7f); if (!(v[i] & 0x80)) { parts.push(n); n = 0; } }
+  return parts.join(".");
+}
+function derTime(b, node) {
+  const s = new TextDecoder().decode(b.subarray(node.start, node.end));
+  let y, rest;
+  if (node.tag === 0x17) { y = +s.slice(0, 2); y += y < 50 ? 2000 : 1900; rest = s.slice(2); }
+  else { y = +s.slice(0, 4); rest = s.slice(4); }
+  return new Date(Date.UTC(y, +rest.slice(0, 2) - 1, +rest.slice(2, 4), +rest.slice(4, 6), +rest.slice(6, 8), +rest.slice(8, 10) || 0));
+}
+function parseX509(der) {
+  const cert = tlv(der, 0);
+  if (cert.tag !== 0x30) throw new Error("This isn’t a DER certificate (it doesn’t start with a SEQUENCE).");
+  const top = kids(der, cert);
+  const t = kids(der, top[0]);
+  const i = t[0].tag === 0xa0 ? 1 : 0;
+  if (t.length < i + 6) throw new Error("The certificate’s TBSCertificate is missing fields.");
+  const validity = kids(der, t[i + 3]);
+  let cn = null;
+  for (const set of kids(der, t[i + 4])) for (const atv of kids(der, set)) {
+    const [o, val] = kids(der, atv);
+    if (oidStr(der, o) === "2.5.4.3") cn = new TextDecoder().decode(der.subarray(val.start, val.end));
+  }
+  const [alg, bits] = kids(der, t[i + 5]);
+  const algK = kids(der, alg);
+  const algOid = oidStr(der, algK[0]);
+  const curveOid = algK[1] && algK[1].tag === 0x06 ? oidStr(der, algK[1]) : null;
+  return {
+    cn, notBefore: derTime(der, validity[0]), notAfter: derTime(der, validity[1]),
+    algOid, curveOid, key: der.subarray(bits.start + 1, bits.end), trailing: der.length - cert.end
+  };
+}
+/* SubjectPublicKeyInfo → DNSKEY public-key field (RFC 3110 / 6605 / 8080) */
+function dnskeyFromSpki(info, rsaAlg) {
+  if (info.algOid === "1.2.840.113549.1.1.1") {
+    const seq = tlv(info.key, 0); const [n, e] = kids(info.key, seq);
+    let mod = info.key.subarray(n.start, n.end), exp = info.key.subarray(e.start, e.end);
+    while (mod.length && mod[0] === 0) mod = mod.subarray(1);
+    while (exp.length && exp[0] === 0) exp = exp.subarray(1);
+    const head = exp.length <= 255 ? [exp.length] : [0, exp.length >> 8, exp.length & 255];
+    const out = new Uint8Array(head.length + exp.length + mod.length);
+    out.set(head, 0); out.set(exp, head.length); out.set(mod, head.length + exp.length);
+    return { alg: rsaAlg, key: out, label: "RSA " + (mod.length * 8) + "-bit" };
+  }
+  if (info.algOid === "1.2.840.10045.2.1") {
+    const curves = { "1.2.840.10045.3.1.7": [13, 64, "ECDSA P-256"], "1.3.132.0.34": [14, 96, "ECDSA P-384"] };
+    const c = curves[info.curveOid];
+    if (!c) return { unsupported: "Its EC curve (" + info.curveOid + ") has no DNSSEC algorithm number." };
+    if (info.key[0] !== 0x04 || info.key.length !== c[1] + 1) return { unsupported: "The EC point isn’t in uncompressed form." };
+    return { alg: c[0], key: info.key.subarray(1), label: c[2] };
+  }
+  if (info.algOid === "1.3.101.112") return { alg: 15, key: info.key, label: "Ed25519" };
+  if (info.algOid === "1.3.101.113") return { alg: 16, key: info.key, label: "Ed448" };
+  return { unsupported: "Its key algorithm (" + info.algOid + ") has no DNSSEC algorithm number." };
+}
+/* RFC 4034 Appendix B key tag over DNSKEY RDATA */
+function keyTag(flags, alg, key) {
+  const rd = new Uint8Array(4 + key.length);
+  rd[0] = flags >> 8; rd[1] = flags & 255; rd[2] = 3; rd[3] = alg; rd.set(key, 4);
+  let ac = 0;
+  for (let i = 0; i < rd.length; i++) ac += (i & 1) ? rd[i] : rd[i] << 8;
+  ac += (ac >> 16) & 0xffff;
+  return ac & 0xffff;
+}
+
+/* ---------- OpenPGP ---------- */
+function crc24(b) {
+  let crc = 0xb704ce;
+  for (let k = 0; k < b.length; k++) { crc ^= b[k] << 16; for (let i = 0; i < 8; i++) { crc <<= 1; if (crc & 0x1000000) crc ^= 0x1864cfb; } }
+  return crc & 0xffffff;
+}
+function dearmorPgp(text) {
+  if (/BEGIN PGP PRIVATE KEY BLOCK/.test(text)) throw new Error("That’s a private key block. Export only the public key (gpg --armor --export you@example.com) and paste that.");
+  const m = text.match(/-----BEGIN PGP PUBLIC KEY BLOCK-----([\s\S]*?)-----END PGP PUBLIC KEY BLOCK-----/);
+  let b64, checksum = null;
+  if (m) {
+    const lines = m[1].split(/\r?\n/).slice(1);
+    let j = 0; while (j < lines.length && /^[A-Za-z][A-Za-z0-9-]*: /.test(lines[j])) j++;
+    const body = [];
+    for (let k = j; k < lines.length; k++) {
+      const L = lines[k].trim(); if (!L) continue;
+      if (/^=[A-Za-z0-9+/]{4}$/.test(L)) { checksum = L.slice(1); continue; }
+      body.push(L);
+    }
+    b64 = body.join("");
+  } else {
+    if (/-----BEGIN/.test(text)) throw new Error("No “BEGIN PGP PUBLIC KEY BLOCK” armor found.");
+    b64 = text.replace(/\s+/g, "");
+  }
+  const bytes = b64ToBytes(b64);
+  let crcOk = null;
+  if (checksum) { const c = b64ToBytes(checksum); crcOk = ((c[0] << 16) | (c[1] << 8) | c[2]) === crc24(bytes); }
+  return { bytes, crcOk };
+}
+function firstPgpPacket(b) {
+  const h = b[0]; if (!(h & 0x80)) throw new Error("This isn’t an OpenPGP packet stream.");
+  let tag, len, p = 1;
+  const u32 = q => ((b[q] << 24) >>> 0) + (b[q + 1] << 16) + (b[q + 2] << 8) + b[q + 3];
+  if (h & 0x40) {
+    tag = h & 0x3f; const o1 = b[p++];
+    if (o1 < 192) len = o1;
+    else if (o1 < 224) { len = ((o1 - 192) << 8) + b[p++] + 192; }
+    else if (o1 === 255) { len = u32(p); p += 4; }
+    else throw new Error("A key packet can’t use partial lengths.");
+  } else {
+    tag = (h >> 2) & 0xf; const lt = h & 3;
+    if (lt === 0) len = b[p++]; else if (lt === 1) { len = (b[p] << 8) | b[p + 1]; p += 2; }
+    else if (lt === 2) { len = u32(p); p += 4; } else throw new Error("Indeterminate-length packets aren’t allowed here.");
+  }
+  if (p + len > b.length) throw new Error("The first packet runs past the end of the data.");
+  return { tag, body: b.subarray(p, p + len) };
+}
+async function pgpFingerprint(body) {
+  const v = body[0];
+  if (!(globalThis.crypto && crypto.subtle)) return { version: v };
+  if (v === 4) {
+    const pre = new Uint8Array(3 + body.length); pre[0] = 0x99; pre[1] = body.length >> 8; pre[2] = body.length & 255; pre.set(body, 3);
+    const fp = new Uint8Array(await crypto.subtle.digest("SHA-1", pre));
+    return { version: 4, fp: toHex(fp).toUpperCase(), keyId: toHex(fp.subarray(12)).toUpperCase() };
+  }
+  if (v === 6) {
+    const L = body.length, pre = new Uint8Array(5 + L);
+    pre[0] = 0x9b; pre[1] = (L >>> 24) & 255; pre[2] = (L >> 16) & 255; pre[3] = (L >> 8) & 255; pre[4] = L & 255; pre.set(body, 5);
+    const fp = new Uint8Array(await crypto.subtle.digest("SHA-256", pre));
+    return { version: 6, fp: toHex(fp).toUpperCase(), keyId: toHex(fp.subarray(0, 8)).toUpperCase() };
+  }
+  return { version: v };
+}
+
+/* ---------- owner names ---------- */
+function escapeLabel(s) {
+  const bytes = new TextEncoder().encode(s); let out = "";
+  for (const b of bytes) {
+    const ch = String.fromCharCode(b);
+    if (/[A-Za-z0-9\-_+=!#%&'*/?^`{|}~]/.test(ch)) out += ch;
+    else if (ch === ".") out += "\\.";
+    else if (ch === "\\") out += "\\\\";
+    else out += "\\" + String(b).padStart(3, "0");
+  }
+  return { text: out, bytes: bytes.length };
+}
+function normDomain(d) {
+  d = d.trim().replace(/^\.+/, "").replace(/\.+$/, "").toLowerCase();
+  if (!d) throw new Error("Enter a domain.");
+  for (const l of d.split(".")) {
+    if (!l || l.length > 63 || !/^[a-z0-9_]([a-z0-9-_]*[a-z0-9_])?$/.test(l)) throw new Error("“" + d + "” isn’t a valid hostname (each label 1–63 letters, digits or hyphens).");
+  }
+  if (d.length > 253) throw new Error("The name is longer than 253 characters.");
+  return d;
+}
+function ownerName(mode, value) {
+  value = value.trim();
+  if (mode === "email") {
+    const at = value.lastIndexOf("@");
+    if (at < 1 || at === value.length - 1) throw new Error("Enter a full email address, like alice@example.com.");
+    const lab = escapeLabel(value.slice(0, at));
+    if (lab.bytes > 63) throw new Error("The local part is longer than 63 bytes, so it can’t be one DNS label.");
+    return lab.text + "." + normDomain(value.slice(at + 1));
+  }
+  return normDomain(value);
+}
+
+/* ---------- Engine 1: DNS CERT ---------- */
+const CERT_TYPES = { PKIX: 1, PGP: 3, IPKIX: 4, IPGP: 6 };
+async function buildCert(o) {
+  const warns = []; const facts = [];
+  const owner = ownerName(o.ownerMode, o.owner);
+  const ttl = Math.round(+o.ttl);
+  if (!(ttl >= 0 && ttl <= 2147483647)) throw new Error("TTL must be a whole number of seconds.");
+  let data, alg = 0, tag = 0;
+  if (o.type === "PKIX") {
+    const raw = o.payload;
+    if (/PRIVATE KEY-----/.test(raw)) throw new Error("That input contains a private key. Paste only the certificate.");
+    const pems = raw.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
+    let b64;
+    if (pems) { if (pems.length > 1) warns.push("You pasted " + pems.length + " certificates; only the first is used. Publish one CERT record per certificate (intermediates usually don’t belong in DNS)."); b64 = pems[0].replace(/-----[^-]+-----/g, "").replace(/\s+/g, ""); }
+    else if (/-----BEGIN/.test(raw)) throw new Error("Only “BEGIN CERTIFICATE” PEM blocks are accepted for PKIX.");
+    else b64 = raw.replace(/\s+/g, "");
+    if (!b64) throw new Error("Paste a certificate (PEM or Base64 DER).");
+    data = b64ToBytes(b64);
+    const info = parseX509(data);
+    if (info.trailing) throw new Error("There are " + info.trailing + " stray bytes after the certificate.");
+    facts.push(["Subject CN", info.cn || "(none)"], ["Valid until", info.notAfter.toISOString().slice(0, 10)]);
+    if (info.notAfter < (o.now || new Date())) warns.push("This certificate expired on " + info.notAfter.toISOString().slice(0, 10) + ".");
+    const dk = dnskeyFromSpki(info, +o.rsaAlg);
+    if (dk.unsupported) { facts.push(["Key", "not DNSSEC-representable"]); if (o.tagMode === "compute") warns.push(dk.unsupported + " Per RFC 4398 §2.1 the algorithm and key tag are set to 0."); }
+    else {
+      facts.push(["Key", dk.label]);
+      if (o.tagMode === "compute") { alg = dk.alg; tag = keyTag(+o.flags, dk.alg, dk.key); }
+    }
+  } else if (o.type === "PGP") {
+    if (!o.payload.trim()) throw new Error("Paste an armored public key block.");
+    const d = dearmorPgp(o.payload); data = d.bytes;
+    if (d.crcOk === false) throw new Error("The armor checksum doesn’t match the key data. The block was altered or copied incompletely.");
+    const pk = firstPgpPacket(data);
+    if (pk.tag === 5 || pk.tag === 7) throw new Error("This block holds a secret key packet. Export the public key only.");
+    if (pk.tag !== 6) throw new Error("The first packet is tag " + pk.tag + ", not a public key (tag 6).");
+    const fp = await pgpFingerprint(pk.body);
+    facts.push(["Key version", "v" + fp.version], ["Armor checksum", d.crcOk === null ? "absent (allowed)" : "verified"]);
+    if (fp.fp) facts.push(["Fingerprint", fp.fp], ["Key ID", fp.keyId]);
+    else warns.push("Fingerprint not computed for v" + fp.version + " keys.");
+  } else if (o.type === "IPKIX") {
+    const url = o.url.trim();
+    if (!/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(url)) throw new Error("Enter the full URL of the certificate, like https://example.com/alice.cer.");
+    if (/^http:/i.test(url)) warns.push("Plain HTTP lets anyone on the path swap the certificate. The record can’t vouch for what the URL returns, so prefer HTTPS.");
+    data = new TextEncoder().encode(url);
+  } else if (o.type === "IPGP") {
+    const fpHex = o.fp.replace(/[\s:]/g, "");
+    if (fpHex && !/^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.test(fpHex)) throw new Error("A fingerprint is 40 hex digits (v4) or 64 (v6).");
+    const url = o.url.trim();
+    if (!fpHex && !url) throw new Error("IPGP needs a fingerprint, a URL, or both.");
+    const fpb = fpHex ? Uint8Array.from(fpHex.match(/../g), h => parseInt(h, 16)) : new Uint8Array(0);
+    const ub = new TextEncoder().encode(url);
+    data = new Uint8Array(1 + fpb.length + ub.length); data[0] = fpb.length; data.set(fpb, 1); data.set(ub, 1 + fpb.length);
+  } else throw new Error("Unknown certificate type.");
+
+  if (o.tagMode === "manual" && (o.type === "PKIX" || o.type === "PGP")) {
+    alg = Math.round(+o.manualAlg); tag = Math.round(+o.manualTag);
+    if (!(alg >= 0 && alg <= 255)) throw new Error("Algorithm must be 0–255.");
+    if (!(tag >= 0 && tag <= 65535)) throw new Error("Key tag must be 0–65535.");
+    if (alg === 0 && tag !== 0) warns.push("With algorithm 0 the key tag is meaningless; RFC 4398 says it SHOULD be 0.");
+  }
+  const rdLen = 5 + data.length;
+  if (rdLen > 65535) throw new Error("RDATA would be " + rdLen + " bytes; the DNS limit is 65,535.");
+  if (rdLen > 1232) warns.push("RDATA is " + rdLen.toLocaleString("en-US") + " bytes, so answers exceed the 1,232-byte UDP size most resolvers use. They’ll retry over TCP; make sure TCP/53 is open on your authoritative servers.");
+  const b64 = bytesToB64(data);
+  const typeCode = CERT_TYPES[o.type];
+  const rdata = new Uint8Array(rdLen);
+  rdata[0] = typeCode >> 8; rdata[1] = typeCode & 255; rdata[2] = tag >> 8; rdata[3] = tag & 255; rdata[4] = alg; rdata.set(data, 5);
+  const fq = owner + ".";
+  const zone = b64.length <= 56
+    ? fq + " " + ttl + " IN CERT " + o.type + " " + tag + " " + alg + " " + b64
+    : fq + " " + ttl + " IN CERT " + o.type + " " + tag + " " + alg + " (\n" + chunk(b64, 56).map(c => "\t" + c).join("\n") + " )";
+  const hx = toHex(rdata);
+  const generic = fq + " " + ttl + " IN TYPE37 \\# " + rdLen + " (\n" + chunk(hx, 64).map(c => "\t" + c).join("\n") + " )";
+  const verify = ["# Query it (+dnssec shows whether the answer is signed):", "dig +dnssec +multi CERT " + fq];
+  if (o.type === "PKIX") verify.push("", "# Pull the certificate back out and inspect it:",
+    "dig +short CERT " + fq + " | awk '{$1=$2=$3=\"\"; print}' | tr -d ' ' \\", "  | base64 -d | openssl x509 -inform DER -noout -subject -enddate");
+  if (o.type === "PGP" || o.type === "IPGP") verify.push("", "# Let GnuPG fetch the key over DNS CERT:",
+    "gpg --auto-key-locate clear,nodefault,cert --locate-keys " + (o.ownerMode === "email" ? o.owner.trim() : "<address>"));
+  facts.unshift(["Owner name", fq], ["Type", o.type + " (" + typeCode + ")"], ["Key tag / algorithm", tag + " / " + alg], ["RDATA size", rdLen.toLocaleString("en-US") + " bytes"]);
+  warns.push("CERT records are only as trustworthy as the zone. Sign it with DNSSEC, or clients have no reason to believe the key.");
+  return { zone, generic, verify: verify.join("\n"), facts, warns };
+}
+
+/* ---------- Engine 2: PLPMTUD re-probe ---------- */
+function probeCount(range, th) { let r = range, n = 0; while (r >= th) { r = Math.floor(r / 2); n++; } return n; }
+function buildProbe(o) {
+  const warns = [];
+  const mtu = Math.round(+o.mtu), baseMss = Math.round(+o.baseMss), rtt = +o.rtt;
+  if (!(mtu >= 576 && mtu <= 65535)) throw new Error("Interface MTU must be between 576 and 65,535.");
+  if (!(baseMss >= 48 && baseMss <= 9000)) throw new Error("tcp_base_mss must be between 48 and 9,000.");
+  if (!(rtt > 0)) throw new Error("Enter a round-trip time above 0 ms.");
+  const ip = o.ipver === "6" ? 40 : 20;
+  const low = baseMss + ip + 20, range = mtu - low;
+  if (range <= 0) throw new Error("tcp_base_mss already fills the interface MTU, so there’s nothing to probe for.");
+  const prof = { stream: 120, mixed: 300, short: 600 }[o.profile];
+  const interval = o.interval !== "" && o.interval != null ? Math.round(+o.interval) : prof;
+  if (!(interval >= 1)) throw new Error("Probe interval must be at least 1 second.");
+  let th;
+  if (o.threshold !== "" && o.threshold != null) { th = Math.round(+o.threshold); if (!(th >= 1)) throw new Error("Probe threshold must be at least 1 byte."); }
+  else { th = 8; while (probeCount(range, th) > 8) th *= 2; }
+  const probes = probeCount(range, th);
+  const convergeMs = probes * rtt;
+  const recoverSec = interval + convergeMs / 1000;
+  const framing = 12 + 38; // timestamps + Ethernet preamble/header/FCS/IFG
+  const mssFull = mtu - ip - 20, effFull = (mssFull - 12) / (mtu + 38);
+  const effBase = (baseMss - 12) / (baseMss + ip + 20 + 38);
+  const penalty = 1 - effBase / effFull;
+  if (o.profile === "short" && o.interval === "") warns.push("Short-lived connections close long before any re-probe timer fires, so the default 600 s is kept. Tuning the interval only pays off for connections that live for minutes.");
+  if (interval < 60) warns.push("Below 60 s, a path that’s still broken eats a lost probe segment (and its retransmission) every " + interval + " s on every long-lived connection.");
+  if (o.mode === "2") warns.push("Mode 2 turns probing on from the first packet, and Linux caps every new connection’s MSS at tcp_base_mss (" + baseMss + ") until probes succeed. Use mode 1 unless you know the paths black-hole.");
+  if (th > 8) warns.push("A " + th + "-byte threshold stops the search up to " + th + " bytes short of the true path MTU, trading at most " + (th / mtu * 100).toFixed(2) + "% of packet size for fewer probes.");
+  const sysctl = [
+    "# /etc/sysctl.d/60-tcp-plpmtud-reprobe.conf",
+    "# RFC 4821 PLPMTUD: 1 = probe after a black hole is detected (recommended), 2 = always",
+    "net.ipv4.tcp_mtu_probing = " + o.mode,
+    "# Starting MSS for the search when probing kicks in (Linux default 1024)",
+    "net.ipv4.tcp_base_mss = " + baseMss,
+    "# Seconds before a connection re-tests a larger MTU after its last search (default 600)",
+    "net.ipv4.tcp_probe_interval = " + interval,
+    "# Stop the binary search once high and low are this many bytes apart (default 8)",
+    "net.ipv4.tcp_probe_threshold = " + th,
+    "# These net.ipv4.tcp_* keys also govern TCP over IPv6."
+  ].join("\n");
+  const runtime = [
+    "uname -r   # tcp_probe_interval/threshold need Linux 4.1+",
+    "sudo sysctl -w net.ipv4.tcp_mtu_probing=" + o.mode + " net.ipv4.tcp_base_mss=" + baseMss + " \\",
+    "  net.ipv4.tcp_probe_interval=" + interval + " net.ipv4.tcp_probe_threshold=" + th,
+    "sudo sysctl --system   # reload drop-ins after editing the file",
+    "# Containers: these are per network namespace. Set them inside each pod or netns, not just on the host."
+  ].join("\n");
+  const audit = [
+    "# Probe outcomes since boot (Success should climb after a path heals):",
+    "nstat -az TcpExtTCPMTUPSuccess TcpExtTCPMTUPFail",
+    "",
+    "# Per-connection view: compare mss: and pmtu: on a long-lived socket",
+    "ss -tin state established '( dport = :443 )' | grep -Eo 'mss:[0-9]+|pmtu:[0-9]+'",
+    "",
+    "# Cached path MTU exception for a destination, if any:",
+    "ip route get <destination-ip>"
+  ].join("\n");
+  const facts = [
+    ["Search range", low + " → " + mtu + " bytes (" + range + ")"],
+    ["Probes per search", String(probes)],
+    ["Search time at " + rtt + " ms RTT", convergeMs < 1000 ? Math.round(convergeMs) + " ms" : (convergeMs / 1000).toFixed(1) + " s"],
+    ["Worst-case time stuck small after the path heals", fmtDur(recoverSec)],
+    ["Goodput lost while stuck at base MSS", (penalty * 100).toFixed(1) + "%"],
+    ["Re-probes per connection per day", Math.floor(86400 / interval).toLocaleString("en-US")]
+  ];
+  return { sysctl, runtime, audit, facts, warns, interval, th, framing };
+}
+function fmtDur(s) { if (s < 90) return Math.round(s) + " s"; if (s < 5400) return (s / 60).toFixed(1) + " min"; return (s / 3600).toFixed(1) + " h"; }
+
+/* ---------- Engine 3: logical_decoding_work_mem ---------- */
+const PG_STEPS = [64, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192];
+function stepUp(mb) { for (const s of PG_STEPS) if (s >= mb) return s; return Math.ceil(mb / 1024) * 1024; }
+function stepDown(mb) { let r = 64; for (const s of PG_STEPS) if (s <= mb) r = s; return mb > 8192 ? Math.floor(mb / 1024) * 1024 : r; }
+function buildDecoding(o) {
+  const warns = [];
+  const ram = +o.ram, slots = Math.round(+o.slots), txn = +o.txn, conc = Math.max(1, Math.round(+o.concurrent)), factor = +o.factor, budget = +o.budget, walFree = o.walFree === "" ? null : +o.walFree;
+  if (!(ram > 0)) throw new Error("Enter host RAM in GB.");
+  if (!(slots >= 1)) throw new Error("At least one decoding connection is needed.");
+  if (!(txn > 0)) throw new Error("Enter the size of your largest transaction in MB.");
+  if (!(factor >= 1 && factor <= 10)) throw new Error("Overhead factor should be between 1 and 10.");
+  if (!(budget > 0 && budget <= 25)) throw new Error("Keep the RAM budget between 0 and 25%.");
+  const need = txn * factor * conc;
+  const target = stepUp(need);
+  const capPer = (ram * 1024 * budget / 100) / slots;
+  const cap = Math.max(64, stepDown(capPer));
+  const chosen = Math.max(64, Math.min(target, cap));
+  const worst = chosen * slots;
+  const fits = chosen >= need;
+  const streaming = (o.consumer === "pgoutput");
+  const ver = +o.pg;
+  if (!fits) {
+    if (streaming) warns.push("The largest transactions (~" + Math.round(need) + " MB decoded) won’t fit the " + chosen + " MB the RAM budget allows. Turn on streaming on the subscription so they’re sent while in progress instead of spilled" + (ver >= 16 ? " (streaming = parallel applies them with parallel workers)." : "."));
+    else warns.push("The largest transactions (~" + Math.round(need) + " MB decoded) won’t fit the " + chosen + " MB the RAM budget allows, and this consumer can’t take streamed in-progress transactions, so those will still spill. Raise the budget, split the batch job into smaller commits, or accept the spill.");
+  }
+  if (worst > ram * 1024 * 0.15) warns.push("Worst case is " + worst + " MB across " + slots + " connections, over 15% of RAM. That memory competes with shared_buffers and work_mem.");
+  warns.push("The limit is per walsender and covers every transaction it’s holding at once, not each transaction separately. That’s why concurrent large transactions multiply the need.");
+  const conf = [
+    "# postgresql.conf, or ALTER SYSTEM (no restart needed)",
+    "# Decoded changes a walsender holds in memory before spilling to pg_replslot/<slot>/",
+    "logical_decoding_work_mem = '" + chosen + "MB'   # default 64MB; worst case " + worst + " MB total",
+    walFree != null && walFree > 0
+      ? "# Cap WAL a lagging slot may pin (~60% of the " + walFree + " GB free on the WAL volume)\nmax_slot_wal_keep_size = '" + Math.max(1, Math.floor(walFree * 0.6)) + "GB'"
+      : "# max_slot_wal_keep_size: left at -1 (unlimited). Enter free WAL space to size a cap."
+  ].join("\n");
+  const apply = [
+    "ALTER SYSTEM SET logical_decoding_work_mem = '" + chosen + "MB';",
+    "SELECT pg_reload_conf();",
+    "",
+    "-- Or scope it to the CDC login only (it’s a per-session setting):",
+    "ALTER ROLE " + (o.role || "cdc_user") + " SET logical_decoding_work_mem = '" + chosen + "MB';",
+    "-- Role settings apply to new connections: restart the connector, then confirm",
+    "-- from its session with SHOW logical_decoding_work_mem;",
+    streaming ? "\n-- Subscriber side (PostgreSQL 14+), stream big transactions instead of spilling:\nALTER SUBSCRIPTION <sub> SET (streaming = " + (ver >= 16 ? "parallel" : "on") + ");" : ""
+  ].join("\n").trim();
+  const audit = [
+    "-- Spill pressure per slot (PostgreSQL 14+). spill_pct near 0 is the goal.",
+    "SELECT slot_name,",
+    "       spill_txns, spill_count, pg_size_pretty(spill_bytes) AS spilled,",
+    "       stream_txns, pg_size_pretty(stream_bytes) AS streamed,",
+    "       round(100.0 * spill_bytes / nullif(total_bytes, 0), 1) AS spill_pct,",
+    "       stats_reset",
+    "FROM pg_stat_replication_slots;",
+    "",
+    "-- Calibrate the overhead factor: average decoded size of a spilled transaction",
+    "SELECT slot_name, pg_size_pretty(spill_bytes / nullif(spill_txns, 0)) AS avg_spilled_txn",
+    "FROM pg_stat_replication_slots;",
+    "",
+    "-- How close each slot is to losing its WAL (wal_status 'lost' means a resnapshot):",
+    "SELECT slot_name, active, wal_status, pg_size_pretty(safe_wal_size) AS headroom",
+    "FROM pg_replication_slots WHERE slot_type = 'logical';",
+    "",
+    "-- Start a clean measurement window after changing the setting:",
+    "SELECT pg_stat_reset_replication_slot(NULL);"
+  ].join("\n");
+  if (walFree != null && walFree > 0) warns.push("max_slot_wal_keep_size is a trade: when a slot falls further behind than the cap, PostgreSQL invalidates it and the CDC consumer must re-snapshot. Without a cap, a stalled consumer can fill the disk instead.");
+  const facts = [
+    ["Decoded memory needed", Math.round(need) + " MB"],
+    ["RAM budget per connection", Math.floor(capPer) + " MB"],
+    ["Setting", chosen + " MB"],
+    ["Worst case, all connections", worst + " MB"],
+    ["Largest transactions fit in memory", fits ? "yes" : "no"]
+  ];
+  return { conf, apply, audit, facts, warns, chosen };
+}
+
+/* ---------- Engine 4: git maintenance ---------- */
+const GIT_TASKS = [
+  ["commit-graph", "hourly", "Rewrites the commit-graph so log, merge-base and status walks stay fast"],
+  ["prefetch", "hourly", "Fetches every remote into refs/prefetch/ in the background; never moves your branches or refs/remotes"],
+  ["loose-objects", "daily", "Packs loose objects into a small pack"],
+  ["incremental-repack", "daily", "Consolidates small packs using the multi-pack-index"],
+  ["pack-refs", "weekly", "Packs loose refs (needs a Git that lists it under git help maintenance)"],
+  ["gc", "off", "Full git gc; heavy, and the incremental strategy leaves it off"]
+];
+function parseVer(s) { const m = String(s).match(/(\d+)\.(\d+)/); return m ? [+m[1], +m[2]] : null; }
+function verGte(v, a, b) { return v[0] > a || (v[0] === a && v[1] >= b); }
+function buildMaintenance(o) {
+  const warns = [];
+  const v = parseVer(o.version);
+  if (!v) throw new Error("Enter your Git version, like 2.47.1 (git --version).");
+  if (!verGte(v, 2, 30)) throw new Error("git maintenance start/register arrived in Git 2.30. Upgrade Git first.");
+  const win = o.scheduler === "schtasks";
+  const repos = o.repos.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const remotes = o.skipRemotes.split(/[\s,]+/).map(s => s.trim()).filter(Boolean);
+  for (const r of remotes) if (!/^[A-Za-z0-9._\/-]+$/.test(r)) throw new Error("“" + r + "” isn’t a valid remote name.");
+  const sched = o.schedules;
+  const lines = [];
+  const q = p => win ? "'" + p.replace(/'/g, "''") + "'" : "'" + p.replace(/'/g, "'\\''") + "'";
+  const perRepo = [];
+  perRepo.push("git maintenance register");
+  perRepo.push("git config maintenance.strategy incremental");
+  perRepo.push("git config maintenance.auto false");
+  for (const [task, def] of GIT_TASKS) {
+    const s = sched[task] || def;
+    if (task === "pack-refs" && s !== "off" && !verGte(v, 2, 34)) { warns.push("pack-refs as a maintenance task needs a newer Git than " + v.join(".") + "; it was left out."); continue; }
+    if (task === "prefetch" && !o.prefetch) { perRepo.push("git config maintenance.prefetch.enabled false"); continue; }
+    if (s === "off") { if (task !== "gc") perRepo.push("git config maintenance." + task + ".enabled false"); continue; }
+    if (s !== def || task === "gc") { perRepo.push("git config maintenance." + task + ".enabled true"); perRepo.push("git config maintenance." + task + ".schedule " + s); }
+  }
+  if (o.prefetch) for (const r of remotes) perRepo.push("git config remote." + r + ".skipFetchAll true   # also skips it in git fetch --all");
+  lines.push(win ? "# PowerShell: run once per machine" : "#!/usr/bin/env bash", win ? "" : "set -euo pipefail", "");
+  if (repos.length) {
+    if (win) { lines.push("$repos = @(" + repos.map(q).join(", ") + ")", "foreach ($r in $repos) {", "  Push-Location $r"); perRepo.forEach(l => lines.push("  " + l)); lines.push("  Pop-Location", "}"); }
+    else { lines.push("for repo in " + repos.map(q).join(" ") + "; do", "  cd \"$repo\""); perRepo.forEach(l => lines.push("  " + l)); lines.push("done"); }
+  } else { lines.push("# Run inside the repository:"); perRepo.forEach(l => lines.push(l)); }
+  lines.push("");
+  const schedFlag = o.scheduler === "auto" ? "" : (verGte(v, 2, 34) ? " --scheduler=" + o.scheduler : "");
+  if (o.scheduler !== "auto" && !verGte(v, 2, 34)) warns.push("--scheduler needs Git 2.34+, so Git " + v.join(".") + " will pick its built-in default" + (verGte(v, 2, 31) ? " (launchd on macOS, Task Scheduler on Windows, cron elsewhere)." : " (cron only before 2.31)."));
+  if (o.scheduler === "systemd-timer" && !verGte(v, 2, 34)) warns.push("systemd timers need Git 2.34+.");
+  lines.push("# One scheduler entry drives every registered repo (it also registers the current one):");
+  lines.push("git maintenance start" + schedFlag);
+  if (o.scheduler === "systemd-timer" && o.linger && !win) lines.push("", "# User timers stop when you log out. Keep them running on a server:", "sudo loginctl enable-linger \"$USER\"");
+  const verify = ["# Repos the scheduler will visit:", "git config --global --get-all maintenance.repo", ""];
+  if (o.scheduler === "systemd-timer" || o.scheduler === "auto") verify.push("# Linux (systemd):", "systemctl --user list-timers 'git-maintenance@*'", "journalctl --user -u 'git-maintenance@*' --since today", "");
+  if (o.scheduler === "crontab" || o.scheduler === "auto") verify.push("# cron:", "crontab -l | sed -n '/BEGIN GIT MAINTENANCE SCHEDULE/,/END GIT MAINTENANCE SCHEDULE/p'", "");
+  if (o.scheduler === "launchctl" || o.scheduler === "auto") verify.push("# macOS (launchd):", "launchctl list | grep org.git-scm.git", "");
+  if (win || o.scheduler === "auto") verify.push("# Windows (Task Scheduler):", "schtasks /query /tn \"Git Maintenance (hourly)\"", "");
+  verify.push("# Run what the hourly job runs, right now, and time it:", "time git for-each-repo --config=maintenance.repo maintenance run --schedule=hourly");
+  const rollback = [(repos.length ? "# In each repo:\n" : "") + "git maintenance unregister", "# Remove the scheduler entries (affects all repos):", "git maintenance stop"].join("\n");
+  const facts = GIT_TASKS.map(([t, d, why]) => [t, (t === "prefetch" && !o.prefetch) ? "off" : (sched[t] || d)]);
+  return { script: lines.join("\n").replace(/\n{3,}/g, "\n\n"), verify: verify.join("\n"), rollback, facts, warns };
+}
+
+/* ---------- Engine 5: ALS leak watchdog ---------- */
+function buildWatchdog(o) {
+  const warns = [];
+  const name = o.storeName.trim();
+  if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) throw new Error("Storage export name must be a JavaScript identifier.");
+  const keys = o.keys.split(/[\s,]+/).map(s => s.trim()).filter(Boolean);
+  for (const k of keys) if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(k)) throw new Error("“" + k + "” isn’t a valid property name.");
+  const rate = +o.rate, deadline = Math.round(+o.deadline), win = Math.round(+o.window), streak = Math.round(+o.streak);
+  if (!(rate > 0 && rate <= 1)) throw new Error("Sample rate must be above 0 and at most 1.");
+  if (!(deadline >= 1000)) throw new Error("Use a deadline of at least 1,000 ms; GC rarely runs sooner.");
+  if (!(win >= 1000)) throw new Error("Sweep window must be at least 1,000 ms.");
+  if (!(streak >= 2 && streak <= 20)) throw new Error("Consecutive windows must be between 2 and 20.");
+  if (win < deadline / 2) warns.push("The sweep window is much shorter than the deadline, so consecutive windows overlap the same requests. Growth will look steadier than it is.");
+  const fields = keys.filter(k => k !== "requestId").map(k => "  " + k + "?: unknown;").join("\n");
+  const fw = o.framework;
+  const usage = {
+    express: [
+      "// Express: register before your routes.",
+      "import express from 'express';",
+      "import { randomUUID } from 'node:crypto';",
+      "import { runTracked, markEnded } from './als-leak-watchdog';",
+      "",
+      "const app = express();",
+      "app.use((req, res, next) => {",
+      "  const id = randomUUID();",
+      "  res.once('close', () => markEnded(id)); // close the id, never the store",
+      "  runTracked({ requestId: id }, next);",
+      "});"
+    ],
+    fastify: [
+      "// Fastify: onRequest opens the context, onResponse closes it.",
+      "import Fastify from 'fastify';",
+      "import { randomUUID } from 'node:crypto';",
+      "import { runTracked, markEnded } from './als-leak-watchdog';",
+      "",
+      "const app = Fastify();",
+      "app.addHook('onRequest', (req, _reply, done) => {",
+      "  const id = randomUUID();",
+      "  (req as any).alsId = id;",
+      "  runTracked({ requestId: id }, done);",
+      "});",
+      "app.addHook('onResponse', (req, _reply, done) => {",
+      "  markEnded((req as any).alsId);",
+      "  done();",
+      "});"
+    ],
+    http: [
+      "// node:http",
+      "import { createServer } from 'node:http';",
+      "import { randomUUID } from 'node:crypto';",
+      "import { runTracked, markEnded } from './als-leak-watchdog';",
+      "",
+      "createServer((req, res) => {",
+      "  const id = randomUUID();",
+      "  res.once('close', () => markEnded(id));",
+      "  runTracked({ requestId: id }, () => handle(req, res));",
+      "}).listen(3000);"
+    ]
+  }[fw];
+  const mod = [
+    "// als-leak-watchdog.ts",
+    "// Generated by Reveille (Finister Global Trust). No dependencies; Node 16.17+.",
+    "//",
+    "// What it measures: request contexts that finished more than DEADLINE_MS ago",
+    "// and still haven't been garbage-collected. GC is lazy, so one slow context",
+    "// proves nothing. It alerts only when that count grows for ALERT_STREAK",
+    "// sweeps in a row, which is what a real leak looks like.",
+    "import { AsyncLocalStorage } from 'node:async_hooks';",
+    "",
+    "export interface RequestStore {",
+    "  requestId: string;",
+    fields,
+    "}",
+    "",
+    "export const " + name + " = new AsyncLocalStorage<RequestStore>();",
+    "",
+    "const SAMPLE_RATE = " + rate + ";      // fraction of requests tracked",
+    "const DEADLINE_MS = " + deadline + ";  // finished this long ago and still alive = overdue",
+    "const WINDOW_MS = " + win + ";    // sweep interval",
+    "const ALERT_STREAK = " + streak + ";      // consecutive rising sweeps before alerting",
+    "const MAX_TRACKED = 10_000;   // hard bound on watchdog bookkeeping",
+    "const SUSPECT_KEYS: string[] = " + JSON.stringify(keys) + ";",
+    "",
+    "type Entry = { ref: WeakRef<RequestStore>; endedAt: number | null };",
+    "const tracked = new Map<string, Entry>();",
+    "let collected = 0;",
+    "",
+    "const registry = new FinalizationRegistry<string>((id) => {",
+    "  tracked.delete(id);",
+    "  collected++;",
+    "});",
+    "",
+    "export function runTracked<T>(store: RequestStore, fn: () => T): T {",
+    "  if (tracked.size < MAX_TRACKED && Math.random() < SAMPLE_RATE) {",
+    "    tracked.set(store.requestId, { ref: new WeakRef(store), endedAt: null });",
+    "    registry.register(store, store.requestId);",
+    "  }",
+    "  return " + name + ".run(store, fn);",
+    "}",
+    "",
+    "// Call when the response is finished. Pass the id, not the store:",
+    "// a closure over the store would itself keep it alive.",
+    "export function markEnded(requestId: string): void {",
+    "  const e = tracked.get(requestId);",
+    "  if (e && e.endedAt === null) e.endedAt = Date.now();",
+    "}",
+    "",
+    "function describe(v: unknown): string {",
+    "  if (v === null || typeof v !== 'object') return typeof v;",
+    "  const o = v as Record<string, unknown>;",
+    "  if (typeof o.hasRef === 'function' && typeof o.refresh === 'function') return 'Timer';",
+    "  if (typeof o.listenerCount === 'function' && typeof o.on === 'function') return 'EventEmitter';",
+    "  return (o.constructor && (o.constructor as Function).name) || 'object';",
+    "}",
+    "",
+    "export function overdueIds(now = Date.now()): string[] {",
+    "  const ids: string[] = [];",
+    "  for (const [id, e] of tracked) if (e.endedAt !== null && now - e.endedAt > DEADLINE_MS) ids.push(id);",
+    "  return ids;",
+    "}",
+    "",
+    "const history: number[] = [];",
+    "function sweep(): void {",
+    "  const ids = overdueIds();",
+    "  history.push(ids.length);",
+    "  if (history.length > ALERT_STREAK + 1) history.shift();",
+    "  const rising = history.length === ALERT_STREAK + 1 && history.every((n, i) => i === 0 || n > history[i - 1]);",
+    "  if (!rising) return;",
+    "  const hints: string[] = [];",
+    "  for (const id of ids.slice(0, 3)) {",
+    "    const store = tracked.get(id)?.ref.deref();",
+    "    if (!store) continue;",
+    "    const held = SUSPECT_KEYS.filter((k) => (store as any)[k] != null)",
+    "      .map((k) => k + ':' + describe((store as any)[k]));",
+    "    hints.push(id + (held.length ? ' holds ' + held.join(', ') : ''));",
+    "  }",
+    "  process.emitWarning(",
+    "    'AsyncLocalStorage contexts not collected ' + DEADLINE_MS + 'ms after their request ended rose for ' +",
+    "      ALERT_STREAK + ' sweeps (now ' + ids.length + '). Look for timers, listeners or module-level maps ' +",
+    "      'that capture the store. Samples: ' + hints.join('; '),",
+    "    { type: 'AlsContextLeak', code: 'ALS_CONTEXT_LEAK' }",
+    "  );",
+    "  history.length = 0;",
+    "}",
+    "",
+    "// Started outside " + name + " so the sweeper's own timer never captures a request",
+    "// context (a timer created inside run() keeps that store alive for its lifetime).",
+    "// Import this module at startup, not lazily from inside a request.",
+    "const sweeper = " + name + ".exit(() => setInterval(sweep, WINDOW_MS));",
+    "sweeper.unref();",
+    "",
+    "export function leakStats() {",
+    "  const overdue = overdueIds().length;",
+    "  return { tracked: tracked.size, overdue, collected, recentSweeps: [...history] };",
+    "}",
+    "",
+    "// Deterministic check for tests. Run node with --expose-gc.",
+    "export async function assertNoRetainedContexts(): Promise<void> {",
+    "  const gc = (globalThis as any).gc as undefined | (() => void);",
+    "  if (typeof gc !== 'function') throw new Error('Start node with --expose-gc to use assertNoRetainedContexts()');",
+    "  for (let i = 0; i < 5; i++) {",
+    "    gc();",
+    "    await new Promise((r) => setImmediate(r)); // let FinalizationRegistry callbacks run",
+    "  }",
+    "  const left = [...tracked].filter(([, e]) => e.endedAt !== null).map(([id]) => id);",
+    "  if (left.length) throw new Error('Retained AsyncLocalStorage contexts after GC: ' + left.slice(0, 10).join(', '));",
+    "}"
+  ].join("\n").replace(/\n\n\n/g, "\n\n");
+  const test = [
+    "// leak.test.ts: node --expose-gc --test (with a TS loader, or compile first)",
+    "import { test } from 'node:test';",
+    "import { runTracked, markEnded, assertNoRetainedContexts, " + name + " } from './als-leak-watchdog';",
+    "",
+    "test('request contexts are collected after the request ends', async () => {",
+    "  for (let i = 0; i < 100; i++) {",
+    "    const id = 'req-' + i;",
+    "    await runTracked({ requestId: id }, async () => {",
+    "      await new Promise((r) => setImmediate(r));",
+    "      return " + name + ".getStore()?.requestId;",
+    "    });",
+    "    markEnded(id);",
+    "  }",
+    "  await assertNoRetainedContexts();",
+    "});",
+    "",
+    "test('a timer started inside the context is reported', async () => {",
+    "  const id = 'leaky';",
+    "  const t = runTracked({ requestId: id }, () => setInterval(() => {}, 60_000));",
+    "  markEnded(id);",
+    "  await (async () => {",
+    "    try { await assertNoRetainedContexts(); throw new Error('expected a retained context'); }",
+    "    catch (e) { if (!String(e).includes(id)) throw e; }",
+    "  })();",
+    "  clearInterval(t);",
+    "});"
+  ].join("\n");
+  if (rate === 1) warns.push("Tracking every request is fine in staging. In production, 0.01 to 0.05 is plenty to see a trend.");
+  return { mod, usage: usage.join("\n"), test, warns };
+}
+
+if (typeof module !== "undefined" && module.exports) module.exports = { buildCert, buildProbe, buildDecoding, buildMaintenance, buildWatchdog, keyTag, parseX509, dnskeyFromSpki, b64ToBytes, crc24, dearmorPgp };
+
+</script>
+<script>
+"use strict";
+const SAMPLES = { PKIX: "-----BEGIN CERTIFICATE-----\nMIIBTDCB/6ADAgECAhRqQypcJNp6BTiJkICynAkwRLWesDAFBgMrZXAwHDEaMBgG\nA1UEAwwRYWxpY2VAZXhhbXBsZS5jb20wHhcNMjYxMTAzMTYyMTQ2WhcNMzYxMDMx\nMTYyMTQ2WjAcMRowGAYDVQQDDBFhbGljZUBleGFtcGxlLmNvbTAqMAUGAytlcAMh\nAP3kcVVc3RF19CDhEkxvRt21NGo5VVnkrlZoUg0KUF5Do1MwUTAdBgNVHQ4EFgQU\nsmv8BgsYJFdRKE3Yek8oZurXb8UwHwYDVR0jBBgwFoAUsmv8BgsYJFdRKE3Yek8o\nZurXb8UwDwYDVR0TAQH/BAUwAwEB/zAFBgMrZXADQQCwvLLCZNjZJtb9B/N7/xmX\n8JMOQ2W0tY5A4GUkUv84kVFeK+IOnzJ1xaxetCmmeGMHelxlc4WiKK+9FUS84L4J\n-----END CERTIFICATE-----\n", PGP: "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEauoKHhYJKwYBBAHaRw8BAQdAW7SWqihMWKk4urXMEIhr4Qo46yNZXrGyYdCP\nkcwiU860GUFsaWNlIDxhbGljZUBleGFtcGxlLmNvbT6IkwQTFgoAOxYhBCOYDhxw\n+CeeWUICB2f8DN3V20qWBQJq6goeAhsDBQsJCAcCAiICBhUKCQgLAgQWAgMBAh4H\nAheAAAoJEGf8DN3V20qWIj8A/1GrpNzG+BMHY+AQSx6bpYdwpUttNWsrS1SsCXEg\nL7HAAP45thdyqbRh4K3n5Ew94xFPLzUwoVfrRaB3x/S3NpdcCA==\n=pkjl\n-----END PGP PUBLIC KEY BLOCK-----\n" };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const VIEWS = ["cert", "probe", "decoding", "maintenance", "watchdog"];
+
+function show() {
+  const h = location.hash.slice(1); const v = VIEWS.includes(h) ? h : "cert";
+  for (const k of VIEWS) $("v-" + k).classList.toggle("on", k === v);
+  document.querySelectorAll(".hoist a").forEach(a => {
+    if (a.getAttribute("href") === "#" + v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+}
+window.addEventListener("hashchange", show);
+
+function block(title, text) {
+  return '<div class="block"><h3><span>' + esc(title) + '</span><button class="copy" type="button">Copy</button></h3><pre><code>' + esc(text) + "</code></pre></div>";
+}
+function facts(list) { return '<dl class="facts">' + list.map(([k, v]) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>").join("") + "</dl>"; }
+function notes(list, err) { if (!list.length) return ""; return '<ul class="notes">' + list.map(n => "<li" + (err ? ' class="err"' : "") + ">" + esc(n) + "</li>").join("") + "</ul>"; }
+function fail(out, e) { out.innerHTML = notes([e.message || String(e)], true); }
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  const text = b.closest(".block").querySelector("pre").innerText;
+  try { await navigator.clipboard.writeText(text); }
+  catch { const r = document.createRange(); r.selectNodeContents(b.closest(".block").querySelector("pre")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand && document.execCommand("copy"); }
+  b.textContent = "Copied"; b.setAttribute("data-done", "");
+  setTimeout(() => { b.textContent = "Copy"; b.removeAttribute("data-done"); }, 1600);
+});
+
+const val = id => $(id).value;
+function wire(prefix, ids, fn) {
+  let t; const run = () => { clearTimeout(t); t = setTimeout(fn, 120); };
+  ids.forEach(id => { const el = $(prefix + id); el.addEventListener("input", run); el.addEventListener("change", run); });
+  fn();
+}
+
+/* CERT */
+let certSeq = 0;
+function certUi() {
+  const type = val("c-type"), mode = val("c-tagMode");
+  const direct = type === "PKIX" || type === "PGP";
+  $("c-payload-wrap").hidden = !direct; $("c-sample").hidden = !direct;
+  $("c-url-wrap").hidden = direct; $("c-fp-wrap").hidden = type !== "IPGP";
+  $("c-tag-wrap").hidden = !direct;
+  const compute = $("c-tagMode").querySelector('[value="compute"]');
+  compute.disabled = type === "PGP";
+  if (type === "PGP" && mode === "compute") $("c-tagMode").value = "zero";
+  $("c-rsa-wrap").hidden = !(type === "PKIX" && $("c-tagMode").value === "compute");
+  $("c-manual-wrap").hidden = !(direct && $("c-tagMode").value === "manual");
+  $("c-payload-hint").textContent = type === "PGP" ? "ASCII-armored public key block (gpg --armor --export you@example.com). Key tag stays 0/0 for PGP." : "PEM or Base64 DER. Only the first certificate is used.";
+}
+async function certRun() {
+  certUi(); const my = ++certSeq; const out = $("o-cert");
+  try {
+    const r = await buildCert({ ownerMode: val("c-ownerMode"), owner: val("c-owner"), ttl: val("c-ttl"), type: val("c-type"), payload: val("c-payload"),
+      fp: val("c-fp"), url: val("c-url"), tagMode: val("c-tagMode"), rsaAlg: val("c-rsaAlg"), flags: val("c-flags"), manualTag: val("c-manualTag"), manualAlg: val("c-manualAlg") });
+    if (my !== certSeq) return;
+    const extra = val("c-type") === "PKIX" && val("c-tagMode") === "compute" ? ["RFC 4398 doesn’t say which DNSKEY flags to assume when computing the tag; 256 (zone key) is used here. If a consumer computes it differently, it just falls back to checking every CERT record at the name."] : [];
+    out.innerHTML = facts(r.facts) + notes(r.warns.concat(extra)) + block("Zone file (BIND, NSD, Knot)", r.zone) + block("RFC 3597 generic form", r.generic) + block("Verify after publishing", r.verify);
+  } catch (e) { if (my === certSeq) fail(out, e); }
+}
+$("c-sample").addEventListener("click", () => {
+  const t = val("c-type"); $("c-payload").value = SAMPLES[t] || "";
+  if ($("c-ownerMode").value === "email") $("c-owner").value = "alice@example.com";
+  certRun();
+});
+$("c-type").addEventListener("change", () => {
+  const t = val("c-type"), p = val("c-payload").trim();
+  if ((t === "PKIX" || t === "PGP") && (!p || p === SAMPLES.PKIX.trim() || p === SAMPLES.PGP.trim())) $("c-payload").value = SAMPLES[t];
+});
+$("c-payload").value = SAMPLES.PKIX;
+wire("c-", ["ownerMode", "owner", "ttl", "type", "payload", "fp", "url", "tagMode", "rsaAlg", "flags", "manualTag", "manualAlg"], certRun);
+
+/* PROBE */
+wire("p-", ["mtu", "ipver", "profile", "rtt", "baseMss", "mode", "interval", "threshold"], () => {
+  const out = $("o-probe");
+  try {
+    const r = buildProbe({ mtu: val("p-mtu"), ipver: val("p-ipver"), profile: val("p-profile"), rtt: val("p-rtt"), baseMss: val("p-baseMss"), mode: val("p-mode"), interval: val("p-interval").trim(), threshold: val("p-threshold").trim() });
+    out.innerHTML = facts([["tcp_probe_interval", r.interval + " s"], ["tcp_probe_threshold", r.th + " bytes"]].concat(r.facts)) + notes(r.warns) + block("sysctl drop-in", r.sysctl) + block("Apply now", r.runtime) + block("Check that it’s working", r.audit);
+  } catch (e) { fail(out, e); }
+});
+
+/* DECODING */
+wire("d-", ["pg", "ram", "slots", "budget", "txn", "concurrent", "factor", "consumer", "walFree", "role"], () => {
+  const out = $("o-decoding");
+  try {
+    const role = val("d-role").trim();
+    if (role && !/^[A-Za-z_][A-Za-z0-9_$]*$/.test(role)) throw new Error("Role names here must start with a letter or underscore and use letters, digits, _ or $.");
+    const r = buildDecoding({ pg: val("d-pg"), ram: val("d-ram"), slots: val("d-slots"), budget: val("d-budget"), txn: val("d-txn"), concurrent: val("d-concurrent"), factor: val("d-factor"), consumer: val("d-consumer"), walFree: val("d-walFree").trim(), role });
+    out.innerHTML = facts(r.facts) + notes(r.warns) + block("postgresql.conf", r.conf) + block("Apply", r.apply) + block("Watch for spills", r.audit);
+  } catch (e) { fail(out, e); }
+});
+
+/* MAINTENANCE */
+(function () {
+  const box = $("g-tasks");
+  box.innerHTML = GIT_TASKS.map(([t, d, why]) => '<label title="' + esc(why) + '"><span>' + t + '</span><select id="g-t-' + t + '">' +
+    ["hourly", "daily", "weekly", "off"].map(s => "<option" + (s === d ? " selected" : "") + ">" + s + "</option>").join("") + "</select></label>").join("");
+})();
+wire("g-", ["version", "scheduler", "repos", "prefetch", "skipRemotes", "linger"].concat(GIT_TASKS.map(t => "t-" + t[0])), () => {
+  const out = $("o-maintenance");
+  $("g-linger-wrap").hidden = val("g-scheduler") !== "systemd-timer";
+  $("g-t-prefetch").disabled = !$("g-prefetch").checked;
+  try {
+    const schedules = {}; GIT_TASKS.forEach(([t]) => schedules[t] = val("g-t-" + t));
+    const r = buildMaintenance({ version: val("g-version"), scheduler: val("g-scheduler"), repos: val("g-repos"), prefetch: $("g-prefetch").checked, skipRemotes: val("g-skipRemotes"), linger: $("g-linger").checked, schedules });
+    out.innerHTML = facts(r.facts) + notes(r.warns) + block(val("g-scheduler") === "schtasks" ? "Setup (PowerShell)" : "Setup script", r.script) + block("Prove it’s running", r.verify) + block("Undo", r.rollback);
+  } catch (e) { fail(out, e); }
+});
+
+/* WATCHDOG */
+wire("w-", ["storeName", "framework", "keys", "rate", "deadline", "window", "streak"], () => {
+  const out = $("o-watchdog");
+  try {
+    const r = buildWatchdog({ storeName: val("w-storeName"), framework: val("w-framework"), keys: val("w-keys"), rate: val("w-rate"), deadline: val("w-deadline"), window: val("w-window"), streak: val("w-streak") });
+    out.innerHTML = notes(r.warns) + block("als-leak-watchdog.ts", r.mod) + block("Wire it in", r.usage) + block("leak.test.ts (node --expose-gc --test)", r.test);
+  } catch (e) { fail(out, e); }
+});
+
+show();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": 19,
+ "setName": "Reveille",
+ "page": "https://marquefin.github.io/Finister-tools/calc/set-19-reveille-wmyc4t/",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.set19-16ivhp.dns-cert",
+   "name": "DNS CERT record synthesizer",
+   "version": "1.0.0",
+   "set": 19,
+   "setName": "Reveille",
+   "description": "Parses an X.509 certificate or OpenPGP public key (or takes a URL and fingerprint), computes the RFC 4034 key tag where the key has a DNSSEC algorithm, and writes the DNS CERT zone line in standard and RFC 3597 generic form with dig and openssl or gpg checks.",
+   "specs": [
+    "RFC 4398 (DNS CERT records)",
+    "RFC 4034 Appendix B (key tag)",
+    "RFC 3110, RFC 6605, RFC 8080 (DNSKEY key formats)",
+    "RFC 3597 (unknown RR types)",
+    "RFC 9580 (OpenPGP)",
+    "X.509 DER"
+   ],
+   "async": true,
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "type": {
+      "enum": [
+       "PKIX",
+       "PGP",
+       "IPKIX",
+       "IPGP"
+      ],
+      "default": "PKIX",
+      "description": "Record type: PKIX (1) X.509 certificate, PGP (3) OpenPGP public key, IPKIX (4) URL of a certificate, IPGP (6) fingerprint and/or URL. Omitted or null uses the page's starting choice."
+     },
+     "ownerMode": {
+      "enum": [
+       "email",
+       "domain"
+      ],
+      "default": "email",
+      "description": "Whether the owner is an email address (local part becomes one escaped label) or a domain name. Omitted or null uses the page's starting choice."
+     },
+     "owner": {
+      "type": "string",
+      "default": "alice@example.com",
+      "description": "Owner email address or domain. Omitted or null uses the page's starting text; line breaks are removed, as a one-line text box removes them."
+     },
+     "ttl": {
+      "type": "number",
+      "default": 3600,
+      "description": "TTL in seconds; the engine rounds it and needs 0 to 2147483647. Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "payload": {
+      "type": "string",
+      "description": "PKIX: PEM or Base64 DER certificate (only the first is used). PGP: ASCII-armored public key block. Ignored for IPKIX and IPGP. Omitted or null uses the page's own sample for PKIX or PGP. Line breaks are kept (CR LF read as LF), as in the page's text area."
+     },
+     "fingerprint": {
+      "type": "string",
+      "default": "",
+      "description": "IPGP only: 40 or 64 hex digits (spaces and colons ignored), or empty. Omitted or null uses the page's starting text; line breaks are removed, as a one-line text box removes them."
+     },
+     "url": {
+      "type": "string",
+      "default": "https://example.com/keys/alice.asc",
+      "description": "IPKIX and IPGP: the URL. Omitted or null uses the page's starting text; line breaks are removed, as a one-line text box removes them."
+     },
+     "tagMode": {
+      "enum": [
+       "compute",
+       "zero",
+       "manual"
+      ],
+      "default": "compute",
+      "description": "Key tag and algorithm for PKIX and PGP: compute from the key, 0 and 0, or the manual values. For PGP, compute becomes zero, as the page's form switches it. Omitted or null uses the page's starting choice."
+     },
+     "rsaAlgorithm": {
+      "enum": [
+       8,
+       10
+      ],
+      "default": 8,
+      "description": "DNSSEC algorithm for an RSA key: 8 RSASHA256 or 10 RSASHA512. Omitted or null uses the page's starting choice."
+     },
+     "dnskeyFlags": {
+      "type": "number",
+      "default": 256,
+      "description": "DNSKEY flags assumed for the key tag math. Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "manualKeyTag": {
+      "type": "number",
+      "default": 0,
+      "description": "Key tag when tagMode is manual (0 to 65535). Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "manualAlgorithm": {
+      "type": "number",
+      "default": 0,
+      "description": "Algorithm when tagMode is manual (0 to 255). Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "now": {
+      "type": "string",
+      "description": "The current date, used only to warn when a PKIX certificate has expired (the page uses the clock). Required for PKIX; for other types it may be given and is unused. A date YYYY-MM-DD (read as UTC midnight) or a date-time with Z or an offset."
+     }
+    },
+    "required": [],
+    "additionalProperties": false,
+    "if": {
+     "properties": {
+      "type": {
+       "const": "PKIX"
+      }
+     }
+    },
+    "then": {
+     "required": [
+      "now"
+     ]
+    }
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "type": {
+      "type": "string"
+     },
+     "ownerMode": {
+      "type": "string"
+     },
+     "tagModeUsed": {
+      "type": "string"
+     },
+     "facts": {
+      "type": "array",
+      "description": "The figures the page shows, in order, each as its label and value as the page writes them.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The notes and warnings the page lists under the figures, in order."
+     },
+     "zone": {
+      "type": "string",
+      "description": "Zone file line (BIND, NSD, Knot)."
+     },
+     "generic": {
+      "type": "string",
+      "description": "RFC 3597 generic form."
+     },
+     "verify": {
+      "type": "string",
+      "description": "Checks to run after publishing."
+     }
+    },
+    "required": [
+     "ok",
+     "type",
+     "ownerMode",
+     "tagModeUsed",
+     "facts",
+     "notes",
+     "zone",
+     "generic",
+     "verify"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "type": "PKIX",
+     "ownerMode": "email",
+     "owner": "alice@example.com",
+     "ttl": 3600,
+     "tagMode": "compute",
+     "now": "2026-12-03"
+    },
+    "output": {
+     "ok": true,
+     "type": "PKIX",
+     "ownerMode": "email",
+     "tagModeUsed": "compute",
+     "facts": [
+      {
+       "label": "Owner name",
+       "value": "alice.example.com."
+      },
+      {
+       "label": "Type",
+       "value": "PKIX (1)"
+      },
+      {
+       "label": "Key tag / algorithm",
+       "value": "46235 / 15"
+      },
+      {
+       "label": "RDATA size",
+       "value": "341 bytes"
+      },
+      {
+       "label": "Subject CN",
+       "value": "alice@example.com"
+      },
+      {
+       "label": "Valid until",
+       "value": "2036-10-31"
+      },
+      {
+       "label": "Key",
+       "value": "Ed25519"
+      }
+     ],
+     "notes": [
+      "CERT records are only as trustworthy as the zone. Sign it with DNSSEC, or clients have no reason to believe the key.",
+      "RFC 4398 doesn’t say which DNSKEY flags to assume when computing the tag; 256 (zone key) is used here. If a consumer computes it differently, it just falls back to checking every CERT record at the name."
+     ],
+     "zone": "alice.example.com. 3600 IN CERT PKIX 46235 15 (\n\tMIIBTDCB/6ADAgECAhRqQypcJNp6BTiJkICynAkwRLWesDAFBgMrZXAw\n\tHDEaMBgGA1UEAwwRYWxpY2VAZXhhbXBsZS5jb20wHhcNMjYxMTAzMTYy\n\tMTQ2WhcNMzYxMDMxMTYyMTQ2WjAcMRowGAYDVQQDDBFhbGljZUBleGFt\n\tcGxlLmNvbTAqMAUGAytlcAMhAP3kcVVc3RF19CDhEkxvRt21NGo5VVnk\n\trlZoUg0KUF5Do1MwUTAdBgNVHQ4EFgQUsmv8BgsYJFdRKE3Yek8oZurX\n\tb8UwHwYDVR0jBBgwFoAUsmv8BgsYJFdRKE3Yek8oZurXb8UwDwYDVR0T\n\tAQH/BAUwAwEB/zAFBgMrZXADQQCwvLLCZNjZJtb9B/N7/xmX8JMOQ2W0\n\ttY5A4GUkUv84kVFeK+IOnzJ1xaxetCmmeGMHelxlc4WiKK+9FUS84L4J )",
+     "generic": "alice.example.com. 3600 IN TYPE37 \\# 341 (\n\t0001b49b0f3082014c3081ffa00302010202146a432a5c24da7a0538899080b2\n\t9c093044b59eb0300506032b6570301c311a301806035504030c11616c696365\n\t406578616d706c652e636f6d301e170d3236313130333136323134365a170d33\n\t36313033313136323134365a301c311a301806035504030c11616c6963654065\n\t78616d706c652e636f6d302a300506032b6570032100fde471555cdd1175f420\n\te1124c6f46ddb5346a395559e4ae5668520d0a505e43a3533051301d0603551d\n\t0e04160414b26bfc060b18245751284dd87a4f2866ead76fc5301f0603551d23\n\t041830168014b26bfc060b18245751284dd87a4f2866ead76fc5300f0603551d\n\t130101ff040530030101ff300506032b6570034100b0bcb2c264d8d926d6fd07\n\tf37bff1997f0930e4365b4b58e40e0652452ff3891515e2be20e9f3275c5ac5e\n\tb429a67863077a5c657385a228afbd1544bce0be09 )",
+     "verify": "# Query it (+dnssec shows whether the answer is signed):\ndig +dnssec +multi CERT alice.example.com.\n\n# Pull the certificate back out and inspect it:\ndig +short CERT alice.example.com. | awk '{$1=$2=$3=\"\"; print}' | tr -d ' ' \\\n  | base64 -d | openssl x509 -inform DER -noout -subject -enddate"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set19-16ivhp.plpmtud-reprobe",
+   "name": "PLPMTUD re-probe tuner",
+   "version": "1.0.0",
+   "set": 19,
+   "setName": "Reveille",
+   "description": "Sizes Linux tcp_probe_interval and tcp_probe_threshold for how long connections live and works out the probes per search, search time, worst-case time stuck at a small MSS and the goodput lost there, then writes the sysctl drop-in, the commands to apply it and the checks that it works.",
+   "specs": [
+    "RFC 4821 (Packetization Layer Path MTU Discovery)",
+    "Linux net.ipv4 sysctls (tcp_mtu_probing, tcp_base_mss, tcp_probe_interval, tcp_probe_threshold)",
+    "iproute2 ss and nstat"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "mtu": {
+      "type": "number",
+      "default": 1500,
+      "description": "Interface MTU in bytes (the engine needs 576 to 65535). Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "ipVersion": {
+      "enum": [
+       4,
+       6
+      ],
+      "default": 4,
+      "description": "IP version (header 20 or 40 bytes). Omitted or null uses the page's starting choice."
+     },
+     "profile": {
+      "enum": [
+       "stream",
+       "mixed",
+       "short"
+      ],
+      "default": "stream",
+      "description": "Connections are mostly long-lived (stream, 120 s), mixed (pooled keep-alive, 300 s) or short-lived (600 s). Omitted or null uses the page's starting choice."
+     },
+     "rttMs": {
+      "type": "number",
+      "default": 40,
+      "description": "Typical round-trip time in ms. Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "baseMss": {
+      "type": "number",
+      "default": 1024,
+      "description": "net.ipv4.tcp_base_mss (the engine needs 48 to 9000). Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "mode": {
+      "enum": [
+       1,
+       2
+      ],
+      "default": 1,
+      "description": "net.ipv4.tcp_mtu_probing: 1 after a black hole is detected, 2 always. Omitted or null uses the page's starting choice."
+     },
+     "intervalOverride": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "const": ""
+       }
+      ],
+      "description": "Probe interval override in seconds. Omitted, null or \"\" leaves the box empty (the page's starting state); a number goes in as JavaScript writes it."
+     },
+     "thresholdOverride": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "const": ""
+       }
+      ],
+      "description": "Probe threshold override in bytes. Omitted, null or \"\" leaves the box empty (the page's starting state); a number goes in as JavaScript writes it."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "probeIntervalSeconds": {
+      "type": "integer"
+     },
+     "probeThresholdBytes": {
+      "type": "integer"
+     },
+     "facts": {
+      "type": "array",
+      "description": "The figures the page shows, in order, each as its label and value as the page writes them.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The notes and warnings the page lists under the figures, in order."
+     },
+     "sysctl": {
+      "type": "string"
+     },
+     "runtime": {
+      "type": "string"
+     },
+     "audit": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "probeIntervalSeconds",
+     "probeThresholdBytes",
+     "facts",
+     "notes",
+     "sysctl",
+     "runtime",
+     "audit"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "mtu": 1500,
+     "ipVersion": 4,
+     "profile": "stream",
+     "rttMs": 40,
+     "baseMss": 1024,
+     "mode": 1
+    },
+    "output": {
+     "ok": true,
+     "probeIntervalSeconds": 120,
+     "probeThresholdBytes": 8,
+     "facts": [
+      {
+       "label": "tcp_probe_interval",
+       "value": "120 s"
+      },
+      {
+       "label": "tcp_probe_threshold",
+       "value": "8 bytes"
+      },
+      {
+       "label": "Search range",
+       "value": "1064 → 1500 bytes (436)"
+      },
+      {
+       "label": "Probes per search",
+       "value": "6"
+      },
+      {
+       "label": "Search time at 40 ms RTT",
+       "value": "240 ms"
+      },
+      {
+       "label": "Worst-case time stuck small after the path heals",
+       "value": "2.0 min"
+      },
+      {
+       "label": "Goodput lost while stuck at base MSS",
+       "value": "2.5%"
+      },
+      {
+       "label": "Re-probes per connection per day",
+       "value": "720"
+      }
+     ],
+     "notes": [],
+     "sysctl": "# /etc/sysctl.d/60-tcp-plpmtud-reprobe.conf\n# RFC 4821 PLPMTUD: 1 = probe after a black hole is detected (recommended), 2 = always\nnet.ipv4.tcp_mtu_probing = 1\n# Starting MSS for the search when probing kicks in (Linux default 1024)\nnet.ipv4.tcp_base_mss = 1024\n# Seconds before a connection re-tests a larger MTU after its last search (default 600)\nnet.ipv4.tcp_probe_interval = 120\n# Stop the binary search once high and low are this many bytes apart (default 8)\nnet.ipv4.tcp_probe_threshold = 8\n# These net.ipv4.tcp_* keys also govern TCP over IPv6.",
+     "runtime": "uname -r   # tcp_probe_interval/threshold need Linux 4.1+\nsudo sysctl -w net.ipv4.tcp_mtu_probing=1 net.ipv4.tcp_base_mss=1024 \\\n  net.ipv4.tcp_probe_interval=120 net.ipv4.tcp_probe_threshold=8\nsudo sysctl --system   # reload drop-ins after editing the file\n# Containers: these are per network namespace. Set them inside each pod or netns, not just on the host.",
+     "audit": "# Probe outcomes since boot (Success should climb after a path heals):\nnstat -az TcpExtTCPMTUPSuccess TcpExtTCPMTUPFail\n\n# Per-connection view: compare mss: and pmtu: on a long-lived socket\nss -tin state established '( dport = :443 )' | grep -Eo 'mss:[0-9]+|pmtu:[0-9]+'\n\n# Cached path MTU exception for a destination, if any:\nip route get <destination-ip>"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set19-16ivhp.logical-decoding-mem",
+   "name": "Logical decoding memory sizer",
+   "version": "1.0.0",
+   "set": 19,
+   "setName": "Reveille",
+   "description": "Works out logical_decoding_work_mem from the largest transaction times the overhead factor times how many run at once, rounded up to a standard step and capped by the per-connection share of the RAM budget, plus a max_slot_wal_keep_size of 60% of free WAL space, and writes the config, the ALTER statements and the spill-monitoring queries.",
+   "specs": [
+    "PostgreSQL 14 to 18 configuration (logical_decoding_work_mem, max_slot_wal_keep_size)",
+    "PostgreSQL pg_stat_replication_slots and pg_replication_slots",
+    "PostgreSQL logical replication subscription streaming"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "postgresVersion": {
+      "enum": [
+       14,
+       15,
+       16,
+       17,
+       18
+      ],
+      "default": 16,
+      "description": "PostgreSQL major version. Omitted or null uses the page's starting choice."
+     },
+     "ramGb": {
+      "type": "number",
+      "default": 64,
+      "description": "Host RAM in GB. Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "slots": {
+      "type": "number",
+      "default": 3,
+      "description": "Active decoding connections (slots); rounded by the engine. Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "budgetPercent": {
+      "type": "number",
+      "default": 5,
+      "description": "RAM budget for all of them, in percent (above 0, at most 25). Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "largestTxnMb": {
+      "type": "number",
+      "default": 300,
+      "description": "WAL written by the largest transaction, in MB. Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "concurrent": {
+      "type": "number",
+      "default": 1,
+      "description": "Large transactions in flight at the same time; rounded, at least 1. Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "overheadFactor": {
+      "type": "number",
+      "default": 2,
+      "description": "Decoded size over WAL size (1 to 10). Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "consumer": {
+      "enum": [
+       "debezium",
+       "pgoutput",
+       "other"
+      ],
+      "default": "debezium",
+      "description": "Consumer: Debezium or another external CDC tool, a PostgreSQL subscription (pgoutput, can stream), or wal2json or another output plugin. Omitted or null uses the page's starting choice."
+     },
+     "walFreeGb": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "const": ""
+       }
+      ],
+      "description": "Free WAL space in GB; empty or 0 leaves max_slot_wal_keep_size unlimited. Omitted or null uses the page's starting value (200); \"\" is an empty box; a number goes in as JavaScript writes it.",
+      "default": 200
+     },
+     "role": {
+      "type": "string",
+      "default": "debezium",
+      "description": "CDC role for ALTER ROLE; trimmed, must start with a letter or underscore and use letters, digits, _ or $; empty uses cdc_user. Omitted or null uses the page's starting text; line breaks are removed, as a one-line text box removes them."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "logicalDecodingWorkMemMb": {
+      "type": "integer"
+     },
+     "facts": {
+      "type": "array",
+      "description": "The figures the page shows, in order, each as its label and value as the page writes them.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The notes and warnings the page lists under the figures, in order."
+     },
+     "conf": {
+      "type": "string"
+     },
+     "apply": {
+      "type": "string"
+     },
+     "audit": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "logicalDecodingWorkMemMb",
+     "facts",
+     "notes",
+     "conf",
+     "apply",
+     "audit"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "postgresVersion": 16,
+     "ramGb": 64,
+     "slots": 3,
+     "budgetPercent": 5,
+     "largestTxnMb": 300,
+     "concurrent": 1,
+     "overheadFactor": 2,
+     "consumer": "debezium",
+     "walFreeGb": 200,
+     "role": "debezium"
+    },
+    "output": {
+     "ok": true,
+     "logicalDecodingWorkMemMb": 768,
+     "facts": [
+      {
+       "label": "Decoded memory needed",
+       "value": "600 MB"
+      },
+      {
+       "label": "RAM budget per connection",
+       "value": "1092 MB"
+      },
+      {
+       "label": "Setting",
+       "value": "768 MB"
+      },
+      {
+       "label": "Worst case, all connections",
+       "value": "2304 MB"
+      },
+      {
+       "label": "Largest transactions fit in memory",
+       "value": "yes"
+      }
+     ],
+     "notes": [
+      "The limit is per walsender and covers every transaction it’s holding at once, not each transaction separately. That’s why concurrent large transactions multiply the need.",
+      "max_slot_wal_keep_size is a trade: when a slot falls further behind than the cap, PostgreSQL invalidates it and the CDC consumer must re-snapshot. Without a cap, a stalled consumer can fill the disk instead."
+     ],
+     "conf": "# postgresql.conf, or ALTER SYSTEM (no restart needed)\n# Decoded changes a walsender holds in memory before spilling to pg_replslot/<slot>/\nlogical_decoding_work_mem = '768MB'   # default 64MB; worst case 2304 MB total\n# Cap WAL a lagging slot may pin (~60% of the 200 GB free on the WAL volume)\nmax_slot_wal_keep_size = '120GB'",
+     "apply": "ALTER SYSTEM SET logical_decoding_work_mem = '768MB';\nSELECT pg_reload_conf();\n\n-- Or scope it to the CDC login only (it’s a per-session setting):\nALTER ROLE debezium SET logical_decoding_work_mem = '768MB';\n-- Role settings apply to new connections: restart the connector, then confirm\n-- from its session with SHOW logical_decoding_work_mem;",
+     "audit": "-- Spill pressure per slot (PostgreSQL 14+). spill_pct near 0 is the goal.\nSELECT slot_name,\n       spill_txns, spill_count, pg_size_pretty(spill_bytes) AS spilled,\n       stream_txns, pg_size_pretty(stream_bytes) AS streamed,\n       round(100.0 * spill_bytes / nullif(total_bytes, 0), 1) AS spill_pct,\n       stats_reset\nFROM pg_stat_replication_slots;\n\n-- Calibrate the overhead factor: average decoded size of a spilled transaction\nSELECT slot_name, pg_size_pretty(spill_bytes / nullif(spill_txns, 0)) AS avg_spilled_txn\nFROM pg_stat_replication_slots;\n\n-- How close each slot is to losing its WAL (wal_status 'lost' means a resnapshot):\nSELECT slot_name, active, wal_status, pg_size_pretty(safe_wal_size) AS headroom\nFROM pg_replication_slots WHERE slot_type = 'logical';\n\n-- Start a clean measurement window after changing the setting:\nSELECT pg_stat_reset_replication_slot(NULL);"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set19-16ivhp.git-maintenance",
+   "name": "Git maintenance schedule builder",
+   "version": "1.0.0",
+   "set": 19,
+   "setName": "Reveille",
+   "description": "Builds a bash or PowerShell setup script that registers each repository for git maintenance with the incremental strategy and the chosen task cadences, gated by Git version, starts the chosen OS scheduler, and gives the checks that prove it runs and the commands to undo it.",
+   "specs": [
+    "git maintenance (Git 2.30+; launchd and Task Scheduler 2.31+; systemd timers and --scheduler 2.34+)",
+    "git config maintenance.* and remote.<name>.skipFetchAll",
+    "systemd user timers and loginctl enable-linger",
+    "cron, launchd, Windows Task Scheduler"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "gitVersion": {
+      "type": "string",
+      "default": "2.47.1",
+      "description": "Git version as git --version prints it; the first two numbers are read and 2.30 or later is needed. Omitted or null uses the page's starting text; line breaks are removed, as a one-line text box removes them."
+     },
+     "scheduler": {
+      "enum": [
+       "auto",
+       "systemd-timer",
+       "crontab",
+       "launchctl",
+       "schtasks"
+      ],
+      "default": "systemd-timer",
+      "description": "Scheduler: Git's default, systemd timers, cron, launchd (macOS) or Task Scheduler (Windows). Omitted or null uses the page's starting choice."
+     },
+     "repos": {
+      "type": "string",
+      "default": "/srv/monorepo",
+      "description": "Repository paths, one per line; empty runs inside one repo. Omitted or null uses the page's starting text."
+     },
+     "prefetch": {
+      "type": "boolean",
+      "default": true,
+      "description": "Prefetch remotes in the background."
+     },
+     "skipRemotes": {
+      "type": "string",
+      "default": "",
+      "description": "Remotes to skip in prefetch, comma- or space-separated. Omitted or null uses the page's starting text; line breaks are removed, as a one-line text box removes them."
+     },
+     "linger": {
+      "type": "boolean",
+      "default": true,
+      "description": "Keep systemd user timers running after logout (loginctl enable-linger)."
+     },
+     "schedules": {
+      "type": "object",
+      "description": "Task cadence by task; any task left out keeps the page's default (commit-graph hourly, prefetch hourly, loose-objects daily, incremental-repack daily, pack-refs weekly, gc off).",
+      "properties": {
+       "commit-graph": {
+        "enum": [
+         "hourly",
+         "daily",
+         "weekly",
+         "off"
+        ]
+       },
+       "prefetch": {
+        "enum": [
+         "hourly",
+         "daily",
+         "weekly",
+         "off"
+        ]
+       },
+       "loose-objects": {
+        "enum": [
+         "hourly",
+         "daily",
+         "weekly",
+         "off"
+        ]
+       },
+       "incremental-repack": {
+        "enum": [
+         "hourly",
+         "daily",
+         "weekly",
+         "off"
+        ]
+       },
+       "pack-refs": {
+        "enum": [
+         "hourly",
+         "daily",
+         "weekly",
+         "off"
+        ]
+       },
+       "gc": {
+        "enum": [
+         "hourly",
+         "daily",
+         "weekly",
+         "off"
+        ]
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "setupTitle": {
+      "type": "string"
+     },
+     "facts": {
+      "type": "array",
+      "description": "The figures the page shows, in order, each as its label and value as the page writes them.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The notes and warnings the page lists under the figures, in order."
+     },
+     "script": {
+      "type": "string"
+     },
+     "verify": {
+      "type": "string"
+     },
+     "rollback": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "setupTitle",
+     "facts",
+     "notes",
+     "script",
+     "verify",
+     "rollback"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "gitVersion": "2.47.1",
+     "scheduler": "systemd-timer",
+     "repos": "/srv/monorepo",
+     "prefetch": true,
+     "skipRemotes": "upstream",
+     "linger": true,
+     "schedules": {
+      "gc": "weekly"
+     }
+    },
+    "output": {
+     "ok": true,
+     "setupTitle": "Setup script",
+     "facts": [
+      {
+       "label": "commit-graph",
+       "value": "hourly"
+      },
+      {
+       "label": "prefetch",
+       "value": "hourly"
+      },
+      {
+       "label": "loose-objects",
+       "value": "daily"
+      },
+      {
+       "label": "incremental-repack",
+       "value": "daily"
+      },
+      {
+       "label": "pack-refs",
+       "value": "weekly"
+      },
+      {
+       "label": "gc",
+       "value": "weekly"
+      }
+     ],
+     "notes": [],
+     "script": "#!/usr/bin/env bash\nset -euo pipefail\n\nfor repo in '/srv/monorepo'; do\n  cd \"$repo\"\n  git maintenance register\n  git config maintenance.strategy incremental\n  git config maintenance.auto false\n  git config maintenance.gc.enabled true\n  git config maintenance.gc.schedule weekly\n  git config remote.upstream.skipFetchAll true   # also skips it in git fetch --all\ndone\n\n# One scheduler entry drives every registered repo (it also registers the current one):\ngit maintenance start --scheduler=systemd-timer\n\n# User timers stop when you log out. Keep them running on a server:\nsudo loginctl enable-linger \"$USER\"",
+     "verify": "# Repos the scheduler will visit:\ngit config --global --get-all maintenance.repo\n\n# Linux (systemd):\nsystemctl --user list-timers 'git-maintenance@*'\njournalctl --user -u 'git-maintenance@*' --since today\n\n# Run what the hourly job runs, right now, and time it:\ntime git for-each-repo --config=maintenance.repo maintenance run --schedule=hourly",
+     "rollback": "# In each repo:\ngit maintenance unregister\n# Remove the scheduler entries (affects all repos):\ngit maintenance stop"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.set19-16ivhp.als-leak-watchdog",
+   "name": "AsyncLocalStorage context leak watchdog",
+   "version": "1.0.0",
+   "set": 19,
+   "setName": "Reveille",
+   "description": "Generates a dependency-free TypeScript module that samples request contexts, tracks those finished more than the deadline ago and still not garbage-collected, and warns only when that count rises for several sweeps in a row, plus framework wiring and a node:test file that forces GC.",
+   "specs": [
+    "Node.js AsyncLocalStorage (node:async_hooks)",
+    "WeakRef and FinalizationRegistry (ECMAScript 2021)",
+    "node:test",
+    "Express, Fastify, node:http"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "storeName": {
+      "type": "string",
+      "default": "requestContext",
+      "description": "Exported AsyncLocalStorage name; must be a JavaScript identifier. Omitted or null uses the page's starting text; line breaks are removed, as a one-line text box removes them."
+     },
+     "framework": {
+      "enum": [
+       "express",
+       "fastify",
+       "http"
+      ],
+      "default": "express",
+      "description": "Framework for the wiring snippet. Omitted or null uses the page's starting choice."
+     },
+     "storeFields": {
+      "type": "string",
+      "default": "userId, tenantId, dbClient, span",
+      "description": "Store fields reported when a leaked context still holds them, comma- or space-separated identifiers. Omitted or null uses the page's starting text; line breaks are removed, as a one-line text box removes them."
+     },
+     "sampleRate": {
+      "type": "number",
+      "default": 0.02,
+      "description": "Fraction of requests tracked (above 0, at most 1). Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "deadlineMs": {
+      "type": "number",
+      "default": 30000,
+      "description": "Overdue after this many ms; rounded, at least 1000. Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "sweepMs": {
+      "type": "number",
+      "default": 60000,
+      "description": "Sweep interval in ms; rounded, at least 1000. Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     },
+     "risingSweeps": {
+      "type": "number",
+      "default": 5,
+      "description": "Consecutive rising sweeps before alerting; rounded, 2 to 20. Omitted or null uses the page's starting value. The number goes into the page's box as JavaScript writes it; the box's min and max are not enforced."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The notes and warnings the page lists under the figures, in order."
+     },
+     "module": {
+      "type": "string",
+      "description": "als-leak-watchdog.ts"
+     },
+     "usage": {
+      "type": "string",
+      "description": "Wiring for the chosen framework."
+     },
+     "test": {
+      "type": "string",
+      "description": "leak.test.ts"
+     }
+    },
+    "required": [
+     "ok",
+     "notes",
+     "module",
+     "usage",
+     "test"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "storeName": "requestContext",
+     "framework": "fastify",
+     "storeFields": "userId, tenantId, dbClient, span",
+     "sampleRate": 0.02,
+     "deadlineMs": 30000,
+     "sweepMs": 60000,
+     "risingSweeps": 5
+    },
+    "output": {
+     "ok": true,
+     "notes": [],
+     "module": "// als-leak-watchdog.ts\n// Generated by Reveille (Finister Global Trust). No dependencies; Node 16.17+.\n//\n// What it measures: request contexts that finished more than DEADLINE_MS ago\n// and still haven't been garbage-collected. GC is lazy, so one slow context\n// proves nothing. It alerts only when that count grows for ALERT_STREAK\n// sweeps in a row, which is what a real leak looks like.\nimport { AsyncLocalStorage } from 'node:async_hooks';\n\nexport interface RequestStore {\n  requestId: string;\n  userId?: unknown;\n  tenantId?: unknown;\n  dbClient?: unknown;\n  span?: unknown;\n}\n\nexport const requestContext = new AsyncLocalStorage<RequestStore>();\n\nconst SAMPLE_RATE = 0.02;      // fraction of requests tracked\nconst DEADLINE_MS = 30000;  // finished this long ago and still alive = overdue\nconst WINDOW_MS = 60000;    // sweep interval\nconst ALERT_STREAK = 5;      // consecutive rising sweeps before alerting\nconst MAX_TRACKED = 10_000;   // hard bound on watchdog bookkeeping\nconst SUSPECT_KEYS: string[] = [\"userId\",\"tenantId\",\"dbClient\",\"span\"];\n\ntype Entry = { ref: WeakRef<RequestStore>; endedAt: number | null };\nconst tracked = new Map<string, Entry>();\nlet collected = 0;\n\nconst registry = new FinalizationRegistry<string>((id) => {\n  tracked.delete(id);\n  collected++;\n});\n\nexport function runTracked<T>(store: RequestStore, fn: () => T): T {\n  if (tracked.size < MAX_TRACKED && Math.random() < SAMPLE_RATE) {\n    tracked.set(store.requestId, { ref: new WeakRef(store), endedAt: null });\n    registry.register(store, store.requestId);\n  }\n  return requestContext.run(store, fn);\n}\n\n// Call when the response is finished. Pass the id, not the store:\n// a closure over the store would itself keep it alive.\nexport function markEnded(requestId: string): void {\n  const e = tracked.get(requestId);\n  if (e && e.endedAt === null) e.endedAt = Date.now();\n}\n\nfunction describe(v: unknown): string {\n  if (v === null || typeof v !== 'object') return typeof v;\n  const o = v as Record<string, unknown>;\n  if (typeof o.hasRef === 'function' && typeof o.refresh === 'function') return 'Timer';\n  if (typeof o.listenerCount === 'function' && typeof o.on === 'function') return 'EventEmitter';\n  return (o.constructor && (o.constructor as Function).name) || 'object';\n}\n\nexport function overdueIds(now = Date.now()): string[] {\n  const ids: string[] = [];\n  for (const [id, e] of tracked) if (e.endedAt !== null && now - e.endedAt > DEADLINE_MS) ids.push(id);\n  return ids;\n}\n\nconst history: number[] = [];\nfunction sweep(): void {\n  const ids = overdueIds();\n  history.push(ids.length);\n  if (history.length > ALERT_STREAK + 1) history.shift();\n  const rising = history.length === ALERT_STREAK + 1 && history.every((n, i) => i === 0 || n > history[i - 1]);\n  if (!rising) return;\n  const hints: string[] = [];\n  for (const id of ids.slice(0, 3)) {\n    const store = tracked.get(id)?.ref.deref();\n    if (!store) continue;\n    const held = SUSPECT_KEYS.filter((k) => (store as any)[k] != null)\n      .map((k) => k + ':' + describe((store as any)[k]));\n    hints.push(id + (held.length ? ' holds ' + held.join(', ') : ''));\n  }\n  process.emitWarning(\n    'AsyncLocalStorage contexts not collected ' + DEADLINE_MS + 'ms after their request ended rose for ' +\n      ALERT_STREAK + ' sweeps (now ' + ids.length + '). Look for timers, listeners or module-level maps ' +\n      'that capture the store. Samples: ' + hints.join('; '),\n    { type: 'AlsContextLeak', code: 'ALS_CONTEXT_LEAK' }\n  );\n  history.length = 0;\n}\n\n// Started outside requestContext so the sweeper's own timer never captures a request\n// context (a timer created inside run() keeps that store alive for its lifetime).\n// Import this module at startup, not lazily from inside a request.\nconst sweeper = requestContext.exit(() => setInterval(sweep, WINDOW_MS));\nsweeper.unref();\n\nexport function leakStats() {\n  const overdue = overdueIds().length;\n  return { tracked: tracked.size, overdue, collected, recentSweeps: [...history] };\n}\n\n// Deterministic check for tests. Run node with --expose-gc.\nexport async function assertNoRetainedContexts(): Promise<void> {\n  const gc = (globalThis as any).gc as undefined | (() => void);\n  if (typeof gc !== 'function') throw new Error('Start node with --expose-gc to use assertNoRetainedContexts()');\n  for (let i = 0; i < 5; i++) {\n    gc();\n    await new Promise((r) => setImmediate(r)); // let FinalizationRegistry callbacks run\n  }\n  const left = [...tracked].filter(([, e]) => e.endedAt !== null).map(([id]) => id);\n  if (left.length) throw new Error('Retained AsyncLocalStorage contexts after GC: ' + left.slice(0, 10).join(', '));\n}",
+     "usage": "// Fastify: onRequest opens the context, onResponse closes it.\nimport Fastify from 'fastify';\nimport { randomUUID } from 'node:crypto';\nimport { runTracked, markEnded } from './als-leak-watchdog';\n\nconst app = Fastify();\napp.addHook('onRequest', (req, _reply, done) => {\n  const id = randomUUID();\n  (req as any).alsId = id;\n  runTracked({ requestId: id }, done);\n});\napp.addHook('onResponse', (req, _reply, done) => {\n  markEnded((req as any).alsId);\n  done();\n});",
+     "test": "// leak.test.ts: node --expose-gc --test (with a TS loader, or compile first)\nimport { test } from 'node:test';\nimport { runTracked, markEnded, assertNoRetainedContexts, requestContext } from './als-leak-watchdog';\n\ntest('request contexts are collected after the request ends', async () => {\n  for (let i = 0; i < 100; i++) {\n    const id = 'req-' + i;\n    await runTracked({ requestId: id }, async () => {\n      await new Promise((r) => setImmediate(r));\n      return requestContext.getStore()?.requestId;\n    });\n    markEnded(id);\n  }\n  await assertNoRetainedContexts();\n});\n\ntest('a timer started inside the context is reported', async () => {\n  const id = 'leaky';\n  const t = runTracked({ requestId: id }, () => setInterval(() => {}, 60_000));\n  markEnded(id);\n  await (async () => {\n    try { await assertNoRetainedContexts(); throw new Error('expected a retained context'); }\n    catch (e) { if (!String(e).includes(id)) throw e; }\n  })();\n  clearInterval(t);\n});"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  // Reveille (Set 19): the page already keeps its five engines as pure functions (buildCert, buildProbe, buildDecoding,
+  // buildMaintenance, buildWatchdog) that take the form's values as the strings the boxes hold. Each tool turns its JSON
+  // into those same strings (a number box holds the number as JavaScript writes it, a text box drops line breaks, a text
+  // area keeps them with CR LF as LF, a select holds its option value, a check box is true or false), adds what the
+  // page's form code adds around the engine, calls the engine and returns the figures, notes and code blocks the page
+  // shows. An engine's own error message comes back as E_INPUT, as the page shows it in red.
+  if (typeof buildCert !== 'function' || typeof buildProbe !== 'function' || typeof buildDecoding !== 'function' ||
+      typeof buildMaintenance !== 'function' || typeof buildWatchdog !== 'function') throw new Error('Reveille engines did not load.');
+  var P = 'fgt.set19-16ivhp.';
+  function box(i, k, d, emptyOk) {   // number box; omitted or null: the page's starting value ('' is an empty box)
+    if (i[k] === undefined || i[k] === null) return d;
+    if (emptyOk && i[k] === '') return '';
+    var v = typed(i, k, 'number'); if (!isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number.');
+    return String(v);
+  }
+  function text(i, k, d) { if (i[k] === undefined || i[k] === null) return d; return typed(i, k, 'string').replace(/[\r\n]/g, ''); }
+  function area(i, k, d) { if (i[k] === undefined || i[k] === null) return d; return typed(i, k, 'string').replace(/\r\n?/g, '\n'); }
+  function flag(i, k, d) { return i[k] === undefined || i[k] === null ? d : typed(i, k, 'boolean'); }
+  function pageError(e) { return E('E_INPUT', String((e && e.message) || e)); }
+  function kv(list) { return list.map(function (r) { return { label: String(r[0]), value: String(r[1]) }; }); }
+  var DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2}))?$/;
+
+  reg(P + 'dns-cert', function (i) {
+    var type = oneOf(i, 'type', ['PKIX', 'PGP', 'IPKIX', 'IPGP'], 'PKIX');
+    var ownerMode = oneOf(i, 'ownerMode', ['email', 'domain'], 'email');
+    var owner = text(i, 'owner', 'alice@example.com'), ttl = box(i, 'ttl', '3600');
+    var direct = type === 'PKIX' || type === 'PGP';
+    var payload = area(i, 'payload', direct ? SAMPLES[type] : '');
+    var fp = text(i, 'fingerprint', ''), url = text(i, 'url', 'https://example.com/keys/alice.asc');
+    var tagMode = oneOf(i, 'tagMode', ['compute', 'zero', 'manual'], 'compute');
+    if (type === 'PGP' && tagMode === 'compute') tagMode = 'zero';   // the page's form switches PGP to 0 and 0
+    var rsaAlg = String(oneOf(i, 'rsaAlgorithm', [8, 10], 8));
+    var flags = box(i, 'dnskeyFlags', '256'), mTag = box(i, 'manualKeyTag', '0'), mAlg = box(i, 'manualAlgorithm', '0');
+    var now;
+    if (type === 'PKIX' || (i.now !== undefined && i.now !== null)) {
+      var s = type === 'PKIX' ? req(i, 'now', 'string') : typed(i, 'now', 'string');
+      if (!DATE_RE.test(s) || !isFinite(Date.parse(s))) throw E('E_VALUE', 'Field "now" must be a date (YYYY-MM-DD, as UTC) or a date-time with Z or an offset.');
+      now = new Date(Date.parse(s));
+    }
+    var p;
+    try { p = buildCert({ ownerMode: ownerMode, owner: owner, ttl: ttl, type: type, payload: payload, fp: fp, url: url, tagMode: tagMode,
+      rsaAlg: rsaAlg, flags: flags, manualTag: mTag, manualAlg: mAlg, now: now }); } catch (e) { throw pageError(e); }
+    return Promise.resolve(p).then(function (r) {
+      var extra = type === 'PKIX' && tagMode === 'compute' ? ['RFC 4398 doesn’t say which DNSKEY flags to assume when computing the tag; 256 (zone key) is used here. If a consumer computes it differently, it just falls back to checking every CERT record at the name.'] : [];
+      return { type: type, ownerMode: ownerMode, tagModeUsed: tagMode, facts: kv(r.facts), notes: r.warns.concat(extra), zone: r.zone, generic: r.generic, verify: r.verify };
+    }, function (e) { throw pageError(e); });
+  });
+
+  reg(P + 'plpmtud-reprobe', function (i) {
+    var o = { mtu: box(i, 'mtu', '1500'), ipver: String(oneOf(i, 'ipVersion', [4, 6], 4)), profile: oneOf(i, 'profile', ['stream', 'mixed', 'short'], 'stream'),
+      rtt: box(i, 'rttMs', '40'), baseMss: box(i, 'baseMss', '1024'), mode: String(oneOf(i, 'mode', [1, 2], 1)),
+      interval: box(i, 'intervalOverride', '', true).trim(), threshold: box(i, 'thresholdOverride', '', true).trim() };
+    var r; try { r = buildProbe(o); } catch (e) { throw pageError(e); }
+    return { probeIntervalSeconds: r.interval, probeThresholdBytes: r.th,
+      facts: kv([['tcp_probe_interval', r.interval + ' s'], ['tcp_probe_threshold', r.th + ' bytes']].concat(r.facts)), notes: r.warns,
+      sysctl: r.sysctl, runtime: r.runtime, audit: r.audit };
+  });
+
+  reg(P + 'logical-decoding-mem', function (i) {
+    var role = text(i, 'role', 'debezium').trim();
+    if (role && !/^[A-Za-z_][A-Za-z0-9_$]*$/.test(role)) throw E('E_INPUT', 'Role names here must start with a letter or underscore and use letters, digits, _ or $.');
+    var o = { pg: String(oneOf(i, 'postgresVersion', [14, 15, 16, 17, 18], 16)), ram: box(i, 'ramGb', '64'), slots: box(i, 'slots', '3'),
+      budget: box(i, 'budgetPercent', '5'), txn: box(i, 'largestTxnMb', '300'), concurrent: box(i, 'concurrent', '1'), factor: box(i, 'overheadFactor', '2'),
+      consumer: oneOf(i, 'consumer', ['debezium', 'pgoutput', 'other'], 'debezium'), walFree: box(i, 'walFreeGb', '200', true).trim(), role: role };
+    var r; try { r = buildDecoding(o); } catch (e) { throw pageError(e); }
+    return { logicalDecodingWorkMemMb: r.chosen, facts: kv(r.facts), notes: r.warns, conf: r.conf, apply: r.apply, audit: r.audit };
+  });
+
+  reg(P + 'git-maintenance', function (i) {
+    var scheduler = oneOf(i, 'scheduler', ['auto', 'systemd-timer', 'crontab', 'launchctl', 'schtasks'], 'systemd-timer');
+    var given = i.schedules === undefined || i.schedules === null ? {} : i.schedules;
+    if (typeof given !== 'object' || Array.isArray(given)) throw E('E_TYPE', 'Field "schedules" must be an object.');
+    var names = GIT_TASKS.map(function (t) { return t[0]; });
+    Object.keys(given).forEach(function (k) { if (names.indexOf(k) < 0) throw E('E_VALUE', 'Field "schedules" has an unknown task "' + k + '"; tasks are: ' + names.join(', ') + '.'); });
+    var schedules = {};
+    GIT_TASKS.forEach(function (t) { schedules[t[0]] = oneOf(given, t[0], ['hourly', 'daily', 'weekly', 'off'], t[1]); });
+    var o = { version: text(i, 'gitVersion', '2.47.1'), scheduler: scheduler, repos: area(i, 'repos', '/srv/monorepo'), prefetch: flag(i, 'prefetch', true),
+      skipRemotes: text(i, 'skipRemotes', ''), linger: flag(i, 'linger', true), schedules: schedules };
+    var r; try { r = buildMaintenance(o); } catch (e) { throw pageError(e); }
+    return { setupTitle: scheduler === 'schtasks' ? 'Setup (PowerShell)' : 'Setup script', facts: kv(r.facts), notes: r.warns, script: r.script, verify: r.verify, rollback: r.rollback };
+  });
+
+  reg(P + 'als-leak-watchdog', function (i) {
+    var o = { storeName: text(i, 'storeName', 'requestContext'), framework: oneOf(i, 'framework', ['express', 'fastify', 'http'], 'express'),
+      keys: text(i, 'storeFields', 'userId, tenantId, dbClient, span'), rate: box(i, 'sampleRate', '0.02'), deadline: box(i, 'deadlineMs', '30000'),
+      window: box(i, 'sweepMs', '60000'), streak: box(i, 'risingSweeps', '5') };
+    var r; try { r = buildWatchdog(o); } catch (e) { throw pageError(e); }
+    return { notes: r.warns, module: r.mod, usage: r.usage, test: r.test };
+  });
+
+})();
+</script>
+</body>
+</html>
+
+</body></html>
