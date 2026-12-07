@@ -285,7 +285,10 @@
     var fh = freeHostOf(host);
     if (fh && !off) add(findings.length ? 'medium' : 'low', 'free_host', 'Hosted on ' + fh + ', where anyone can make a page for free. Judge it by who sent it, not the name.');
     if (SHORTENERS.indexOf(host) >= 0 || SHORTENERS.indexOf(reg) >= 0) add('medium', 'shortener', 'A link shortener (' + reg + ') hides the real destination. Ask the sender for the full address, or skip it.');
-    if (RISKY_TLDS.indexOf(tld) >= 0) add(findings.length ? 'medium' : 'low', 'risky_ending', 'Ends in ".' + tld + '", a cheap ending that scam sites use a lot.');
+    if (RISKY_TLDS.indexOf(tld) >= 0) {
+      var baitName = regLabel.split(/[-_]+/).some(function (t) { return BAIT.indexOf(t) >= 0; });
+      add(findings.length || baitName ? 'medium' : 'low', 'risky_ending', 'Ends in ".' + tld + '", a cheap ending that scam sites use a lot' + (baitName ? ', and its name uses payment or account words' : '') + '.');
+    }
     if (u.protocol === 'http:' && !ipv4 && !off) add('low', 'no_https', 'Not encrypted (http, not https). Never type a password or card number on it.');
     if (u.port && ['80', '443', ''].indexOf(u.port) < 0) add('low', 'odd_port', 'Uses an unusual port (' + u.port + ').');
     if (labels.length > 5) add('low', 'deep_subdomains', 'Has an unusually long chain of names (' + labels.length + ' parts), often used to bury the real site.');
