@@ -5,6 +5,7 @@
 // Run scripts/site-csp/csp-meta.bundle.mjs afterwards so each page's security header lists the new files.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { PAGES } from './pages.mjs';
 
@@ -16,7 +17,7 @@ if (!root) { console.error('usage: apply.mjs <site dir> [--check]'); process.exi
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const attr = (k, v) => (v ? ` data-${k}="${esc(v)}"` : '');
 const S = '<!-- fgt-capabilities:start -->', E = '<!-- fgt-capabilities:end -->';
-const CS = '<!-- fgt-capabilities-css -->', JS = '<!-- fgt-capabilities-js -->';
+const CS = '<!-- fgt-capabilities-css -->', JS = '<!-- fgt-capabilities-js -->', SK = '<!-- fgt-skin-css -->';
 
 function menu(p) {
   const chips = [{ id: 'all', label: 'Everything' }, ...p.goals]
@@ -58,15 +59,17 @@ ${E}`;
 function strip(html) {
   const cut = (h, a, b) => { const i = h.indexOf(a); if (i < 0) return h; const j = h.indexOf(b, i); return j < 0 ? h : h.slice(0, i) + h.slice(j + b.length); };
   html = cut(html, '\n' + S, E);
-  html = html.replace(new RegExp(`${CS}<link[^>]*>\\n`), '').replace(new RegExp(`${JS}<script[^>]*></script>\\n`), '');
+  html = html.replace(new RegExp(`${CS}<link[^>]*>\\n`), '').replace(new RegExp(`${JS}<script[^>]*></script>\\n`), '').replace(new RegExp(`${SK}<link[^>]*>\\n`), '');
   return html;
 }
 
 let bad = 0;
+const skinV = createHash('sha256').update(readFileSync(join(here, 'finister-skin.css'))).digest('hex').slice(0, 10);
 if (!check) {
   mkdirSync(join(root, 'shield'), { recursive: true });
   copyFileSync(join(here, 'capabilities.css'), join(root, 'shield/capabilities.css'));
   copyFileSync(join(here, 'capabilities.js'), join(root, 'shield/capabilities.js'));
+  copyFileSync(join(here, 'finister-skin.css'), join(root, 'shield/finister-skin.css'));
 }
 for (const p of PAGES) {
   const file = join(root, p.file);
@@ -79,7 +82,7 @@ for (const p of PAGES) {
   const at = hi + '</header>'.length;
   html = html.slice(0, at) + '\n' + menu(p) + html.slice(at);
   const head = html.indexOf('</head>');
-  html = html.slice(0, head) + `${CS}<link rel="stylesheet" href="${rel}/capabilities.css">\n` + html.slice(head);
+  html = html.slice(0, head) + `${CS}<link rel="stylesheet" href="${rel}/capabilities.css">\n${SK}<link rel="stylesheet" href="${rel}/finister-skin.css?v=${skinV}">\n` + html.slice(head);
   const body = html.lastIndexOf('</body>');
   html = html.slice(0, body) + `${JS}<script src="${rel}/capabilities.js" defer></script>\n` + html.slice(body);
   if (check) { if (html !== orig) { console.error('out of date:', p.file); bad++; } }
