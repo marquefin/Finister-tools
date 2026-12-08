@@ -71,15 +71,19 @@
       if (acts && ((go && !go.hidden) || (tr && !tr.hidden))) acts.hidden = false;
     });
 
-    function fromHash() {
-      var h = location.hash.slice(1);
+    function fromHash(e, first) {
+      var h = (first || location.hash).replace(/^#/, '');
       if (!/^cap-[a-z0-9-]+$/.test(h)) return;
       var it = document.getElementById(h);
       if (it && menu.contains(it)) { it.hidden = false; it.open = true; it.scrollIntoView({ block: 'start' }); }
     }
     window.addEventListener('hashchange', fromHash);
     apply();
-    fromHash();
+    // Some pages rewrite the address bar for their own tabs before this runs, so the first
+    // look uses the address the page was opened with.
+    var nav = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    var opened = nav && nav.name ? nav.name.split('#')[1] || '' : '';
+    fromHash(null, /^cap-/.test(opened) ? opened : location.hash);
   }
 
   function start() { Array.prototype.forEach.call(document.querySelectorAll('.fgt-cap'), init); }
