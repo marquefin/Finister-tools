@@ -14,7 +14,8 @@
     later(function () {
       var target = q(d.scroll) || q(d.focus) || tab;
       if (target) {
-        target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        var y = target.getBoundingClientRect().top + window.pageYOffset - 80;
+        window.scrollTo({ top: Math.max(0, y), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         target.classList.add('fgt-cap-flash');
         setTimeout(function () { target.classList.remove('fgt-cap-flash'); }, 1500);
       }
