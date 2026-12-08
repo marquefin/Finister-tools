@@ -23,7 +23,7 @@ await t('lead gives every runnable tool to exactly one of ten runners', async ()
   assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, 'even split: ' + sizes);
 });
 await t('lead balances by last round time', async () => {
-  const ms = new Map([...tools.keys()].map((id, i) => [id, i === 0 ? 1000 : 10]));
+  const ms = new Map([...tools.keys()].map((id, i) => [id, i === 0 ? 10 * tools.size : 10])); // slower than a whole runner's share of the rest, however many tools there are
   const plan = lead(tools, ms);
   const heavy = plan.lanes.find(l => l.ids.includes([...tools.keys()][0]));
   assert.equal(heavy.ids.length, 1, 'the slow tool gets a runner to itself');
