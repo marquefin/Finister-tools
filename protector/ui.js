@@ -18,13 +18,14 @@
 
   // Tabs
   var tabs = document.querySelectorAll('nav.tabs button');
-  function show(id) {
+  function show(id, keepHash) {
     tabs.forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tool === id)); });
     document.querySelectorAll('.tool').forEach(function (s) { s.hidden = s.id !== id; });
-    if (history.replaceState) history.replaceState(null, '', '#' + id);
+    if (!keepHash && history.replaceState) history.replaceState(null, '', '#' + id);
   }
   tabs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.tool); }); });
-  var start = (location.hash || '').slice(1); show(document.getElementById(start) && /^t-/.test(start) ? start : 't-link');
+  var start = (location.hash || '').slice(1); var isTab = document.getElementById(start) && /^t-/.test(start);
+  show(isTab ? start : 't-link', !isTab && /^cap-/.test(start)); // leave a menu card link (#cap-...) in place
 
   // Your own sites (shared by link and email checks)
   var TKEY = 'fgt.protector.mysites';
