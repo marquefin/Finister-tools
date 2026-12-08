@@ -44,9 +44,34 @@
         it.hidden = !ok;
         if (ok) shown++;
       });
-      if (count) count.textContent = 'Showing ' + shown + ' of ' + items.length;
+      if (count) {
+        count.textContent = 'Showing ';
+        var b = document.createElement('b'); b.textContent = String(shown);
+        count.appendChild(b);
+        count.appendChild(document.createTextNode(' of ' + items.length));
+      }
       if (empty) empty.hidden = shown !== 0;
     }
+
+    // A small count on each goal button, so people see how much sits behind it.
+    chips.forEach(function (c) {
+      var g = c.dataset.goal || 'all';
+      var n = g === 'all' ? items.length : items.filter(function (it) { return (it.dataset.goals || '').split(' ').indexOf(g) !== -1; }).length;
+      var badge = document.createElement('span'); badge.className = 'fgt-cap-n'; badge.textContent = String(n);
+      badge.setAttribute('aria-hidden', 'true');
+      c.appendChild(badge);
+    });
+    // Staggered entrance and a soft light that follows the pointer over each card.
+    items.forEach(function (it, i) {
+      it.style.setProperty('--i', String(Math.min(i, 12)));
+      it.addEventListener('pointermove', function (e) {
+        var r = it.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        it.style.setProperty('--px', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+        it.style.setProperty('--py', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+      });
+    });
+    menu.classList.add('fgt-cap-ready');
 
     chips.forEach(function (c) {
       c.addEventListener('click', function () {

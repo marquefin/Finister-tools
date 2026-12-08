@@ -37,11 +37,12 @@ function menu(p) {
     ? `<div class="fgt-cap-related"><strong>Other Finister safety tools:</strong><ul>${p.related.map(r => `<li><a href="${esc(r.href)}">${esc(r.label)}</a>: ${esc(r.text)}</li>`).join('')}</ul></div>` : '';
   return `${S}
 <section class="fgt-cap" id="fgt-capabilities" aria-labelledby="fgt-cap-h">
+<p class="fgt-cap-kicker">Finister · What you can do here</p>
 <h2 id="fgt-cap-h">What can ${esc(p.name)} do for you?</h2>
 <p class="fgt-cap-intro">${esc(p.intro)}</p>
 <div class="fgt-cap-controls" hidden>
 <div class="fgt-cap-chips" role="group" aria-label="Show by goal">${chips}</div>
-<label class="fgt-cap-search">Search <input type="search" placeholder="e.g. password, git, DNS" aria-label="Search what this page can do"></label>
+<label class="fgt-cap-search"><span class="fgt-cap-search-label">Search</span><input type="search" placeholder="e.g. password, git, DNS" aria-label="Search what this page can do"></label>
 <p class="fgt-cap-count" aria-live="polite"></p>
 </div>
 <div class="fgt-cap-list">
