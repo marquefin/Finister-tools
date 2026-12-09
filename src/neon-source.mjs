@@ -63,6 +63,10 @@ export function neonSource(env, fetchImpl = fetch) {
         returning page_url`, [JSON.stringify(list), commit]);
       return { commit, listed: list.length, pinned: rows.length };
     },
+    // The last full scheduled tick that recorded its signature: when it ran, whether it passed, and the signature
+    // of the tool list and pins it checked. A few hundred bytes; the tick uses it to skip reading the tool list.
+    lastTick: async () => { const r = await sql(`select json_build_object('at', at, 'ok', ok, 'sig', detail->>'sig')::text j from public.runner_checks
+      where kind = 'tick' and detail ? 'sig' order by id desc limit 1`); return r[0] ? JSON.parse(r[0].j) : null; },
     // Keeps the latest scheduled checks (the last 500) so their results can be read from the database.
     recordCheck: (kind, ok, detail) => sql(`with ins as (insert into public.runner_checks (kind, ok, detail) values ($1, $2, $3::jsonb) returning id)
       delete from public.runner_checks where id < (select max(id) - 500 from public.runner_checks)`, [kind, ok, JSON.stringify(detail)]),

@@ -9,7 +9,7 @@ import checkoutHtml from './checkout.html'; // bundled as text (scripts/build.sh
 const log = (o) => console.log(JSON.stringify(o));
 const source = neonSource(process.env);
 const store = createStore(source, log);
-const app = createRunner(store, process.env, log, { testKey: source.testKey, recordCheck: source.recordCheck, autoPin: source.autoPin, buyers: source.buyers, team: source.team,
+const app = createRunner(store, process.env, log, { testKey: source.testKey, recordCheck: source.recordCheck, signature: source.signature, lastTick: source.lastTick, autoPin: source.autoPin, buyers: source.buyers, team: source.team,
   paypal: { verifier: paypalVerifier(process.env), settings: source.paypalSettings, apply: source.paypalApply },
   checkout: { html: checkoutHtml, plans: source.checkoutPlans, claim: source.checkoutClaim, packs: source.checkoutPacks, labelOk: source.labelOk, packClaim: source.packClaim } });
 export default { fetch: (request) => app.fetch(request) };

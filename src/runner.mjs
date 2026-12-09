@@ -205,11 +205,16 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       notRunnable: ids.filter(t => !t.runnable).map(t => t.meta.id), pages: s.pages, testedAt: s.testedAt, node: process.version });
   });
 
-  // Keyed end-to-end check: calls this runner's own public address the way an AI client would, with a key the
-  // runner reads from its database. The key is never shown; the answer is only each step's status.
+  // Keyed end-to-end check: calls this runner the way an AI client would, with a key the runner reads from its
+  // database. The key is never shown; the answer is only each step's status. `via` sends each call: the public
+  // address by default (GET /v1/selftest/keyed), or this same instance on the scheduled tick (inProcess), because
+  // a call over the public address can start a fresh instance, and every fresh instance reads the whole tool list
+  // from the database again (about 7 MB each time). The checkout page is always fetched over the public address,
+  // so the tick still shows the runner can be reached; serving that page reads nothing from the database.
   let keyed = null, keyedAt = 0;
   const publicOrigin = (c) => (env.RUNNER_PUBLIC_URL ? new URL(env.RUNNER_PUBLIC_URL).origin : new URL(c.req.url).origin);
-  function keyedCheck(origin) {
+  const inProcess = (url, init) => app.fetch(new Request(url, init));
+  function keyedCheck(origin, via = fetch) {
     if (keyed && Date.now() - keyedAt < 60000) return keyed;
     keyedAt = Date.now();
     keyed = (async () => {
@@ -221,7 +226,7 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       const call = async (name, path, body, auth = true, useKey = key) => {
         const t0 = Date.now();
         try {
-          const r = await fetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, auth ? { Authorization: 'Bearer ' + useKey } : {}), body: body === undefined ? undefined : JSON.stringify(body) });
+          const r = await via(origin + path, { method: body === undefined ? 'GET' : 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, auth ? { Authorization: 'Bearer ' + useKey } : {}), body: body === undefined ? undefined : JSON.stringify(body) });
           const j = await r.json().catch(() => null);
           steps.push({ step: name, status: r.status, ms: Date.now() - t0 });
           return j;
@@ -292,15 +297,34 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
     return teamRound;
   }
 
-  // Scheduled tick (a Neon trigger calls it every few minutes): picks up new rows and page pins, reruns the
-  // examples when anything changed, runs the keyed end-to-end check, and records both in runner_checks.
+  // Scheduled tick (a Neon trigger calls it every hour): picks up new rows and page pins, reruns the examples
+  // when anything changed, runs the keyed end-to-end check, and records both in runner_checks.
+  // Quiet tick: a fresh instance would have to read the whole tool list (about 7 MB) just to find nothing new.
+  // So when this instance has no tool list yet, the tool list and pins are unchanged since the last full tick,
+  // that tick passed, and it was less than RUNNER_FULL_TICK_HOURS ago (6 by default), the tick only records that
+  // nothing changed. Any change, any failure, or the time running out brings back a full tick.
+  const fullTickMs = () => (Number(env.RUNNER_FULL_TICK_HOURS) > 0 ? Number(env.RUNNER_FULL_TICK_HOURS) : 6) * 3600000;
   app.all('/v1/tick', async (c) => {
     let pins = null;
     if (opts.autoPin) { try { pins = await opts.autoPin(); } catch (e) { pins = { error: String(e && e.message).slice(0, 200) }; } }
+    let sig = null;
+    if (opts.signature && opts.lastTick && !(store.state && store.state.testedAt) && !(pins && pins.pinned)) {
+      let prev = null;
+      try { sig = (await opts.signature()).data; prev = await opts.lastTick(); } catch { sig = null; prev = null; }
+      const at = prev ? Date.parse(prev.at) : NaN;
+      if (sig && prev && prev.ok === true && prev.sig === sig && Date.now() - at < fullTickMs()) {
+        const quiet = { quiet: true, lastFull: prev.at };
+        if (opts.recordCheck) {
+          try { await opts.recordCheck('tick', true, { pins, ...quiet }); }
+          catch (e) { log({ at: new Date().toISOString(), event: 'record-check', error: String(e && e.message).slice(0, 200) }); }
+        }
+        return c.json({ ok: true, pins, ...quiet });
+      }
+    }
     const s = store.check ? await store.check() : await current();
     tools = s.tools;
     const summary = { tools: s.tools.size, runnable: [...s.tools.values()].filter(t => t.runnable).length, passed: s.tests.passed, failed: s.tests.failed, untested: s.tests.untested, failing: s.tests.failing, pages: s.pages.length, pagesLoaded: s.pages.filter(p => p.loaded).length, testedAt: s.testedAt, build: env.RUNNER_BUILD || null };
-    const k = opts.testKey ? await keyedCheck(publicOrigin(c)) : null;
+    const k = opts.testKey ? await keyedCheck(publicOrigin(c), inProcess) : null;
     let team = null;
     if (opts.team) {
       let on = false;
@@ -310,7 +334,8 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
       if (on) { try { const t = await teamRun('tick'); team = { round: t.round, ok: t.ok, passed: t.passed, failed: t.failed, ms: t.ms }; } catch { team = { ok: false, error: 'E_TEAM' }; } }
     }
     if (opts.recordCheck) {
-      try { await opts.recordCheck('tick', s.tests.failed === 0 && (!k || k.ok) && (!team || team.ok), { pins, selftest: summary, keyed: k, ...(team ? { team } : {}) }); }
+      const tickSig = s.signature || sig;
+      try { await opts.recordCheck('tick', s.tests.failed === 0 && (!k || k.ok) && (!team || team.ok), { pins, selftest: summary, keyed: k, ...(team ? { team } : {}), ...(tickSig ? { sig: tickSig } : {}) }); }
       catch (e) { log({ at: new Date().toISOString(), event: 'record-check', error: String(e && e.message).slice(0, 200) }); }
     }
     return c.json({ ok: true, pins, selftest: summary, keyed: k, ...(team ? { team } : {}) });
