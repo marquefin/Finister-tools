@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta data-finister-csp http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-qvP3JhLbXPVUnC6T9YktLFU3VS0Otqapg+ktA3THE/Q=' 'sha256-sUzPNe2oHk3xqvZAZv13uDDCyr5i1mRXGugrIIGjb5U='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'none'; connect-src 'self' https://br-sweet-glade-bdk1d7x0-guard.compute.c-8.us-east-2.aws.neon.tech; worker-src 'none'; frame-src 'none'; manifest-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta data-finister-csp name="referrer" content="same-origin">
+<script data-finister-csp src="/Finister-tools/csp-report.js"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dev Utility Engines Set 91 — Wardroom</title>
+<meta name="claude:search" content="A set of five browser utilities for mail headers and service discovery. Paste a JSON input, press Run and read a JSON result for MIME encoded-words and RFC 2231 parameters, quoted-printable, SPDX license expressions, HTTP Link headers and email address lists with a spoofing check. Dark card layout with monospace inputs.">
+<meta name="description" content="Five link-ready mail and discovery utilities: MIME encoded-words and RFC 2231 parameters, quoted-printable, SPDX license expressions, Link header and Linkset, RFC 5322 address lists.">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://finister.app/#marque-finister","name":"Marque Treyvaughn Finister","url":"https://finister.app/about"},{"@type":"Organization","@id":"https://finister.app/#finister-global-trust","name":"Finister Global Trust","url":"https://finister.app","founder":{"@id":"https://finister.app/#marque-finister"},"member":[{"@type":"Person","@id":"https://finister.app/#billy-bell-jr","name":"Billy Earl Bell Junior"},{"@type":"Person","@id":"https://finister.app/#gretta-marshall","name":"Gretta Janeen Marshall"},{"@type":"Person","@id":"https://finister.app/#vandre-pendergrass","name":"Vandre Lequan Pendergrass"},{"@type":"Person","@id":"https://finister.app/#markayla-wheat-finister","name":"Mar'Kayla Jataun Wheat-Finister"},{"@type":"Person","@id":"https://finister.app/#alonzo-coleman-jr","name":"Alonzo James Coleman Junior"}]}]}</script>
+<style>
+:root{--bg:#0d1520;--card:#142132;--ink:#e8eef6;--mute:#9fb0c4;--acc:#3fb37f;--line:#24364d;--err:#ff8a80}
+@media (prefers-color-scheme:light){:root{--bg:#f4f7fa;--card:#fff;--ink:#14202e;--mute:#566577;--acc:#1f8a5a;--line:#d6dee8;--err:#b3261e}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header,main,footer{max-width:960px;margin:0 auto;padding:16px}h1{font-size:1.6rem;margin:.2em 0}h2{font-size:1.15rem;margin:0 0 .3em}
+.tool{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}.desc{margin:.2em 0}.specs{color:var(--mute);font-size:.9rem;margin:.2em 0 .8em}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:4px}textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}
+.row{display:flex;gap:8px;margin:10px 0}button{min-height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+pre.out{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:480px;overflow:auto;margin:0}pre.err{color:var(--err)}
+nav a{color:var(--acc);margin-right:12px}code{font-size:.85em}.note{color:var(--mute);font-size:.9rem}
+</style></head><body>
+<header><h1>Dev Utility Engines Set 91 — Wardroom</h1>
+<p>Five link-ready tools for reading mail headers and finding people and services. Everything runs in this tab; nothing you paste leaves it, and the page works when opened from a file.</p>
+<nav><a href="#tool-mime">MIME parameter and attachment filename decoder</a><a href="#tool-qp">Quoted-printable codec</a><a href="#tool-spdx">SPDX license expression parser and policy check</a><a href="#tool-link">Link header parser and pagination reader</a><a href="#tool-addr">Email address-list parser with spoof check</a></nav>
+<p class="note">Limits: the SPDX tool carries a subset of the SPDX License List (about 70 licenses and 17 exceptions) and marks other ids as unknown rather than wrong. The MIME tool decodes the charsets your browser knows. No tool fetches anything.</p></header>
+<main>
+<section class="tool" id="tool-mime">
+<h2>MIME parameter and attachment filename decoder (RFC 2231, RFC 6266, with RFC 2047 words)</h2><p class="desc">Assembles RFC 2231 extended and continued Content-Type and Content-Disposition parameters with their charset and language, picks the RFC 6266 filename and returns a path-free safe name, decodes RFC 2047 words in other headers, and encodes text into 75-character UTF-8 encoded-words.</p><p class="specs">Specs: RFC 2231, RFC 6266, RFC 2045 section 5.1, RFC 2047, RFC 5322 section 2.2.3. Tool id <code>fgt.set91.mime-params-filename</code></p>
+<label for="input-mime">Input (JSON object; the same object an agent sends)</label>
+<textarea id="input-mime" spellcheck="false" rows="9">{
+  "headers": "From: =?US-ASCII?Q?Keith_Moore?= &lt;moore@cs.utk.edu>\nSubject: =?ISO-8859-1?B?SWYgeW91IGNhbiByZWFkIHRoaXMgeW8=?=\n =?ISO-8859-2?B?dSB1bmRlcnN0YW5kIHRoZSBleGFtcGxlLg==?=\nContent-Type: application/x-stuff;\n title*0*=us-ascii'en'This%20is%20even%20more%20;\n title*1*=%2A%2A%2Afun%2A%2A%2A%20;\n title*2=\"isn't it!\"\nContent-Disposition: attachment; filename=\"../EURO rates\"; filename*=utf-8''%e2%82%ac%20rates"
+}</textarea>
+<div class="row"><button data-run="fgt.set91.mime-params-filename" data-slug="mime">Run</button><button class="ghost" data-sample="mime">Reset sample</button></div>
+<pre id="output-mime" class="out" aria-live="polite"></pre></section>
+<section class="tool" id="tool-qp">
+<h2>Quoted-printable codec (RFC 2045)</h2><p class="desc">Decodes quoted-printable text with soft line breaks into a chosen charset, or encodes UTF-8 text or bytes with 76-character lines, encoded trailing whitespace and CRLF hard breaks, flagging every rule broken.</p><p class="specs">Specs: RFC 2045 section 6.7. Tool id <code>fgt.set91.quoted-printable</code></p>
+<label for="input-qp">Input (JSON object; the same object an agent sends)</label>
+<textarea id="input-qp" spellcheck="false" rows="9">{
+  "text": "Now's the time =\r\nfor all folk to come=\r\n to the aid of their country. Caf=C3=A9 =e2=82=ac"
+}</textarea>
+<div class="row"><button data-run="fgt.set91.quoted-printable" data-slug="qp">Run</button><button class="ghost" data-sample="qp">Reset sample</button></div>
+<pre id="output-qp" class="out" aria-live="polite"></pre></section>
+<section class="tool" id="tool-spdx">
+<h2>SPDX license expression parser and policy check</h2><p class="desc">Parses SPDX license expressions with WITH > AND > OR precedence, normalizes id casing, flags deprecated and unknown ids against an embedded subset of the SPDX License List, lists every license choice, and checks them against an allow list.</p><p class="specs">Specs: SPDX Specification 2.3 Annex D, SPDX Specification 3.0 Licensing profile, SPDX License List (embedded subset). Tool id <code>fgt.set91.spdx-expression</code></p>
+<label for="input-spdx">Input (JSON object; the same object an agent sends)</label>
+<textarea id="input-spdx" spellcheck="false" rows="9">{
+  "expression": "mit OR (Apache-2.0 AND GPL-2.0-only WITH Classpath-exception-2.0)",
+  "allow": [
+    "MIT",
+    "Apache-2.0"
+  ]
+}</textarea>
+<div class="row"><button data-run="fgt.set91.spdx-expression" data-slug="spdx">Run</button><button class="ghost" data-sample="spdx">Reset sample</button></div>
+<pre id="output-spdx" class="out" aria-live="polite"></pre></section>
+<section class="tool" id="tool-link">
+<h2>Link header parser and pagination reader (RFC 8288, to RFC 9264 linkset)</h2><p class="desc">Parses HTTP Link headers into resolved context, relation and target links (multi-rel, anchor, title* RFC 8187), pulls pagination links, and converts both ways between a Link header and application/linkset+json.</p><p class="specs">Specs: RFC 8288, RFC 9264, RFC 8187, RFC 3986 section 5. Tool id <code>fgt.set91.web-linking-linkset</code></p>
+<label for="input-link">Input (JSON object; the same object an agent sends)</label>
+<textarea id="input-link" spellcheck="false" rows="9">{
+  "linkHeader": "&lt;/TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, &lt;/TheBook/chapter4>; rel=\"next\"; title*=UTF-8'de'n%c3%a4chstes%20Kapitel, &lt;http://example.org/>; rel=\"start http://example.net/relation/other\"",
+  "baseUrl": "http://example.com/TheBook/chapter3"
+}</textarea>
+<div class="row"><button data-run="fgt.set91.web-linking-linkset" data-slug="link">Run</button><button class="ghost" data-sample="link">Reset sample</button></div>
+<pre id="output-link" class="out" aria-live="polite"></pre></section>
+<section class="tool" id="tool-addr">
+<h2>Email address-list parser with spoof check (RFC 5322)</h2><p class="desc">Parses From, To and Cc values per RFC 5322 (groups, comments, quoted local parts, domain literals and obsolete forms), decodes encoded-word display names, and flags display names that show a different address than the real one.</p><p class="specs">Specs: RFC 5322 section 3.4 and Appendix A, RFC 5322 section 4 (obsolete syntax), RFC 2047 section 5, RFC 5321 section 4.5.3.1 (size limits), RFC 6532. Tool id <code>fgt.set91.address-list</code></p>
+<label for="input-addr">Input (JSON object; the same object an agent sends)</label>
+<textarea id="input-addr" spellcheck="false" rows="9">{
+  "value": "From: =?UTF-8?Q?Andr=C3=A9?= Pirard &lt;pirard@vm1.ulg.ac.be>, \"billing@bank.example\" &lt;x@evil.example>, A Group(Some people):Chris Jones &lt;c@(Chris's host.)public.example>, joe@example.org, John &lt;jdoe@one.test> (my dear friend);"
+}</textarea>
+<div class="row"><button data-run="fgt.set91.address-list" data-slug="addr">Run</button><button class="ghost" data-sample="addr">Reset sample</button></div>
+<pre id="output-addr" class="out" aria-live="polite"></pre></section>
+<section class="tool" id="credits"><h2>Credits</h2>
+<p><strong>A Finister Global Trust tool.</strong> Founder Marque Treyvaughn Finister. Trust members Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar'Kayla Jataun Wheat-Finister and Alonzo James Coleman Junior.</p>
+<p>GOD has the Bible explain and Holy Spirit breathe life into in Jesus Christ the Christ name amen And GOD is able to make all grace abound toward you, that you,always having sufficiency in all things, may have abundance for every good work.</p></section>
+</main>
+<footer class="note">Link-ready: each tool is window.FinisterTools["&lt;id&gt;"].run(input) and is described in the embedded manifest (id finister-tools-manifest).</footer>
+<script type="application/json" id="finister-tools-manifest">{"set":91,"setName":"Wardroom","credit":"Finister Global Trust, founder Marque Treyvaughn Finister","tools":[{"id":"fgt.set91.mime-params-filename","name":"MIME parameter and attachment filename decoder (RFC 2231, RFC 6266, with RFC 2047 words)","version":"1.0.0","set":91,"setName":"Wardroom","description":"Assembles RFC 2231 extended and continued Content-Type and Content-Disposition parameters with their charset and language, picks the RFC 6266 filename and returns a path-free safe name, decodes RFC 2047 words in other headers, and encodes text into 75-character UTF-8 encoded-words.","specs":["RFC 2231","RFC 6266","RFC 2045 section 5.1","RFC 2047","RFC 5322 section 2.2.3"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Decode headers or encode text","properties":{"mode":{"type":"string","enum":["decode","encode"],"description":"decode (default) or encode"},"headers":{"type":"string","description":"Raw header lines to decode (folded lines allowed)"},"text":{"type":"string","description":"Text to encode when mode is encode"},"encoding":{"type":"string","enum":["B","Q"],"description":"Encoded-word encoding for mode encode"}}},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Decoded headers or encoded words","properties":{"ok":{"type":"boolean","description":"true on success, false on error"},"errors":{"type":"array","description":"Present when ok is false: list of {code, message}","items":{"type":"object","description":"One error","properties":{"code":{"type":"string","description":"Machine-readable error code"},"message":{"type":"string","description":"Plain-language error"}},"required":["code","message"]}},"mode":{"type":"string","description":"Mode used"},"headers":{"type":"array","description":"One entry per header with name, raw, decoded or type/params/filename, and warnings","items":{"type":"object","description":"Decoded header"}},"encodedWords":{"type":"array","description":"Encoded-words, each at most 75 characters","items":{"type":"string","description":"Encoded-word"}},"headerValue":{"type":"string","description":"Encoded words joined with folding whitespace"},"warnings":{"type":"array","description":"Warnings about spec deviations found","items":{"type":"string","description":"One warning"}}},"required":["ok"]},"example":{"input":{"headers":"Subject: =?ISO-8859-1?Q?Andr=E9?= =?UTF-8?B?4oKs?=\nContent-Disposition: attachment; filename=\"EURO rates\"; filename*=utf-8''%e2%82%ac%20rates"},"output":{"ok":true,"mode":"decode","headers":[{"name":"Subject","raw":"=?ISO-8859-1?Q?Andr=E9?= =?UTF-8?B?4oKs?=","decoded":"André€","encodedWords":[{"charset":"ISO-8859-1","language":null,"encoding":"Q","raw":"=?ISO-8859-1?Q?Andr=E9?=","text":"André"},{"charset":"UTF-8","language":null,"encoding":"B","raw":"=?UTF-8?B?4oKs?=","text":"€"}],"warnings":[]},{"name":"Content-Disposition","raw":"attachment; filename=\"EURO rates\"; filename*=utf-8''%e2%82%ac%20rates","type":"attachment","params":[{"name":"filename","value":"EURO rates","form":"quoted-string"},{"name":"filename","value":"€ rates","form":"RFC 2231 extended","charset":"utf-8","language":null,"extended":true}],"filename":{"value":"€ rates","safeName":"€ rates","source":"filename* (RFC 6266 section 4.3 prefers it)"},"warnings":[]}]}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister","agents":["assistant","guard"]},{"id":"fgt.set91.quoted-printable","name":"Quoted-printable codec (RFC 2045)","version":"1.0.0","set":91,"setName":"Wardroom","description":"Decodes quoted-printable text with soft line breaks into a chosen charset, or encodes UTF-8 text or bytes with 76-character lines, encoded trailing whitespace and CRLF hard breaks, flagging every rule broken.","specs":["RFC 2045 section 6.7"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Decode or encode","properties":{"mode":{"type":"string","enum":["decode","encode"],"description":"decode (default) or encode"},"text":{"type":"string","description":"Quoted-printable text to decode, or plain text to encode"},"bytesBase64":{"type":"string","description":"Bytes to encode, as Base64 (encode mode)"},"charset":{"type":"string","description":"Charset for decoded bytes, default utf-8"},"binary":{"type":"boolean","description":"Encode line breaks as =0D=0A instead of hard breaks"}}},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Result","properties":{"ok":{"type":"boolean","description":"true on success, false on error"},"errors":{"type":"array","description":"Present when ok is false: list of {code, message}","items":{"type":"object","description":"One error","properties":{"code":{"type":"string","description":"Machine-readable error code"},"message":{"type":"string","description":"Plain-language error"}},"required":["code","message"]}},"mode":{"type":"string","description":"Mode used"},"decoded":{"type":"string","description":"Decoded text"},"byteLength":{"type":"integer","description":"Decoded byte count"},"hex":{"type":"string","description":"First 256 decoded bytes in hex"},"encoded":{"type":"string","description":"Encoded text with CRLF line breaks"},"lines":{"type":"integer","description":"Encoded line count"},"maxLineLength":{"type":"integer","description":"Longest encoded line, at most 76"},"warnings":{"type":"array","description":"Warnings about spec deviations found","items":{"type":"string","description":"One warning"}}},"required":["ok"]},"example":{"input":{"mode":"encode","text":"Café \nok"},"output":{"ok":true,"mode":"encode","encoded":"Caf=C3=A9=20\r\nok","lines":2,"maxLineLength":12}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister","agents":["assistant"]},{"id":"fgt.set91.spdx-expression","name":"SPDX license expression parser and policy check","version":"1.0.0","set":91,"setName":"Wardroom","description":"Parses SPDX license expressions with WITH > AND > OR precedence, normalizes id casing, flags deprecated and unknown ids against an embedded subset of the SPDX License List, lists every license choice, and checks them against an allow list.","specs":["SPDX Specification 2.3 Annex D","SPDX Specification 3.0 Licensing profile","SPDX License List (embedded subset)"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Expression to parse","properties":{"expression":{"type":"string","description":"SPDX license expression"},"allow":{"type":"array","description":"Allowed license ids for the policy check","items":{"type":"string","description":"License id"}}},"required":["expression"]},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Parse result","properties":{"ok":{"type":"boolean","description":"true on success, false on error"},"errors":{"type":"array","description":"Present when ok is false: list of {code, message}","items":{"type":"object","description":"One error","properties":{"code":{"type":"string","description":"Machine-readable error code"},"message":{"type":"string","description":"Plain-language error"}},"required":["code","message"]}},"normalized":{"type":"string","description":"Normalized expression"},"ast":{"type":"object","description":"Parse tree"},"licenses":{"type":"array","description":"Distinct licenses named","items":{"type":"string","description":"License id"}},"choices":{"type":"array","description":"Each way to comply: a list of licenses that all apply","items":{"type":"array","description":"One choice","items":{"type":"string","description":"License"}}},"policy":{"type":"object","description":"Allow-list result","properties":{"allowed":{"type":"boolean","description":"Some choice uses only allowed licenses"},"satisfyingChoices":{"type":"array","description":"Choices that pass","items":{"type":"array","description":"One choice","items":{"type":"string","description":"License"}}},"note":{"type":"string","description":"Plain summary"}}},"warnings":{"type":"array","description":"Warnings about spec deviations found","items":{"type":"string","description":"One warning"}}},"required":["ok"]},"example":{"input":{"expression":"(mit OR Apache-2.0) AND GPL-2.0+","allow":["Apache-2.0","GPL-2.0+"]},"output":{"ok":true,"normalized":"(MIT OR Apache-2.0) AND GPL-2.0+","ast":{"op":"AND","left":{"op":"OR","left":{"id":"mit","canonical":"MIT","status":"known"},"right":{"id":"Apache-2.0","canonical":"Apache-2.0","status":"known"}},"right":{"id":"GPL-2.0+","canonical":"GPL-2.0+","status":"deprecated"}},"licenses":["MIT","Apache-2.0","GPL-2.0+"],"choices":[["MIT","GPL-2.0+"],["Apache-2.0","GPL-2.0+"]],"warnings":["\"mit\" normalized to \"MIT\" (ids match case-insensitively)","\"GPL-2.0+\" is a deprecated SPDX id; use GPL-2.0-or-later"],"policy":{"allowed":true,"satisfyingChoices":[["Apache-2.0","GPL-2.0+"]],"note":"At least one choice uses only allowed licenses"}}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister","agents":["assistant"]},{"id":"fgt.set91.web-linking-linkset","name":"Link header parser and pagination reader (RFC 8288, to RFC 9264 linkset)","version":"1.0.0","set":91,"setName":"Wardroom","description":"Parses HTTP Link headers into resolved context, relation and target links (multi-rel, anchor, title* RFC 8187), pulls pagination links, and converts both ways between a Link header and application/linkset+json.","specs":["RFC 8288","RFC 9264","RFC 8187","RFC 3986 section 5"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Header or linkset","properties":{"linkHeader":{"type":"string","description":"Link header value"},"baseUrl":{"type":"string","description":"Request URL used to resolve relative references"},"linksetJson":{"type":["object","string"],"description":"RFC 9264 linkset JSON to turn into a Link header"}}},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Links","properties":{"ok":{"type":"boolean","description":"true on success, false on error"},"errors":{"type":"array","description":"Present when ok is false: list of {code, message}","items":{"type":"object","description":"One error","properties":{"code":{"type":"string","description":"Machine-readable error code"},"message":{"type":"string","description":"Plain-language error"}},"required":["code","message"]}},"mode":{"type":"string","description":"Direction used"},"links":{"type":"array","description":"Parsed links","items":{"type":"object","description":"context, rel, target and target attributes"}},"linkset":{"type":"object","description":"RFC 9264 JSON linkset"},"pagination":{"type":"object","description":"first, prev, next, last targets when present"},"linkHeader":{"type":"string","description":"Serialized Link header"},"warnings":{"type":"array","description":"Warnings about spec deviations found","items":{"type":"string","description":"One warning"}}},"required":["ok"]},"example":{"input":{"linkHeader":"\u003c/items?page=2>; rel=\"next\", \u003c/items?page=9>; rel=last","baseUrl":"https://api.example.com/items"},"output":{"ok":true,"mode":"header-to-linkset","links":[{"context":"https://api.example.com/items","rel":"next","target":"https://api.example.com/items?page=2","targetRaw":"/items?page=2"},{"context":"https://api.example.com/items","rel":"last","target":"https://api.example.com/items?page=9","targetRaw":"/items?page=9"}],"linkset":{"linkset":[{"anchor":"https://api.example.com/items","next":[{"href":"https://api.example.com/items?page=2"}],"last":[{"href":"https://api.example.com/items?page=9"}]}]},"pagination":{"next":"https://api.example.com/items?page=2","last":"https://api.example.com/items?page=9"},"warnings":[]}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister","agents":["assistant"]},{"id":"fgt.set91.address-list","name":"Email address-list parser with spoof check (RFC 5322)","version":"1.0.0","set":91,"setName":"Wardroom","description":"Parses From, To and Cc values per RFC 5322 (groups, comments, quoted local parts, domain literals and obsolete forms), decodes encoded-word display names, and flags display names that show a different address than the real one.","specs":["RFC 5322 section 3.4 and Appendix A","RFC 5322 section 4 (obsolete syntax)","RFC 2047 section 5","RFC 5321 section 4.5.3.1 (size limits)","RFC 6532"],"inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Header value","properties":{"value":{"type":"string","description":"Address header value, with or without its \"To:\" style name"}},"required":["value"]},"outputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Parsed list","properties":{"ok":{"type":"boolean","description":"true on success, false on error"},"errors":{"type":"array","description":"Present when ok is false: list of {code, message}","items":{"type":"object","description":"One error","properties":{"code":{"type":"string","description":"Machine-readable error code"},"message":{"type":"string","description":"Plain-language error"}},"required":["code","message"]}},"entries":{"type":"array","description":"Mailboxes and groups in order, each mailbox with displayName, localPart, domain, address and any spoofRisk","items":{"type":"object","description":"Mailbox or group"}},"addresses":{"type":"array","description":"Every address, groups flattened","items":{"type":"string","description":"Address"}},"count":{"type":"integer","description":"Number of addresses"},"domains":{"type":"object","description":"Count of addresses per domain"},"comments":{"type":"array","description":"Comments found","items":{"type":"string","description":"Comment text"}},"warnings":{"type":"array","description":"Warnings about spec deviations found","items":{"type":"string","description":"One warning"}}},"required":["ok"]},"example":{"input":{"value":"To: A Group:Ed Jones \u003cc@a.test>,joe@where.test,John \u003cjdoe@one.test>;, \"billing@bank.example\" \u003cx@evil.example>"},"output":{"ok":true,"entries":[{"type":"group","name":"A Group","members":[{"displayName":"Ed Jones","localPart":"c","domain":"a.test","address":"c@a.test"},{"displayName":null,"localPart":"joe","domain":"where.test","address":"joe@where.test"},{"displayName":"John","localPart":"jdoe","domain":"one.test","address":"jdoe@one.test"}]},{"type":"mailbox","displayName":"billing@bank.example","localPart":"x","domain":"evil.example","address":"x@evil.example","spoofRisk":"Display name shows billing@bank.example but mail goes to x@evil.example"}],"addresses":["c@a.test","joe@where.test","jdoe@one.test","x@evil.example"],"count":4,"domains":{"a.test":1,"where.test":1,"one.test":1,"evil.example":1},"comments":[],"warnings":["Display name shows billing@bank.example but mail goes to x@evil.example"]}},"credit":"Finister Global Trust, founder Marque Treyvaughn Finister","agents":["assistant","guard"]}]}</script>
+<script>
+(function (root) {
+'use strict';
+var SET = 91, SETNAME = 'Wardroom';
+function fail(code, message) { return { ok: false, errors: [{ code: code, message: message }] }; }
+
+// ---------- shared byte helpers ----------
+function utf8Encode(s) { return Array.from(new TextEncoder().encode(s)); }
+function decodeCharset(bytes, charset) {
+  var cs = String(charset || 'utf-8').toLowerCase();
+  var u8 = new Uint8Array(bytes);
+  if (cs === 'us-ascii' || cs === 'ascii') {
+    var bad = bytes.some(function (b) { return b > 0x7f; });
+    return { text: String.fromCharCode.apply(null, bytes.map(function (b) { return b & 0x7f; })), warn: bad ? 'Bytes above 0x7F in a us-ascii word' : null };
+  }
+  try { return { text: new TextDecoder(cs, { fatal: false }).decode(u8), warn: null }; }
+  catch (e) {
+    if (cs === 'iso-8859-1' || cs === 'latin1') return { text: String.fromCharCode.apply(null, bytes), warn: null };
+    return { text: new TextDecoder('utf-8').decode(u8), warn: 'Unknown charset "' + charset + '", decoded as UTF-8' };
+  }
+}
+function hex2(b) { return (b < 16 ? '0' : '') + b.toString(16).toUpperCase(); }
+var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function b64decode(s) {
+  var clean = s.replace(/=+$/, ''), out = [], buf = 0, bits = 0, errs = [];
+  for (var i = 0; i < clean.length; i++) {
+    var v = B64.indexOf(clean[i]);
+    if (v < 0) { errs.push('Invalid Base64 character "' + clean[i] + '"'); continue; }
+    buf = (buf << 6) | v; bits += 6;
+    if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 0xff); }
+  }
+  if (s.length % 4 !== 0) errs.push('Base64 text length is not a multiple of 4 (RFC 2047 B encoding uses padded RFC 2045 Base64)');
+  return { bytes: out, errors: errs };
+}
+function b64encode(bytes) {
+  var s = '', i;
+  for (i = 0; i + 2 < bytes.length; i += 3) { var n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2]; s += B64[n >> 18] + B64[(n >> 12) & 63] + B64[(n >> 6) & 63] + B64[n & 63]; }
+  var r = bytes.length - i;
+  if (r === 1) { var a = bytes[i] << 16; s += B64[a >> 18] + B64[(a >> 12) & 63] + '=='; }
+  else if (r === 2) { var c = (bytes[i] << 16) | (bytes[i + 1] << 8); s += B64[c >> 18] + B64[(c >> 12) & 63] + B64[(c >> 6) & 63] + '='; }
+  return s;
+}
+function pctDecodeBytes(s, errs) {
+  var out = [];
+  for (var i = 0; i < s.length; i++) {
+    if (s[i] === '%' && /^[0-9A-Fa-f]{2}$/.test(s.substr(i + 1, 2))) { out.push(parseInt(s.substr(i + 1, 2), 16)); i += 2; }
+    else { if (s[i] === '%' && errs) errs.push('Stray "%" not followed by two hex digits'); out = out.concat(utf8Encode(s[i])); }
+  }
+  return out;
+}
+
+// ================= Tool 1: MIME encoded-words + parameters =================
+var EW_RE = /=\?([^?\s*]+)(?:\*([^?\s]+))?\?([BbQq])\?([^?\s]*)\?=/g;
+function decodeEncodedWords(text, warnings) {
+  var words = [];
+  var res = '', last = 0, prevEnd = -1, m;
+  EW_RE.lastIndex = 0;
+  while ((m = EW_RE.exec(text)) !== null) {
+    var between = text.slice(last, m.index);
+    if (prevEnd === last && /^[ \t\r\n]+$/.test(between)) between = ''; // RFC 2047 6.2: whitespace between adjacent encoded-words is ignored
+    res += between;
+    var charset = m[1], lang = m[2] || null, enc = m[3].toUpperCase(), payload = m[4], bytes;
+    if (m[0].length > 75) warnings.push('Encoded-word longer than 75 characters (RFC 2047 section 2): ' + m[0].slice(0, 30) + '...');
+    if (enc === 'B') { var d = b64decode(payload); bytes = d.bytes; d.errors.forEach(function (e) { warnings.push(e); }); }
+    else {
+      bytes = [];
+      for (var i = 0; i < payload.length; i++) {
+        var ch = payload[i];
+        if (ch === '_') bytes.push(0x20);
+        else if (ch === '=' && /^[0-9A-Fa-f]{2}$/.test(payload.substr(i + 1, 2))) { if (/[a-f]/.test(payload.substr(i + 1, 2))) warnings.push('Lowercase hex in Q encoding (RFC 2047 requires uppercase)'); bytes.push(parseInt(payload.substr(i + 1, 2), 16)); i += 2; }
+        else if (ch === '=') { warnings.push('"=" not followed by two hex digits in Q-encoded word'); bytes.push(0x3d); }
+        else bytes.push(ch.charCodeAt(0) & 0xff);
+      }
+    }
+    var dec = decodeCharset(bytes, charset);
+    if (dec.warn) warnings.push(dec.warn);
+    words.push({ charset: charset, language: lang, encoding: enc, raw: m[0], text: dec.text });
+    res += dec.text;
+    last = m.index + m[0].length; prevEnd = last;
+  }
+  res += text.slice(last);
+  return { text: res, words: words };
+}
+function encodeWords(text, enc, charset) {
+  // UTF-8 only; split on code point boundaries so each word is at most 75 chars
+  var cps = Array.from(text), words = [], cur = [], prefix = '=?' + charset + '?' + enc + '?', suffix = '?=';
+  function encLen(bytes) {
+    if (enc === 'B') return Math.ceil(bytes.length / 3) * 4;
+    return bytes.reduce(function (n, b) { return n + (qSafe(b) ? 1 : 3); }, 0);
+  }
+  function qSafe(b) { return (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5a) || (b >= 0x61 && b <= 0x7a) || b === 0x20 || b === 0x21 || b === 0x2a || b === 0x2b || b === 0x2d || b === 0x2f; }
+  function encBytes(bytes) {
+    if (enc === 'B') return b64encode(bytes);
+    return bytes.map(function (b) { return b === 0x20 ? '_' : qSafe(b) ? String.fromCharCode(b) : '=' + hex2(b); }).join('');
+  }
+  var max = 75 - prefix.length - suffix.length;
+  for (var i = 0; i < cps.length; i++) {
+    var trial = cur.concat(utf8Encode(cps[i]));
+    if (encLen(trial) > max && cur.length) { words.push(prefix + encBytes(cur) + suffix); cur = utf8Encode(cps[i]); }
+    else cur = trial;
+  }
+  if (cur.length || !words.length) words.push(prefix + encBytes(cur) + suffix);
+  return words;
+}
+function unfold(s) { return s.replace(/\r?\n(?=[ \t])/g, ''); }
+function splitHeaders(raw) {
+  var lines = unfold(raw).split(/\r?\n/).filter(function (l) { return l.trim().length; });
+  return lines.map(function (l) { var i = l.indexOf(':'); return i < 0 ? { name: null, value: l } : { name: l.slice(0, i).trim(), value: l.slice(i + 1).trim() }; });
+}
+function parseParams(value, warnings) {
+  // split on ; outside quotes
+  var parts = [], cur = '', q = false;
+  for (var i = 0; i < value.length; i++) {
+    var c = value[i];
+    if (q && c === '\\') { cur += c + (value[i + 1] || ''); i++; continue; }
+    if (c === '"') q = !q;
+    if (c === ';' && !q) { parts.push(cur); cur = ''; } else cur += c;
+  }
+  if (q) warnings.push('Unclosed quoted-string in parameters');
+  parts.push(cur);
+  var type = parts.shift().trim();
+  var raw = [];
+  parts.forEach(function (p) {
+    p = p.trim(); if (!p) return;
+    var eq = p.indexOf('=');
+    if (eq < 0) { warnings.push('Parameter without "=": ' + p); return; }
+    var name = p.slice(0, eq).trim().toLowerCase(), val = p.slice(eq + 1).trim(), quoted = false;
+    if (val[0] === '"') { quoted = true; val = val.slice(1, val.endsWith('"') ? -1 : undefined).replace(/\\(.)/g, '$1'); }
+    raw.push({ name: name, value: val, quoted: quoted });
+  });
+  // RFC 2231 assembly
+  var groups = {}, order = [];
+  raw.forEach(function (r) {
+    var m = /^([^*]+)(?:\*(\d+))?(\*)?$/.exec(r.name);
+    if (!m) { warnings.push('Unparseable parameter name ' + r.name); return; }
+    var base = m[1], sec = m[2] === undefined ? null : parseInt(m[2], 10), ext = !!m[3];
+    if (m[2] !== undefined && m[2].length > 1 && m[2][0] === '0') warnings.push('Section number with leading zero in ' + r.name + ' (RFC 2231 section 3)');
+    var key = base + (ext || sec !== null ? '*' : '');
+    if (!groups[key]) { groups[key] = { base: base, star: ext || sec !== null, sections: [] }; order.push(key); }
+    groups[key].sections.push({ sec: sec, ext: ext, value: r.value, quoted: r.quoted });
+    if (ext && r.quoted) warnings.push('Extended parameter ' + r.name + ' must not be a quoted-string (RFC 2231 section 7)');
+  });
+  var params = [];
+  order.forEach(function (key) {
+    var g = groups[key];
+    if (!g.star) {
+      var v = g.sections[0].value, sub = [];
+      if (/=\?[^?]+\?[BbQq]\?/.test(v)) { var d = decodeEncodedWords(v, sub); warnings.push('Parameter "' + g.base + '" holds an RFC 2047 encoded-word, which RFC 2047 section 5 forbids inside parameters; decoded for display only'); params.push({ name: g.base, value: d.text, rawValue: v, form: 'encoded-word (non-standard)' }); }
+      else params.push({ name: g.base, value: v, form: g.sections[0].quoted ? 'quoted-string' : 'token' });
+      if (g.sections.length > 1) warnings.push('Parameter "' + g.base + '" appears ' + g.sections.length + ' times; first kept');
+      return;
+    }
+    var secs = g.sections.slice().sort(function (a, b) { return (a.sec === null ? 0 : a.sec) - (b.sec === null ? 0 : b.sec); });
+    var single = secs.length === 1 && secs[0].sec === null;
+    if (!single) {
+      for (var k = 0; k < secs.length; k++) if (secs[k].sec !== k) { warnings.push('Parameter "' + g.base + '" continuation sections are not numbered 0.. without gaps (found ' + secs.map(function (s) { return s.sec; }).join(',') + ')'); break; }
+    }
+    var charset = null, lang = null, bytes = [], errs = [];
+    secs.forEach(function (s, idx) {
+      var v = s.value;
+      if (s.ext && idx === 0) {
+        var m2 = /^([^']*)'([^']*)'(.*)$/.exec(v);
+        if (!m2) { warnings.push('First extended section of "' + g.base + '" lacks charset\'language\' prefix'); }
+        else { charset = m2[1] || null; lang = m2[2] || null; v = m2[3]; }
+      }
+      if (s.ext) bytes = bytes.concat(pctDecodeBytes(v, errs)); else bytes = bytes.concat(utf8Encode(v));
+    });
+    errs.forEach(function (e) { warnings.push(e + ' in "' + g.base + '"'); });
+    if (!charset && secs.some(function (s) { return s.ext; })) warnings.push('No charset given for "' + g.base + '"; decoded as US-ASCII/UTF-8');
+    var dec = decodeCharset(bytes, charset || 'utf-8'); if (dec.warn) warnings.push(dec.warn);
+    params.push({ name: g.base, value: dec.text, form: single ? 'RFC 2231 extended' : 'RFC 2231 continuation (' + secs.length + ' sections)', charset: charset, language: lang, extended: true });
+  });
+  return { type: type, params: params };
+}
+function pickFilename(params, warnings) {
+  var ext = params.filter(function (p) { return p.name.toLowerCase() === 'filename' && p.extended; })[0];
+  var plain = params.filter(function (p) { return p.name.toLowerCase() === 'filename' && !p.extended; })[0];
+  var nameP = params.filter(function (p) { return p.name.toLowerCase() === 'name'; })[0];
+  var chosen = ext || plain || nameP; if (!chosen) return null;
+  var src = ext ? 'filename* (RFC 6266 section 4.3 prefers it)' : plain ? 'filename' : 'Content-Type name (legacy)';
+  var v = chosen.value, safe = v.replace(/^.*[\/\\]/, '').replace(/[\x00-\x1f\x7f]/g, '');
+  if (safe !== v) warnings.push('Filename had path parts or control characters; use only the last segment (RFC 6266 section 4.3)');
+  if (/^\.+$/.test(safe) || !safe) warnings.push('Filename is empty or only dots after cleaning');
+  return { value: v, safeName: safe, source: src };
+}
+function mimeHeaders(input) {
+  if (!input || typeof input !== 'object') return fail('bad_input', 'Input must be an object');
+  if (input.mode === 'encode') {
+    var t = input.text; if (typeof t !== 'string') return fail('bad_input', 'text must be a string');
+    var enc = String(input.encoding || 'Q').toUpperCase(); if (enc !== 'B' && enc !== 'Q') return fail('bad_encoding', 'encoding must be B or Q');
+    var w = encodeWords(t, enc, 'UTF-8');
+    return { ok: true, mode: 'encode', encodedWords: w, headerValue: w.join('\r\n '), warnings: [] };
+  }
+  var raw = input.headers; if (typeof raw !== 'string' || !raw.trim()) return fail('bad_input', 'headers must be a non-empty string');
+  var out = [], warnings = [];
+  splitHeaders(raw).forEach(function (h) {
+    var hw = [], item = { name: h.name, raw: h.value };
+    var lname = (h.name || '').toLowerCase();
+    if (lname === 'content-disposition' || lname === 'content-type') {
+      var p = parseParams(h.value, hw); item.type = p.type; item.params = p.params;
+      var fn = pickFilename(p.params, hw); if (fn) item.filename = fn;
+    } else {
+      // encoded-words inside quoted strings are not to be decoded (RFC 2047 section 5)
+      var quoted = /"[^"]*=\?[^?]+\?[BbQq]\?[^"]*"/.test(h.value);
+      if (quoted) hw.push('Encoded-word inside a quoted-string; RFC 2047 section 5 says not to decode it (many mail programs do anyway)');
+      var d = decodeEncodedWords(h.value, hw); item.decoded = d.text; item.encodedWords = d.words;
+    }
+    item.warnings = hw; out.push(item);
+  });
+  return { ok: true, mode: 'decode', headers: out };
+}
+
+// ================= Tool 2: Quoted-printable =================
+function qpDecode(text) {
+  var lines = text.split(/\r?\n/), bytes = [], warnings = [];
+  for (var li = 0; li < lines.length; li++) {
+    var line = lines[li].replace(/[ \t]+$/, function (ws) { if (ws.length) warnings.push('Line ' + (li + 1) + ': trailing whitespace removed (RFC 2045 rule 3)'); return ''; });
+    var soft = false;
+    if (line.endsWith('=')) { soft = true; line = line.slice(0, -1); }
+    if (line.length + (soft ? 1 : 0) > 76) warnings.push('Line ' + (li + 1) + ' is longer than 76 characters (RFC 2045 rule 5)');
+    for (var i = 0; i < line.length; i++) {
+      var c = line[i];
+      if (c === '=') {
+        var h = line.substr(i + 1, 2);
+        if (/^[0-9A-Fa-f]{2}$/.test(h)) { if (/[a-f]/.test(h)) warnings.push('Line ' + (li + 1) + ': lowercase hex "=' + h + '" (RFC 2045 says uppercase; decoded anyway)'); bytes.push(parseInt(h, 16)); i += 2; }
+        else { warnings.push('Line ' + (li + 1) + ': "=" not followed by two hex digits; kept as literal'); bytes.push(0x3d); }
+      } else {
+        var cc = c.charCodeAt(0);
+        if (cc > 126) warnings.push('Line ' + (li + 1) + ': non-ASCII character "' + c + '" should have been encoded');
+        bytes = bytes.concat(cc > 127 ? utf8Encode(c) : [cc]);
+      }
+    }
+    if (!soft && li < lines.length - 1) bytes.push(0x0d, 0x0a);
+  }
+  return { bytes: bytes, warnings: warnings };
+}
+function qpEncode(bytes, binary) {
+  var out = [], line = '';
+  function push(tok) { if (line.length + tok.length > 75) { out.push(line + '='); line = ''; } line += tok; }
+  for (var i = 0; i < bytes.length; i++) {
+    var b = bytes[i];
+    if (!binary && b === 0x0d && bytes[i + 1] === 0x0a) { endLine(); i++; continue; }
+    if (!binary && b === 0x0a) { endLine(); continue; }
+    var isWs = b === 0x20 || b === 0x09;
+    var nextIsEol = i + 1 >= bytes.length || (!binary && (bytes[i + 1] === 0x0a || (bytes[i + 1] === 0x0d && bytes[i + 2] === 0x0a)));
+    if ((b >= 33 && b <= 126 && b !== 61) || (isWs && !nextIsEol)) push(String.fromCharCode(b));
+    else push('=' + hex2(b));
+  }
+  function endLine() { out.push(line); line = ''; hard = true; }
+  var hard = false;
+  out.push(line);
+  return out.join('\r\n');
+}
+function quotedPrintable(input) {
+  if (!input || typeof input !== 'object') return fail('bad_input', 'Input must be an object');
+  var mode = input.mode || 'decode';
+  if (mode === 'encode') {
+    var bytes;
+    if (typeof input.bytesBase64 === 'string') { var d = b64decode(input.bytesBase64); if (d.errors.length && !d.bytes.length) return fail('bad_base64', d.errors[0]); bytes = d.bytes; }
+    else if (typeof input.text === 'string') bytes = utf8Encode(input.text);
+    else return fail('bad_input', 'Give text or bytesBase64 to encode');
+    var enc = qpEncode(bytes, !!input.binary);
+    return { ok: true, mode: 'encode', encoded: enc, lines: enc.split('\r\n').length, maxLineLength: Math.max.apply(null, enc.split('\r\n').map(function (l) { return l.length; })) };
+  }
+  if (typeof input.text !== 'string') return fail('bad_input', 'text must be a string');
+  var r = qpDecode(input.text), dec = decodeCharset(r.bytes, input.charset || 'utf-8');
+  if (dec.warn) r.warnings.push(dec.warn);
+  return { ok: true, mode: 'decode', decoded: dec.text, byteLength: r.bytes.length, hex: r.bytes.slice(0, 256).map(hex2).join(' '), warnings: r.warnings };
+}
+
+// ================= Tool 3: SPDX license expressions =================
+var SPDX_IDS = ['0BSD','AFL-3.0','AGPL-3.0-only','AGPL-3.0-or-later','Apache-1.1','Apache-2.0','APSL-2.0','Artistic-1.0','Artistic-2.0','BlueOak-1.0.0','BSD-1-Clause','BSD-2-Clause','BSD-2-Clause-Patent','BSD-3-Clause','BSD-3-Clause-Clear','BSD-4-Clause','BSL-1.0','CC-BY-4.0','CC-BY-SA-4.0','CC-BY-NC-4.0','CC0-1.0','CDDL-1.0','CDDL-1.1','CECILL-2.1','CPL-1.0','EPL-1.0','EPL-2.0','EUPL-1.1','EUPL-1.2','GPL-1.0-only','GPL-1.0-or-later','GPL-2.0-only','GPL-2.0-or-later','GPL-3.0-only','GPL-3.0-or-later','ISC','LGPL-2.0-only','LGPL-2.0-or-later','LGPL-2.1-only','LGPL-2.1-or-later','LGPL-3.0-only','LGPL-3.0-or-later','LPPL-1.3c','MIT','MIT-0','MPL-1.1','MPL-2.0','MPL-2.0-no-copyleft-exception','MS-PL','MS-RL','NCSA','ODbL-1.0','OFL-1.1','OpenSSL','OSL-3.0','PostgreSQL','PSF-2.0','Python-2.0','Ruby','SSPL-1.0','Unicode-3.0','Unicode-DFS-2016','Unlicense','UPL-1.0','Vim','W3C','WTFPL','X11','Zlib','ZPL-2.1'];
+var SPDX_DEPRECATED = { 'GPL-1.0': 'GPL-1.0-only', 'GPL-1.0+': 'GPL-1.0-or-later', 'GPL-2.0': 'GPL-2.0-only', 'GPL-2.0+': 'GPL-2.0-or-later', 'GPL-3.0': 'GPL-3.0-only', 'GPL-3.0+': 'GPL-3.0-or-later', 'LGPL-2.0': 'LGPL-2.0-only', 'LGPL-2.0+': 'LGPL-2.0-or-later', 'LGPL-2.1': 'LGPL-2.1-only', 'LGPL-2.1+': 'LGPL-2.1-or-later', 'LGPL-3.0': 'LGPL-3.0-only', 'LGPL-3.0+': 'LGPL-3.0-or-later', 'AGPL-1.0': 'AGPL-1.0-only', 'AGPL-3.0': 'AGPL-3.0-only', 'GPL-2.0-with-classpath-exception': 'GPL-2.0-only WITH Classpath-exception-2.0', 'GPL-2.0-with-GCC-exception': 'GPL-2.0-only WITH GCC-exception-2.0', 'eCos-2.0': 'GPL-2.0-or-later WITH eCos-exception-2.0', 'StandardML-NJ': 'SMLNJ', 'wxWindows': 'LGPL-2.0-or-later WITH WxWindows-exception-3.1', 'Nunit': 'zlib-acknowledgement' };
+var SPDX_EXC = ['Autoconf-exception-3.0','Bison-exception-2.2','Bootloader-exception','Classpath-exception-2.0','eCos-exception-2.0','FLTK-exception','GCC-exception-2.0','GCC-exception-3.1','LLVM-exception','Linux-syscall-note','OCaml-LGPL-linking-exception','OpenJDK-assembly-exception-1.0','Qt-GPL-exception-1.0','Qt-LGPL-exception-1.1','Swift-exception','Universal-FOSS-exception-1.0','WxWindows-exception-3.1'];
+function lookup(list, id) { var l = id.toLowerCase(); for (var i = 0; i < list.length; i++) if (list[i].toLowerCase() === l) return list[i]; return null; }
+function spdxTokens(s, warnings) {
+  var toks = [], re = /\s*(\(|\)|[A-Za-z0-9.\-:+]+)/y, pos = 0;
+  while (pos < s.length) {
+    if (/^\s*$/.test(s.slice(pos))) break;
+    re.lastIndex = pos; var m = re.exec(s);
+    if (!m) return { error: 'Unexpected character "' + s.slice(pos).trim()[0] + '" at position ' + (pos + s.slice(pos).search(/\S/)) };
+    var t = m[1], up = t.toUpperCase();
+    if (up === 'AND' || up === 'OR' || up === 'WITH') { if (t !== up) warnings.push('Operator "' + t + '" is not uppercase; SPDX matches operators case-sensitively, normalized to ' + up); toks.push({ k: up }); }
+    else if (t === '(' || t === ')') toks.push({ k: t });
+    else toks.push({ k: 'ID', v: t });
+    pos = re.lastIndex;
+  }
+  return { toks: toks };
+}
+function spdxParse(toks) {
+  var i = 0;
+  function peek() { return toks[i]; }
+  function orE() { var l = andE(); while (peek() && peek().k === 'OR') { i++; l = { op: 'OR', left: l, right: andE() }; } return l; }
+  function andE() { var l = withE(); while (peek() && peek().k === 'AND') { i++; l = { op: 'AND', left: l, right: withE() }; } return l; }
+  function withE() {
+    var l = prim();
+    if (peek() && peek().k === 'WITH') {
+      i++; var e = peek(); if (!e || e.k !== 'ID') throw new Error('WITH must be followed by an exception id');
+      i++; if (l.op) throw new Error('WITH must follow a single license, not a compound expression');
+      return { op: 'WITH', license: l, exception: e.v };
+    }
+    return l;
+  }
+  function prim() {
+    var t = peek(); if (!t) throw new Error('Expression ended early');
+    if (t.k === '(') { i++; var e = orE(); if (!peek() || peek().k !== ')') throw new Error('Missing ")"'); i++; return e; }
+    if (t.k === 'ID') { i++; return { id: t.v }; }
+    throw new Error('Unexpected "' + t.k + '"');
+  }
+  var ast = orE(); if (i < toks.length) throw new Error('Unexpected "' + (toks[i].v || toks[i].k) + '" after the end of the expression');
+  return ast;
+}
+function spdxCheckLeaf(node, warnings, leaves) {
+  var raw = node.id, plus = /\+$/.test(raw) && !/^(DocumentRef-[A-Za-z0-9.\-]+:)?LicenseRef-/.test(raw) ? true : false;
+  var base = plus ? raw.slice(0, -1) : raw, canon, status;
+  if (/^(DocumentRef-[A-Za-z0-9.\-]+:)?LicenseRef-[A-Za-z0-9.\-]+$/.test(raw)) { canon = raw; status = 'license-ref'; plus = false; }
+  else if (SPDX_DEPRECATED[raw]) { canon = raw; status = 'deprecated'; warnings.push('"' + raw + '" is a deprecated SPDX id; use ' + SPDX_DEPRECATED[raw]); plus = false; }
+  else if (SPDX_DEPRECATED[base]) { canon = base + (plus ? '+' : ''); status = 'deprecated'; warnings.push('"' + raw + '" uses a deprecated id; use ' + (plus && SPDX_DEPRECATED[base + '+'] ? SPDX_DEPRECATED[base + '+'] : SPDX_DEPRECATED[base])); }
+  else { var k = lookup(SPDX_IDS, base); if (k) { canon = k + (plus ? '+' : ''); status = 'known'; if (k !== base) warnings.push('"' + base + '" normalized to "' + k + '" (ids match case-insensitively)'); if (plus && /-(only|or-later)$/.test(k)) warnings.push('"' + raw + '": "+" on an -only or -or-later id is redundant or contradictory'); }
+    else if (!/^[A-Za-z0-9.\-]+$/.test(base)) throw new Error('"' + raw + '" is not a valid license id');
+    else { canon = raw; status = 'unknown'; warnings.push('"' + raw + '" is not in this page\'s embedded subset of the SPDX License List; check it at spdx.org/licenses'); } }
+  node.canonical = canon; node.status = status; leaves.push(canon);
+}
+function spdxWalk(n, warnings, leaves) {
+  if (n.id !== undefined) { spdxCheckLeaf(n, warnings, leaves); return; }
+  if (n.op === 'WITH') {
+    spdxCheckLeaf(n.license, warnings, leaves);
+    var e = lookup(SPDX_EXC, n.exception);
+    if (/^(DocumentRef-[A-Za-z0-9.\-]+:)?AdditionRef-[A-Za-z0-9.\-]+$/.test(n.exception)) n.exceptionCanonical = n.exception;
+    else if (e) n.exceptionCanonical = e;
+    else if (lookup(SPDX_IDS, n.exception)) throw new Error('"' + n.exception + '" is a license id, not an exception; WITH needs an exception');
+    else { n.exceptionCanonical = n.exception; warnings.push('Exception "' + n.exception + '" is not in this page\'s embedded subset of the SPDX exceptions list'); }
+    return;
+  }
+  spdxWalk(n.left, warnings, leaves); spdxWalk(n.right, warnings, leaves);
+}
+function spdxString(n, parentOp) {
+  if (n.id !== undefined) return n.canonical;
+  if (n.op === 'WITH') return n.license.canonical + ' WITH ' + n.exceptionCanonical;
+  var s = spdxString(n.left, n.op) + ' ' + n.op + ' ' + spdxString(n.right, n.op);
+  return (parentOp === 'AND' && n.op === 'OR') ? '(' + s + ')' : s;
+}
+function spdxDnf(n, cap) {
+  if (n.id !== undefined) return [[n.canonical]];
+  if (n.op === 'WITH') return [[n.license.canonical + ' WITH ' + n.exceptionCanonical]];
+  var l = spdxDnf(n.left, cap), r = spdxDnf(n.right, cap);
+  if (n.op === 'OR') return l.concat(r).slice(0, cap);
+  var out = []; l.forEach(function (a) { r.forEach(function (b) { if (out.length < cap) out.push(a.concat(b.filter(function (x) { return a.indexOf(x) < 0; }))); }); }); return out;
+}
+function spdxExpression(input) {
+  if (!input || typeof input.expression !== 'string' || !input.expression.trim()) return fail('bad_input', 'expression must be a non-empty string');
+  var warnings = [], t = spdxTokens(input.expression, warnings);
+  if (t.error) return fail('syntax', t.error);
+  var ast; try { ast = spdxParse(t.toks); } catch (e) { return fail('syntax', e.message); }
+  var leaves = []; try { spdxWalk(ast, warnings, leaves); } catch (e2) { return fail('syntax', e2.message); }
+  var options = spdxDnf(ast, 256);
+  var res = { ok: true, normalized: spdxString(ast), ast: ast, licenses: leaves.filter(function (v, i) { return leaves.indexOf(v) === i; }), choices: options, warnings: warnings };
+  if (Array.isArray(input.allow)) {
+    var allow = input.allow.map(function (a) { return String(a).toLowerCase(); });
+    var okOpts = options.filter(function (o) { return o.every(function (x) { return allow.indexOf(x.toLowerCase()) >= 0; }); });
+    res.policy = { allowed: okOpts.length > 0, satisfyingChoices: okOpts, note: okOpts.length ? 'At least one choice uses only allowed licenses' : 'No choice uses only allowed licenses' };
+  }
+  return res;
+}
+
+// ================= Tool 4: Web Linking (RFC 8288) and Linkset (RFC 9264) =================
+function splitOutside(s, sep) {
+  var parts = [], cur = '', q = false, a = false;
+  for (var i = 0; i < s.length; i++) {
+    var c = s[i];
+    if (q && c === '\\') { cur += c + (s[i + 1] || ''); i++; continue; }
+    if (!a && c === '"') q = !q;
+    else if (!q && c === '<') a = true;
+    else if (!q && c === '>') a = false;
+    if (c === sep && !q && !a) { parts.push(cur); cur = ''; } else cur += c;
+  }
+  parts.push(cur); return parts;
+}
+function resolveRef(ref, base) { try { return base ? new URL(ref, base).href : new URL(ref).href; } catch (e) { return null; } }
+function decodeExtValue(v, warnings) {
+  var m = /^([A-Za-z0-9!#$%&+\-^_`{}~]+)'([A-Za-z0-9\-]*)'(.*)$/.exec(v);
+  if (!m) { warnings.push('title* value is not in RFC 8187 charset\'lang\'value form'); return { value: v, language: null }; }
+  if (!/^utf-8$/i.test(m[1])) warnings.push('title* charset "' + m[1] + '": RFC 8187 senders must use UTF-8');
+  var e = []; var d = decodeCharset(pctDecodeBytes(m[3], e), m[1]); e.forEach(function (x) { warnings.push(x); });
+  return { value: d.text, language: m[2] || null };
+}
+var SINGLE = ['rel', 'anchor', 'media', 'title', 'title*', 'type', 'rev'];
+function parseLinkHeader(header, base, warnings) {
+  var links = [];
+  splitOutside(header, ',').forEach(function (lv, idx) {
+    lv = lv.trim(); if (!lv) return;
+    var m = /^<([^>]*)>\s*(.*)$/.exec(lv);
+    if (!m) { warnings.push('Link value ' + (idx + 1) + ' does not start with <URI-Reference>'); return; }
+    var params = {}, seen = {}, ext = {};
+    splitOutside(m[2], ';').forEach(function (p) {
+      p = p.trim(); if (!p) return;
+      var eq = p.indexOf('='), name = (eq < 0 ? p : p.slice(0, eq)).trim().toLowerCase(), val = eq < 0 ? '' : p.slice(eq + 1).trim();
+      if (val[0] === '"') val = val.slice(1, val.endsWith('"') ? -1 : undefined).replace(/\\(.)/g, '$1');
+      if (SINGLE.indexOf(name) >= 0) {
+        if (seen[name]) { warnings.push('Link ' + (idx + 1) + ': "' + name + '" appears more than once; later ones ignored (RFC 8288 section 3)'); return; }
+        seen[name] = true; params[name] = val;
+      } else if (name === 'hreflang') { (params.hreflang = params.hreflang || []).push(val); }
+      else { (ext[name] = ext[name] || []).push(val); }
+    });
+    if (params.rev !== undefined) warnings.push('Link ' + (idx + 1) + ': "rev" is deprecated (RFC 8288 section 3.3)');
+    if (params.rel === undefined) { warnings.push('Link ' + (idx + 1) + ' has no rel; it has no relation type and is skipped'); return; }
+    var target = resolveRef(m[1], base);
+    if (!target) warnings.push('Link ' + (idx + 1) + ': target "' + m[1] + '" could not be resolved' + (base ? '' : ' (give a base URL for relative references)'));
+    var ctx = params.anchor !== undefined ? resolveRef(params.anchor, base) : (base || null);
+    var titleStar = params['title*'] !== undefined ? decodeExtValue(params['title*'], warnings) : null;
+    params.rel.split(/[ \t]+/).filter(Boolean).forEach(function (rt) {
+      var relType = /^[a-z][a-z0-9.\-]*$/i.test(rt) && rt.indexOf(':') < 0 ? rt.toLowerCase() : rt;
+      if (rt.indexOf(':') >= 0 && !resolveRef(rt)) warnings.push('Extension relation type "' + rt + '" is not an absolute URI');
+      var link = { context: ctx, rel: relType, target: target || m[1], targetRaw: m[1] };
+      ['type', 'media', 'title'].forEach(function (k) { if (params[k] !== undefined) link[k] = params[k]; });
+      if (params.hreflang) link.hreflang = params.hreflang;
+      if (titleStar) link['title*'] = titleStar;
+      if (Object.keys(ext).length) link.extensions = ext;
+      links.push(link);
+    });
+  });
+  return links;
+}
+function toLinkset(links) {
+  var byCtx = {}, order = [];
+  links.forEach(function (l) {
+    var c = l.context || ''; if (!byCtx[c]) { byCtx[c] = {}; order.push(c); }
+    var tgt = { href: l.target };
+    if (l.type) tgt.type = l.type; if (l.media) tgt.media = l.media; if (l.title) tgt.title = l.title;
+    if (l.hreflang) tgt.hreflang = l.hreflang;
+    if (l['title*']) tgt['title*'] = [l['title*'].language ? { value: l['title*'].value, language: l['title*'].language } : { value: l['title*'].value }];
+    if (l.extensions) Object.keys(l.extensions).forEach(function (k) { tgt[k] = l.extensions[k]; });
+    (byCtx[c][l.rel] = byCtx[c][l.rel] || []).push(tgt);
+  });
+  return { linkset: order.map(function (c) { var o = {}; if (c) o.anchor = c; Object.keys(byCtx[c]).forEach(function (r) { o[r] = byCtx[c][r]; }); return o; }) };
+}
+function q(v) { return /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(v) ? v : '"' + String(v).replace(/(["\\])/g, '\\$1') + '"'; }
+function fromLinkset(ls, warnings) {
+  if (!ls || !Array.isArray(ls.linkset)) throw new Error('JSON must have a "linkset" array (RFC 9264 section 4.2)');
+  var out = [];
+  ls.linkset.forEach(function (ctxObj, i) {
+    if (!ctxObj || typeof ctxObj !== 'object') throw new Error('linkset[' + i + '] is not an object');
+    var anchor = ctxObj.anchor;
+    Object.keys(ctxObj).forEach(function (rel) {
+      if (rel === 'anchor') return;
+      if (!Array.isArray(ctxObj[rel])) { warnings.push('linkset[' + i + '].' + rel + ' is not an array of target objects'); return; }
+      ctxObj[rel].forEach(function (t) {
+        if (!t || typeof t.href !== 'string') { warnings.push('A target under "' + rel + '" has no href'); return; }
+        var s = '<' + t.href + '>; rel=' + q(rel);
+        if (anchor) s += '; anchor="' + anchor + '"';
+        if (t.type) s += '; type=' + q(t.type); if (t.media) s += '; media=' + q(t.media); if (t.title) s += '; title=' + q(t.title);
+        (t.hreflang || []).forEach(function (h) { s += '; hreflang=' + q(h); });
+        if (Array.isArray(t['title*']) && t['title*'][0]) { var ts = t['title*'][0]; s += "; title*=UTF-8'" + (ts.language || '') + "'" + encodeURIComponent(ts.value).replace(/['()*]/g, function (c) { return '%' + hex2(c.charCodeAt(0)); }); }
+        out.push(s);
+      });
+    });
+  });
+  return out.join(', ');
+}
+function webLinking(input) {
+  if (!input || typeof input !== 'object') return fail('bad_input', 'Input must be an object');
+  var warnings = [];
+  if (input.linksetJson !== undefined) {
+    var ls = input.linksetJson; if (typeof ls === 'string') { try { ls = JSON.parse(ls); } catch (e) { return fail('bad_json', 'linksetJson is not valid JSON: ' + e.message); } }
+    try { return { ok: true, mode: 'linkset-to-header', linkHeader: fromLinkset(ls, warnings), warnings: warnings }; } catch (e2) { return fail('bad_linkset', e2.message); }
+  }
+  if (typeof input.linkHeader !== 'string' || !input.linkHeader.trim()) return fail('bad_input', 'Give linkHeader (a Link header value) or linksetJson');
+  var base = input.baseUrl ? resolveRef(input.baseUrl) : null;
+  if (input.baseUrl && !base) return fail('bad_base', 'baseUrl is not an absolute URL');
+  var links = parseLinkHeader(input.linkHeader.replace(/^link\s*:\s*/i, ''), base, warnings);
+  var pag = {}; ['first', 'prev', 'previous', 'next', 'last'].forEach(function (r) { var l = links.filter(function (x) { return x.rel === r; })[0]; if (l) pag[r === 'previous' ? 'prev' : r] = l.target; });
+  return { ok: true, mode: 'header-to-linkset', links: links, linkset: toLinkset(links), pagination: pag, warnings: warnings };
+}
+
+// ================= Tool 5: RFC 5322 address lists =================
+function addrTokens(s, W) {
+  var t = [], i = 0, n = s.length;
+  var SPEC = '()<>[]:;@\\,."';
+  while (i < n) {
+    var c = s[i];
+    if (c === ' ' || c === '\t' || c === '\r' || c === '\n') { i++; if (t.length) t[t.length - 1].ws = true; continue; }
+    if (c === '(') {
+      var depth = 0, txt = '';
+      while (i < n) { var d = s[i]; if (d === '\\') { txt += s[i + 1] || ''; i += 2; continue; } if (d === '(') { depth++; if (depth > 1) txt += d; } else if (d === ')') { depth--; if (depth === 0) { i++; break; } txt += d; } else txt += d; i++; }
+      if (depth > 0) throw new Error('Unclosed comment');
+      t.push({ k: 'comment', v: txt }); continue;
+    }
+    if (c === '"') {
+      var q = ''; i++; var closed = false;
+      while (i < n) { var e = s[i]; if (e === '\\') { q += s[i + 1] || ''; i += 2; continue; } if (e === '"') { closed = true; i++; break; } q += e; i++; }
+      if (!closed) throw new Error('Unclosed quoted-string');
+      t.push({ k: 'qs', v: q }); continue;
+    }
+    if (c === '[') {
+      var j = s.indexOf(']', i); if (j < 0) throw new Error('Unclosed domain literal');
+      t.push({ k: 'dl', v: s.slice(i, j + 1) }); i = j + 1; continue;
+    }
+    if (SPEC.indexOf(c) >= 0) { if (c === ')') throw new Error('Unbalanced ")"'); if (c === '\\') throw new Error('Stray backslash outside quotes'); t.push({ k: c, v: c }); i++; continue; }
+    var a = ''; while (i < n && SPEC.indexOf(s[i]) < 0 && !/[ \t\r\n(]/.test(s[i])) { a += s[i]; i++; }
+    if (/[^\x21-\x7e]/.test(a)) W.push('Non-ASCII text "' + a + '" (allowed only with RFC 6532 internationalized mail)');
+    t.push({ k: 'atom', v: a });
+  }
+  return t;
+}
+function parseAddressList(str, W) {
+  var all = addrTokens(str, W), comments = [];
+  var t = all.filter(function (x) { if (x.k === 'comment') { comments.push(x.v); return false; } return true; });
+  var i = 0, out = [];
+  function pk(o) { return t[i + (o || 0)]; }
+  function is(k, o) { var x = pk(o); return x && x.k === k; }
+  function phrase() {
+    var words = [], obs = false;
+    while (pk() && (is('atom') || is('qs') || is('.'))) { var x = t[i++]; if (x.k === '.') { obs = true; words.push({ k: 'atom', v: '.', ws: x.ws }); } else words.push(x); }
+    if (obs) W.push('Display name has an unquoted "." (obsolete phrase syntax, RFC 5322 section 4.1); quote it');
+    var text = '', raw = '';
+    words.forEach(function (w, idx) {
+      var v = w.k === 'atom' ? decodeEncodedWords(w.v, W).text : w.v;
+      var sep = idx && words[idx - 1].ws ? ' ' : '';
+      if (idx && words[idx - 1].k === 'atom' && /\?=$/.test(words[idx - 1].v) && w.k === 'atom' && /^=\?/.test(w.v)) sep = '';
+      text += sep + v; raw += sep + (w.k === 'qs' ? '"' + w.v + '"' : w.v);
+    });
+    return { text: text, raw: raw, count: words.length };
+  }
+  function addrSpec() {
+    var local = '', parts = 0, quoted = false, mixed = false;
+    while (pk() && (is('atom') || is('qs') || is('.'))) { var x = t[i++]; if (x.k === 'qs') { quoted = true; local += /[^A-Za-z0-9!#$%&'*+\-\/=?^_`{|}~.]/.test(x.v) || !x.v ? '"' + x.v + '"' : x.v; } else local += x.v; if (x.k !== '.') parts++; }
+    if (quoted && parts > 1) W.push('Local part mixes quoted and unquoted words (obsolete syntax)');
+    if (!local) throw new Error('Missing local part before "@"');
+    if (!is('@')) throw new Error('Missing "@" after "' + local + '"');
+    i++;
+    var domain = '';
+    if (is('dl')) domain = t[i++].v;
+    else while (pk() && (is('atom') || is('.'))) domain += t[i++].v;
+    if (!domain) throw new Error('Missing domain after "' + local + '@"');
+    if (/(^\.|\.\.|\.$)/.test(local.replace(/"[^"]*"/g, 'q'))) W.push('Local part "' + local + '" has a leading, trailing or double dot');
+    if (/(^\.|\.\.|\.$)/.test(domain)) throw new Error('Domain "' + domain + '" has an empty label');
+    var bytesLocal = utf8Encode(local).length; if (bytesLocal > 64) W.push('Local part is ' + bytesLocal + ' octets; RFC 5321 limits it to 64');
+    if (utf8Encode(domain).length > 255) W.push('Domain longer than 255 octets (RFC 5321)');
+    if (domain[0] !== '[' && domain.indexOf('.') < 0) W.push('Domain "' + domain + '" has no dot; it is not a public domain name');
+    return { local: local, domain: domain[0] === '[' ? domain : domain.toLowerCase(), address: local + '@' + domain };
+  }
+  function mailbox() {
+    var start = i, ph = phrase();
+    if (is('<')) {
+      i++;
+      var route = null;
+      if (is('@')) { var r = ''; while (pk() && !is(':')) r += (t[i].v || t[i].k), i++; if (!is(':')) throw new Error('Bad route in angle address'); i++; route = r; W.push('Source route "' + r + '" (obsolete, RFC 5322 section 4.4); it must be ignored'); }
+      var a = addrSpec(); if (!is('>')) throw new Error('Missing ">" after ' + a.address); i++;
+      var mb = { displayName: ph.count ? ph.text : null, localPart: a.local, domain: a.domain, address: a.address };
+      if (route) mb.obsoleteRoute = route;
+      if (ph.count && /[()<>\[\]:;@\\,]/.test(ph.raw.replace(/"[^"]*"/g, ''))) W.push('Display name has unquoted special characters');
+      var shown = mb.displayName && /([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})/.exec(mb.displayName);
+      if (shown && shown[1].toLowerCase() !== a.address.toLowerCase()) { mb.spoofRisk = 'Display name shows ' + shown[1] + ' but mail goes to ' + a.address; W.push(mb.spoofRisk); }
+      return mb;
+    }
+    i = start;
+    var b = addrSpec();
+    return { displayName: null, localPart: b.local, domain: b.domain, address: b.address };
+  }
+  function looksGroup() { for (var k = i; k < t.length; k++) { var x = t[k].k; if (x === ':') return true; if (x === '<' || x === '@' || x === ',' || x === ';') return false; } return false; }
+  while (i < t.length) {
+    if (is(',')) { i++; W.push('Empty list member (obsolete "," with nothing before it)'); continue; }
+    if (looksGroup()) {
+      var gp = phrase(); if (!is(':')) throw new Error('Expected ":" after group name'); i++;
+      var members = [];
+      while (i < t.length && !is(';')) { if (is(',')) { i++; continue; } members.push(mailbox()); if (!is(',') && !is(';')) throw new Error('Expected "," or ";" in group "' + gp.text + '"'); }
+      if (!is(';')) throw new Error('Group "' + gp.text + '" is missing its closing ";"'); i++;
+      out.push({ type: 'group', name: gp.text, members: members });
+    } else out.push(Object.assign({ type: 'mailbox' }, mailbox()));
+    if (i < t.length) { if (!is(',')) throw new Error('Expected "," between addresses, found "' + (pk().v || pk().k) + '"'); i++; }
+  }
+  return { list: out, comments: comments };
+}
+function addressList(input) {
+  if (!input || typeof input.value !== 'string' || !input.value.trim()) return fail('bad_input', 'value must be a non-empty header value, such as the text after "To:"');
+  var v = unfold(input.value).replace(/^\s*(from|to|cc|bcc|reply-to|sender)\s*:\s*/i, ''), W = [], r;
+  try { r = parseAddressList(v, W); } catch (e) { return fail('syntax', e.message); }
+  var flat = []; r.list.forEach(function (x) { if (x.type === 'group') x.members.forEach(function (m) { flat.push(m.address); }); else flat.push(x.address); });
+  var seen = {}, dups = []; flat.forEach(function (a) { var k = a.toLowerCase(); if (seen[k]) dups.push(a); seen[k] = 1; });
+  if (dups.length) W.push('Repeated address: ' + dups.join(', '));
+  var domains = {}; flat.forEach(function (a) { var d = a.slice(a.lastIndexOf('@') + 1).toLowerCase(); domains[d] = (domains[d] || 0) + 1; });
+  return { ok: true, entries: r.list, addresses: flat, count: flat.length, domains: domains, comments: r.comments, warnings: W };
+}
+
+var TOOLS = {
+  'fgt.set91.mime-params-filename': { id: 'fgt.set91.mime-params-filename', run: mimeHeaders },
+  'fgt.set91.quoted-printable': { id: 'fgt.set91.quoted-printable', run: quotedPrintable },
+  'fgt.set91.spdx-expression': { id: 'fgt.set91.spdx-expression', run: spdxExpression },
+  'fgt.set91.web-linking-linkset': { id: 'fgt.set91.web-linking-linkset', run: webLinking },
+  'fgt.set91.address-list': { id: 'fgt.set91.address-list', run: addressList }
+};
+function wrap(f) { return function (input) { try { return f(input); } catch (e) { return fail('internal', String(e && e.message || e)); } }; }
+Object.keys(TOOLS).forEach(function (k) { TOOLS[k].run = wrap(TOOLS[k].run); });
+root.FinisterTools = Object.assign(root.FinisterTools || {}, TOOLS);
+if (typeof module !== 'undefined') module.exports = TOOLS;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function(){var S={"mime":{"headers":"From: =?US-ASCII?Q?Keith_Moore?= \u003cmoore@cs.utk.edu>\nSubject: =?ISO-8859-1?B?SWYgeW91IGNhbiByZWFkIHRoaXMgeW8=?=\n =?ISO-8859-2?B?dSB1bmRlcnN0YW5kIHRoZSBleGFtcGxlLg==?=\nContent-Type: application/x-stuff;\n title*0*=us-ascii'en'This%20is%20even%20more%20;\n title*1*=%2A%2A%2Afun%2A%2A%2A%20;\n title*2=\"isn't it!\"\nContent-Disposition: attachment; filename=\"../EURO rates\"; filename*=utf-8''%e2%82%ac%20rates"},"qp":{"text":"Now's the time =\r\nfor all folk to come=\r\n to the aid of their country. Caf=C3=A9 =e2=82=ac"},"spdx":{"expression":"mit OR (Apache-2.0 AND GPL-2.0-only WITH Classpath-exception-2.0)","allow":["MIT","Apache-2.0"]},"link":{"linkHeader":"\u003c/TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, \u003c/TheBook/chapter4>; rel=\"next\"; title*=UTF-8'de'n%c3%a4chstes%20Kapitel, \u003chttp://example.org/>; rel=\"start http://example.net/relation/other\"","baseUrl":"http://example.com/TheBook/chapter3"},"addr":{"value":"From: =?UTF-8?Q?Andr=C3=A9?= Pirard \u003cpirard@vm1.ulg.ac.be>, \"billing@bank.example\" \u003cx@evil.example>, A Group(Some people):Chris Jones \u003cc@(Chris's host.)public.example>, joe@example.org, John \u003cjdoe@one.test> (my dear friend);"}};
+function run(id,slug){var out=document.getElementById('output-'+slug),inp=document.getElementById('input-'+slug).value,obj;
+try{obj=JSON.parse(inp)}catch(e){out.className='out err';out.textContent='Input is not valid JSON: '+e.message;return}
+var r=window.FinisterTools[id].run(obj);out.className='out'+(r.ok?'':' err');out.textContent=JSON.stringify(r,null,2)}
+document.querySelectorAll('[data-run]').forEach(function(b){b.addEventListener('click',function(){run(b.dataset.run,b.dataset.slug)});run(b.dataset.run,b.dataset.slug)});
+document.querySelectorAll('[data-sample]').forEach(function(b){b.addEventListener('click',function(){var s=b.dataset.sample;document.getElementById('input-'+s).value=JSON.stringify(S[s],null,2);document.querySelector('[data-slug="'+s+'"]').click()})});
+})();
+</script>
+</body></html>
