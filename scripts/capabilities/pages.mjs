@@ -203,6 +203,107 @@ export const PAGES = [
     related: fam('angel'), note: AGENT_NOTE,
   },
 
+  // ------------------------------------------------------------------ Aerospace
+  {
+    file: 'aerospace/index.html', name: 'Finister Aerospace',
+    intro: 'Aerospace is a planning desk for flight and spaceflight. Each card says what you will end up with and how to get there.',
+    insert: 'after-header',
+    goals: [
+      { id: 'fly', label: 'Plan a flight' },
+      { id: 'space', label: 'Learn spaceflight' },
+    ],
+    items: [
+      {
+        id: 'da', title: 'Work out density altitude and the air at any height', goals: ['fly', 'space'],
+        youCan: 'Enter field elevation, altimeter and temperature, or any altitude, and see how high the airfield really feels.',
+        get: ['Pressure altitude and density altitude, with a warning when performance will suffer', 'Temperature, pressure, density, speed of sound and viscosity from the 1976 standard atmosphere, up to 86 km'],
+        steps: ['Enter the field elevation, altimeter setting and temperature', 'Press Work it out', 'Use the density altitude with your aircraft\'s performance charts'],
+        limits: 'Dry air; humid air makes density altitude a little higher. Planning aid only.',
+        open: { click: '[data-tool="t-atmo"]', scroll: '#t-atmo', focus: '#daElev' },
+      },
+      {
+        id: 'wind', title: 'Find your heading, groundspeed and crosswind', goals: ['fly'],
+        youCan: 'Solve the wind triangle for a leg and the crosswind on a runway.',
+        get: ['Wind correction angle, true and magnetic heading, groundspeed', 'Time and fuel for the leg, with a 45-minute reserve', 'Headwind, crosswind and gust crosswind on a runway'],
+        steps: ['Enter true course, true airspeed and the wind', 'Add variation, distance, fuel burn and runway if you want them', 'Press Solve the triangle'],
+        limits: 'Use one wind reference: METAR and TAF winds are true, tower and ATIS winds are magnetic. Planning aid only.',
+        open: { click: '[data-tool="t-wind"]', scroll: '#t-wind', focus: '#wTc' },
+      },
+      {
+        id: 'wb', title: 'Check weight and balance', goals: ['fly'],
+        youCan: 'Add up the load and check the centre of gravity against your aircraft\'s envelope at takeoff and landing.',
+        get: ['Total weight, moment and centre of gravity', 'Forward and aft limits at that weight and how much margin is left', 'The same check at landing after the fuel burns'],
+        steps: ['List each item with its weight and arm', 'Copy the envelope corners from your flight manual', 'Press Check balance'],
+        limits: 'The sample uses made-up numbers. Your aircraft\'s weighing record and flight manual govern.',
+        open: { click: '[data-tool="t-wb"]', scroll: '#t-wb', focus: '#wbItems' }, sample: '#wbSample',
+      },
+      {
+        id: 'rocket', title: 'Size a rocket\'s stages', goals: ['space'],
+        youCan: 'See how much delta-v each stage gives and whether it can lift off.',
+        get: ['Delta-v, mass ratio, burn time and thrust-to-weight for each stage', 'The total compared with low Earth orbit, transfer to geostationary orbit and the Moon'],
+        steps: ['Enter the payload', 'List each stage\'s mass, propellant, Isp and thrust', 'Press Work out delta-v'],
+        limits: 'Ideal rocket equation; real launches lose about 1.5 to 2 km/s to gravity and drag.',
+        open: { click: '[data-tool="t-rocket"]', scroll: '#t-rocket', focus: '#rkStages' }, sample: '#rkSample',
+      },
+      {
+        id: 'orbit', title: 'Plan an orbit and a transfer', goals: ['space'],
+        youCan: 'Get an orbit\'s period and speeds, and the burns to move between orbits around Earth, the Moon or Mars.',
+        get: ['Period, speeds, eccentricity and escape speed', 'Both burns and the coast time of a Hohmann transfer'],
+        steps: ['Pick the body', 'Enter the lowest and highest altitude, or the two orbits to move between', 'Press Work it out'],
+        limits: 'Two-body orbits with no drag or plane change.',
+        open: { click: '[data-tool="t-orbit"]', scroll: '#t-orbit', focus: '#orPeri' }, sample: '#orSample',
+      },
+    ],
+    related: fam('aerospace'), note: PLAN_NOTE,
+  },
+
+  // ------------------------------------------------------------------ Architect
+  {
+    file: 'architect/index.html', name: 'Finister Architect',
+    intro: 'Architect links the whole Finister library into workflows. Each card says what you will end up with and how to get there.',
+    insert: 'after-header',
+    goals: [
+      { id: 'plan', label: 'Plan a job' },
+      { id: 'find', label: 'Find a tool' },
+      { id: 'see', label: 'See the library' },
+    ],
+    items: [
+      {
+        id: 'flow', title: 'Turn a goal into an ordered set of steps', goals: ['plan'],
+        youCan: 'Say what you want to get done and get the tools to use, in order, with what to carry from one to the next.',
+        get: ['A ready-made workflow such as locking down an email domain, hardening a website, tuning PostgreSQL, recovering from a hack, planning a flight or a sea passage', 'A link to each tool\'s page', 'Suggested tools when no workflow fits yet'],
+        steps: ['Type your goal or pick a workflow', 'Press Lay out the steps', 'Press Make it my workflow to change it, or Export'],
+        limits: 'Covers ten common jobs so far; more are added as the library grows.',
+        open: { click: '[data-tool="t-flow"]', scroll: '#t-flow', focus: '#flowGoal' }, sample: '#flowSample',
+      },
+      {
+        id: 'find', title: 'Search every Finister calculator', goals: ['find'],
+        youCan: 'Search the whole library by words, standards or tool id, or within one agent.',
+        get: ['The best matching tools with their set, page and agents', 'A button to add each one to your own workflow'],
+        steps: ['Type a few words, such as tide or DMARC', 'Press Search', 'Open a tool or add it to My workflow'],
+        limits: 'The catalog is rebuilt when new sets are published, so the newest set can lag behind.',
+        open: { click: '[data-tool="t-find"]', scroll: '#t-find', focus: '#findIn' }, sample: '#findSample',
+      },
+      {
+        id: 'mine', title: 'Build, check and export your own workflow', goals: ['plan'],
+        youCan: 'Put tools in order, see which values carry over and what you type, and export a checklist.',
+        get: ['A chain check of each hand-off', 'A Markdown checklist, a JSON plan and runner call templates'],
+        steps: ['Add tools from Find tools or a ready-made workflow', 'Reorder them and add a note to each step', 'Press Check the chain, then Export'],
+        limits: 'Hand-offs are matched by field name; check units and meaning yourself. Saved only in this browser.',
+        open: { click: '[data-tool="t-mine"]', scroll: '#t-mine' },
+      },
+      {
+        id: 'map', title: 'See how the agents share the work', goals: ['see'],
+        youCan: 'Map every agent\'s tools and the sets with tools no agent uses yet.',
+        get: ['Tools and sets per agent, with links', 'Each agent\'s tool list', 'The biggest sets still on no agent'],
+        steps: ['Open Agents map', 'Press Show the map', 'Press List tools beside an agent'],
+        limits: 'Reads the agent lists as of the last catalog build.',
+        open: { click: '[data-tool="t-map"]', scroll: '#t-map' },
+      },
+    ],
+    related: fam('architect'), note: AGENT_NOTE,
+  },
+
   // ------------------------------------------------------------------ Guard Tester
   {
     file: 'guard-tester/index.html', name: 'Guard Tester',
