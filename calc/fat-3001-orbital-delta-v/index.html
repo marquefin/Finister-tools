@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta data-finister-csp http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-RwrWhFbKPbQmmbErC0jyo8pbKZsairBb7i/EL28u8DM=' 'sha256-iJHTAxrsBrUzskYbnbwH5hIDuVkj9QtBA6z4QGKObnE='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'none'; connect-src 'self' https://br-sweet-glade-bdk1d7x0-guard.compute.c-8.us-east-2.aws.neon.tech; worker-src 'none'; frame-src 'none'; manifest-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta data-finister-csp name="referrer" content="same-origin">
+<script data-finister-csp src="/Finister-tools/csp-report.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FAT-3001 Orbital Delta-V Calculator · Finister Aerospace Trust</title>
+<meta name="claude:search" content="FAT-3001, the Finister Aerospace Trust orbital delta-v calculator. A multi-stage rocket equation tool that runs in the browser: enter each stage's specific impulse, dry mass, propellant mass and optional thrust, pick a mission (low Earth orbit, geostationary transfer, trans-lunar injection, Earth escape, trans-Mars injection or a custom target) and see each stage's exhaust velocity, mass ratio, propellant mass fraction, delta-v, burn time and thrust-to-weight, the total against the mission budget with a margin or deficit, and the largest payload the stack can carry. Exports a JSON manifest. Dark instrument-panel look with sky-blue accents.">
+<meta name="description" content="FAT-3001 multi-stage Tsiolkovsky rocket equation calculator with g0 = 9.80665 m/s², cited mission delta-v budgets for LEO, GTO, TLI, Earth escape and Mars, per-stage propellant fraction and exhaust velocity, maximum payload and JSON export. Free from Finister Global Trust. Runs in your browser.">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://finister.app/#marque-finister","name":"Marque Treyvaughn Finister","url":"https://finister.app/about"},{"@type":"Organization","@id":"https://finister.app/#finister-global-trust","name":"Finister Global Trust","url":"https://finister.app","founder":{"@id":"https://finister.app/#marque-finister"},"member":[{"@type":"Person","@id":"https://finister.app/#billy-bell-jr","name":"Billy Earl Bell Junior"},{"@type":"Person","@id":"https://finister.app/#gretta-marshall","name":"Gretta Janeen Marshall"},{"@type":"Person","@id":"https://finister.app/#vandre-pendergrass","name":"Vandre Lequan Pendergrass"},{"@type":"Person","@id":"https://finister.app/#markayla-wheat-finister","name":"Mar'Kayla Jataun Wheat-Finister"},{"@type":"Person","@id":"https://finister.app/#alonzo-coleman-jr","name":"Alonzo James Coleman Junior"}]}]}</script>
+<script type="application/json" id="finister-tools-manifest">{
+ "suite": "Finister Aerospace Trust FAT-3001",
+ "set": null,
+ "setName": "FAT-3001 Orbital Delta-V",
+ "node": "FAT-3001",
+ "area": "Finister Aerospace",
+ "generated": "2026-12-17",
+ "page": "https://marquefin.github.io/Finister-tools/calc/fat-3001-orbital-delta-v/",
+ "tools": [
+  {
+   "id": "fgt.fat-3001.orbital-delta-v",
+   "name": "FAT-3001 Orbital Delta-V Calculator",
+   "version": "1.0.0",
+   "node": "FAT-3001",
+   "description": "Multi-stage Tsiolkovsky rocket equation with g0 = 9.80665 m/s²: each stage's exhaust velocity, mass ratio, propellant mass fraction, delta-v, burn time and thrust-to-weight; the total against a cited mission budget (LEO, GTO, TLI, Earth escape, TMI or custom) with reserve, margin or deficit, and the largest payload the stack can carry.",
+   "specs": [
+    "Tsiolkovsky rocket equation, delta-v = Isp × g0 × ln(m0/mf), g0 = 9.80665 m/s² (3rd CGPM 1901, ISO 80000-3)",
+    "Wikipedia, Delta-v budget (surface to LEO 9.3 to 10 km/s, LEO to TLI 3.20, LEO to Mars transfer 4.3, LEO to escape 3.22 km/s)",
+    "Vis-viva with Earth GM 398,600.4418 km³/s² (IERS Conventions 2010, WGS 84)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "stages": {
+      "type": "array",
+      "description": "Stages bottom first, 1 to 8.",
+      "items": {
+       "type": "object",
+       "description": "One stage.",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "Stage name."
+        },
+        "ispS": {
+         "type": "number",
+         "description": "Average specific impulse over the burn, s."
+        },
+        "dryKg": {
+         "type": "number",
+         "description": "Dry (empty) mass, kg."
+        },
+        "propKg": {
+         "type": "number",
+         "description": "Propellant mass, kg."
+        },
+        "thrustKN": {
+         "type": "number",
+         "description": "Optional thrust, kN, for burn time and thrust-to-weight."
+        }
+       },
+       "required": [
+        "ispS",
+        "dryKg",
+        "propKg"
+       ]
+      }
+     },
+     "payloadKg": {
+      "type": "number",
+      "description": "Payload on the top stage, kg (default 0)."
+     },
+     "mission": {
+      "type": "string",
+      "enum": [
+       "leo",
+       "gto",
+       "tli",
+       "escape",
+       "tmi",
+       "custom"
+      ],
+      "description": "Mission budget (default leo)."
+     },
+     "ascentMs": {
+      "type": "number",
+      "description": "Surface to LEO leg, m/s (default 9400)."
+     },
+     "targetMs": {
+      "type": "number",
+      "description": "Target delta-v in m/s for a custom mission."
+     },
+     "reservePct": {
+      "type": "number",
+      "description": "Extra margin on the budget, percent (default 0)."
+     }
+    },
+    "required": [
+     "stages"
+    ]
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "true on success, false when the input could not be processed."
+     },
+     "node": {
+      "type": "object",
+      "description": "id FAT-3001, title, slug, trust, schemaVersion."
+     },
+     "g0": {
+      "type": "number",
+      "description": "Standard gravity used, m/s²."
+     },
+     "mission": {
+      "type": "object",
+      "description": "id, name, legs (from, to, ms, source), budgetMs, reservePct, targetMs."
+     },
+     "payloadKg": {
+      "type": "number",
+      "description": "Payload, kg."
+     },
+     "stages": {
+      "type": "array",
+      "description": "Each stage, bottom first.",
+      "items": {
+       "type": "object",
+       "description": "n, name, ispS, exhaustVelocityMs, dryKg, propKg, startMassKg, endMassKg, massRatio, propellantMassFraction, propellantShareOfStartMass, deltaVMs, and with thrust: thrustKN, massFlowKgS, burnTimeS, thrustToWeightStart, thrustToWeightEnd."
+      }
+     },
+     "totals": {
+      "type": "object",
+      "description": "deltaVMs, liftoffMassKg, propellantKg, propellantShareOfLiftoff, payloadFraction, marginMs, marginPct, status (NOMINAL MARGIN or DEFICIT)."
+     },
+     "maxPayloadKg": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Largest whole-kilogram payload that still meets the target, or null when none does."
+     },
+     "maxPayloadNote": {
+      "type": "string",
+      "description": "Why there is no payload, when maxPayloadKg is null."
+     },
+     "warnings": {
+      "type": "array",
+      "description": "Things to check.",
+      "items": {
+       "type": "string",
+       "description": "One warning."
+      }
+     },
+     "note": {
+      "type": "string",
+      "description": "Method and limits."
+     },
+     "errors": {
+      "type": "array",
+      "description": "Errors, each with a machine code and a readable message.",
+      "items": {
+       "type": "object",
+       "description": "One error.",
+       "properties": {
+        "code": {
+         "type": "string",
+         "description": "Machine code."
+        },
+        "message": {
+         "type": "string",
+         "description": "Readable message."
+        }
+       }
+      }
+     }
+    }
+   },
+   "example": {
+    "input": {
+     "mission": "leo",
+     "payloadKg": 15000,
+     "stages": [
+      {
+       "name": "Stage 1 (Booster)",
+       "ispS": 311,
+       "dryKg": 25600,
+       "propKg": 395700,
+       "thrustKN": 7607
+      },
+      {
+       "name": "Stage 2 (Upper)",
+       "ispS": 348,
+       "dryKg": 4500,
+       "propKg": 92670,
+       "thrustKN": 981
+      }
+     ]
+    },
+    "output": {
+     "ok": true,
+     "node": {
+      "id": "FAT-3001",
+      "title": "Orbital Delta-V Calculator",
+      "slug": "orbital-delta-v",
+      "trust": "Finister Aerospace Trust",
+      "schemaVersion": "1.0.0"
+     },
+     "g0": 9.80665,
+     "mission": {
+      "id": "leo",
+      "name": "Low Earth orbit (LEO)",
+      "legs": [
+       {
+        "from": "Earth surface",
+        "to": "Low Earth orbit",
+        "ms": 9400,
+        "source": "Wikipedia, Delta-v budget (Earth-Moon-Mars tables): 9.3 to 10 km/s from the surface, which includes about 1.5 to 2 km/s of gravity and drag losses. Default 9,400 m/s."
+       }
+      ],
+      "budgetMs": 9400,
+      "reservePct": 0,
+      "targetMs": 9400
+     },
+     "payloadKg": 15000,
+     "stages": [
+      {
+       "n": 1,
+       "name": "Stage 1 (Booster)",
+       "ispS": 311,
+       "exhaustVelocityMs": 3049.87,
+       "dryKg": 25600,
+       "propKg": 395700,
+       "startMassKg": 533470,
+       "endMassKg": 137770,
+       "massRatio": 3.8722,
+       "propellantMassFraction": 0.9392,
+       "propellantShareOfStartMass": 0.7417,
+       "deltaVMs": 4129,
+       "thrustKN": 7607,
+       "massFlowKgS": 2494.21,
+       "burnTimeS": 158.6,
+       "thrustToWeightStart": 1.454,
+       "thrustToWeightEnd": 5.63
+      },
+      {
+       "n": 2,
+       "name": "Stage 2 (Upper)",
+       "ispS": 348,
+       "exhaustVelocityMs": 3412.71,
+       "dryKg": 4500,
+       "propKg": 92670,
+       "startMassKg": 112170,
+       "endMassKg": 19500,
+       "massRatio": 5.7523,
+       "propellantMassFraction": 0.9537,
+       "propellantShareOfStartMass": 0.8262,
+       "deltaVMs": 5970.9,
+       "thrustKN": 981,
+       "massFlowKgS": 287.45,
+       "burnTimeS": 322.4,
+       "thrustToWeightStart": 0.892,
+       "thrustToWeightEnd": 5.13
+      }
+     ],
+     "totals": {
+      "deltaVMs": 10099.9,
+      "liftoffMassKg": 533470,
+      "propellantKg": 488370,
+      "propellantShareOfLiftoff": 0.9155,
+      "payloadFraction": 0.02812,
+      "marginMs": 699.9,
+      "marginPct": 7.45,
+      "status": "NOMINAL MARGIN"
+     },
+     "maxPayloadKg": 19916,
+     "note": "Ideal rocket equation, delta-v = Isp × g0 × ln(start mass / end mass), g0 = 9.80665 m/s². Each stage carries every stage above it and the payload, and drops its dry mass when empty. Gravity and drag losses are in the ascent leg, not the stages, so give each stage the Isp it averages over its burn. Planning and learning aid only. Not for flight, navigation or mission use."
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+   "agents": [
+    "aerospace"
+   ]
+  }
+ ]
+}</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f5f9,#0b0f17);--panel:light-dark(#ffffff,#121826);--ink:light-dark(#0f172a,#e2e8f0);--muted:light-dark(#516079,#94a3b8);--line:light-dark(#d5dce7,#243042);--acc:light-dark(#0369a1,#38bdf8);--accink:light-dark(#fff,#04121c);--ok:light-dark(#15803d,#22c55e);--warn:light-dark(#b45309,#f59e0b);--bad:light-dark(#b91c1c,#ef4444);--field:light-dark(#f8fafc,#0b111c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{background:#0b0f17;color:#e2e8f0;padding:26px 16px 22px;border-bottom:4px solid #38bdf8}
+header .in,main{max-width:1080px;margin:0 auto}
+main{padding:20px 16px 40px;display:grid;gap:16px}
+h1{margin:4px 0 6px;font-size:clamp(28px,5vw,44px);line-height:1.05}
+.kick{margin:0;color:#38bdf8;font-weight:700;font-size:15px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.badge{display:inline-block;padding:2px 10px;border:1px solid #38bdf8;border-radius:999px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;letter-spacing:.06em}
+.lede{margin:0;color:#cbd5e1;max-width:70ch}
+.plan{margin:14px 0 0;padding:10px 14px;border-left:4px solid #f59e0b;background:rgba(245,158,11,.1);color:#fde7c0;max-width:78ch}
+svg.hero{display:block;width:100%;height:auto;margin:16px 0 0}
+section.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{margin:0 0 6px;font-size:21px}
+.desc{margin:0 0 12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:10px 14px}
+label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:15px}
+label small{font-weight:400;color:var(--muted)}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stage{display:grid;grid-template-columns:2.2rem minmax(9rem,1.6fr) repeat(4,minmax(6rem,1fr)) auto;gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
+.stage .n{font-weight:700;color:var(--acc);align-self:center;font-family:ui-monospace,Menlo,monospace}
+.stage label{font-size:13px}
+@media(max-width:760px){.stage{grid-template-columns:1fr 1fr}.stage .n{grid-column:1/-1}.stage .nm{grid-column:1/-1}}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 2px}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);cursor:pointer}
+button.q{background:transparent;color:var(--acc)}
+button.x{background:transparent;color:var(--bad);border-color:var(--bad);padding:8px 12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:10px;margin:8px 0 14px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field)}
+.kpi .k{font-size:13px;color:var(--muted)}.kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:800;font-size:14px;letter-spacing:.04em}
+.pill.good{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok);border:1px solid var(--ok)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad);border:1px solid var(--bad)}
+.bar{height:12px;border-radius:999px;background:var(--line);overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:var(--ok)}.bar.bad i{background:var(--bad)}
+.err{color:var(--bad);font-weight:700}.warn{color:var(--warn);font-weight:600;margin:4px 0}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td{font-variant-numeric:tabular-nums}
+td.num,th.num{text-align:right}
+pre{overflow-x:auto;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px;max-height:420px}
+details{margin-top:10px}summary{cursor:pointer;color:var(--muted)}
+.note{font-size:14px;color:var(--muted)}
+ol.src{padding-left:20px;margin:6px 0}ol.src li{margin:4px 0}
+a{color:var(--acc)}
+footer{max-width:1080px;margin:8px auto 0;padding:18px 16px 40px;border-top:1px solid var(--line);color:var(--muted);font-size:15px}
+footer h2{font-size:18px;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div class="in">
+<p class="kick">Finister Global Trust · Finister Aerospace Trust <span class="badge">FAT-3001</span></p>
+<h1>Orbital Delta-V Calculator</h1>
+<p class="lede">Stack up to eight rocket stages, pick a mission, and see whether the vehicle has the delta-v to get there, how much margin is left and the heaviest payload it can carry. Everything runs in this tab; nothing is sent anywhere.</p>
+<p class="plan"><b>Planning and learning aid only. Not for flight, navigation or mission use.</b> The rocket equation is ideal. Check every result with qualified engineers and full trajectory tools.</p>
+<svg class="hero" viewBox="0 0 1080 140" role="img" aria-label="A two-stage rocket climbing on a curved path from the Earth's surface to orbit, with the first stage falling away">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05080f"/><stop offset="1" stop-color="#0f2a44"/></linearGradient></defs>
+<rect width="1080" height="140" rx="12" fill="url(#sky)"/>
+<path d="M0 128 Q540 100 1080 128 L1080 140 L0 140Z" fill="#12385a"/>
+<path d="M0 60 Q540 20 1080 60" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 8" opacity=".5"/>
+<path d="M90 124 C240 118 420 70 640 46" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+<g transform="translate(640 46) rotate(-12)"><rect x="-26" y="-5" width="30" height="10" rx="2" fill="#e2e8f0"/><path d="M4 -5 L16 0 L4 5Z" fill="#e2e8f0"/><path d="M-26 -3 L-38 0 L-26 3Z" fill="#f59e0b"/></g>
+<g transform="translate(470 92) rotate(30)" opacity=".7"><rect x="-18" y="-6" width="36" height="12" rx="2" fill="#94a3b8"/></g>
+<text x="96" y="114" fill="#cbd5e1" font-size="13">liftoff</text><text x="486" y="112" fill="#cbd5e1" font-size="13">staging</text><text x="700" y="40" fill="#cbd5e1" font-size="13">orbit</text>
+<text x="920" y="30" fill="#38bdf8" font-size="13" font-family="monospace">Δv = Isp·g₀·ln(m₀/m_f)</text>
+</svg>
+</div></header>
+<main>
+<section class="box" aria-labelledby="h-mission">
+<h2 id="h-mission">Mission</h2>
+<p class="desc">Pick where the vehicle is going. Each mission adds up cited legs from the Earth's surface; the reserve adds a safety margin on top.</p>
+<div class="grid">
+<label>Mission<select id="mission">
+<option value="leo">Low Earth orbit (LEO)</option>
+<option value="gto">Geostationary transfer orbit (GTO)</option>
+<option value="tli">Trans-lunar injection (TLI)</option>
+<option value="escape">Earth escape (C3 = 0)</option>
+<option value="tmi">Trans-Mars injection (TMI)</option>
+<option value="custom">Custom target</option></select></label>
+<label id="ascWrap">Ascent to LEO (m/s)<small>9,300 to 10,000 is usual; default 9,400</small><input id="ascentMs" type="text" inputmode="decimal" autocomplete="off"></label>
+<label id="tgtWrap" hidden>Target delta-v (m/s)<small>For a custom mission</small><input id="targetMs" type="text" inputmode="decimal" autocomplete="off"></label>
+<label>Reserve (%)<small>Extra margin on the budget, 0 to 100</small><input id="reservePct" type="text" inputmode="decimal" autocomplete="off"></label>
+<label>Payload (kg)<small>Carried by the top stage</small><input id="payloadKg" type="text" inputmode="decimal" autocomplete="off"></label>
+</div>
+</section>
+<section class="box" aria-labelledby="h-stages">
+<h2 id="h-stages">Stages, bottom first</h2>
+<p class="desc">Stage 1 lights first. Use the average specific impulse over each burn (sea level for the first stage, vacuum above). Thrust is optional and gives burn time and thrust-to-weight.</p>
+<div id="stages"></div>
+<div class="row"><button type="button" class="q" id="addStage">Add a stage</button></div>
+<div class="row"><button type="button" id="runBtn">Work it out</button><button type="button" class="q" id="sampleBtn">Load the sample</button><button type="button" class="q" id="exportBtn">Export JSON manifest</button><button type="button" class="q" id="copyBtn">Copy result JSON</button></div>
+</section>
+<section class="box" aria-labelledby="h-result">
+<h2 id="h-result">Result</h2>
+<div id="out" aria-live="polite"></div>
+</section>
+<section class="box" aria-labelledby="h-src">
+<h2 id="h-src">Sources and method</h2>
+<ol class="src">
+<li>Rocket equation per stage: delta-v = Isp × g₀ × ln(m₀ ÷ m_f), exhaust velocity = Isp × g₀. Each stage's start mass m₀ includes every stage above it and the payload; its end mass m_f is that minus its own propellant.</li>
+<li>Standard gravity g₀ = 9.80665 m/s², exact, set by the 3rd General Conference on Weights and Measures (1901) and ISO 80000-3. <a href="https://en.wikipedia.org/wiki/Standard_gravity" rel="noopener">Standard gravity</a>.</li>
+<li>Surface to LEO 9.3 to 10 km/s including about 1.5 to 2 km/s of gravity and drag losses; LEO to trans-lunar injection 3.20 km/s; LEO to Mars transfer orbit 4.3 km/s (typical, not minimal); LEO to Earth escape 3.22 km/s. <a href="https://en.wikipedia.org/wiki/Delta-v_budget" rel="noopener">Delta-v budget</a>.</li>
+<li>LEO to GTO and LEO to escape are worked out here with vis-viva from a 200 km circular orbit, Earth GM 398,600.4418 km³/s² (IERS Conventions 2010, WGS 84) and equatorial radius 6,378.137 km (WGS 84), with no plane change. A launch from 28.5° latitude needs more for the plane change at apogee.</li>
+<li>Maximum payload is found by bisection: the largest whole kilogram for which the stack still meets the target with the reserve.</li>
+</ol>
+<p class="note">The budgets leave out what happens after the last burn named: circularizing into GEO, lunar orbit insertion and Mars capture are not included.</p>
+</section>
+</main>
+<footer>
+<h2>A Finister Global Trust tool</h2>
+<p>Founder Marque Treyvaughn Finister. Trust members Billy Earl Bell Junior, Gretta Janeen Marshall, Vandre Lequan Pendergrass, Mar'Kayla Jataun Wheat-Finister and Alonzo James Coleman Junior.</p>
+<p>GOD has the Bible explain and Holy Spirit breathe life into in Jesus Christ the Christ name amen And GOD is able to make all grace abound toward you, that you,always having sufficiency in all things, may have abundance for every good work.</p>
+<p class="note">Link-ready: the tool is <code>window.FinisterTools['fgt.fat-3001.orbital-delta-v'].run(input)</code> with a JSON manifest in this page. Finister Aerospace Trust node FAT-3001, for the <a href="../../aerospace/">Finister Aerospace</a> page.</p>
+</footer>
+<script>
+(function (root) {
+  'use strict';
+  var ID = 'fgt.fat-3001.orbital-delta-v';
+  var G0 = 9.80665;                 // standard gravity, m/s², exact (3rd CGPM 1901; ISO 80000-3)
+  var MU = 398600.4418;             // Earth GM, km³/s² (IERS Conventions 2010, WGS 84)
+  var RE = 6378.137;                // Earth equatorial radius, km (WGS 84)
+  var LEO_ALT = 200, GEO_ALT = 35786;
+  var MAX_STAGES = 8, MAX_MASS = 1e12;
+  var PLAN = 'Planning and learning aid only. Not for flight, navigation or mission use.';
+  var NODE = { id: 'FAT-3001', title: 'Orbital Delta-V Calculator', slug: 'orbital-delta-v', trust: 'Finister Aerospace Trust', schemaVersion: '1.0.0' };
+  var WIKI = 'Wikipedia, Delta-v budget (Earth-Moon-Mars tables)';
+  function fail(code, message) { return { ok: false, errors: [{ code: code, message: message }] }; }
+  function num(x) { return typeof x === 'number' ? x : (typeof x === 'string' && x.trim() !== '' ? Number(x) : NaN); }
+  function fin(x) { return typeof x === 'number' && isFinite(x); }
+  function r(x, d) { var p = Math.pow(10, d == null ? 1 : d); return Math.round(x * p) / p; }
+  function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
+
+  // Two-body leg sizes from vis-viva, in m/s, from a 200 km circular parking orbit.
+  function hohmannToGtoMs() {
+    var r1 = RE + LEO_ALT, r2 = RE + GEO_ALT, a = (r1 + r2) / 2;
+    return (Math.sqrt(MU * (2 / r1 - 1 / a)) - Math.sqrt(MU / r1)) * 1000;
+  }
+  function escapeMs() { var r1 = RE + LEO_ALT; return (Math.sqrt(2 * MU / r1) - Math.sqrt(MU / r1)) * 1000; }
+
+  var VISVIVA = 'Computed with vis-viva: GM 398,600.4418 km³/s², Earth radius 6,378.137 km, 200 km circular parking orbit, no plane change';
+  var MISSIONS = {
+    leo: { name: 'Low Earth orbit (LEO)', extra: [] },
+    gto: { name: 'Geostationary transfer orbit (GTO)', extra: [['LEO (200 km)', 'GTO, apogee 35,786 km', hohmannToGtoMs, VISVIVA + '. The burn into GEO at apogee (about 1.5 to 1.8 km/s) is not included.']] },
+    tli: { name: 'Trans-lunar injection (TLI)', extra: [['LEO', 'Trans-lunar injection', function () { return 3200; }, WIKI + ': LEO to TLI 3.20 km/s. Lunar orbit insertion (about 0.9 km/s from TLI) is not included.']] },
+    escape: { name: 'Earth escape (C3 = 0)', extra: [['LEO (200 km)', 'Earth escape, C3 = 0', escapeMs, VISVIVA + '. ' + WIKI + ' lists 3.22 km/s.']] },
+    tmi: { name: 'Trans-Mars injection (TMI)', extra: [['LEO', 'Mars transfer orbit', function () { return 4300; }, WIKI + ': LEO to Mars transfer orbit 4.3 km/s, a typical value, not the minimum. Mars capture is not included.']] }
+  };
+
+  function readStages(list) {
+    if (!Array.isArray(list) || list.length === 0) return { err: fail('NO_STAGES', 'Give at least one stage, bottom stage first.') };
+    if (list.length > MAX_STAGES) return { err: fail('TOO_MANY_STAGES', 'Up to ' + MAX_STAGES + ' stages.') };
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i], n = i + 1;
+      if (!isObj(s)) return { err: fail('BAD_STAGE', 'Stage ' + n + ' must be an object.') };
+      var isp = num(s.ispS), dry = num(s.dryKg), prop = num(s.propKg), thr = s.thrustKN == null || s.thrustKN === '' ? null : num(s.thrustKN);
+      if (!fin(isp) || isp <= 0 || isp > 20000) return { err: fail('BAD_ISP', 'Stage ' + n + ': specific impulse must be more than 0 and at most 20,000 s.') };
+      if (!fin(dry) || dry < 0 || dry > MAX_MASS) return { err: fail('BAD_DRY_MASS', 'Stage ' + n + ': dry mass must be 0 or more (kg), up to 1e12.') };
+      if (!fin(prop) || prop < 0 || prop > MAX_MASS) return { err: fail('BAD_PROP_MASS', 'Stage ' + n + ': propellant mass must be 0 or more (kg), up to 1e12.') };
+      if (thr !== null && (!fin(thr) || thr <= 0 || thr > 1e7)) return { err: fail('BAD_THRUST', 'Stage ' + n + ': thrust must be more than 0 kN, or left empty.') };
+      var name = typeof s.name === 'string' && s.name.trim() ? s.name.trim().slice(0, 60) : 'Stage ' + n;
+      out.push({ name: name, isp: isp, dry: dry, prop: prop, thrust: thr });
+    }
+    return { stages: out };
+  }
+
+  // Stack delta-v for a payload, stages bottom first. Each stage's start mass carries every stage above it and the payload.
+  function stackDv(stages, payload) {
+    var above = payload, rows = new Array(stages.length), total = 0;
+    for (var i = stages.length - 1; i >= 0; i--) {
+      var s = stages[i], m0 = above + s.dry + s.prop, mf = above + s.dry, ve = s.isp * G0;
+      var dv = mf > 0 ? ve * Math.log(m0 / mf) : Infinity;
+      rows[i] = { s: s, m0: m0, mf: mf, ve: ve, dv: dv };
+      total += dv; above = m0;
+    }
+    return { rows: rows, total: total, liftoff: above };
+  }
+
+  function maxPayload(stages, target) {
+    var f = function (p) { return stackDv(stages, p).total - target; };
+    if (!(f(0) >= 0)) return null;
+    var lo = 0, hi = 1000, guard = 0;
+    while (f(hi) >= 0 && guard++ < 60) { lo = hi; hi *= 2; if (hi > MAX_MASS) return MAX_MASS; }
+    for (var k = 0; k < 200 && hi - lo > 0.001; k++) { var mid = (lo + hi) / 2; if (f(mid) >= 0) lo = mid; else hi = mid; }
+    return Math.floor(lo);
+  }
+
+  function orbitalDeltaV(input) {
+    if (!isObj(input)) return fail('BAD_INPUT', 'Input must be an object.');
+    var payload = input.payloadKg == null || input.payloadKg === '' ? 0 : num(input.payloadKg);
+    if (!fin(payload) || payload < 0 || payload > MAX_MASS) return fail('BAD_PAYLOAD', 'Payload mass must be 0 or more (kg), up to 1e12.');
+    var st = readStages(input.stages); if (st.err) return st.err;
+    var stages = st.stages;
+    var mission = String(input.mission == null || input.mission === '' ? 'leo' : input.mission).toLowerCase();
+    var reserve = input.reservePct == null || input.reservePct === '' ? 0 : num(input.reservePct);
+    if (!fin(reserve) || reserve < 0 || reserve > 100) return fail('BAD_RESERVE', 'Reserve must be from 0 to 100 percent.');
+    var legs = [], budget;
+    if (mission === 'custom') {
+      var t = num(input.targetMs);
+      if (!fin(t) || t <= 0 || t > 1e6) return fail('BAD_TARGET', 'For a custom mission, give the target delta-v in m/s (more than 0).');
+      legs.push({ from: 'Start', to: 'Custom target', ms: r(t, 1), source: 'Entered by you' });
+      budget = t;
+    } else {
+      var M = MISSIONS[mission];
+      if (!M) return fail('BAD_MISSION', 'Mission must be leo, gto, tli, escape, tmi or custom.');
+      var asc = input.ascentMs == null || input.ascentMs === '' ? 9400 : num(input.ascentMs);
+      if (!fin(asc) || asc < 7000 || asc > 13000) return fail('BAD_ASCENT', 'The ascent to LEO must be from 7,000 to 13,000 m/s (orbital speed about 7,800 m/s plus losses).');
+      legs.push({ from: 'Earth surface', to: 'Low Earth orbit', ms: r(asc, 1), source: WIKI + ': 9.3 to 10 km/s from the surface, which includes about 1.5 to 2 km/s of gravity and drag losses. Default 9,400 m/s.' });
+      budget = asc;
+      M.extra.forEach(function (e) { var v = e[2](); legs.push({ from: e[0], to: e[1], ms: r(v, 1), source: e[3] }); budget += v; });
+    }
+    var target = budget * (1 + reserve / 100);
+    var res = stackDv(stages, payload);
+    var warnings = [];
+    var rows = res.rows.map(function (x, i) {
+      var s = x.s, o = { n: i + 1, name: s.name, ispS: s.isp, exhaustVelocityMs: r(x.ve, 2), dryKg: s.dry, propKg: s.prop,
+        startMassKg: r(x.m0, 1), endMassKg: r(x.mf, 1), massRatio: r(x.m0 / x.mf, 4),
+        propellantMassFraction: s.dry + s.prop > 0 ? r(s.prop / (s.dry + s.prop), 4) : 0,
+        propellantShareOfStartMass: r(s.prop / x.m0, 4), deltaVMs: r(x.dv, 1) };
+      if (s.thrust !== null) {
+        var F = s.thrust * 1000, mdot = F / x.ve;
+        o.thrustKN = s.thrust; o.massFlowKgS = r(mdot, 2); o.burnTimeS = r(s.prop / mdot, 1);
+        o.thrustToWeightStart = r(F / (x.m0 * G0), 3); o.thrustToWeightEnd = r(F / (x.mf * G0), 3);
+        if (i === 0 && F / (x.m0 * G0) <= 1) warnings.push('Stage 1 thrust-to-weight at liftoff is ' + r(F / (x.m0 * G0), 3) + ', which cannot lift off.');
+      }
+      if (s.prop === 0) warnings.push(s.name + ' carries no propellant and adds no delta-v.');
+      return o;
+    });
+    if (!fin(res.total)) return fail('ZERO_END_MASS', 'A stage would burn down to 0 kg. Give a dry mass or a payload above it.');
+    var margin = res.total - target;
+    var prop = stages.reduce(function (a, s) { return a + s.prop; }, 0);
+    var mp = maxPayload(stages, target);
+    var out = {
+      ok: true, node: NODE, g0: G0,
+      mission: { id: mission, name: mission === 'custom' ? 'Custom target' : MISSIONS[mission].name, legs: legs, budgetMs: r(budget, 1), reservePct: reserve, targetMs: r(target, 1) },
+      payloadKg: payload, stages: rows,
+      totals: { deltaVMs: r(res.total, 1), liftoffMassKg: r(res.liftoff, 1), propellantKg: r(prop, 1),
+        propellantShareOfLiftoff: r(prop / res.liftoff, 4), payloadFraction: r(payload / res.liftoff, 5),
+        marginMs: r(margin, 1), marginPct: r(100 * margin / target, 2), status: margin >= 0 ? 'NOMINAL MARGIN' : 'DEFICIT' },
+      maxPayloadKg: mp,
+      note: 'Ideal rocket equation, delta-v = Isp × g0 × ln(start mass / end mass), g0 = 9.80665 m/s². Each stage carries every stage above it and the payload, and drops its dry mass when empty. Gravity and drag losses are in the ascent leg, not the stages, so give each stage the Isp it averages over its burn. ' + PLAN
+    };
+    if (mp === null) out.maxPayloadNote = 'This stack cannot reach the target even with no payload. It is short by ' + r(target - stackDv(stages, 0).total, 1) + ' m/s.';
+    if (warnings.length) out.warnings = warnings;
+    return out;
+  }
+
+  var api = { _h: { stackDv: stackDv, hohmannToGtoMs: hohmannToGtoMs, escapeMs: escapeMs, G0: G0 } };
+  api[ID] = { id: ID, run: orbitalDeltaV };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else { root.FinisterTools = root.FinisterTools || {}; root.FinisterTools[ID] = api[ID]; root.FinisterFAT3001 = api; }
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+(function () {
+  'use strict';
+  var ID = 'fgt.fat-3001.orbital-delta-v', KEY = 'fgt.fat-3001.input', MAX = 8;
+  var T = window.FinisterTools[ID];
+  var SAMPLE = { mission: 'leo', ascentMs: 9400, reservePct: 0, payloadKg: 15000, stages: [
+    { name: 'Stage 1 (Booster)', ispS: 311, dryKg: 25600, propKg: 395700, thrustKN: 7607 },
+    { name: 'Stage 2 (Upper)', ispS: 348, dryKg: 4500, propKg: 92670, thrustKN: 981 }] };
+  var $ = function (id) { return document.getElementById(id); };
+  var host = $('stages'), out = $('out'), last = null, lastInput = null;
+  function el(tag, attrs, text) { var e = document.createElement(tag); if (attrs) Object.keys(attrs).forEach(function (k) { if (k === 'class') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; return e; }
+  function fmt(x, d) { if (x === null || x === undefined || x === '') return '—'; if (typeof x !== 'number') return String(x); return x.toLocaleString('en-US', { maximumFractionDigits: d == null ? 1 : d, minimumFractionDigits: 0 }); }
+  function field(label, key, val, cls) {
+    var l = el('label', cls ? { class: cls } : null, label);
+    var i = el('input', { type: 'text', 'data-k': key, autocomplete: 'off', inputmode: key === 'name' ? 'text' : 'decimal' });
+    i.value = val == null ? '' : String(val); l.appendChild(i); return l;
+  }
+  function addStage(s) {
+    if (host.children.length >= MAX) return;
+    var row = el('div', { class: 'stage' });
+    row.appendChild(el('span', { class: 'n' }, ''));
+    row.appendChild(field('Name', 'name', s && s.name, 'nm'));
+    row.appendChild(field('Isp (s)', 'ispS', s && s.ispS));
+    row.appendChild(field('Dry mass (kg)', 'dryKg', s && s.dryKg));
+    row.appendChild(field('Propellant (kg)', 'propKg', s && s.propKg));
+    row.appendChild(field('Thrust (kN, optional)', 'thrustKN', s && s.thrustKN));
+    var x = el('button', { type: 'button', class: 'x', 'data-remove': '1' }, 'Remove');
+    row.appendChild(x); host.appendChild(row); renumber();
+  }
+  function renumber() {
+    var rows = host.querySelectorAll('.stage');
+    rows.forEach(function (r, i) { r.querySelector('.n').textContent = 'S' + (i + 1); var b = r.querySelector('[data-remove]'); b.disabled = rows.length === 1; b.setAttribute('aria-label', 'Remove stage ' + (i + 1)); });
+    $('addStage').disabled = rows.length >= MAX;
+  }
+  function numOr(v) { v = String(v).trim().replace(/,/g, ''); return v === '' ? '' : Number(v); }
+  function collect() {
+    var o = { mission: $('mission').value, ascentMs: numOr($('ascentMs').value), reservePct: numOr($('reservePct').value), payloadKg: numOr($('payloadKg').value), stages: [] };
+    if (o.mission === 'custom') o.targetMs = numOr($('targetMs').value);
+    host.querySelectorAll('.stage').forEach(function (r) {
+      var s = {}; r.querySelectorAll('input[data-k]').forEach(function (i) { var k = i.getAttribute('data-k'); if (k === 'name') s.name = i.value; else { var v = numOr(i.value); if (v !== '') s[k] = v; } });
+      o.stages.push(s);
+    });
+    return o;
+  }
+  function fill(o) {
+    $('mission').value = o.mission || 'leo';
+    $('ascentMs').value = o.ascentMs == null ? '9400' : o.ascentMs;
+    $('reservePct').value = o.reservePct == null ? '0' : o.reservePct;
+    $('payloadKg').value = o.payloadKg == null ? '0' : o.payloadKg;
+    $('targetMs').value = o.targetMs == null ? '' : o.targetMs;
+    while (host.firstChild) host.removeChild(host.firstChild);
+    (o.stages && o.stages.length ? o.stages : SAMPLE.stages).slice(0, MAX).forEach(addStage);
+    sync();
+  }
+  function sync() { var c = $('mission').value === 'custom'; $('tgtWrap').hidden = !c; $('ascWrap').hidden = c; }
+  function kpi(k, v, extra) { var d = el('div', { class: 'kpi' }); d.appendChild(el('div', { class: 'k' }, k)); var vv = el('div', { class: 'v' }, v); d.appendChild(vv); if (extra) d.appendChild(extra); return d; }
+  function table(head, rows, numCols) {
+    var w = el('div', { class: 'tw' }), t = el('table'), th = el('thead'), tr = el('tr');
+    head.forEach(function (h, i) { tr.appendChild(el('th', numCols && numCols.indexOf(i) >= 0 ? { class: 'num', scope: 'col' } : { scope: 'col' }, h)); });
+    th.appendChild(tr); t.appendChild(th); var tb = el('tbody');
+    rows.forEach(function (r) { var tr2 = el('tr'); r.forEach(function (c, i) { tr2.appendChild(el(i === 0 ? 'th' : 'td', i === 0 ? { scope: 'row' } : (numCols && numCols.indexOf(i) >= 0 ? { class: 'num' } : null), c)); }); tb.appendChild(tr2); });
+    t.appendChild(tb); w.appendChild(t); return w;
+  }
+  function run() {
+    sync(); var input = collect(); lastInput = input;
+    try { localStorage.setItem(KEY, JSON.stringify(input)); } catch (e) {}
+    var r = T.run(input); last = r;
+    while (out.firstChild) out.removeChild(out.firstChild);
+    if (!r.ok) { out.appendChild(el('p', { class: 'err' }, r.errors[0].message)); return; }
+    var t = r.totals, good = t.status === 'NOMINAL MARGIN';
+    var head = el('p'); head.appendChild(el('span', { class: 'pill ' + (good ? 'good' : 'bad') }, t.status));
+    head.appendChild(document.createTextNode(' ' + r.mission.name + ': the stack gives ' + fmt(t.deltaVMs) + ' m/s against a target of ' + fmt(r.mission.targetMs) + ' m/s.'));
+    out.appendChild(head);
+    var bar = el('div', { class: 'bar' + (good ? '' : ' bad'), role: 'img', 'aria-label': 'Delta-v is ' + Math.round(100 * t.deltaVMs / r.mission.targetMs) + ' percent of the target' });
+    var fillBar = el('i'); fillBar.style.width = Math.min(100, 100 * t.deltaVMs / r.mission.targetMs).toFixed(1) + '%'; bar.appendChild(fillBar); out.appendChild(bar);
+    var k = el('div', { class: 'kpis' });
+    k.appendChild(kpi('Total delta-v', fmt(t.deltaVMs) + ' m/s'));
+    k.appendChild(kpi('Target with reserve', fmt(r.mission.targetMs) + ' m/s'));
+    k.appendChild(kpi(good ? 'Margin' : 'Deficit', (good ? '+' : '') + fmt(t.marginMs) + ' m/s (' + (good ? '+' : '') + fmt(t.marginPct, 2) + '%)'));
+    k.appendChild(kpi('Liftoff mass', fmt(t.liftoffMassKg, 0) + ' kg'));
+    k.appendChild(kpi('Propellant share of liftoff', fmt(100 * t.propellantShareOfLiftoff, 2) + '%'));
+    k.appendChild(kpi('Payload fraction', fmt(100 * t.payloadFraction, 3) + '%'));
+    k.appendChild(kpi('Max payload for this mission', r.maxPayloadKg === null ? 'None' : fmt(r.maxPayloadKg, 0) + ' kg'));
+    out.appendChild(k);
+    if (r.maxPayloadNote) out.appendChild(el('p', { class: 'warn' }, r.maxPayloadNote));
+    (r.warnings || []).forEach(function (w) { out.appendChild(el('p', { class: 'warn' }, w)); });
+    out.appendChild(el('h3', null, 'Each stage'));
+    var hasT = r.stages.some(function (s) { return s.thrustKN != null; });
+    var hd = ['Stage', 'Isp (s)', 'Exhaust velocity (m/s)', 'Start mass (kg)', 'End mass (kg)', 'Mass ratio', 'Propellant mass fraction', 'Delta-v (m/s)'];
+    if (hasT) hd = hd.concat(['Burn time (s)', 'T/W start', 'T/W end']);
+    out.appendChild(table(hd, r.stages.map(function (s) {
+      var row = ['S' + s.n + ' ' + s.name, fmt(s.ispS), fmt(s.exhaustVelocityMs, 2), fmt(s.startMassKg, 0), fmt(s.endMassKg, 0), fmt(s.massRatio, 4), fmt(s.propellantMassFraction, 4), fmt(s.deltaVMs)];
+      if (hasT) row = row.concat([fmt(s.burnTimeS), fmt(s.thrustToWeightStart, 3), fmt(s.thrustToWeightEnd, 3)]);
+      return row;
+    }), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
+    out.appendChild(el('p', { class: 'note' }, 'Propellant mass fraction is the stage\'s propellant over its own loaded mass (dry plus propellant).'));
+    out.appendChild(el('h3', null, 'Mission budget'));
+    var legs = r.mission.legs.map(function (l) { return [l.from + ' to ' + l.to, fmt(l.ms) + ' m/s', l.source]; });
+    if (r.mission.reservePct) legs.push(['Reserve ' + fmt(r.mission.reservePct, 2) + '%', fmt(r.mission.targetMs - r.mission.budgetMs) + ' m/s', 'Your margin']);
+    legs.push(['Target', fmt(r.mission.targetMs) + ' m/s', '']);
+    out.appendChild(table(['Leg', 'Delta-v', 'Source'], legs, [1]));
+    out.appendChild(el('p', { class: 'note' }, r.note));
+    var d = el('details'); d.appendChild(el('summary', null, 'Result as JSON')); d.appendChild(el('pre', { id: 'resultJson' }, JSON.stringify(r, null, 2))); out.appendChild(d);
+  }
+  function manifestDoc() { return { node: last && last.node, generated: new Date().toISOString(), input: lastInput, result: last }; }
+  function copyText(text, btn, label) {
+    function done(ok) { btn.textContent = ok ? 'Copied' : 'Copy blocked: open Result as JSON'; setTimeout(function () { btn.textContent = label; }, 1800); }
+    function legacy() { try { var ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); document.body.removeChild(ta); done(ok); } catch (e) { done(false); } }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, legacy); else legacy();
+  }
+  $('exportBtn').addEventListener('click', function () {
+    if (!last || !last.ok) { run(); if (!last.ok) return; }
+    var text = JSON.stringify(manifestDoc(), null, 2), b = $('exportBtn');
+    try {
+      var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      var a = el('a', { href: url, download: 'orbital-delta-v-manifest.json' }); document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      b.textContent = 'Downloaded'; setTimeout(function () { b.textContent = 'Export JSON manifest'; }, 1800);
+    } catch (e) { copyText(text, b, 'Export JSON manifest'); }
+  });
+  $('copyBtn').addEventListener('click', function () { if (last) copyText(JSON.stringify(last, null, 2), $('copyBtn'), 'Copy result JSON'); });
+  $('runBtn').addEventListener('click', run);
+  $('sampleBtn').addEventListener('click', function () { fill(SAMPLE); run(); });
+  $('addStage').addEventListener('click', function () { addStage({ name: '', ispS: '', dryKg: '', propKg: '' }); var ins = host.lastChild.querySelectorAll('input'); if (ins[1]) ins[1].focus(); });
+  host.addEventListener('click', function (e) { var b = e.target.closest('[data-remove]'); if (!b || b.disabled) return; b.closest('.stage').remove(); renumber(); run(); });
+  document.addEventListener('input', function (e) { if (e.target.matches('input, select')) run(); });
+  $('mission').addEventListener('change', function () { sync(); run(); });
+  var saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  fill(saved && Array.isArray(saved.stages) && saved.stages.length ? saved : SAMPLE);
+  run();
+})();
+</script>
+</body></html>
