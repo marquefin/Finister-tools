@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta data-finister-csp http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IfChEwuUHTSgG+t2cfNGobxHM2lsq3GZPkD0Y7jmu80=' 'sha256-Kt+uldOdCApXyel4/mN3YD8nGaeIkSvgfgAcl13Rysg='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'none'; connect-src 'self' https://br-sweet-glade-bdk1d7x0-guard.compute.c-8.us-east-2.aws.neon.tech; worker-src 'none'; frame-src 'none'; manifest-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta data-finister-csp name="referrer" content="same-origin">
+<script data-finister-csp src="/Finister-tools/csp-report.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Devkit — Five Deterministic Utilities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F5F6F8;
+    --panel: #FFFFFF;
+    --panel-2: #EDEFF3;
+    --line: #D8DBE2;
+    --text: #1B1E24;
+    --text-dim: #5B6070;
+    --accent: #B5790A;
+    --accent-strong: #8A5C06;
+    --good: #1E7A56;
+    --bad: #B23B3B;
+    --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    box-sizing: border-box;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0F1115;
+      --panel: #171A21;
+      --panel-2: #1D212B;
+      --line: #2A2E38;
+      --text: #C9CDD6;
+      --text-dim: #868C99;
+      --accent: #F5B942;
+      --accent-strong: #FFCE6B;
+      --good: #7DD3B0;
+      --bad: #E17B72;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0F1115;
+    --panel: #171A21;
+    --panel-2: #1D212B;
+    --line: #2A2E38;
+    --text: #C9CDD6;
+    --text-dim: #868C99;
+    --accent: #F5B942;
+    --accent-strong: #FFCE6B;
+    --good: #7DD3B0;
+    --bad: #E17B72;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  a { color: inherit; }
+
+  .shell {
+    display: flex;
+    min-height: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+
+  /* ---- Rail ---- */
+  .rail {
+    flex: 0 0 240px;
+    border-right: 1px solid var(--line);
+    padding: 24px 12px;
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    align-self: flex-start;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+  .brand {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    color: var(--text-dim);
+    padding: 0 12px 18px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 14px;
+  }
+  .brand strong { color: var(--text); font-weight: 600; }
+  .navlist { list-style: none; margin: 0; padding: 0; }
+  .navlist button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    border-left: 2px solid transparent;
+    color: var(--text-dim);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.4;
+    padding: 10px 12px;
+    cursor: pointer;
+    border-radius: 0;
+  }
+  .navlist button .num { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-right: 8px; }
+  .navlist button:hover { background: var(--panel-2); color: var(--text); }
+  .navlist button.active {
+    background: var(--panel-2);
+    color: var(--text);
+    border-left-color: var(--accent);
+    font-weight: 500;
+  }
+  .rail-foot {
+    padding: 14px 12px 0;
+    margin-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+  .theme-toggle {
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    padding: 5px 9px;
+    cursor: pointer;
+  }
+  .theme-toggle:hover { color: var(--text); border-color: var(--text-dim); }
+
+  /* ---- Main ---- */
+  main {
+    flex: 1 1 auto;
+    padding: 28px 32px 60px;
+    min-width: 0;
+  }
+  .tool { display: none; }
+  .tool.active { display: block; }
+
+  .tool-head { margin-bottom: 22px; }
+  .tool-head h1 {
+    font-size: 21px;
+    font-weight: 600;
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+  .tool-head p {
+    font-size: 14px;
+    color: var(--text-dim);
+    margin: 0;
+    max-width: 66ch;
+    line-height: 1.55;
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .split { grid-template-columns: 1fr; }
+    .shell { flex-direction: column; }
+    .rail {
+      position: static;
+      height: auto;
+      width: 100%;
+      border-right: none;
+      border-bottom: 1px solid var(--line);
+      padding: 16px 12px;
+    }
+    .navlist { display: flex; flex-wrap: wrap; gap: 2px; }
+    .navlist button { width: auto; border-left: none; border-bottom: 2px solid transparent; }
+    .navlist button.active { border-left: none; border-bottom-color: var(--accent); }
+    main { padding: 20px 16px 48px; }
+  }
+
+  .pane {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 16px;
+    min-width: 0;
+  }
+  .pane h2 {
+    font-size: 11px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text-dim);
+    margin: 0 0 12px;
+    font-weight: 500;
+    font-family: var(--mono);
+  }
+
+  label {
+    display: block;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    margin: 12px 0 5px;
+  }
+  label:first-of-type { margin-top: 0; }
+
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: 2px;
+  }
+  textarea { resize: vertical; min-height: 84px; line-height: 1.5; }
+  input:focus, select:focus, textarea:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+
+  .chiprow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .chip {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 5px 10px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text-dim);
+    cursor: pointer;
+    user-select: none;
+  }
+  .chip[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--text);
+    background: color-mix(in srgb, var(--accent) 14%, var(--panel-2));
+  }
+
+  .run-btn {
+    margin-top: 16px;
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 13.5px;
+    background: var(--accent);
+    color: #1B1305;
+    border: none;
+    padding: 10px 16px;
+    cursor: pointer;
+  }
+  .run-btn:hover { background: var(--accent-strong); }
+  .run-btn:active { transform: translateY(1px); }
+
+  .output-wrap { position: relative; }
+  pre.output {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    padding: 12px;
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 480px;
+    overflow: auto;
+  }
+  .placeholder { color: var(--text-dim); }
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--text); }
+
+  .note {
+    margin-top: 10px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--text-dim);
+    border-left: 2px solid var(--line);
+    padding-left: 10px;
+  }
+  .note.fix { border-left-color: var(--good); color: var(--text); }
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 7px;
+    margin-left: 8px;
+    border: 1px solid var(--good);
+    color: var(--good);
+  }
+  .badge.warn { border-color: var(--bad); color: var(--bad); }
+  .field-note { font-size: 11.5px; color: var(--text-dim); margin-top: 4px; }
+  .err { color: var(--bad); font-size: 12.5px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail">
+    <div class="brand"><strong>Devkit</strong><br>five deterministic utilities</div>
+    <ul class="navlist" id="navlist">
+      <li><button class="active" data-tool="dockerfile"><span class="num">01</span>Dockerfile Generator</button></li>
+      <li><button data-tool="sqluri"><span class="num">02</span>DB URI Parser</button></li>
+      <li><button data-tool="jwk"><span class="num">03</span>JWK RSA Inspector</button></li>
+      <li><button data-tool="gitignore"><span class="num">04</span>.gitignore Synthesizer</button></li>
+      <li><button data-tool="explain"><span class="num">05</span>Postgres EXPLAIN Sizer</button></li>
+    </ul>
+    <div class="rail-foot">
+      Every tool runs entirely in this page. Nothing you paste in is sent anywhere.
+      <button class="theme-toggle" id="themeToggle" type="button">toggle theme</button>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- 1. Dockerfile -->
+    <section class="tool active" id="tool-dockerfile">
+      <div class="tool-head">
+        <h1>Multi-Stage Dockerfile Generator</h1>
+        <p>Builds a production Dockerfile with a separate builder stage, a non-root runtime user, and a matching .dockerignore — for Node, Go, or Python.</p>
+      </div>
+      <div class="split">
+        <div class="pane">
+          <h2>input</h2>
+          <label for="d-runtime">Runtime</label>
+          <select id="d-runtime">
+            <option value="nodejs">Node.js</option>
+            <option value="golang">Go</option>
+            <option value="python">Python</option>
+          </select>
+
+          <label for="d-entry">Entry point</label>
+          <input type="text" id="d-entry" value="server.js">
+
+          <div class="row">
+            <div>
+              <label for="d-port">Port</label>
+              <input type="number" id="d-port" value="3000">
+            </div>
+            <div id="d-pm-wrap">
+              <label for="d-pm">Package manager</label>
+              <select id="d-pm">
+                <option value="npm">npm</option>
+                <option value="pnpm">pnpm</option>
+                <option value="yarn">yarn</option>
+              </select>
+            </div>
+          </div>
+          <button class="run-btn" id="d-run" type="button">Generate Dockerfile</button>
+        </div>
+        <div class="pane">
+          <h2>output</h2>
+          <div class="output-wrap">
+            <button class="copy-btn" data-copy-target="d-output">copy</button>
+            <pre class="output" id="d-output"><span class="placeholder">Dockerfile and .dockerignore will appear here.</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. SQL URI -->
+    <section class="tool" id="tool-sqluri">
+      <div class="tool-head">
+        <h1>Database Connection URI Parser</h1>
+        <p>Decodes a URI-encoded connection string and returns a version safe to paste into logs or tickets. The password is masked by default — decoding it is a separate, explicit step.</p>
+      </div>
+      <div class="split">
+        <div class="pane">
+          <h2>input</h2>
+          <label for="s-uri">Connection URI</label>
+          <textarea id="s-uri" rows="3">postgresql://analytics_svc:p%40ss%23w0rd@db.internal.net:5432/analytics?sslmode=require</textarea>
+          <button class="run-btn" id="s-run" type="button">Parse</button>
+        </div>
+        <div class="pane">
+          <h2>output — safe to share</h2>
+          <div class="output-wrap">
+            <button class="copy-btn" data-copy-target="s-output">copy</button>
+            <pre class="output" id="s-output"><span class="placeholder">Parsed, masked connection details will appear here.</span></pre>
+          </div>
+          <button class="copy-btn" id="s-reveal" type="button" style="position:static; margin-top:10px;">show decoded password</button>
+          <div class="note" id="s-reveal-out" style="display:none;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. JWK -->
+    <section class="tool" id="tool-jwk">
+      <div class="tool-head">
+        <h1>JWK RSA Key Inspector</h1>
+        <p>Validates an RSA JSON Web Key, reports its approximate bit length, and computes its RFC 7638 SHA-256 thumbprint for matching against a <code>kid</code>.</p>
+      </div>
+      <div class="split">
+        <div class="pane">
+          <h2>input</h2>
+          <label for="j-input">JWK (JSON)</label>
+          <textarea id="j-input" rows="6">{"kty":"RSA","n":"sXchxxxxxwJ...","e":"AQAB","kid":"key-2026-a","alg":"RS256","use":"sig"}</textarea>
+          <div class="field-note">Paste a real modulus (n) for a real result — the placeholder above is truncated and will fail decoding.</div>
+          <button class="run-btn" id="j-run" type="button">Inspect key</button>
+        </div>
+        <div class="pane">
+          <h2>output</h2>
+          <div class="output-wrap">
+            <button class="copy-btn" data-copy-target="j-output">copy</button>
+            <pre class="output" id="j-output"><span class="placeholder">Key analysis and thumbprint will appear here.</span></pre>
+          </div>
+          <div class="note">Bit length is read from the byte length of the decoded modulus (<code>bytes × 8</code>). RFC 7518 doesn't require a leading zero-padding byte, so a modulus with a short leading byte can under-report by a few bits — treat 2048/3072/4096 results as "effectively N-bit," not exact.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. gitignore -->
+    <section class="tool" id="tool-gitignore">
+      <div class="tool-head">
+        <h1>.gitignore Rule Stack Synthesizer</h1>
+        <p>Merges official per-ecosystem ignore rules into one deduplicated file for polyglot repos.</p>
+      </div>
+      <div class="split">
+        <div class="pane">
+          <h2>input</h2>
+          <label>Stacks</label>
+          <div class="chiprow" id="g-chips">
+            <span class="chip" data-val="Node" aria-pressed="true">Node</span>
+            <span class="chip" data-val="Python" aria-pressed="true">Python</span>
+            <span class="chip" data-val="Go" aria-pressed="false">Go</span>
+            <span class="chip" data-val="macOS" aria-pressed="true">macOS</span>
+            <span class="chip" data-val="VSCode" aria-pressed="true">VSCode</span>
+          </div>
+          <button class="run-btn" id="g-run" type="button">Synthesize</button>
+        </div>
+        <div class="pane">
+          <h2>output</h2>
+          <div class="output-wrap">
+            <button class="copy-btn" data-copy-target="g-output">copy</button>
+            <pre class="output" id="g-output"><span class="placeholder">.gitignore contents will appear here.</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Explain -->
+    <section class="tool" id="tool-explain">
+      <div class="tool-head">
+        <h1>Postgres EXPLAIN Cost & Hotspot Analyzer</h1>
+        <p>Paste the output of <code>EXPLAIN (FORMAT JSON) …</code> and get a flat, ranked list of the costliest plan nodes with sequential-scan warnings.</p>
+      </div>
+      <div class="split">
+        <div class="pane">
+          <h2>input</h2>
+          <label for="p-input">EXPLAIN JSON</label>
+          <textarea id="p-input" rows="8">[
+  {
+    "Plan": {
+      "Node Type": "Hash Join",
+      "Total Cost": 4820.55,
+      "Plans": [
+        { "Node Type": "Seq Scan", "Relation Name": "orders", "Total Cost": 3100.00 },
+        { "Node Type": "Index Scan", "Relation Name": "customers", "Total Cost": 210.30 }
+      ]
+    },
+    "Planning Time": 0.4,
+    "Execution Time": 812.7
+  }
+]</textarea>
+          <button class="run-btn" id="p-run" type="button">Analyze</button>
+        </div>
+        <div class="pane">
+          <h2>output</h2>
+          <div class="output-wrap">
+            <button class="copy-btn" data-copy-target="p-output">copy</button>
+            <pre class="output" id="p-output"><span class="placeholder">Cost hotspots will appear here.</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---- engines for the link-ready tools ---- */
+  window.FinisterEngineDevkit2 = Object.freeze({ dockerfile: generateDockerfile, uri: parseDatabaseUri, jwk: inspectRsaJwkBasics,
+    thumbprint: jwkThumbprint, gitignore: synthesizeGitignore, explain: analyzePostgresExplainJson });
+
+  /* ---------- nav ---------- */
+  var navButtons = document.querySelectorAll('.navlist button');
+  navButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      navButtons.forEach(function (b) { b.classList.remove('active'); });
+      document.querySelectorAll('.tool').forEach(function (t) { t.classList.remove('active'); });
+      btn.classList.add('active');
+      document.getElementById('tool-' + btn.dataset.tool).classList.add('active');
+    });
+  });
+
+  /* ---------- theme toggle ---------- */
+  var root = document.documentElement;
+  document.getElementById('themeToggle').addEventListener('click', function () {
+    var cur = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+  });
+
+  /* ---------- copy buttons ---------- */
+  document.querySelectorAll('.copy-btn[data-copy-target]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var el = document.getElementById(btn.dataset.copyTarget);
+      var text = el.innerText;
+      try {
+        navigator.clipboard.writeText(text);
+        var orig = btn.textContent;
+        btn.textContent = 'copied';
+        setTimeout(function () { btn.textContent = orig; }, 1200);
+      } catch (e) { /* clipboard unavailable; ignore silently */ }
+    });
+  });
+
+  function setOutput(id, text) {
+    document.getElementById(id).textContent = text;
+  }
+  function setError(id, msg) {
+    document.getElementById(id).innerHTML = '<span class="placeholder">Error: ' + msg.replace(/</g,'&lt;') + '</span>';
+  }
+
+  /* =========================================================
+     1. Dockerfile generator
+     ========================================================= */
+  function generateDockerfile(opts) {
+    var port = opts.port || 3000;
+    var dockerfile = '';
+
+    if (opts.runtime === 'nodejs') {
+      var pm = opts.packageManager || 'npm';
+      var installCmd = pm === 'pnpm' ? 'pnpm install --frozen-lockfile'
+                      : pm === 'yarn' ? 'yarn install --frozen-lockfile'
+                      : 'npm ci';
+      dockerfile =
+'# --- Multi-Stage Node.js Production Dockerfile ---\n' +
+'FROM node:20-alpine AS base\n' +
+'ENV NODE_ENV=production\n' +
+'WORKDIR /app\n\n' +
+'# Dependencies stage\n' +
+'FROM base AS deps\n' +
+'WORKDIR /app\n' +
+'COPY package.json package-lock.json* pnpm-lock.yaml* yarn.lock* ./\n' +
+'RUN ' + installCmd + '\n\n' +
+'# Runner stage\n' +
+'FROM base AS runner\n' +
+'WORKDIR /app\n' +
+'RUN addgroup --system --gid 1001 nodejs && \\\n' +
+'    adduser --system --uid 1001 nodeapp\n' +
+'COPY --from=deps /app/node_modules ./node_modules\n' +
+'COPY . .\n' +
+'USER nodeapp\n' +
+'EXPOSE ' + port + '\n' +
+'ENV PORT=' + port + '\n' +
+'CMD ["node", "' + opts.entrypoint + '"]\n';
+    } else if (opts.runtime === 'golang') {
+      dockerfile =
+'# --- Multi-Stage Go Scratch Production Dockerfile ---\n' +
+'FROM golang:1.22-alpine AS builder\n' +
+'WORKDIR /src\n' +
+'RUN apk add --no-cache ca-certificates tzdata\n' +
+'COPY go.mod go.sum* ./\n' +
+'RUN go mod download\n' +
+'COPY . .\n' +
+'RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /bin/app ' + opts.entrypoint + '\n\n' +
+'# Minimal scratch runtime\n' +
+'FROM scratch AS runner\n' +
+'COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/\n' +
+'COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo\n' +
+'COPY --from=builder /bin/app /bin/app\n' +
+'EXPOSE ' + port + '\n' +
+'ENTRYPOINT ["/bin/app"]\n';
+    } else {
+      dockerfile =
+'# --- Multi-Stage Python Slim Production Dockerfile ---\n' +
+'FROM python:3.12-slim AS builder\n' +
+'WORKDIR /app\n' +
+'RUN apt-get update && apt-get install -y --no-install-recommends build-essential && rm -rf /var/lib/apt/lists/*\n' +
+'COPY requirements.txt .\n' +
+'RUN pip install --no-cache-dir --user -r requirements.txt\n\n' +
+'# Final runner\n' +
+'FROM python:3.12-slim AS runner\n' +
+'WORKDIR /app\n' +
+'RUN useradd -u 1001 -m appuser\n' +
+'COPY --from=builder /root/.local /home/appuser/.local\n' +
+'COPY . .\n' +
+'ENV PATH=/home/appuser/.local/bin:$PATH\n' +
+'USER appuser\n' +
+'EXPOSE ' + port + '\n' +
+'CMD ["python", "' + opts.entrypoint + '"]\n';
+    }
+
+    var dockerignore =
+'node_modules\n.git\n.gitignore\n*.md\nDockerfile*\n.dockerignore\ndist\nbuild\n.env*\n';
+
+    return { dockerfile: dockerfile, dockerignore: dockerignore };
+  }
+
+  document.getElementById('d-runtime').addEventListener('change', function () {
+    document.getElementById('d-pm-wrap').style.display = this.value === 'nodejs' ? '' : 'none';
+  });
+
+  document.getElementById('d-run').addEventListener('click', function () {
+    try {
+      var opts = {
+        runtime: document.getElementById('d-runtime').value,
+        entrypoint: document.getElementById('d-entry').value.trim() || 'server.js',
+        port: parseInt(document.getElementById('d-port').value, 10) || 3000,
+        packageManager: document.getElementById('d-pm').value
+      };
+      var res = generateDockerfile(opts);
+      setOutput('d-output', res.dockerfile + '\n# --- .dockerignore ---\n' + res.dockerignore);
+    } catch (e) { setError('d-output', e.message); }
+  });
+
+  /* =========================================================
+     2. SQL / DB URI parser  (fix: password never in default output)
+     ========================================================= */
+  function parseDatabaseUri(rawUri) {
+    var parsed;
+    try {
+      parsed = new URL(rawUri.trim());
+    } catch (e) {
+      throw new Error('Invalid URI syntax. Expected format: protocol://user:pass@host:port/database');
+    }
+
+    var defaultPorts = {
+      'postgres:': 5432, 'postgresql:': 5432, 'mysql:': 3306, 'mariadb:': 3306,
+      'redis:': 6379, 'mongodb:': 27017, 'clickhouse:': 8123
+    };
+    var port = parsed.port ? parseInt(parsed.port, 10) : (defaultPorts[parsed.protocol] || 0);
+
+    var parameters = {};
+    parsed.searchParams.forEach(function (val, key) { parameters[key] = val; });
+
+    var sanitized = new URL(parsed.toString());
+    if (sanitized.password) sanitized.password = '********';
+
+    // Safe-by-default: no decoded password in the returned object at all.
+    // Decoding is a separate, explicit action (see revealPassword below).
+    return {
+      protocol: parsed.protocol.replace(':', ''),
+      username: decodeURIComponent(parsed.username),
+      hasPassword: !!parsed.password,
+      host: parsed.hostname,
+      port: port,
+      database: parsed.pathname.replace(/^\//, ''),
+      parameters: parameters,
+      sanitizedUri: sanitized.toString()
+    };
+  }
+
+  function revealPassword(rawUri) {
+    var parsed = new URL(rawUri.trim());
+    if (!parsed.password) return null;
+    return decodeURIComponent(parsed.password);
+  }
+
+  document.getElementById('s-run').addEventListener('click', function () {
+    try {
+      var result = parseDatabaseUri(document.getElementById('s-uri').value);
+      setOutput('s-output', JSON.stringify(result, null, 2));
+      document.getElementById('s-reveal-out').style.display = 'none';
+      document.getElementById('s-reveal-out').textContent = '';
+    } catch (e) { setError('s-output', e.message); }
+  });
+
+  document.getElementById('s-reveal').addEventListener('click', function () {
+    try {
+      var pw = revealPassword(document.getElementById('s-uri').value);
+      var el = document.getElementById('s-reveal-out');
+      el.style.display = '';
+      el.textContent = pw ? ('Decoded password: ' + pw + '  — avoid pasting this into logs, tickets, or chat.') : 'This URI has no password.';
+    } catch (e) {
+      var el = document.getElementById('s-reveal-out');
+      el.style.display = '';
+      el.textContent = 'Could not parse URI.';
+    }
+  });
+
+  /* =========================================================
+     3. JWK RSA inspector  (fix: real RFC 7638 thumbprint, bit-length caveat)
+     ========================================================= */
+  function b64urlToBytes(b64url) {
+    var b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
+    var pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+    var bin = atob(b64 + pad);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  function bytesToB64url(bytes) {
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function inspectRsaJwkBasics(rawJwkJson) {
+    var jwk = JSON.parse(rawJwkJson.trim());
+    if (jwk.kty !== 'RSA') throw new Error('Unsupported key type. Only RSA keys are supported by this inspector.');
+    if (!jwk.n || !jwk.e) throw new Error('Malformed RSA JWK: missing modulus (n) or exponent (e).');
+
+    var modulusBytes = b64urlToBytes(jwk.n);
+    var keySizeBits = modulusBytes.length * 8;
+
+    var expBytes = b64urlToBytes(jwk.e);
+    var exponentInt = 0;
+    for (var i = 0; i < expBytes.length; i++) exponentInt = (exponentInt << 8) + expBytes[i];
+
+    return {
+      jwk: jwk,
+      kty: jwk.kty,
+      kid: jwk.kid,
+      alg: jwk.alg,
+      use: jwk.use,
+      keySizeBits: keySizeBits,
+      exponentInt: exponentInt,
+      isValidRsaSize: keySizeBits === 2048 || keySizeBits === 3072 || keySizeBits === 4096,
+      base64UrlModulusBytes: modulusBytes.length
+    };
+  }
+
+  // RFC 7638: thumbprint = base64url(SHA-256(canonical JSON with alphabetically
+  // ordered required members — for RSA: e, kty, n)).
+  function jwkThumbprint(jwk) {
+    var canonical = '{"e":"' + jwk.e + '","kty":"RSA","n":"' + jwk.n + '"}';
+    var enc = new TextEncoder().encode(canonical);
+    return crypto.subtle.digest('SHA-256', enc).then(function (digest) {
+      return bytesToB64url(new Uint8Array(digest));
+    });
+  }
+
+  document.getElementById('j-run').addEventListener('click', function () {
+    var raw = document.getElementById('j-input').value;
+    try {
+      var basics = inspectRsaJwkBasics(raw);
+      jwkThumbprint(basics.jwk).then(function (thumb) {
+        var out = {
+          kty: basics.kty,
+          kid: basics.kid,
+          alg: basics.alg,
+          use: basics.use,
+          keySizeBitsApprox: basics.keySizeBits,
+          isStandardRsaSize: basics.isValidRsaSize,
+          exponentInt: basics.exponentInt,
+          modulusByteLength: basics.base64UrlModulusBytes,
+          sha256Thumbprint_rfc7638: thumb
+        };
+        setOutput('j-output', JSON.stringify(out, null, 2));
+      }).catch(function (e) {
+        setError('j-output', 'Thumbprint computation failed: ' + e.message);
+      });
+    } catch (e) {
+      setError('j-output', e.message);
+    }
+  });
+
+  /* =========================================================
+     4. .gitignore synthesizer  (fix: correct macOS Icon rule)
+     ========================================================= */
+  var GITIGNORE_RULES = {
+    Node: ['node_modules/', 'npm-debug.log*', 'yarn-debug.log*', 'yarn-error.log*', 'pnpm-debug.log*', '.pnpm-store/', 'dist/', 'build/', '.env', '.env.local'],
+    Python: ['__pycache__/', '*.py[cod]', '*$py.class', '*.so', '.Python', 'env/', 'venv/', 'ENV/', 'build/', 'dist/', '*.egg-info/', '.pytest_cache/'],
+    Go: ['*.exe', '*.exe~', '*.dll', '*.so', '*.dylib', '*.test', '*.out', 'bin/', 'vendor/'],
+    // Fixed: GitHub's macOS template uses a single trailing CR after "Icon",
+    // not a doubled one — a doubled \r produces a filename git won't match.
+    macOS: ['.DS_Store', '.AppleDouble', '.LSOverride', 'Icon\r', '._*'],
+    VSCode: ['.vscode/*', '!.vscode/settings.json', '!.vscode/tasks.json', '!.vscode/launch.json', '!.vscode/extensions.json', '*.code-workspace']
+  };
+
+  function synthesizeGitignore(presets) {
+    var output = ['# Generated via .gitignore Rule Stack Synthesizer', ''];
+    var seen = {};
+    presets.forEach(function (preset) {
+      var rules = GITIGNORE_RULES[preset];
+      if (!rules) return;
+      output.push('### ' + preset + ' ###');
+      rules.forEach(function (rule) {
+        if (!seen[rule]) { seen[rule] = true; output.push(rule); }
+      });
+      output.push('');
+    });
+    return output.join('\n');
+  }
+
+  document.getElementById('g-chips').addEventListener('click', function (e) {
+    if (!e.target.classList.contains('chip')) return;
+    var pressed = e.target.getAttribute('aria-pressed') === 'true';
+    e.target.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+  });
+
+  document.getElementById('g-run').addEventListener('click', function () {
+    var chosen = [];
+    document.querySelectorAll('#g-chips .chip[aria-pressed="true"]').forEach(function (c) {
+      chosen.push(c.dataset.val);
+    });
+    if (!chosen.length) { setError('g-output', 'Select at least one stack.'); return; }
+    setOutput('g-output', synthesizeGitignore(chosen));
+  });
+
+  /* =========================================================
+     5. Postgres EXPLAIN analyzer
+     ========================================================= */
+  function analyzePostgresExplainJson(rawJson) {
+    var parsed = JSON.parse(rawJson.trim());
+    var rootPlan = Array.isArray(parsed) ? (parsed[0] && parsed[0].Plan) : (parsed && parsed.Plan);
+    if (!rootPlan) throw new Error('Invalid Postgres EXPLAIN JSON. Expected a root object with a "Plan" node.');
+
+    var rootTotalCost = rootPlan['Total Cost'];
+    if (typeof rootTotalCost !== 'number') throw new Error('Root plan node is missing "Total Cost".');
+
+    var hotspots = [];
+    var seqScanWarningCount = 0;
+
+    function traverse(node) {
+      if (!node) return;
+      var cost = node['Total Cost'] || 0;
+      var nodeType = node['Node Type'] || 'Unknown';
+      var relationName = node['Relation Name'];
+      var isSeqScan = nodeType === 'Seq Scan';
+      if (isSeqScan) seqScanWarningCount++;
+
+      var pct = rootTotalCost > 0 ? Number(((cost / rootTotalCost) * 100).toFixed(1)) : 0;
+      hotspots.push({
+        nodeType: nodeType,
+        relationName: relationName,
+        totalCost: cost,
+        costContributionPct: pct,
+        isSeqScan: isSeqScan
+      });
+
+      var plans = node.Plans;
+      if (Array.isArray(plans)) plans.forEach(traverse);
+    }
+    traverse(rootPlan);
+    hotspots.sort(function (a, b) { return b.totalCost - a.totalCost; });
+
+    return {
+      rootTotalCost: rootTotalCost,
+      planningTimeMs: (parsed[0] && parsed[0]['Planning Time']) || (parsed && parsed['Planning Time']),
+      executionTimeMs: (parsed[0] && parsed[0]['Execution Time']) || (parsed && parsed['Execution Time']),
+      hotspots: hotspots.slice(0, 10),
+      seqScanWarningCount: seqScanWarningCount
+    };
+  }
+
+  document.getElementById('p-run').addEventListener('click', function () {
+    try {
+      var res = analyzePostgresExplainJson(document.getElementById('p-input').value);
+      setOutput('p-output', JSON.stringify(res, null, 2));
+    } catch (e) {
+      setError('p-output', e.message);
+    }
+  });
+
+})();
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": null,
+ "setName": "Devkit 2",
+ "page": "https://claude.ai/artifact/d59fa068-0c2d-44cc-900a-3e32bca50c79",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.fu-devkit-2.dockerfile-generator",
+   "name": "Multi-Stage Dockerfile Generator",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Devkit 2",
+   "description": "Writes a multi-stage production Dockerfile and a .dockerignore, as the page does. Node.js: node:20-alpine, a deps stage with npm ci, yarn install --frozen-lockfile or pnpm install --frozen-lockfile (the pnpm image step does not enable pnpm), a runner stage as non-root user nodeapp (uid 1001), EXPOSE and ENV PORT, CMD node <entry point>. Go: golang:1.22-alpine build with CGO off and -ldflags \"-w -s\", copied into scratch with CA certificates and zoneinfo. Python: python:3.12-slim with pip install --user, run as appuser. The entry point (trimmed, empty means server.js) goes in as typed, so a double quote breaks the CMD line. The port is read with parseInt from the number box; 0, an empty box or no digits mean 3000, and negatives are kept.",
+   "specs": [
+    "Dockerfile reference",
+    "Docker multi-stage builds",
+    ".dockerignore"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "runtime": {
+      "enum": [
+       "nodejs",
+       "golang",
+       "python"
+      ],
+      "default": "nodejs"
+     },
+     "entrypoint": {
+      "type": "string",
+      "description": "Entry point (file or Go package path). Omitted or null uses the page's starting text. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": "server.js"
+     },
+     "port": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": 3000,
+      "description": "Port. Omitted or null uses the page's starting value; \"\" is an empty box. The number goes into the page's number box as JavaScript writes it, and the page reads it with parseInt, so 3000.9 is 3000 and 1e21 is 1."
+     },
+     "packageManager": {
+      "enum": [
+       "npm",
+       "pnpm",
+       "yarn"
+      ],
+      "default": "npm",
+      "description": "Used for Node.js only."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "const": true
+     },
+     "inputsUsed": {
+      "type": "object",
+      "properties": {
+       "runtime": {
+        "type": "string"
+       },
+       "entrypoint": {
+        "type": "string"
+       },
+       "port": {
+        "type": "string"
+       },
+       "packageManager": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "runtime",
+       "entrypoint",
+       "port",
+       "packageManager"
+      ],
+      "additionalProperties": false
+     },
+     "entrypointUsed": {
+      "type": "string"
+     },
+     "portUsed": {
+      "type": "integer"
+     },
+     "dockerfile": {
+      "type": "string"
+     },
+     "dockerignore": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string",
+      "description": "What the page prints: the Dockerfile, a \"# --- .dockerignore ---\" line and the .dockerignore."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "inputsUsed",
+     "entrypointUsed",
+     "portUsed",
+     "dockerfile",
+     "dockerignore",
+     "text"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "runtime": "golang",
+     "entrypoint": "./cmd/api",
+     "port": 8080
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "inputsUsed": {
+      "runtime": "golang",
+      "entrypoint": "./cmd/api",
+      "port": "8080",
+      "packageManager": "npm"
+     },
+     "entrypointUsed": "./cmd/api",
+     "portUsed": 8080,
+     "dockerfile": "# --- Multi-Stage Go Scratch Production Dockerfile ---\nFROM golang:1.22-alpine AS builder\nWORKDIR /src\nRUN apk add --no-cache ca-certificates tzdata\nCOPY go.mod go.sum* ./\nRUN go mod download\nCOPY . .\nRUN CGO_ENABLED=0 GOOS=linux go build -ldflags=\"-w -s\" -o /bin/app ./cmd/api\n\n# Minimal scratch runtime\nFROM scratch AS runner\nCOPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/\nCOPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo\nCOPY --from=builder /bin/app /bin/app\nEXPOSE 8080\nENTRYPOINT [\"/bin/app\"]\n",
+     "dockerignore": "node_modules\n.git\n.gitignore\n*.md\nDockerfile*\n.dockerignore\ndist\nbuild\n.env*\n",
+     "text": "# --- Multi-Stage Go Scratch Production Dockerfile ---\nFROM golang:1.22-alpine AS builder\nWORKDIR /src\nRUN apk add --no-cache ca-certificates tzdata\nCOPY go.mod go.sum* ./\nRUN go mod download\nCOPY . .\nRUN CGO_ENABLED=0 GOOS=linux go build -ldflags=\"-w -s\" -o /bin/app ./cmd/api\n\n# Minimal scratch runtime\nFROM scratch AS runner\nCOPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/\nCOPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo\nCOPY --from=builder /bin/app /bin/app\nEXPOSE 8080\nENTRYPOINT [\"/bin/app\"]\n\n# --- .dockerignore ---\nnode_modules\n.git\n.gitignore\n*.md\nDockerfile*\n.dockerignore\ndist\nbuild\n.env*\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-devkit-2.database-uri-parser",
+   "name": "Database URI Parser (Password Masked)",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Devkit 2",
+   "description": "Parses a database connection URI with the WHATWG URL parser (after trimming) and returns, as the page prints it: protocol, decoded username, whether a password is present, host, port (the URI's, or the default for postgres/postgresql 5432, mysql/mariadb 3306, redis 6379, mongodb 27017, clickhouse 8123, else 0), database (the path without its first slash), query parameters, and the URI with any password replaced by ********. The decoded password is never returned (the page shows it only on a separate click). Query parameters are returned as given, so a password passed as a parameter is not masked; a URI with several hosts (as MongoDB allows) is not understood. Error messages come from the JavaScript engine that runs the tool, so their wording can differ from a browser's.",
+   "specs": [
+    "WHATWG URL Standard",
+    "RFC 3986 URI"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "uri": {
+      "type": "string",
+      "description": "The connection URI (line breaks kept; CRLF and CR read as LF, as in a text area)."
+     }
+    },
+    "required": [
+     "uri"
+    ],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page would print an error instead."
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The message the page prints after \"Error: \" (null when valid is true)."
+     },
+     "result": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "protocol": {
+        "type": "string"
+       },
+       "username": {
+        "type": "string"
+       },
+       "hasPassword": {
+        "type": "boolean"
+       },
+       "host": {
+        "type": "string"
+       },
+       "port": {
+        "type": "integer"
+       },
+       "database": {
+        "type": "string"
+       },
+       "parameters": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
+       },
+       "sanitizedUri": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "protocol",
+       "username",
+       "hasPassword",
+       "host",
+       "port",
+       "database",
+       "parameters",
+       "sanitizedUri"
+      ],
+      "additionalProperties": false,
+      "description": "The parsed details as the page prints them (null when valid is false)."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "error",
+     "result"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "uri": "postgres://report_reader@db.example.com:6432/sales?sslmode=require&application_name=dash"
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "error": null,
+     "result": {
+      "protocol": "postgres",
+      "username": "report_reader",
+      "hasPassword": false,
+      "host": "db.example.com",
+      "port": 6432,
+      "database": "sales",
+      "parameters": {
+       "sslmode": "require",
+       "application_name": "dash"
+      },
+      "sanitizedUri": "postgres://report_reader@db.example.com:6432/sales?sslmode=require&application_name=dash"
+     }
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-devkit-2.rsa-jwk-inspector",
+   "name": "RSA JWK Inspector",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Devkit 2",
+   "description": "Reads an RSA JSON Web Key and returns, as the page prints it: kty, kid, alg, use, the modulus length in bytes and times 8 as an approximate key size (leading zero bytes counted), whether that is 2048, 3072 or 4096, the exponent as an integer (built with 32-bit shifts, so an exponent over 3 bytes comes out wrong), and the RFC 7638 SHA-256 thumbprint of {\"e\",\"kty\",\"n\"} written from the key's e and n as given (not re-encoded). Only kty RSA with n and e is accepted. The page's starting key has a truncated modulus, so it ends in a decoding error. Refuses JSON nested more than 400 brackets deep (E_DEPTH). Error messages come from the JavaScript engine that runs the tool, so their wording can differ from a browser's.",
+   "specs": [
+    "RFC 7517 JSON Web Key",
+    "RFC 7518 RSA keys",
+    "RFC 7638 JWK Thumbprint"
+   ],
+   "async": true,
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "jwk": {
+      "type": [
+       "string",
+       "object"
+      ],
+      "description": "The JWK: JSON text as typed into the page (line breaks kept; CRLF and CR read as LF), or a JSON object, written with two-space indents. Omitted or null uses the page's starting key."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page would print an error instead."
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The message the page prints after \"Error: \" (null when valid is true)."
+     },
+     "result": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "kty": {
+        "type": "string"
+       },
+       "kid": {},
+       "alg": {},
+       "use": {},
+       "keySizeBitsApprox": {
+        "type": "integer"
+       },
+       "isStandardRsaSize": {
+        "type": "boolean"
+       },
+       "exponentInt": {
+        "type": "integer"
+       },
+       "modulusByteLength": {
+        "type": "integer"
+       },
+       "sha256Thumbprint_rfc7638": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "kty",
+       "keySizeBitsApprox",
+       "isStandardRsaSize",
+       "exponentInt",
+       "modulusByteLength",
+       "sha256Thumbprint_rfc7638"
+      ],
+      "additionalProperties": false,
+      "description": "The key details as the page prints them; kid, alg and use are left out when the key has none (null when valid is false)."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "error",
+     "result"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "jwk": {
+      "kty": "RSA",
+      "kid": "demo-1",
+      "use": "sig",
+      "alg": "RS256",
+      "e": "AQAB",
+      "n": "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw"
+     }
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "error": null,
+     "result": {
+      "kty": "RSA",
+      "kid": "demo-1",
+      "alg": "RS256",
+      "use": "sig",
+      "keySizeBitsApprox": 2048,
+      "isStandardRsaSize": true,
+      "exponentInt": 65537,
+      "modulusByteLength": 256,
+      "sha256Thumbprint_rfc7638": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
+     }
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-devkit-2.gitignore-synthesizer",
+   "name": ".gitignore Rule Stack Synthesizer",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Devkit 2",
+   "description": "Combines the page's built-in .gitignore rule lists for Node, Python, Go, macOS and VS Code into one file: a header comment, then a \"### <stack> ###\" section per stack in that fixed order, each rule written only the first time it appears. The macOS list writes its \"Icon\" rule with one trailing carriage return; git strips one trailing carriage return from each .gitignore line, so that rule matches files named Icon rather than macOS's Icon-plus-carriage-return files (GitHub's template ends that line with two). These are the page's short lists, not the full GitHub templates.",
+   "specs": [
+    "gitignore pattern format",
+    "github/gitignore templates"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "stacks": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "Node",
+        "Python",
+        "Go",
+        "macOS",
+        "VSCode"
+       ]
+      },
+      "default": [
+       "Node",
+       "Python",
+       "macOS",
+       "VSCode"
+      ],
+      "description": "Stacks to include; order and repeats do not matter (the page uses its own order). Omitted or null uses the page's starting selection; an empty list gives the page's error."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean"
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "stacksUsed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "gitignore": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The file, LF line ends (null when valid is false)."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "error",
+     "stacksUsed",
+     "gitignore"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "stacks": [
+      "Go",
+      "VSCode",
+      "macOS"
+     ]
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "error": null,
+     "stacksUsed": [
+      "Go",
+      "macOS",
+      "VSCode"
+     ],
+     "gitignore": "# Generated via .gitignore Rule Stack Synthesizer\n\n### Go ###\n*.exe\n*.exe~\n*.dll\n*.so\n*.dylib\n*.test\n*.out\nbin/\nvendor/\n\n### macOS ###\n.DS_Store\n.AppleDouble\n.LSOverride\nIcon\r\n._*\n\n### VSCode ###\n.vscode/*\n!.vscode/settings.json\n!.vscode/tasks.json\n!.vscode/launch.json\n!.vscode/extensions.json\n*.code-workspace\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-devkit-2.postgres-explain-analyzer",
+   "name": "Postgres EXPLAIN Cost Hotspots",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Devkit 2",
+   "description": "Reads EXPLAIN (FORMAT JSON) output (an array whose first item has a Plan, or an object with a Plan) and returns, as the page prints it: the root Total Cost, Planning Time and Execution Time when present (EXPLAIN ANALYZE), every plan node's type, relation and Total Cost with its share of the root cost (one decimal), sorted by cost with the top 10 kept, and a count of Seq Scan nodes. Total Cost is cumulative in Postgres (a node includes its children), so shares add up to more than 100%; this is the planner's estimate, not measured time. A number too large for JavaScript is refused with E_RANGE; JSON nested more than 400 brackets deep with E_DEPTH. Error messages come from the JavaScript engine that runs the tool, so their wording can differ from a browser's.",
+   "specs": [
+    "PostgreSQL EXPLAIN",
+    "PostgreSQL EXPLAIN (FORMAT JSON)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": [
+       "string",
+       "array",
+       "object"
+      ],
+      "default": "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Hash Join\",\n      \"Total Cost\": 4820.55,\n      \"Plans\": [\n        { \"Node Type\": \"Seq Scan\", \"Relation Name\": \"orders\", \"Total Cost\": 3100.00 },\n        { \"Node Type\": \"Index Scan\", \"Relation Name\": \"customers\", \"Total Cost\": 210.30 }\n      ]\n    },\n    \"Planning Time\": 0.4,\n    \"Execution Time\": 812.7\n  }\n]",
+      "description": "The EXPLAIN output: JSON text as typed into the page (line breaks kept; CRLF and CR read as LF), or a JSON array or object, written with two-space indents. Omitted or null uses the page's sample plan."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page would print an error instead."
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The message the page prints after \"Error: \" (null when valid is true)."
+     },
+     "result": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "rootTotalCost": {
+        "type": "number"
+       },
+       "planningTimeMs": {},
+       "executionTimeMs": {},
+       "hotspots": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "nodeType": {
+           "description": "The node's \"Node Type\" as given, or \"Unknown\"."
+          },
+          "relationName": {
+           "description": "Left out when the node has none."
+          },
+          "totalCost": {
+           "description": "The node's \"Total Cost\" as given, or 0."
+          },
+          "costContributionPct": {
+           "type": "number"
+          },
+          "isSeqScan": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "nodeType",
+          "totalCost",
+          "costContributionPct",
+          "isSeqScan"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "seqScanWarningCount": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "rootTotalCost",
+       "hotspots",
+       "seqScanWarningCount"
+      ],
+      "additionalProperties": false,
+      "description": "The analysis as the page prints it; planningTimeMs and executionTimeMs are left out when the plan has neither (null when valid is false)."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "error",
+     "result"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {},
+    "output": {
+     "ok": true,
+     "valid": true,
+     "error": null,
+     "result": {
+      "rootTotalCost": 4820.55,
+      "planningTimeMs": 0.4,
+      "executionTimeMs": 812.7,
+      "hotspots": [
+       {
+        "nodeType": "Hash Join",
+        "totalCost": 4820.55,
+        "costContributionPct": 100,
+        "isSeqScan": false
+       },
+       {
+        "nodeType": "Seq Scan",
+        "relationName": "orders",
+        "totalCost": 3100,
+        "costContributionPct": 64.3,
+        "isSeqScan": true
+       },
+       {
+        "nodeType": "Index Scan",
+        "relationName": "customers",
+        "totalCost": 210.3,
+        "costContributionPct": 4.4,
+        "isSeqScan": false
+       }
+      ],
+      "seqScanWarningCount": 1
+     }
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Devkit 2 (idSet fu-devkit-2). The page's five tools are plain functions inside one closure; the page hands them to
+  // window.FinisterEngineDevkit2. Each tool reads its JSON values as the page's boxes would hold them, calls the page's
+  // own function the way the page's button does, and returns what the page prints, as JSON. Where the page prints an
+  // error ("Error: ..."), the tool returns valid:false with that message.
+  var EN = root.FinisterEngineDevkit2;
+  if (!EN || typeof EN.dockerfile !== 'function') throw new Error('Devkit 2 engines did not load.');
+  var P = 'fgt.fu-devkit-2.';
+  function bad(w) { return E('E_ENGINE', 'Unexpected page output' + (w ? ' (' + w + ')' : '') + '.'); }
+  function known(i, keys) { Object.keys(i).forEach(function (k) { if (keys.indexOf(k) < 0) throw E('E_INPUT', 'Unknown field "' + k + '".'); }); }
+  function tb(i, k, d) {   // a one-line text box: drops line breaks as the box does
+    var v = i[k]; if (v === undefined || v === null) return d;
+    if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string.');
+    return v.replace(/[\r\n]/g, '');
+  }
+  function taVal(v, k) {   // a text area: line breaks kept, CRLF and CR read as LF as a browser text area does
+    if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string.');
+    return v.replace(/\r\n?/g, '\n');
+  }
+  function jsonBox(i, k, d) {   // a text area that holds JSON: text as typed, or a JSON value written with two-space indents
+    var v = i[k]; if (v === undefined || v === null) return d;
+    if (typeof v === 'object') return JSON.stringify(v, null, 2);
+    return taVal(v, k);
+  }
+  function sel(i, k, d, list) { var v = i[k]; if (v === undefined || v === null) return d;
+    if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.map(function (x) { return JSON.stringify(x); }).join(', ') + '.'); return v; }
+  function nbox(i, k, d) {   // a number box: omitted or null is the page's starting value; '' is an empty box
+    var v = i[k];
+    if (v === undefined || v === null) return d;
+    if (v === '') return '';
+    if (typeof v !== 'number' || !isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number or "" (an empty box).');
+    return String(v);
+  }
+  function msg(e) { return String((e && e.message) || e); }
+  function shown(x) { return JSON.parse(JSON.stringify(x)); }   // what JSON.stringify(x, null, 2) on the page shows
+  function finite(x, what) {   // the page's JSON would show a non-finite number as null
+    (function walk(v) { if (typeof v === 'number' && !isFinite(v)) throw E('E_RANGE', 'A number in ' + what + ' is not a finite number (too large, or worked out from a value that is not a number); the page would show it as null. Use finite numbers.');
+      if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { walk(v[k]); }); })(x);
+  }
+  function depth(s) { var d = 0, mx = 0, q = false; for (var j = 0; j < s.length; j++) { var c = s[j];
+    if (q) { if (c === '\\') j++; else if (c === '"') q = false; } else if (c === '"') q = true; else if (c === '{' || c === '[') { if (++d > mx) mx = d; } else if (c === '}' || c === ']') d--; } return mx; }
+  var MAXDEPTH = 400;
+  function shallow(s, k) { if (depth(s) > MAXDEPTH) throw E('E_DEPTH', 'Field "' + k + '" nests more than ' + MAXDEPTH + ' levels of brackets; the tool does not read it. Try it on the page.'); }
+
+  // ---- 1. Dockerfile generator ----
+  reg(P + 'dockerfile-generator', function (i) {
+    known(i, ['runtime', 'entrypoint', 'port', 'packageManager']);
+    var rt = sel(i, 'runtime', 'nodejs', ['nodejs', 'golang', 'python']), entry = tb(i, 'entrypoint', 'server.js'), portBox = nbox(i, 'port', '3000'),
+      pm = sel(i, 'packageManager', 'npm', ['npm', 'pnpm', 'yarn']);
+    var opts = { runtime: rt, entrypoint: entry.trim() || 'server.js', port: parseInt(portBox, 10) || 3000, packageManager: pm };
+    var res; try { res = EN.dockerfile(opts); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + msg(e)); }
+    if (!res || typeof res.dockerfile !== 'string' || typeof res.dockerignore !== 'string') throw bad('dockerfile');
+    return { valid: true, inputsUsed: { runtime: rt, entrypoint: entry, port: portBox, packageManager: pm }, entrypointUsed: opts.entrypoint, portUsed: opts.port,
+      dockerfile: res.dockerfile, dockerignore: res.dockerignore, text: res.dockerfile + '\n# --- .dockerignore ---\n' + res.dockerignore };
+  });
+
+  // ---- 2. Database URI parser ----
+  reg(P + 'database-uri-parser', function (i) {
+    known(i, ['uri']);
+    if (i.uri === undefined || i.uri === null) throw E('E_MISSING', 'Missing required field "uri".');
+    var uri = taVal(i.uri, 'uri'), r;
+    try { r = EN.uri(uri); } catch (e) { return { valid: false, error: msg(e), result: null }; }
+    if (!r || typeof r.sanitizedUri !== 'string') throw bad('uri');
+    finite(r, 'the result');
+    return { valid: true, error: null, result: shown(r) };
+  });
+
+  // ---- 3. RSA JWK inspector ----
+  var JWK = '{"kty":"RSA","n":"sXchxxxxxwJ...","e":"AQAB","kid":"key-2026-a","alg":"RS256","use":"sig"}';
+  reg(P + 'rsa-jwk-inspector', function (i) {
+    known(i, ['jwk']);
+    var raw = jsonBox(i, 'jwk', JWK), b;
+    shallow(raw, 'jwk');
+    try { b = EN.jwk(raw); } catch (e) { return { valid: false, error: msg(e), result: null }; }
+    if (!b || !b.jwk) throw bad('jwk');
+    var p; try { p = EN.thumbprint(b.jwk); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + msg(e)); }
+    return Promise.resolve(p).then(function (thumb) {
+      var out = { kty: b.kty, kid: b.kid, alg: b.alg, use: b.use, keySizeBitsApprox: b.keySizeBits, isStandardRsaSize: b.isValidRsaSize,
+        exponentInt: b.exponentInt, modulusByteLength: b.base64UrlModulusBytes, sha256Thumbprint_rfc7638: thumb };
+      finite(out, 'the result');
+      return { valid: true, error: null, result: shown(out) };
+    }, function (e) { return { valid: false, error: 'Thumbprint computation failed: ' + msg(e), result: null }; });
+  });
+
+  // ---- 4. .gitignore synthesizer ----
+  var STACKS = ['Node', 'Python', 'Go', 'macOS', 'VSCode'];
+  reg(P + 'gitignore-synthesizer', function (i) {
+    known(i, ['stacks']);
+    var st = i.stacks === undefined || i.stacks === null ? ['Node', 'Python', 'macOS', 'VSCode'] : i.stacks;
+    if (!Array.isArray(st)) throw E('E_TYPE', 'Field "stacks" must be an array.');
+    st.forEach(function (x) { if (STACKS.indexOf(x) < 0) throw E('E_VALUE', 'Each stack must be one of: ' + STACKS.join(', ') + '.'); });
+    var chosen = STACKS.filter(function (x) { return st.indexOf(x) >= 0; });   // the page reads its chips in their own order
+    if (!chosen.length) return { valid: false, error: 'Select at least one stack.', stacksUsed: [], gitignore: null };
+    var g; try { g = EN.gitignore(chosen); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + msg(e)); }
+    if (typeof g !== 'string') throw bad('gitignore');
+    return { valid: true, error: null, stacksUsed: chosen, gitignore: g };
+  });
+
+  // ---- 5. Postgres EXPLAIN analyzer ----
+  var PLAN = "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Hash Join\",\n      \"Total Cost\": 4820.55,\n      \"Plans\": [\n        { \"Node Type\": \"Seq Scan\", \"Relation Name\": \"orders\", \"Total Cost\": 3100.00 },\n        { \"Node Type\": \"Index Scan\", \"Relation Name\": \"customers\", \"Total Cost\": 210.30 }\n      ]\n    },\n    \"Planning Time\": 0.4,\n    \"Execution Time\": 812.7\n  }\n]";
+  reg(P + 'postgres-explain-analyzer', function (i) {
+    known(i, ['plan']);
+    var raw = jsonBox(i, 'plan', PLAN), r;
+    shallow(raw, 'plan');
+    try { r = EN.explain(raw); } catch (e) { return { valid: false, error: msg(e), result: null }; }
+    if (!r || !Array.isArray(r.hotspots)) throw bad('explain');
+    finite(r, 'the plan');
+    return { valid: true, error: null, result: shown(r) };
+  });
+
+})();
+</script>
+</body>
+</html>

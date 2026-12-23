@@ -1,0 +1,3098 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta data-finister-csp http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ksTYtJ7xyBKiQfGZPAKij93H9WSBYxrN99E6qjNBjZ0=' 'sha256-lq0u1VzaSbRCSKxFiNf4xpctO2Qp8Zuo1x2bmlDMOTg=' 'sha256-pmysZ6oRp91i0rE2OdAdZUSiZFl7V0qJ9kcWW3KmcYw=' 'unsafe-hashes' 'sha256-GZIcz60Uwd6wT3vaYke/atSr53TehbYAPepOa3d03Vw='; script-src-attr 'unsafe-hashes' 'sha256-GZIcz60Uwd6wT3vaYke/atSr53TehbYAPepOa3d03Vw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'none'; connect-src 'self' https://br-sweet-glade-bdk1d7x0-guard.compute.c-8.us-east-2.aws.neon.tech; worker-src 'none'; frame-src 'none'; manifest-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests">
+<meta data-finister-csp name="referrer" content="same-origin">
+<script data-finister-csp src="/Finister-tools/csp-report.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ops Bench: five deploy-config utilities</title>
+<meta name="description" content="Cron to systemd timers, SSH key fingerprints, .env to Kubernetes manifests, HSTS headers and pg_hba.conf rules. Everything runs in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "Finister Global Trust",
+  "url": "https://finister.app",
+  "founder": [
+    { "@type": "Person", "name": "Marque Treyvaughn Finister" }
+  ],
+  "member": [
+    { "@type": "Person", "name": "Billy Earl Bell Junior" },
+    { "@type": "Person", "name": "Gretta Janeen Marshall" },
+    { "@type": "Person", "name": "Vandre Lequan Pendergrass" },
+    { "@type": "Person", "name": "Mar’Kayla Jataun Wheat-Finister" },
+    { "@type": "Person", "name": "Alonzo James Coleman Junior" }
+  ]
+}
+</script>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#DCE3E1; --panel:#F4F7F6; --ink:#13262C; --muted:#4A6067; --line:#B4C2C0;
+  --accent:#1D4E89; --accent-ink:#FFFFFF; --code-bg:#14232A; --code-ink:#DDEAE6; --code-line:#2B434D;
+  --ok:#1B7A52; --ok-bg:#DDEFE5; --warn:#8A5300; --warn-bg:#F6E6BC; --bad:#A8231B; --bad-bg:#F6D9D5; --info:#1D4E89; --info-bg:#DCE8F5;
+  --display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1A1F; --panel:#16262D; --ink:#E3EDEA; --muted:#93A9AE; --line:#2A3F47;
+    --accent:#7DB7F2; --accent-ink:#0E1A1F; --code-bg:#0A1317; --code-ink:#D5E4DF; --code-line:#26383F;
+    --ok:#5FD1A0; --ok-bg:#12332A; --warn:#E8B04A; --warn-bg:#382B10; --bad:#FF8F86; --bad-bg:#3B1B19; --info:#7DB7F2; --info-bg:#14293B;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1A1F; --panel:#16262D; --ink:#E3EDEA; --muted:#93A9AE; --line:#2A3F47;
+  --accent:#7DB7F2; --accent-ink:#0E1A1F; --code-bg:#0A1317; --code-ink:#D5E4DF; --code-line:#26383F;
+  --ok:#5FD1A0; --ok-bg:#12332A; --warn:#E8B04A; --warn-bg:#382B10; --bad:#FF8F86; --bad-bg:#3B1B19; --info:#7DB7F2; --info-bg:#14293B;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body)}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:1.25rem 1rem 3rem}
+header.top{padding:1rem 0 1.25rem}
+header.top h1{font:700 clamp(1.9rem,4.5vw,3rem)/1.05 var(--display);letter-spacing:-.02em;margin:0 0 .5rem}
+header.top p{margin:0;max-width:62ch;color:var(--muted)}
+nav.tabs{display:flex;gap:.25rem;overflow-x:auto;border-bottom:2px solid var(--line);margin:0 -1rem;padding:0 1rem;scrollbar-width:thin}
+nav.tabs button{flex:none;appearance:none;background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;padding:.75rem .9rem .6rem;font:600 .95rem var(--body);color:var(--muted);cursor:pointer;white-space:nowrap}
+nav.tabs button:hover{color:var(--ink)}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.panel{display:none;padding-top:1.25rem}
+.panel.active{display:block}
+.panel-head h2{font:700 1.5rem/1.15 var(--display);margin:0 0 .35rem;letter-spacing:-.01em}
+.panel-head p{margin:0 0 1.25rem;max-width:70ch;color:var(--muted)}
+.cols{display:grid;gap:1.25rem;grid-template-columns:minmax(0,1fr)}
+@media (min-width:980px){.cols{grid-template-columns:minmax(0,400px) minmax(0,1fr);align-items:start}.cols.wide-form{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1rem}
+.form{display:grid;gap:.85rem}
+.form label,.rule label{display:grid;gap:.25rem;font-weight:600;font-size:.9rem}
+.form .hint,.hint{font-weight:400;font-size:.82rem;color:var(--muted)}
+input[type=text],input[type=number],select,textarea{width:100%;font:400 .95rem var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:.5rem .6rem;min-height:2.5rem}
+select{font-family:var(--body)}
+textarea{min-height:9rem;resize:vertical;line-height:1.45}
+input:disabled{opacity:.5}
+.row2{display:grid;gap:.75rem;grid-template-columns:1fr 1fr}
+.checks{display:grid;gap:.4rem}
+.checks label{display:flex;gap:.55rem;align-items:flex-start;font-weight:500}
+.checks input{margin-top:.28rem;accent-color:var(--accent)}
+button.btn{appearance:none;font:600 .9rem var(--body);padding:.5rem .85rem;min-height:2.5rem;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.btn:hover{border-color:var(--accent)}
+button.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btnrow{display:flex;flex-wrap:wrap;gap:.5rem}
+.out{display:grid;gap:1rem;min-width:0}
+.tag{--lv:var(--info);--lv-bg:var(--info-bg);display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;padding:.65rem 1rem .65rem .9rem;border:1px solid var(--line);border-left:8px solid var(--lv);border-radius:6px;background:var(--lv-bg)}
+.tag.ok{--lv:var(--ok);--lv-bg:var(--ok-bg)} .tag.warn{--lv:var(--warn);--lv-bg:var(--warn-bg)} .tag.bad{--lv:var(--bad);--lv-bg:var(--bad-bg)}
+.tag .hole{width:.8rem;height:.8rem;border-radius:50%;border:2px solid var(--lv);background:var(--panel);flex:none}
+.tag strong{font:700 1.05rem var(--display)}
+.tag span.sub{color:var(--muted);font-size:.9rem}
+ul.findings{list-style:none;margin:0;padding:0;display:grid;gap:.4rem}
+ul.findings li{display:grid;grid-template-columns:4.2rem 1fr;gap:.6rem;align-items:start;font-size:.93rem}
+ul.findings .lv{font-weight:700;font-size:.8rem;padding:.12rem .4rem;border-radius:3px;text-align:center;background:var(--info-bg);color:var(--info)}
+ul.findings li.ok .lv{background:var(--ok-bg);color:var(--ok)} ul.findings li.warn .lv{background:var(--warn-bg);color:var(--warn)} ul.findings li.bad .lv{background:var(--bad-bg);color:var(--bad)}
+.code{border:1px solid var(--code-line);border-radius:6px;background:var(--code-bg);color:var(--code-ink);overflow:hidden;min-width:0}
+.code-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.35rem .5rem .35rem .8rem;border-bottom:1px solid var(--code-line);font:500 .8rem var(--mono);color:#9FB6BD}
+.code-head span{overflow-wrap:anywhere}
+.code-head button{appearance:none;font:600 .8rem var(--body);color:var(--code-ink);background:transparent;border:1px solid var(--code-line);border-radius:4px;padding:.3rem .65rem;min-height:2rem;cursor:pointer;flex:none}
+.code-head button:hover{border-color:#7DB7F2}
+.code pre{margin:0;padding:.8rem;overflow-x:auto;font:400 .84rem/1.55 var(--mono);tab-size:4}
+.code code{font:inherit;white-space:pre}
+h3.sec{font:700 1.05rem var(--display);margin:.25rem 0 0}
+table.tbl{width:100%;border-collapse:collapse;font-size:.88rem}
+.tblwrap{overflow-x:auto}
+table.tbl th,table.tbl td{text-align:left;padding:.4rem .6rem;border-bottom:1px solid var(--line);vertical-align:top}
+table.tbl td.k{font-family:var(--mono);overflow-wrap:anywhere}
+.pill{display:inline-block;padding:.05rem .5rem;border-radius:999px;font-size:.78rem;font-weight:700}
+.pill.secret{background:var(--bad-bg);color:var(--bad)} .pill.config{background:var(--info-bg);color:var(--info)}
+ol.runs{margin:0;padding-left:1.25rem;font-family:var(--mono);font-size:.88rem}
+.keycard{display:grid;gap:.75rem}
+dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem;margin:0;font-size:.9rem}
+dl.facts dt{color:var(--muted)} dl.facts dd{margin:0;font-family:var(--mono);overflow-wrap:anywhere}
+fieldset.rule{margin:0 0 .85rem;padding:.8rem;border:1px solid var(--line);border-radius:6px;background:var(--panel);min-width:0}
+fieldset.rule legend{font:700 .95rem var(--display);padding:0 .4rem}
+.rule-grid{display:grid;gap:.6rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:760px){.rule-grid{grid-template-columns:1fr 1.1fr 1.1fr 1.4fr 1fr 1.3fr}}
+.rule-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
+.rule-actions .btn{min-height:2.1rem;padding:.25rem .65rem;font-size:.82rem}
+.rule-msgs{margin-top:.6rem}
+footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.88rem}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Ops Bench</h1>
+    <p>Five small utilities for the config files that lock people out or break deploys. Paste, adjust, copy. Nothing you type leaves this page.</p>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Utilities">
+    <button role="tab" id="t-cron" aria-controls="p-cron" aria-selected="true">Cron to systemd</button>
+    <button role="tab" id="t-ssh" aria-controls="p-ssh" aria-selected="false" tabindex="-1">SSH key check</button>
+    <button role="tab" id="t-k8s" aria-controls="p-k8s" aria-selected="false" tabindex="-1">.env to Kubernetes</button>
+    <button role="tab" id="t-hsts" aria-controls="p-hsts" aria-selected="false" tabindex="-1">HSTS header</button>
+    <button role="tab" id="t-pghba" aria-controls="p-pghba" aria-selected="false" tabindex="-1">pg_hba.conf</button>
+  </nav>
+
+  <!-- 1. CRON -->
+  <section class="panel active" id="p-cron" role="tabpanel" aria-labelledby="t-cron">
+    <div class="panel-head">
+      <h2>Cron to systemd timer</h2>
+      <p>Turns a cron schedule and command into a .timer and .service pair. Handles lists, ranges, steps, names and @macros, and keeps cron's day-of-month OR day-of-week behaviour.</p>
+    </div>
+    <div class="cols">
+      <form class="card form" onsubmit="return false" autocomplete="off">
+        <label>Cron expression
+          <input type="text" id="cr-expr" value="0 3 * * 1-5" spellcheck="false">
+          <span class="hint">Five fields, or @hourly, @daily, @weekly, @monthly, @yearly, @reboot.</span>
+        </label>
+        <label>Unit name
+          <input type="text" id="cr-name" value="nightly-backup" spellcheck="false">
+        </label>
+        <label>Command
+          <input type="text" id="cr-cmd" value="/usr/local/bin/backup.sh --full" spellcheck="false">
+          <span class="hint">Use full paths. Pipes, redirects and variables are wrapped in /bin/sh -c for you.</span>
+        </label>
+        <div class="row2">
+          <label>Scope
+            <select id="cr-scope"><option value="system">System (/etc/systemd/system)</option><option value="user">User (systemctl --user)</option></select>
+          </label>
+          <label>Run as user
+            <input type="text" id="cr-user" value="deploy" spellcheck="false">
+          </label>
+        </div>
+        <label>Description (optional)
+          <input type="text" id="cr-desc" value="" placeholder="Nightly backup" spellcheck="false">
+        </label>
+        <div class="row2">
+          <label>Time zone (optional)
+            <input type="text" id="cr-tz" value="" placeholder="UTC or Europe/Berlin" spellcheck="false">
+          </label>
+          <label>Random delay (seconds)
+            <input type="number" id="cr-delay" value="0" min="0" step="1">
+          </label>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="cr-persist" checked> Run a missed job after downtime (Persistent)</label>
+          <label><input type="checkbox" id="cr-net" checked> Wait for the network before running</label>
+          <label><input type="checkbox" id="cr-harden"> Basic hardening (NoNewPrivileges, PrivateTmp)</label>
+        </div>
+      </form>
+      <div class="out" id="out-cron" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 2. SSH -->
+  <section class="panel" id="p-ssh" role="tabpanel" aria-labelledby="t-ssh">
+    <div class="panel-head">
+      <h2>SSH public key check</h2>
+      <p>Reads the key's binary structure, reports the real key size and computes the SHA-256 fingerprint that GitHub, GitLab and ssh-keygen show. Paste one key per line, or a whole authorized_keys file. Public keys only.</p>
+    </div>
+    <div class="cols">
+      <div class="card form">
+        <label>Public keys
+          <textarea id="ssh-in" spellcheck="false" placeholder="ssh-ed25519 AAAAC3Nza... you@host"></textarea>
+          <span class="hint">Accepts OpenSSH one-line keys, authorized_keys options in front, and RFC 4716 blocks.</span>
+        </label>
+        <div class="btnrow"><button type="button" class="btn" id="ssh-example">Load examples</button><button type="button" class="btn" id="ssh-clear">Clear</button></div>
+      </div>
+      <div class="out" id="out-ssh" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 3. K8S -->
+  <section class="panel" id="p-k8s" role="tabpanel" aria-labelledby="t-k8s">
+    <div class="panel-head">
+      <h2>.env to Kubernetes ConfigMap and Secret</h2>
+      <p>Splits a dotenv file into a ConfigMap and a Secret by whole-word key matching and by what the value looks like, then writes YAML that survives quotes, colons and newlines.</p>
+    </div>
+    <div class="cols">
+      <form class="card form" onsubmit="return false" autocomplete="off">
+        <label>.env contents
+          <textarea id="k-env" spellcheck="false" style="min-height:13rem"></textarea>
+        </label>
+        <div class="row2">
+          <label>Base name
+            <input type="text" id="k-name" value="myapp" spellcheck="false">
+            <span class="hint">Creates myapp-config and myapp-secret.</span>
+          </label>
+          <label>Namespace (optional)
+            <input type="text" id="k-ns" value="production" spellcheck="false">
+          </label>
+        </div>
+        <label>Secret data format
+          <select id="k-fmt"><option value="stringData">stringData (readable, Kubernetes encodes it)</option><option value="data">data (base64 encoded)</option></select>
+        </label>
+        <label>Sensitive words (whole-word match)
+          <input type="text" id="k-words" spellcheck="false" value="SECRET, PASSWORD, PASSWD, PASS, PWD, TOKEN, KEY, APIKEY, PRIVATE, CREDENTIAL, CREDENTIALS, AUTH, DSN, SALT">
+          <span class="hint">API_KEY matches KEY. KEYBOARD and BYPASS do not.</span>
+        </label>
+        <div class="row2">
+          <label>Always Secret (keys)
+            <input type="text" id="k-force-secret" placeholder="SMTP_USER" spellcheck="false">
+          </label>
+          <label>Always ConfigMap (keys)
+            <input type="text" id="k-force-config" placeholder="PUBLIC_KEY_ID" spellcheck="false">
+          </label>
+        </div>
+        <div class="checks"><label><input type="checkbox" id="k-immutable"> Mark both objects immutable</label></div>
+      </form>
+      <div class="out" id="out-k8s" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 4. HSTS -->
+  <section class="panel" id="p-hsts" role="tabpanel" aria-labelledby="t-hsts">
+    <div class="panel-head">
+      <h2>HSTS header builder</h2>
+      <p>Builds a Strict-Transport-Security header, checks it against the HSTS preload list requirements, and gives you server config for Nginx, Apache, Caddy and Cloudflare. Preload is slow to undo, so read the warnings first.</p>
+    </div>
+    <div class="cols">
+      <form class="card form" onsubmit="return false" autocomplete="off">
+        <div class="row2">
+          <label>Max-age
+            <input type="number" id="h-val" value="2" min="0" step="1">
+          </label>
+          <label>Unit
+            <select id="h-unit"><option value="seconds">seconds</option><option value="days">days</option><option value="weeks">weeks</option><option value="years" selected>years (365 days)</option></select>
+          </label>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="h-sub" checked> includeSubDomains</label>
+          <label><input type="checkbox" id="h-pre" checked> preload</label>
+        </div>
+        <label>Web server
+          <select id="h-server"><option value="nginx">Nginx</option><option value="apache">Apache</option><option value="caddy">Caddy</option><option value="cloudflare">Cloudflare</option></select>
+        </label>
+        <label>Domain (optional)
+          <input type="text" id="h-domain" placeholder="example.com" spellcheck="false">
+          <span class="hint">Used in the redirect, curl and preload-check snippets.</span>
+        </label>
+        <label>Audit an existing header
+          <input type="text" id="h-audit" placeholder="max-age=31536000; includeSubDomains" spellcheck="false">
+          <span class="hint">Paste the value from your live site (curl -sI https://your.domain).</span>
+        </label>
+      </form>
+      <div class="out" id="out-hsts" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 5. PG_HBA -->
+  <section class="panel" id="p-pghba" role="tabpanel" aria-labelledby="t-pghba">
+    <div class="panel-head">
+      <h2>pg_hba.conf builder</h2>
+      <p>PostgreSQL uses the first rule that matches, top to bottom. Build the rules in order, and this checks addresses, method and connection type, and warns when a rule can never match.</p>
+    </div>
+    <div class="cols wide-form">
+      <div>
+        <div id="pg-editor"></div>
+        <div class="btnrow" style="margin-bottom:1rem">
+          <button type="button" class="btn primary" id="pg-add">Add rule</button>
+          <button type="button" class="btn" data-preset="peer">Add local peer for postgres</button>
+          <button type="button" class="btn" data-preset="app">Add app servers over TLS</button>
+          <button type="button" class="btn" data-preset="repl">Add replication</button>
+          <button type="button" class="btn" data-preset="deny">Add explicit reject</button>
+        </div>
+      </div>
+      <div class="out" id="out-pghba" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <footer>
+    Ops Bench by <a href="https://finister.app" rel="noopener">Finister Global Trust</a>. Everything runs locally in your browser. Review generated config before applying it to production.
+  </footer>
+</div>
+
+<script id="engines">
+"use strict";
+/* ============ shared helpers ============ */
+const pad2 = n => String(n).padStart(2, '0');
+const uniq = a => [...new Set(a)];
+const listOf = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+const fmtInt = n => Number(n).toLocaleString('en-US');
+const toB64 = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
+const toHex = u8 => [...u8].map(b => b.toString(16).padStart(2, '0')).join('');
+
+/* Pure-JS SHA-256 (constants derived from primes, so it works without WebCrypto or HTTPS) */
+function sha256(msg) {
+  const primes = [];
+  for (let n = 2; primes.length < 64; n++) if (primes.every(p => n % p)) primes.push(n);
+  const frac = x => Math.floor((x - Math.floor(x)) * 4294967296);
+  const K = primes.map(p => frac(Math.cbrt(p)));
+  let H = primes.slice(0, 8).map(p => frac(Math.sqrt(p)));
+  const l = msg.length, bitLen = l * 8;
+  const padLen = ((l + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(padLen); buf.set(msg); buf[l] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(padLen - 8, Math.floor(bitLen / 4294967296));
+  dv.setUint32(padLen - 4, bitLen >>> 0);
+  const w = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < padLen; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[i] + w[i]) | 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H = [H[0] + a, H[1] + b, H[2] + c, H[3] + d, H[4] + e, H[5] + f, H[6] + g, H[7] + h].map(x => x | 0);
+  }
+  const out = new Uint8Array(32), o = new DataView(out.buffer);
+  H.forEach((x, i) => o.setUint32(i * 4, x >>> 0));
+  return out;
+}
+
+/* ============ 1. cron -> systemd ============ */
+const MONTHS = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
+const DOWS = { SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6 };
+const DOW_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const CRON_MACROS = { '@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *', '@monthly': '0 0 1 * *', '@weekly': '0 0 * * 0', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@hourly': '0 * * * *' };
+const CRON_FIELDS = [
+  { name: 'Minute', min: 0, max: 59 },
+  { name: 'Hour', min: 0, max: 23 },
+  { name: 'Day of month', min: 1, max: 31 },
+  { name: 'Month', min: 1, max: 12, names: MONTHS },
+  { name: 'Day of week', min: 0, max: 7, names: DOWS, dow: true }
+];
+
+function parseCronField(text, spec) {
+  const items = [], set = new Set();
+  for (const part of text.split(',')) {
+    const m = part.match(/^(\*|[A-Za-z0-9]+)(?:-([A-Za-z0-9]+))?(?:\/(\d+))?$/);
+    if (!m || (m[1] === '*' && m[2] !== undefined)) {
+      throw new Error(`${spec.name}: cannot parse "${part}". Supported: numbers, names, *, ranges (a-b), lists (a,b) and steps (*/n). L, W, # and ? are not standard cron.`);
+    }
+    const toNum = tok => {
+      if (/^\d+$/.test(tok)) return parseInt(tok, 10);
+      const v = spec.names ? spec.names[tok.toUpperCase()] : undefined;
+      if (v === undefined) throw new Error(`${spec.name}: unknown value "${tok}"`);
+      return v;
+    };
+    let step = m[3] !== undefined ? parseInt(m[3], 10) : null;
+    if (step !== null && step < 1) throw new Error(`${spec.name}: step must be at least 1 in "${part}"`);
+    let kind, lo, hi;
+    if (m[1] === '*') {
+      lo = spec.min; hi = spec.dow ? 6 : spec.max;
+      kind = (step === null || step === 1) ? 'star' : 'starstep';
+    } else {
+      lo = toNum(m[1]);
+      if (m[2] !== undefined) { hi = toNum(m[2]); kind = 'range'; }
+      else if (step !== null) { hi = spec.max; kind = 'open'; }
+      else { hi = lo; kind = 'single'; }
+      if (lo < spec.min || hi > spec.max || lo > hi) {
+        throw new Error(`${spec.name}: "${part}" is outside ${spec.min}-${spec.max}${lo > hi ? ' (ranges cannot wrap around)' : ''}`);
+      }
+    }
+    if (step === 1) { if (kind === 'open') kind = 'range'; step = null; }
+    if (step !== null && step > hi - lo) { kind = 'single'; hi = lo; step = null; }
+    if (kind === 'star') step = null;
+    items.push({ kind, lo, hi, step });
+    for (let k = lo; k <= hi; k += (step || 1)) set.add(spec.dow ? k % 7 : k);
+  }
+  return { items, set, star: text.startsWith('*') };
+}
+
+function fieldToSystemd(p, spec) {
+  if (p.items.some(i => i.kind === 'star')) return '*';
+  return p.items.map(i => {
+    switch (i.kind) {
+      case 'single': return pad2(i.lo);
+      case 'range': {
+        if (!i.step) return `${pad2(i.lo)}..${pad2(i.hi)}`;
+        const vals = []; for (let k = i.lo; k <= i.hi; k += i.step) vals.push(pad2(k));
+        return vals.join(',');
+      }
+      case 'starstep': return `${pad2(spec.min)}/${i.step}`;
+      case 'open': return `${pad2(i.lo)}/${i.step}`;
+    }
+  }).join(',');
+}
+
+function dowToSystemd(p) {
+  const nums = uniq([...p.set].map(v => v === 0 ? 7 : v)).sort((a, b) => a - b);
+  if (nums.length === 7) return { all: true, str: '' };
+  const parts = []; let i = 0;
+  while (i < nums.length) {
+    let j = i;
+    while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+    if (j - i + 1 >= 3) parts.push(`${DOW_NAMES[nums[i] - 1]}..${DOW_NAMES[nums[j] - 1]}`);
+    else for (let k = i; k <= j; k++) parts.push(DOW_NAMES[nums[k] - 1]);
+    i = j + 1;
+  }
+  return { all: false, str: parts.join(',') };
+}
+
+function parseCron(expr) {
+  let e = String(expr || '').trim();
+  if (!e) throw new Error('Enter a cron expression.');
+  let macro = null;
+  if (e.startsWith('@')) {
+    macro = e.toLowerCase();
+    if (macro === '@reboot') return { reboot: true, macro };
+    if (!CRON_MACROS[macro]) throw new Error(`Unknown macro ${e}. Use @hourly, @daily, @weekly, @monthly, @yearly or @reboot.`);
+    e = CRON_MACROS[macro];
+  }
+  const raw = e.split(/\s+/);
+  if (raw.length !== 5) throw new Error(`Expected 5 fields (minute hour day-of-month month day-of-week) but found ${raw.length}. Seconds fields are not standard cron.`);
+  const fields = raw.map((t, i) => parseCronField(t, CRON_FIELDS[i]));
+  return { reboot: false, macro, raw, fields, domStar: fields[2].star, dowStar: fields[4].star };
+}
+
+function cronToOnCalendar(model, tz) {
+  const [fMin, fHr, fDom, fMon, fDow] = model.fields;
+  const time = `${fieldToSystemd(fHr, CRON_FIELDS[1])}:${fieldToSystemd(fMin, CRON_FIELDS[0])}:00`;
+  const mon = fieldToSystemd(fMon, CRON_FIELDS[3]);
+  const dom = fieldToSystemd(fDom, CRON_FIELDS[2]);
+  const dow = dowToSystemd(fDow);
+  const suffix = tz ? ` ${tz}` : '';
+  const dowPrefix = dow.all ? '' : dow.str + ' ';
+  const lines = [], notes = [];
+  if (!model.domStar && !model.dowStar) {
+    lines.push(`*-${mon}-${dom} ${time}${suffix}`);
+    lines.push(`${dowPrefix}*-${mon}-* ${time}${suffix}`);
+    notes.push('Both day-of-month and day-of-week are set. Cron runs the job when either one matches, but a single systemd line requires both. Two OnCalendar lines reproduce the cron behaviour.');
+  } else {
+    lines.push(`${dowPrefix}*-${mon}-${dom} ${time}${suffix}`);
+  }
+  return { lines, notes };
+}
+
+function nextCronRuns(model, from, count = 5) {
+  if (model.reboot) return [];
+  const [sMin, sHr, sDom, sMon, sDow] = model.fields.map(f => [...f.set].sort((a, b) => a - b));
+  const setMon = new Set(sMon), setDom = new Set(sDom), setDow = new Set(sDow);
+  const out = [];
+  for (let day = 0; day < 3660 && out.length < count; day++) {
+    const base = new Date(from.getFullYear(), from.getMonth(), from.getDate() + day);
+    if (!setMon.has(base.getMonth() + 1)) continue;
+    const domOk = setDom.has(base.getDate()), dowOk = setDow.has(base.getDay());
+    const ok = (model.domStar || model.dowStar) ? (domOk && dowOk) : (domOk || dowOk);
+    if (!ok) continue;
+    for (const h of sHr) for (const m of sMin) {
+      const t = new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, m, 0);
+      if (t > from) { out.push(t); if (out.length >= count) return out; }
+    }
+  }
+  return out;
+}
+
+function prepareExecStart(cmdRaw) {
+  const cmd = String(cmdRaw || '').trim().replace(/\\%/g, '%');
+  if (!cmd) return { error: 'Enter the command to run.' };
+  const needsShell = /[|&;<>`$*?()~\n]/.test(cmd) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(cmd);
+  if (needsShell) {
+    const inner = cmd.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\$/g, () => '$$').replace(/%/g, '%%');
+    return { exec: `/bin/sh -c '${inner}'`, wrapped: true };
+  }
+  const first = cmd.split(/\s+/)[0].replace(/^[-@:+!]+/, '');
+  if (!first.startsWith('/')) return { error: `ExecStart needs an absolute path, but "${first}" is relative. Run "command -v ${first}" to find it.` };
+  return { exec: cmd.replace(/%/g, '%%'), wrapped: false };
+}
+
+function buildSystemdUnits(o) {
+  const errors = [], warnings = [], notes = [];
+  let model = null;
+  try { model = parseCron(o.cron); } catch (e) { errors.push(e.message); }
+  const name = String(o.name || '').trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}$/.test(name)) errors.push('Unit name: use letters, digits and - _ . : and start with a letter or digit. No spaces.');
+  else if (/\.(service|timer)$/.test(name)) errors.push('Unit name: leave off the .service or .timer suffix.');
+  const user = String(o.user || '').trim();
+  const isUser = o.scope === 'user';
+  if (!isUser && user && user !== 'root' && !/^[A-Za-z_][A-Za-z0-9_-]*\$?$/.test(user)) errors.push('Run as user: not a valid Linux user name.');
+  const tz = String(o.tz || '').trim();
+  if (tz && !/^(UTC|[A-Za-z_]+(\/[A-Za-z0-9_+-]+)+)$/.test(tz)) errors.push('Time zone: use UTC or an IANA name such as Europe/Berlin.');
+  const exec = prepareExecStart(o.command);
+  if (exec.error) errors.push(exec.error);
+  const delay = Number.isFinite(o.delay) && o.delay > 0 ? Math.floor(o.delay) : 0;
+  if (errors.length) return { errors, warnings, notes };
+
+  const dir = isUser ? '~/.config/systemd/user' : '/etc/systemd/system';
+  const ctl = isUser ? 'systemctl --user' : 'sudo systemctl';
+  const desc = String(o.desc || '').replace(/[\r\n]+/g, ' ').trim() || `Scheduled job ${name}`;
+  let lines = [], timerBody = '';
+  if (model.reboot) {
+    timerBody = 'OnBootSec=1min';
+    notes.push('@reboot becomes OnBootSec=1min: the job runs one minute after each boot.');
+  } else {
+    const oc = cronToOnCalendar(model, tz);
+    lines = oc.lines; notes.push(...oc.notes);
+    timerBody = lines.map(l => `OnCalendar=${l}`).join('\n');
+    if (o.persistent) timerBody += '\nPersistent=true';
+  }
+  if (delay) timerBody += `\nRandomizedDelaySec=${delay}`;
+  if (exec.wrapped) notes.push('The command uses shell features (pipes, redirects, variables, wildcards), so it is wrapped in /bin/sh -c. Use absolute paths inside it, because systemd starts with a minimal PATH.');
+  if (/%/.test(String(o.command)) ) notes.push('Percent signs are doubled (%%) because systemd treats % as a specifier. Cron\'s escaped \\% is converted back first.');
+  notes.push('Cron emails output through MAILTO. systemd has no equivalent, so read output with journalctl, or add OnFailure= to alert you.');
+
+  const timer = `[Unit]\nDescription=Timer for ${desc}\n\n[Timer]\n${timerBody}\n\n[Install]\nWantedBy=timers.target\n`;
+  let svc = `[Unit]\nDescription=${desc}\n`;
+  if (o.network) svc += 'Wants=network-online.target\nAfter=network-online.target\n';
+  svc += `\n[Service]\nType=oneshot\n`;
+  if (!isUser && user && user !== 'root') svc += `User=${user}\n`;
+  svc += `ExecStart=${exec.exec}\n`;
+  if (o.harden) svc += 'NoNewPrivileges=true\nPrivateTmp=true\n';
+
+  const u = isUser ? ' --user' : '';
+  const cmds = [
+    `# 1. Save the two files`,
+    `#    ${dir}/${name}.timer`,
+    `#    ${dir}/${name}.service`,
+    `# 2. Check them`,
+    `systemd-analyze${u} verify ${dir}/${name}.service ${dir}/${name}.timer`,
+    ...lines.map(l => `systemd-analyze calendar '${l}'`),
+    `# 3. Enable the timer`,
+    `${ctl} daemon-reload && ${ctl} enable --now ${name}.timer`,
+    `# 4. Confirm the schedule, test once, read the log`,
+    `${ctl} list-timers ${name}.timer`,
+    `${ctl} start ${name}.service`,
+    `${isUser ? 'journalctl --user' : 'journalctl'} -u ${name}.service -e`
+  ];
+  if (isUser) notes.push('User timers only run while you are logged in unless you enable lingering: loginctl enable-linger $USER');
+  return {
+    errors, warnings, notes, lines, model,
+    files: [{ name: `${dir}/${name}.timer`, text: timer }, { name: `${dir}/${name}.service`, text: svc }],
+    commands: cmds.join('\n') + '\n',
+    next: nextCronRuns(model, new Date(), 5)
+  };
+}
+
+/* ============ 2. SSH public keys ============ */
+const SSH_TYPES = ['ssh-ed25519', 'ssh-rsa', 'ssh-dss', 'ecdsa-sha2-nistp256', 'ecdsa-sha2-nistp384', 'ecdsa-sha2-nistp521', 'sk-ssh-ed25519@openssh.com', 'sk-ecdsa-sha2-nistp256@openssh.com'];
+
+function b64ToBytes(b64) {
+  const clean = b64.replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) throw new Error('The key data is not valid base64.');
+  let bin; try { bin = atob(clean); } catch (e) { throw new Error('The key data is not valid base64.'); }
+  const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u;
+}
+function readSshString(u8, pos) {
+  if (pos + 4 > u8.length) throw new Error('The key data is cut off (truncated). Copy the whole line.');
+  const len = ((u8[pos] << 24) | (u8[pos + 1] << 16) | (u8[pos + 2] << 8) | u8[pos + 3]) >>> 0;
+  if (pos + 4 + len > u8.length) throw new Error('The key data is cut off (truncated). Copy the whole line.');
+  return { bytes: u8.subarray(pos + 4, pos + 4 + len), next: pos + 4 + len };
+}
+function mpintBits(b) {
+  let i = 0; while (i < b.length && b[i] === 0) i++;
+  if (i === b.length) return 0;
+  return (b.length - i - 1) * 8 + (32 - Math.clz32(b[i]));
+}
+const utf8 = b => new TextDecoder().decode(b);
+
+function extractRfc4716(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim());
+  let inBlock = false, body = '', comment = '', cont = false;
+  for (const l of lines) {
+    if (/^-+\s*BEGIN SSH2 PUBLIC KEY\s*-+$/i.test(l)) { inBlock = true; continue; }
+    if (/^-+\s*END SSH2 PUBLIC KEY\s*-+$/i.test(l)) break;
+    if (!inBlock) continue;
+    if (cont) { cont = l.endsWith('\\'); continue; }
+    if (/^[A-Za-z0-9-]+:/.test(l)) {
+      const m = l.match(/^Comment:\s*"?(.*?)"?\s*\\?$/i); if (m) comment = m[1];
+      cont = l.endsWith('\\'); continue;
+    }
+    body += l;
+  }
+  return { body, comment };
+}
+
+function analyzeSshLine(line) {
+  const trimmed = line.trim();
+  if (/PRIVATE KEY/.test(trimmed)) throw new Error('This looks like a private key. Do not paste private keys anywhere. Use the .pub file instead.');
+  const alt = SSH_TYPES.map(t => t.replace(/\./g, '\\.')).join('|');
+  const m = trimmed.match(new RegExp(`(?:^|\\s)(${alt})\\s+([A-Za-z0-9+/]+={0,2})(?:\\s+(.*))?$`));
+  if (!m) throw new Error('No supported key type found. Expected a line like: ssh-ed25519 AAAAC3Nza... comment');
+  return analyzeSshKey(m[1], m[2], (m[3] || '').trim(), trimmed.slice(0, m.index).trim());
+}
+
+function analyzeSshKey(declaredType, b64, comment, options) {
+  const bytes = b64ToBytes(b64);
+  let r = readSshString(bytes, 0);
+  const wireType = utf8(r.bytes);
+  const findings = [], facts = [];
+  if (wireType !== declaredType) throw new Error(`The line says ${declaredType} but the key data says ${wireType}. The line was probably edited or corrupted.`);
+  let pos = r.next, bits = 0;
+  const nextStr = () => { const s = readSshString(bytes, pos); pos = s.next; return s.bytes; };
+  if (wireType === 'ssh-rsa') {
+    const e = nextStr(), n = nextStr(); bits = mpintBits(n);
+    let ev = 0n; for (const x of e) ev = (ev << 8n) | BigInt(x);
+    facts.push(['Public exponent', ev.toString()]);
+    if (bits < 2048) findings.push({ level: 'bad', text: `RSA ${bits}-bit is below the 2048-bit minimum most services enforce. Generate a new key: ssh-keygen -t ed25519.` });
+    else if (bits < 3072) findings.push({ level: 'warn', text: `RSA ${bits}-bit is still accepted, but 3072-bit or Ed25519 is the safer choice for new keys.` });
+    else findings.push({ level: 'ok', text: `RSA ${bits}-bit is a strong size.` });
+    if (ev !== 65537n) findings.push({ level: 'warn', text: 'Unusual RSA exponent. Standard keys use 65537.' });
+  } else if (wireType === 'ssh-ed25519' || wireType === 'sk-ssh-ed25519@openssh.com') {
+    const k = nextStr(); bits = 256;
+    if (k.length !== 32) throw new Error(`Ed25519 keys hold exactly 32 bytes of key data, found ${k.length}.`);
+    findings.push({ level: 'ok', text: 'Ed25519 is a modern, fast key type and a good default.' });
+    if (wireType.startsWith('sk-')) { facts.push(['Application', utf8(nextStr())]); findings.push({ level: 'info', text: 'Security-key (FIDO2) key. It needs OpenSSH 8.2 or newer on the server.' }); }
+  } else if (wireType.startsWith('ecdsa-sha2-') || wireType === 'sk-ecdsa-sha2-nistp256@openssh.com') {
+    const curve = utf8(nextStr()); nextStr();
+    bits = { nistp256: 256, nistp384: 384, nistp521: 521 }[curve] || 0;
+    facts.push(['Curve', curve]);
+    findings.push({ level: 'ok', text: `ECDSA on ${curve} is acceptable. Ed25519 is simpler to use safely.` });
+    if (wireType.startsWith('sk-')) { facts.push(['Application', utf8(nextStr())]); findings.push({ level: 'info', text: 'Security-key (FIDO2) key. It needs OpenSSH 8.2 or newer on the server.' }); }
+  } else if (wireType === 'ssh-dss') {
+    const p = nextStr(); bits = mpintBits(p);
+    findings.push({ level: 'bad', text: 'DSA keys (ssh-dss) are disabled by default in OpenSSH 7.0 and later. Replace this key.' });
+  }
+  const digest = sha256(bytes);
+  const fingerprint = 'SHA256:' + toB64(digest).replace(/=+$/, '');
+  return { keyType: wireType, bits, comment, options, fingerprint, sha256Hex: toHex(digest), payloadBytes: bytes.length, facts, findings };
+}
+
+function analyzeSshInput(text) {
+  const results = [];
+  const src = String(text || '');
+  if (/BEGIN SSH2 PUBLIC KEY/i.test(src)) {
+    try {
+      const { body, comment } = extractRfc4716(src);
+      const bytes = b64ToBytes(body);
+      const type = utf8(readSshString(bytes, 0).bytes);
+      const r = analyzeSshKey(type, body, comment, '');
+      r.findings.unshift({ level: 'info', text: 'Read from an RFC 4716 (SSH2) block. Convert to one line with: ssh-keygen -i -f key.pub' });
+      results.push({ line: 'RFC 4716 block', result: r });
+    } catch (e) { results.push({ line: 'RFC 4716 block', error: e.message }); }
+    return finishSsh(results);
+  }
+  src.split(/\r?\n/).forEach((raw, idx) => {
+    const l = raw.trim();
+    if (!l || l.startsWith('#')) return;
+    try { results.push({ line: `Line ${idx + 1}`, result: analyzeSshLine(l) }); }
+    catch (e) { results.push({ line: `Line ${idx + 1}`, error: e.message }); }
+  });
+  return finishSsh(results);
+}
+function finishSsh(results) {
+  const seen = {};
+  results.forEach((r, i) => { if (r.result) { if (seen[r.result.fingerprint] !== undefined) r.result.findings.push({ level: 'warn', text: `Duplicate of ${results[seen[r.result.fingerprint]].line}. Remove one copy.` }); else seen[r.result.fingerprint] = i; } });
+  return results;
+}
+
+/* ============ 3. .env -> Kubernetes ============ */
+function parseDotenv(text) {
+  const entries = [], warnings = [], index = new Map();
+  const src = String(text || '').replace(/\r\n?/g, '\n'), n = src.length;
+  let i = 0, lineNo = 1;
+  const keyRe = /(?:export[ \t]+)?([^\s=#]+)[ \t]*=/y;
+  while (i < n) {
+    while (i < n && (src[i] === ' ' || src[i] === '\t')) i++;
+    if (i >= n) break;
+    if (src[i] === '\n') { i++; lineNo++; continue; }
+    if (src[i] === '#') { while (i < n && src[i] !== '\n') i++; continue; }
+    keyRe.lastIndex = i;
+    const m = keyRe.exec(src);
+    const startLine = lineNo;
+    if (!m) { warnings.push(`Line ${lineNo} ignored: expected KEY=value.`); while (i < n && src[i] !== '\n') i++; continue; }
+    i = keyRe.lastIndex;
+    while (i < n && (src[i] === ' ' || src[i] === '\t')) i++;
+    let value = '', quoted = false;
+    if (src[i] === '"') {
+      quoted = true; let j = i + 1, closed = false;
+      while (j < n) {
+        const c = src[j];
+        if (c === '\\' && j + 1 < n) {
+          const nx = src[j + 1];
+          value += nx === 'n' ? '\n' : nx === 'r' ? '\r' : nx === 't' ? '\t' : (nx === '"' || nx === '\\' || nx === '$') ? nx : '\\' + nx;
+          j += 2;
+        } else if (c === '"') { closed = true; break; }
+        else { if (c === '\n') lineNo++; value += c; j++; }
+      }
+      if (!closed) warnings.push(`Line ${startLine}: the double quote is never closed, so everything after it became the value.`);
+      i = j + 1;
+      while (i < n && src[i] !== '\n') i++;
+    } else if (src[i] === "'") {
+      quoted = true; let j = i + 1;
+      while (j < n && src[j] !== "'") { if (src[j] === '\n') lineNo++; value += src[j]; j++; }
+      if (j >= n) warnings.push(`Line ${startLine}: the single quote is never closed.`);
+      i = j + 1;
+      while (i < n && src[i] !== '\n') i++;
+    } else {
+      let j = i; while (j < n && src[j] !== '\n') j++;
+      let v = src.slice(i, j);
+      const c = v.search(/\s#/); if (c !== -1) v = v.slice(0, c);
+      value = v.trim(); i = j;
+    }
+    const key = m[1];
+    if (!/^[-._a-zA-Z0-9]+$/.test(key) || key.length > 253) { warnings.push(`Line ${startLine}: "${key}" is not a valid ConfigMap or Secret key, so it was skipped.`); continue; }
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) warnings.push(`"${key}" is a valid key but not a valid environment variable name, so envFrom will skip it. Mount it as a file instead.`);
+    if (!(quoted && src[i - 1] === "'") && /\$\{[^}]+\}|\$[A-Za-z_]/.test(value)) warnings.push(`"${key}" contains $ references. They are copied literally, not expanded.`);
+    if (index.has(key)) { warnings.push(`"${key}" is defined more than once (line ${startLine}). The last value wins.`); entries[index.get(key)].value = value; continue; }
+    index.set(key, entries.length); entries.push({ key, value, line: startLine });
+  }
+  return { entries, warnings };
+}
+
+const K8S_DEFAULT_WORDS = ['SECRET', 'PASSWORD', 'PASSWD', 'PASS', 'PWD', 'TOKEN', 'KEY', 'APIKEY', 'PRIVATE', 'CREDENTIAL', 'CREDENTIALS', 'AUTH', 'DSN', 'SALT'];
+const K8S_URL_KEYS = new Set(['DATABASE_URL', 'DB_URL', 'REDIS_URL', 'MONGO_URL', 'MONGODB_URI', 'MONGO_URI', 'AMQP_URL', 'BROKER_URL', 'CONNECTION_STRING', 'SQLALCHEMY_DATABASE_URI']);
+
+function classifyEnvKey(key, value, cfg) {
+  const K = key.toUpperCase();
+  if (cfg.forceConfig.has(K)) return { secret: false, reason: 'You forced it into the ConfigMap' };
+  if (cfg.forceSecret.has(K)) return { secret: true, reason: 'You forced it into the Secret' };
+  if (/^(NEXT_PUBLIC|VITE|REACT_APP|NUXT_PUBLIC|EXPO_PUBLIC)_/.test(K)) return { secret: false, reason: 'Public client-side prefix' };
+  const tokens = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const hit = tokens.find(t => cfg.words.has(t));
+  if (hit) {
+    if (tokens.includes('PUBLIC') && hit === 'KEY') return { secret: false, reason: 'Public key' };
+    return { secret: true, reason: `Name contains "${hit}"` };
+  }
+  if (K8S_URL_KEYS.has(K)) return { secret: true, reason: 'Connection strings usually embed credentials' };
+  if (/:\/\/[^\s/:@]+:[^\s/@]*@/.test(value)) return { secret: true, reason: 'Value is a URL with a password in it' };
+  if (/^-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(value)) return { secret: true, reason: 'Value is a private key' };
+  return { secret: false, reason: 'No sensitive signal' };
+}
+
+const yamlKey = k => (/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(k) && !/^(y|n|yes|no|on|off|true|false|null)$/i.test(k)) ? k : JSON.stringify(k);
+const utf8ToB64 = s => toB64(new TextEncoder().encode(s));
+
+function compileEnvToK8s(rawEnv, o) {
+  const errors = [], warnings = [];
+  const parsed = parseDotenv(rawEnv);
+  warnings.push(...parsed.warnings);
+  const base = String(o.name || '').trim(), ns = String(o.namespace || '').trim();
+  const dns = /^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$/;
+  if (!base) errors.push('Enter a base name.');
+  else if (!dns.test(base) || base.length + 7 > 253) errors.push('Base name: use lowercase letters, digits, - and . only, starting and ending with a letter or digit.');
+  if (ns && (!/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(ns) || ns.length > 63)) errors.push('Namespace: lowercase letters, digits and - only, up to 63 characters.');
+  if (!parsed.entries.length && !errors.length) errors.push('No KEY=value lines found yet.');
+  if (errors.length) return { errors, warnings, rows: [] };
+  const setOf = s => new Set(listOf(s).map(x => x.toUpperCase()));
+  const cfg = { words: setOf(o.words), forceSecret: setOf(o.forceSecret), forceConfig: setOf(o.forceConfig) };
+  const cm = [], sec = [], rows = [];
+  for (const e of parsed.entries) {
+    const c = classifyEnvKey(e.key, e.value, cfg);
+    rows.push({ key: e.key, secret: c.secret, reason: c.reason });
+    (c.secret ? sec : cm).push(e);
+  }
+  const head = (kind, suffix) => [`apiVersion: v1`, `kind: ${kind}`, `metadata:`, `  name: ${base}-${suffix}`, ...(ns ? [`  namespace: ${ns}`] : [])];
+  const imm = o.immutable ? ['immutable: true'] : [];
+  let configMapYaml = '', secretYaml = '';
+  if (cm.length) configMapYaml = [...head('ConfigMap', 'config'), ...imm, 'data:', ...cm.map(e => `  ${yamlKey(e.key)}: ${JSON.stringify(e.value)}`)].join('\n') + '\n';
+  if (sec.length) {
+    const useData = o.format === 'data';
+    secretYaml = [...head('Secret', 'secret'), ...imm, 'type: Opaque', useData ? 'data:' : 'stringData:',
+      ...sec.map(e => `  ${yamlKey(e.key)}: ${JSON.stringify(useData ? utf8ToB64(e.value) : e.value)}`)].join('\n') + '\n';
+  }
+  const size = arr => arr.reduce((s, e) => s + new TextEncoder().encode(e.key + e.value).length, 0);
+  if (size(cm) > 1048576) errors.push('The ConfigMap data is over the 1 MiB Kubernetes limit.');
+  if (size(sec) > 1048576) errors.push('The Secret data is over the 1 MiB Kubernetes limit.');
+  const refs = [];
+  if (cm.length) refs.push(`  - configMapRef:\n      name: ${base}-config`);
+  if (sec.length) refs.push(`  - secretRef:\n      name: ${base}-secret`);
+  const envFrom = refs.length ? 'envFrom:\n' + refs.join('\n') + '\n' : '';
+  const nsFlag = ns ? ` -n ${ns}` : '';
+  const commands = [
+    '# Validate against the API server without changing anything',
+    `kubectl apply${nsFlag} --dry-run=server -f manifests.yaml`,
+    '# Apply',
+    `kubectl apply${nsFlag} -f manifests.yaml`,
+    '# Check the result',
+    ...(cm.length ? [`kubectl get configmap ${base}-config${nsFlag} -o yaml`] : []),
+    ...(sec.length ? [`kubectl get secret ${base}-secret${nsFlag}`] : [])
+  ].join('\n') + '\n';
+  return { errors, warnings, rows, configMapYaml, secretYaml, combined: [configMapYaml, secretYaml].filter(Boolean).join('---\n'), envFrom, commands, counts: { cm: cm.length, sec: sec.length } };
+}
+
+/* ============ 4. HSTS ============ */
+const HSTS_UNITS = { seconds: 1, days: 86400, weeks: 604800, years: 31536000 };
+const HSTS_MIN = 31536000;
+function humanDuration(s) {
+  if (s === 0) return '0 seconds (clears HSTS)';
+  const units = [[31536000, 'year'], [604800, 'week'], [86400, 'day'], [3600, 'hour'], [60, 'minute']];
+  for (const [u, n] of units) if (s % u === 0) { const q = s / u; return `${fmtInt(q)} ${n}${q === 1 ? '' : 's'}`; }
+  return `${fmtInt(s)} seconds`;
+}
+function hstsPreloadChecks(maxAge, inc, pre) {
+  return [
+    { level: maxAge !== null && maxAge >= HSTS_MIN ? 'ok' : 'bad', text: `max-age is at least ${fmtInt(HSTS_MIN)} seconds (1 year). ${maxAge === null ? 'It is missing.' : 'Yours is ' + fmtInt(maxAge) + '.'}` },
+    { level: inc ? 'ok' : 'bad', text: inc ? 'includeSubDomains is set.' : 'includeSubDomains is required for preload.' },
+    { level: pre ? 'ok' : 'bad', text: pre ? 'The preload directive is set.' : 'The preload directive is required for preload.' }
+  ];
+}
+function buildHsts(o) {
+  const errors = [], findings = [];
+  const v = Number(o.value);
+  if (!Number.isFinite(v) || v < 0) errors.push('Max-age must be a number that is zero or more.');
+  const seconds = Math.round(v * (HSTS_UNITS[o.unit] || 1));
+  if (!Number.isSafeInteger(seconds)) errors.push('Max-age is too large.');
+  if (errors.length) return { errors };
+  const dir = [`max-age=${seconds}`]; if (o.includeSubDomains) dir.push('includeSubDomains'); if (o.preload) dir.push('preload');
+  const header = dir.join('; ');
+  const domain = /^[A-Za-z0-9.-]+$/.test(String(o.domain || '').trim()) ? o.domain.trim() : '';
+  const d = domain || 'example.com';
+  const checks = hstsPreloadChecks(seconds, o.includeSubDomains, o.preload);
+  const preloadReady = checks.every(c => c.level === 'ok');
+  if (seconds === 0) findings.push({ level: 'warn', text: 'max-age=0 tells browsers to forget HSTS for this site. Use it only to switch HSTS off.' });
+  else if (seconds < 86400) findings.push({ level: 'info', text: 'A short max-age is a good first step to test HTTPS on every subdomain. Raise it in stages (see the rollout below).' });
+  if (o.preload && !preloadReady) findings.push({ level: 'bad', text: 'The preload directive is set but the header does not meet the list requirements, so submission will be rejected.' });
+  if (o.includeSubDomains) findings.push({ level: 'warn', text: 'includeSubDomains forces HTTPS on every subdomain, including internal tools, mail hosts and staging. Confirm they all serve valid certificates first.' });
+  if (o.preload) findings.push({ level: 'bad', text: 'Preload is hard to undo. Removal is a request to the list and only takes effect as browser releases ship, which can take months. Add the header first, submit later, and only when every subdomain is HTTPS-only.' });
+  findings.push({ level: 'info', text: 'Browsers only honour this header over HTTPS. Send it once per response, because when a response has several copies only the first counts.' });
+  const H = `"${header}"`;
+  const snippets = {
+    nginx: `# Inside each server block that listens on 443
+add_header Strict-Transport-Security ${H} always;
+
+# add_header is not inherited into a block that defines its own add_header.
+# If a location block sets any add_header, repeat this line inside it.
+
+# Redirect plain HTTP on the same host (needed for preload)
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${d} www.${d};
+    return 301 https://$host$request_uri;
+}
+`,
+    apache: `# Debian/Ubuntu: sudo a2enmod headers rewrite && sudo systemctl reload apache2
+<VirtualHost *:443>
+    ServerName ${d}
+    Header always set Strict-Transport-Security ${H}
+</VirtualHost>
+
+# Redirect plain HTTP on the same host (needed for preload)
+<VirtualHost *:80>
+    ServerName ${d}
+    ServerAlias www.${d}
+    RewriteEngine On
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</VirtualHost>
+`,
+    caddy: `${d}, www.${d} {
+    header Strict-Transport-Security ${H}
+}
+
+# Caddy redirects HTTP to HTTPS automatically. Nothing else is needed.
+`,
+    cloudflare: `Option A: Cloudflare's own HSTS setting
+  Dashboard > SSL/TLS > Edge Certificates > HTTP Strict Transport Security (HSTS) > Enable
+    Max-Age:            ${humanDuration(seconds)}
+    Apply to subdomains: ${o.includeSubDomains ? 'On' : 'Off'}
+    Preload:            ${o.preload ? 'On' : 'Off'}
+    No-Sniff header:    optional
+
+Option B: a Response Header Transform Rule (Rules > Transform Rules > Modify Response Header)
+  When incoming requests match:  Hostname equals ${d}
+  Then:                          Set static
+    Header name:  Strict-Transport-Security
+    Value:        ${header}
+
+Also turn on SSL/TLS > Edge Certificates > Always Use HTTPS so plain HTTP redirects.
+Pick one option, not both, so the header is not sent twice.
+`
+  };
+  const rollout = [['Day 1', 300], ['After 1 day', 86400], ['After 1 week', 604800], ['After 1 month', 2592000], ['Final', 63072000]].map(([when, s]) => ({ when, seconds: s, label: humanDuration(s) }));
+  return {
+    errors, findings, header, seconds, checks, preloadReady, snippets, rollout, domain: d,
+    verify: `curl -sI https://${d} | grep -i strict-transport-security`,
+    preloadUrl: `https://hstspreload.org/?domain=${d}`
+  };
+}
+function auditHsts(header) {
+  const findings = [];
+  const dirs = String(header || '').split(';').map(s => s.trim()).filter(Boolean);
+  const seen = {}; let maxAge = null, inc = false, pre = false;
+  for (const d of dirs) {
+    const [kRaw, ...rest] = d.split('=');
+    const k = kRaw.trim().toLowerCase();
+    const v = rest.join('=').trim().replace(/^"(.*)"$/, '$1');
+    if (seen[k]) findings.push({ level: 'bad', text: `"${k}" appears more than once. Browsers must ignore a header with repeated directives.` });
+    seen[k] = true;
+    if (k === 'max-age') {
+      if (!/^\d+$/.test(v)) findings.push({ level: 'bad', text: 'max-age must be a whole number of seconds.' });
+      else maxAge = parseInt(v, 10);
+    } else if (k === 'includesubdomains') { inc = true; if (rest.length) findings.push({ level: 'warn', text: 'includeSubDomains takes no value.' }); }
+    else if (k === 'preload') pre = true;
+    else findings.push({ level: 'info', text: `Unknown directive "${k}" is ignored by browsers.` });
+  }
+  if (!dirs.length) return { findings: [{ level: 'bad', text: 'The header is empty.' }], checks: [] };
+  if (maxAge === null) findings.push({ level: 'bad', text: 'max-age is required. Without it browsers ignore the whole header.' });
+  else findings.push({ level: 'info', text: `max-age is ${fmtInt(maxAge)} seconds (${humanDuration(maxAge)}).` });
+  return { findings, checks: hstsPreloadChecks(maxAge, inc, pre), maxAge };
+}
+
+/* ============ 5. pg_hba.conf ============ */
+const PG_TYPES = ['local', 'host', 'hostssl', 'hostnossl'];
+const PG_METHODS = ['scram-sha-256', 'md5', 'password', 'peer', 'ident', 'trust', 'reject', 'cert', 'gss'];
+
+function parseIPv4(s) {
+  const m = String(s).match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/); if (!m) return null;
+  let v = 0n;
+  for (let i = 1; i <= 4; i++) { const o = Number(m[i]); if (o > 255) return null; v = (v << 8n) | BigInt(o); }
+  return v;
+}
+function parseIPv6(s) {
+  s = String(s);
+  if (!/^[0-9A-Fa-f:.]+$/.test(s) || !s.includes(':')) return null;
+  const halves = s.split('::'); if (halves.length > 2) return null;
+  const conv = (part, allowV4) => {
+    if (part === '') return [];
+    const gs = part.split(':'), out = [];
+    for (let i = 0; i < gs.length; i++) {
+      const g = gs[i];
+      if (g.includes('.')) {
+        if (!allowV4 || i !== gs.length - 1) return null;
+        const v4 = parseIPv4(g); if (v4 === null) return null;
+        out.push(Number(v4 >> 16n), Number(v4 & 0xffffn));
+      } else { if (!/^[0-9A-Fa-f]{1,4}$/.test(g)) return null; out.push(parseInt(g, 16)); }
+    }
+    return out;
+  };
+  let groups;
+  if (halves.length === 1) { groups = conv(halves[0], true); if (!groups || groups.length !== 8) return null; }
+  else {
+    const a = conv(halves[0], false), b = conv(halves[1], true);
+    if (!a || !b || a.length + b.length > 7) return null;
+    groups = [...a, ...Array(8 - a.length - b.length).fill(0), ...b];
+  }
+  let v = 0n; for (const g of groups) v = (v << 16n) | BigInt(g);
+  return v;
+}
+function parseCidr(s) {
+  const m = String(s).match(/^([^/]+)\/(\d{1,3})$/); if (!m) return null;
+  const prefix = Number(m[2]);
+  let v = parseIPv4(m[1]), bits = 32;
+  if (v === null) { v = parseIPv6(m[1]); bits = 128; }
+  if (v === null || prefix > bits) return null;
+  const sh = BigInt(bits - prefix);
+  return { bits, prefix, base: (v >> sh) << sh, hostBitsSet: ((v >> sh) << sh) !== v };
+}
+function cidrCovers(a, b) {
+  if (a.bits !== b.bits || a.prefix > b.prefix) return false;
+  const sh = BigInt(a.bits - a.prefix);
+  return (a.base >> sh) === (b.base >> sh);
+}
+function classifyAddr(a) {
+  const s = String(a || '').trim();
+  if (!s) return { kind: 'none' };
+  if (['all', 'samehost', 'samenet'].includes(s.toLowerCase())) return { kind: 'keyword', value: s.toLowerCase() };
+  if (s.includes('/') || s.includes(':') || /^[\d.]+$/.test(s)) { const c = parseCidr(s); return c ? { kind: 'cidr', cidr: c, value: s } : { kind: 'invalid', value: s }; }
+  if (/^\.?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$/.test(s)) return { kind: 'host', value: s };
+  return { kind: 'invalid', value: s };
+}
+const pgQuote = list => listOf(list).map(x => (/^"[^"]*"$/.test(x) || /^[+@]?[A-Za-z0-9_$.-]+$/.test(x)) ? x : `"${x.replace(/"/g, '""')}"`).join(',');
+
+function checkPgRule(r) {
+  const errors = [], findings = [];
+  const isLocal = r.type === 'local';
+  if (!listOf(r.db).length) errors.push('Database is required. Use "all" for every database.');
+  if (!listOf(r.user).length) errors.push('User is required. Use "all" for every user.');
+  let addr = { kind: 'none' };
+  if (isLocal) { if (String(r.addr || '').trim()) findings.push({ level: 'info', text: 'Address is ignored for local rules.' }); }
+  else if (!String(r.addr || '').trim()) errors.push('Address is required for host rules. Use a CIDR such as 10.0.0.0/16.');
+  else {
+    addr = classifyAddr(r.addr);
+    if (addr.kind === 'invalid') errors.push('Address must be a CIDR (10.0.0.0/16 or 2001:db8::/32), a hostname, or all, samehost or samenet. A single IP needs /32 (IPv4) or /128 (IPv6).');
+  }
+  if (r.method === 'peer' && !isLocal) errors.push('peer only works on local (Unix socket) rules. For TCP use scram-sha-256 or cert.');
+  if (r.method === 'ident' && isLocal) errors.push('ident is for TCP rules. Use peer on local sockets.');
+  if (r.method === 'cert' && r.type !== 'hostssl') errors.push('cert needs the hostssl type, because client certificates require TLS.');
+  const open = addr.kind === 'keyword' && addr.value === 'all' || (addr.kind === 'cidr' && addr.cidr.prefix === 0);
+  const remote = !isLocal && r.method !== 'reject';
+  if (r.method === 'trust') {
+    if (isLocal) findings.push({ level: 'warn', text: 'trust lets anyone with a shell on this server connect as any user with no password.' });
+    else findings.push({ level: 'bad', text: `trust on a TCP rule accepts connections with no password${open ? ' from any address on the network' : ''}. Use scram-sha-256 instead.` });
+  }
+  if (open && remote && r.method !== 'trust') findings.push({ level: 'warn', text: 'This matches every IP address. Narrow the CIDR, and confirm listen_addresses and your firewall limit exposure.' });
+  if (r.method === 'md5') findings.push({ level: 'warn', text: 'md5 authentication is deprecated as of PostgreSQL 18. Move roles to scram-sha-256.' });
+  if (r.method === 'password') findings.push({ level: 'bad', text: 'password sends the password in clear text. Use scram-sha-256 over hostssl.' });
+  if (r.type === 'host' && remote && !['cert', 'trust'].includes(r.method)) findings.push({ level: 'warn', text: 'host also accepts unencrypted connections. Use hostssl to require TLS.' });
+  if (r.type === 'hostnossl' && remote) findings.push({ level: 'warn', text: 'hostnossl only matches connections without TLS.' });
+  if (addr.kind === 'cidr' && addr.cidr.hostBitsSet) findings.push({ level: 'info', text: 'The address has bits set beyond the prefix, so it is treated as the whole network. Write the network address to avoid confusion.' });
+  if (addr.kind === 'host') findings.push({ level: 'info', text: 'Hostname rules depend on DNS lookups at connection time. A CIDR is faster and safer.' });
+  const dbs = listOf(r.db), users = listOf(r.user);
+  if (dbs.includes('all') && users.includes('all') && remote && !open) findings.push({ level: 'info', text: 'All databases and all users are allowed from this range. Name the database and user when you can.' });
+  const opts = String(r.options || '').replace(/\s+/g, ' ').trim();
+  let addrText = '';
+  if (!isLocal) addrText = addr.kind === 'none' ? '' : addr.value;
+  return { errors, findings, cols: errors.length ? null : [r.type, pgQuote(r.db), pgQuote(r.user), addrText, r.method + (opts ? ' ' + opts : '')] };
+}
+
+function typeCovers(a, b) { if (a === 'local') return b === 'local'; if (b === 'local') return false; if (a === 'host') return true; return a === b; }
+function nameListCovers(a, b, isDb) {
+  const A = listOf(a), B = listOf(b);
+  return B.every(x => A.includes(x) || (A.includes('all') && !(isDb && x === 'replication')));
+}
+function pgCovers(a, b) {
+  if (!typeCovers(a.type, b.type) || !nameListCovers(a.db, b.db, true) || !nameListCovers(a.user, b.user, false)) return false;
+  if (b.type === 'local') return true;
+  const A = classifyAddr(a.addr), B = classifyAddr(b.addr);
+  if (A.kind === 'keyword' && A.value === 'all') return true;
+  if (A.kind === 'cidr' && B.kind === 'cidr') return cidrCovers(A.cidr, B.cidr);
+  if (A.kind === 'keyword' && B.kind === 'keyword') return A.value === B.value;
+  if (A.kind === 'host' && B.kind === 'host') return A.value.toLowerCase() === B.value.toLowerCase();
+  return false;
+}
+
+function buildPgHba(rules) {
+  const results = rules.map(checkPgRule);
+  for (let j = 1; j < rules.length; j++) {
+    if (results[j].errors.length) continue;
+    for (let i = 0; i < j; i++) {
+      if (!results[i].errors.length && pgCovers(rules[i], rules[j])) {
+        results[j].findings.push({ level: 'warn', text: `Unreachable. Rule ${i + 1} already matches every connection this rule would, and the first match wins. Move this rule above rule ${i + 1} or remove it.` });
+        break;
+      }
+    }
+  }
+  const rows = results.filter(r => r.cols).map(r => r.cols);
+  const head = ['# TYPE', 'DATABASE', 'USER', 'ADDRESS', 'METHOD'];
+  const widths = head.map((h, c) => Math.max(h.length, ...rows.map(r => r[c].length)));
+  const fmt = cols => cols.map((v, c) => c === 4 ? v : v.padEnd(widths[c])).join('  ').trimEnd();
+  const file = rows.length ? [fmt(head), ...rows.map(fmt)].join('\n') + '\n' : '';
+  const used = new Set(rules.map(r => r.method)), types = new Set(rules.map(r => r.type));
+  const notes = [];
+  if (used.has('scram-sha-256')) notes.push('scram-sha-256 needs roles whose passwords are stored as SCRAM. Check password_encryption = scram-sha-256, and re-set any password that was stored as md5 with ALTER ROLE ... PASSWORD.');
+  if (types.has('hostssl') || used.has('cert')) notes.push('hostssl and cert only match when ssl = on and the certificate files are configured in postgresql.conf.');
+  notes.push('A connection that matches no rule is rejected with "no pg_hba.conf entry". Read the client host, user, database and SSL state in that error to see which rule is missing.');
+  const commands = [
+    '# Find the file PostgreSQL is actually using',
+    `psql -U postgres -c "SHOW hba_file;"`,
+    '# After editing it, check for syntax errors (PostgreSQL 10+, superuser)',
+    `psql -U postgres -c "SELECT line_number, error FROM pg_hba_file_rules WHERE error IS NOT NULL;"`,
+    '# Reload without dropping connections',
+    `psql -U postgres -c "SELECT pg_reload_conf();"`
+  ].join('\n') + '\n';
+  return { results, file, notes, commands };
+}
+window.FinisterEngineOpsBench = Object.freeze({ buildSystemdUnits, nextCronRuns, analyzeSshInput, compileEnvToK8s, buildHsts, auditHsts, humanDuration, buildPgHba, PG_TYPES: Object.freeze(PG_TYPES.slice()), PG_METHODS: Object.freeze(PG_METHODS.slice()) });
+</script>
+
+<script id="ui">
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LV = { bad: 'Fix', warn: 'Check', ok: 'Pass', info: 'Note' };
+
+const tagHtml = (level, title, sub) => `<div class="tag ${level}" role="status"><span class="hole" aria-hidden="true"></span><strong>${esc(title)}</strong>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>`;
+const findingsHtml = items => items.length ? `<ul class="findings">${items.map(f => `<li class="${f.level}"><span class="lv">${LV[f.level]}</span><span>${esc(f.text)}</span></li>`).join('')}</ul>` : '';
+const codeHtml = (name, text) => `<div class="code"><div class="code-head"><span>${esc(name)}</span><button type="button" class="copy">Copy</button></div><pre><code>${esc(text)}</code></pre></div>`;
+const worst = items => items.some(f => f.level === 'bad') ? 'bad' : items.some(f => f.level === 'warn') ? 'warn' : 'ok';
+
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove();
+  }
+  const old = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = old; }, 1400);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button.copy');
+  if (b) copyText(b.closest('.code').querySelector('code').textContent, b);
+});
+
+/* ---------- tabs ---------- */
+const TABS = ['cron', 'ssh', 'k8s', 'hsts', 'pghba'];
+function showTab(id, focus) {
+  if (!TABS.includes(id)) id = 'cron';
+  TABS.forEach(t => {
+    const on = t === id;
+    const btn = $('#t-' + t); btn.setAttribute('aria-selected', on); btn.tabIndex = on ? 0 : -1;
+    $('#p-' + t).classList.toggle('active', on);
+    if (on && focus) btn.focus();
+  });
+  if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+}
+TABS.forEach((t, i) => {
+  $('#t-' + t).addEventListener('click', () => showTab(t));
+  $('#t-' + t).addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); showTab(TABS[(i + 1) % TABS.length], true); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); showTab(TABS[(i + TABS.length - 1) % TABS.length], true); }
+  });
+});
+
+/* ---------- 1. cron ---------- */
+function renderCron() {
+  const v = id => $('#' + id).value, c = id => $('#' + id).checked;
+  $('#cr-user').disabled = v('cr-scope') === 'user';
+  const r = buildSystemdUnits({ cron: v('cr-expr'), name: v('cr-name'), command: v('cr-cmd'), user: v('cr-user'), scope: v('cr-scope'), desc: v('cr-desc'), tz: v('cr-tz'), delay: parseInt(v('cr-delay') || '0', 10), persistent: c('cr-persist'), network: c('cr-net'), harden: c('cr-harden') });
+  let h = '';
+  if (r.errors.length) {
+    h = tagHtml('bad', 'Needs a fix') + findingsHtml(r.errors.map(t => ({ level: 'bad', text: t })));
+  } else {
+    const level = r.notes.length > 1 ? 'warn' : 'ok';
+    h = tagHtml(level, 'Ready to install', r.model.reboot ? 'Runs after boot' : `${r.lines.length} schedule line${r.lines.length > 1 ? 's' : ''}`);
+    if (r.lines.length) h += codeHtml('OnCalendar values', r.lines.join('\n') + '\n');
+    if (r.next.length) h += `<div class="card"><h3 class="sec">Next runs (in your browser's time zone)</h3><ol class="runs">${r.next.map(d => `<li>${esc(d.toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</li>`).join('')}</ol></div>`;
+    h += findingsHtml(r.notes.map(t => ({ level: 'info', text: t })));
+    r.files.forEach(f => { h += codeHtml(f.name, f.text); });
+    h += codeHtml('Install and verify', r.commands);
+  }
+  $('#out-cron').innerHTML = h;
+}
+$('#p-cron').addEventListener('input', renderCron);
+$('#p-cron').addEventListener('change', renderCron);
+
+/* ---------- 2. ssh ---------- */
+const SSH_EXAMPLES = [
+  'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFGHTSLB2svRhMN+FsxoBDG5PNVe/5ImbE6RugbcGdlP deploy@example-host',
+  'ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBN/HGap3jHysEgyUCfM4HMfIs5FUD3INsqaE6a7WbNwJJkta5ufZm85AWP2g8xQsDpc4QYLMxjSap6s/rUs3wSA= laptop',
+  'from="10.0.0.0/8",no-port-forwarding ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQC98KpaM+EpJYJvJbK1F0uTDOPEI+/7JtBzQJEvNX6oECRC8y56NKcJF0vm5Wkx9a36llW6LgaUIuRkgk+UXwIhi/r/mVI4I49PEgJbb0sQhnSu9fIVvN54SMYF0b015tah4EagjCuBIczv/73oUO2AzKFKznT2Eg1FC1Yi35+IIw== ci@example-host'
+].join('\n');
+function renderSsh() {
+  const src = $('#ssh-in').value;
+  if (!src.trim()) { $('#out-ssh').innerHTML = `<div class="card"><p style="margin:0">Paste a public key on the left, or load the examples to see what a result looks like.</p></div>`; return; }
+  const res = analyzeSshInput(src);
+  if (!res.length) { $('#out-ssh').innerHTML = tagHtml('bad', 'No keys found') + findingsHtml([{ level: 'bad', text: 'Every line was empty or a comment.' }]); return; }
+  const all = res.flatMap(r => r.error ? [{ level: 'bad' }] : r.result.findings);
+  const level = worst(all);
+  let h = tagHtml(level, level === 'ok' ? 'Keys look good' : level === 'warn' ? 'Keys need a look' : 'Problems found', `${res.length} key${res.length > 1 ? 's' : ''} checked`);
+  for (const r of res) {
+    if (r.error) { h += `<div class="card">${findingsHtml([{ level: 'bad', text: `${r.line}: ${r.error}` }])}</div>`; continue; }
+    const k = r.result;
+    h += `<div class="card keycard"><h3 class="sec">${esc(k.comment || 'No comment')} <span class="hint">(${esc(r.line)})</span></h3>
+      <dl class="facts"><dt>Type</dt><dd>${esc(k.keyType)}</dd><dt>Size</dt><dd>${k.bits} bits</dd>
+      ${k.facts.map(f => `<dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd>`).join('')}
+      ${k.options ? `<dt>Options</dt><dd>${esc(k.options)}</dd>` : ''}
+      <dt>Key data</dt><dd>${k.payloadBytes} bytes</dd></dl>
+      ${codeHtml('SHA-256 fingerprint (as GitHub and ssh-keygen show it)', k.fingerprint)}
+      ${codeHtml('SHA-256 fingerprint, hex', k.sha256Hex)}
+      ${findingsHtml(k.findings)}</div>`;
+  }
+  $('#out-ssh').innerHTML = h;
+}
+$('#ssh-in').addEventListener('input', renderSsh);
+$('#ssh-example').addEventListener('click', () => { $('#ssh-in').value = SSH_EXAMPLES; renderSsh(); });
+$('#ssh-clear').addEventListener('click', () => { $('#ssh-in').value = ''; renderSsh(); });
+
+/* ---------- 3. k8s ---------- */
+const K8S_SAMPLE_ENV = `# Sample application settings
+NODE_ENV=production
+PORT=8080
+LOG_LEVEL=info
+KEYBOARD_LAYOUT=us
+DATABASE_URL=postgres://app:s3cr3t@db.internal:5432/app
+STRIPE_API_KEY=sk_live_example
+JWT_SECRET="line one\\nline two"
+export SMTP_HOST=smtp.example.com # not sensitive
+NEXT_PUBLIC_API_URL=https://api.example.com
+`;
+$('#k-env').value = K8S_SAMPLE_ENV;
+function renderK8s() {
+  const v = id => $('#' + id).value;
+  const r = compileEnvToK8s(v('k-env'), { name: v('k-name'), namespace: v('k-ns'), format: v('k-fmt'), words: v('k-words'), forceSecret: v('k-force-secret'), forceConfig: v('k-force-config'), immutable: $('#k-immutable').checked });
+  if (r.errors.length && !r.rows.length) { $('#out-k8s').innerHTML = tagHtml('bad', 'Needs a fix') + findingsHtml(r.errors.map(t => ({ level: 'bad', text: t })).concat(r.warnings.map(t => ({ level: 'warn', text: t })))); return; }
+  const fl = [...r.errors.map(t => ({ level: 'bad', text: t })), ...r.warnings.map(t => ({ level: 'warn', text: t }))];
+  fl.push({ level: 'info', text: 'Base64 in a Secret is encoding, not encryption. Do not commit the Secret manifest. Use Sealed Secrets, External Secrets or SOPS for anything in Git.' });
+  const level = r.errors.length ? 'bad' : r.warnings.length ? 'warn' : 'ok';
+  let h = tagHtml(level, level === 'ok' ? 'Manifests ready' : level === 'warn' ? 'Ready, with checks' : 'Needs a fix', `${r.counts.cm} in ConfigMap, ${r.counts.sec} in Secret`);
+  h += `<div class="card"><h3 class="sec">Where each key goes</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>Key</th><th>Goes to</th><th>Why</th></tr></thead><tbody>${r.rows.map(x => `<tr><td class="k">${esc(x.key)}</td><td><span class="pill ${x.secret ? 'secret' : 'config'}">${x.secret ? 'Secret' : 'ConfigMap'}</span></td><td>${esc(x.reason)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  h += findingsHtml(fl);
+  if (r.configMapYaml) h += codeHtml(`${$('#k-name').value.trim()}-config.yaml`, r.configMapYaml);
+  else h += `<div class="card"><p style="margin:0">No ConfigMap is created because every key was classified as sensitive.</p></div>`;
+  if (r.secretYaml) h += codeHtml(`${$('#k-name').value.trim()}-secret.yaml`, r.secretYaml);
+  else h += `<div class="card"><p style="margin:0">No Secret is created because no key looked sensitive. Add words or force keys in the form if that is wrong.</p></div>`;
+  if (r.combined) h += codeHtml('manifests.yaml (both documents)', r.combined);
+  if (r.envFrom) h += codeHtml('Paste under your container spec', r.envFrom);
+  h += codeHtml('Apply', r.commands);
+  $('#out-k8s').innerHTML = h;
+}
+$('#p-k8s').addEventListener('input', renderK8s);
+$('#p-k8s').addEventListener('change', renderK8s);
+
+/* ---------- 4. hsts ---------- */
+function renderHsts() {
+  const v = id => $('#' + id).value;
+  const r = buildHsts({ value: v('h-val'), unit: v('h-unit'), includeSubDomains: $('#h-sub').checked, preload: $('#h-pre').checked, domain: v('h-domain') });
+  let h = '';
+  if (r.errors.length) h = tagHtml('bad', 'Needs a fix') + findingsHtml(r.errors.map(t => ({ level: 'bad', text: t })));
+  else {
+    const wantsPreload = $('#h-pre').checked;
+    const lvl = wantsPreload ? (r.preloadReady ? 'warn' : 'bad') : (r.findings.some(f => f.level === 'bad') ? 'bad' : 'ok');
+    h = tagHtml(lvl, wantsPreload ? (r.preloadReady ? 'Meets preload requirements' : 'Does not meet preload requirements') : 'Header ready', humanDuration(r.seconds));
+    h += codeHtml('Strict-Transport-Security value', r.header);
+    h += `<div class="card"><h3 class="sec">Preload list requirements for this header</h3>${findingsHtml(r.checks)}<p class="hint" style="margin:.6rem 0 0">The list also needs a valid certificate, an HTTP to HTTPS redirect on the same host, and HTTPS on every subdomain. Check and submit at <a href="${esc(r.preloadUrl)}" target="_blank" rel="noopener">hstspreload.org</a>.</p></div>`;
+    h += findingsHtml(r.findings);
+    const srv = v('h-server');
+    const names = { nginx: 'nginx.conf', apache: 'apache vhost', caddy: 'Caddyfile', cloudflare: 'Cloudflare dashboard' };
+    h += codeHtml(names[srv], r.snippets[srv]);
+    h += codeHtml('Verify on the live site', r.verify);
+    h += `<div class="card"><h3 class="sec">Safer rollout</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>When</th><th>max-age</th><th>Seconds</th></tr></thead><tbody>${r.rollout.map(x => `<tr><td>${esc(x.when)}</td><td>${esc(x.label)}</td><td class="k">${x.seconds}</td></tr>`).join('')}</tbody></table></div><p class="hint" style="margin:.6rem 0 0">Raise it only after each step shows no HTTPS problems on any subdomain. The last row is two years, a common final value.</p></div>`;
+  }
+  const audit = v('h-audit').trim();
+  if (audit) {
+    const a = auditHsts(audit);
+    h += `<div class="card"><h3 class="sec">Audit of the header you pasted</h3>${findingsHtml(a.findings.concat(a.checks))}</div>`;
+  }
+  $('#out-hsts').innerHTML = h;
+}
+$('#p-hsts').addEventListener('input', renderHsts);
+$('#p-hsts').addEventListener('change', renderHsts);
+
+/* ---------- 5. pg_hba ---------- */
+const PG_PRESETS = {
+  peer: { type: 'local', db: 'all', user: 'postgres', addr: '', method: 'peer', options: '' },
+  app: { type: 'hostssl', db: 'appdb', user: 'appuser', addr: '10.0.0.0/16', method: 'scram-sha-256', options: '' },
+  repl: { type: 'hostssl', db: 'replication', user: 'replicator', addr: '10.0.1.0/24', method: 'scram-sha-256', options: '' },
+  deny: { type: 'host', db: 'all', user: 'all', addr: '0.0.0.0/0', method: 'reject', options: '' }
+};
+window.FinisterOpsBenchSamples = Object.freeze({ env: K8S_SAMPLE_ENV, ssh: SSH_EXAMPLES, pg: Object.freeze(Object.fromEntries(Object.entries(PG_PRESETS).map(([k, v]) => [k, Object.freeze({ ...v })]))) });
+let pgRules = [{ ...PG_PRESETS.peer }, { ...PG_PRESETS.app }];
+const opt = (list, sel) => list.map(x => `<option${x === sel ? ' selected' : ''}>${esc(x)}</option>`).join('');
+function renderPgEditor() {
+  $('#pg-editor').innerHTML = pgRules.map((r, i) => `
+    <fieldset class="rule" data-i="${i}">
+      <legend>Rule ${i + 1}</legend>
+      <div class="rule-grid">
+        <label>Connection<select data-f="type">${opt(PG_TYPES, r.type)}</select></label>
+        <label>Database<input type="text" data-f="db" value="${esc(r.db)}" spellcheck="false"></label>
+        <label>User<input type="text" data-f="user" value="${esc(r.user)}" spellcheck="false"></label>
+        <label>Address<input type="text" data-f="addr" value="${esc(r.addr)}" placeholder="10.0.0.0/16" spellcheck="false"${r.type === 'local' ? ' disabled' : ''}></label>
+        <label>Method<select data-f="method">${opt(PG_METHODS, r.method)}</select></label>
+        <label>Options<input type="text" data-f="options" value="${esc(r.options)}" placeholder="map=ops" spellcheck="false"></label>
+      </div>
+      <div class="rule-actions">
+        <button type="button" class="btn" data-act="up"${i === 0 ? ' disabled' : ''}>Move up</button>
+        <button type="button" class="btn" data-act="down"${i === pgRules.length - 1 ? ' disabled' : ''}>Move down</button>
+        <button type="button" class="btn" data-act="dup">Duplicate</button>
+        <button type="button" class="btn" data-act="del">Remove</button>
+      </div>
+      <div class="rule-msgs" id="pgm-${i}"></div>
+    </fieldset>`).join('') || `<div class="card" style="margin-bottom:.85rem"><p style="margin:0">No rules yet. Add one below. With no rules, every connection is rejected.</p></div>`;
+}
+function renderPgOutput() {
+  const b = buildPgHba(pgRules);
+  b.results.forEach((r, i) => {
+    const box = $('#pgm-' + i); if (!box) return;
+    box.innerHTML = findingsHtml(r.errors.map(t => ({ level: 'bad', text: t })).concat(r.findings));
+  });
+  const errN = b.results.filter(r => r.errors.length).length;
+  const all = b.results.flatMap(r => r.findings);
+  let h;
+  if (errN) h = tagHtml('bad', `${errN} rule${errN > 1 ? 's need' : ' needs'} a fix`, 'Those rules are left out of the file');
+  else if (!pgRules.length) h = tagHtml('warn', 'No rules');
+  else { const lv = worst(all); h = tagHtml(lv, lv === 'ok' ? 'Rules look consistent' : lv === 'warn' ? 'Ready, with checks' : 'Ready, but risky', `${pgRules.length} rule${pgRules.length > 1 ? 's' : ''}, checked in order`); }
+  if (b.file) h += codeHtml('pg_hba.conf', b.file);
+  h += findingsHtml(b.notes.map(t => ({ level: 'info', text: t })));
+  h += codeHtml('Apply and verify', b.commands);
+  $('#out-pghba').innerHTML = h;
+}
+$('#pg-editor').addEventListener('input', e => {
+  const f = e.target.dataset.f; if (!f) return;
+  const i = +e.target.closest('fieldset').dataset.i;
+  pgRules[i][f] = e.target.value;
+  if (f === 'type') { const a = e.target.closest('fieldset').querySelector('[data-f="addr"]'); a.disabled = e.target.value === 'local'; }
+  renderPgOutput();
+});
+$('#pg-editor').addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]'); if (!btn) return;
+  const i = +btn.closest('fieldset').dataset.i, act = btn.dataset.act;
+  if (act === 'del') pgRules.splice(i, 1);
+  if (act === 'dup') pgRules.splice(i + 1, 0, { ...pgRules[i] });
+  if (act === 'up' && i > 0) [pgRules[i - 1], pgRules[i]] = [pgRules[i], pgRules[i - 1]];
+  if (act === 'down' && i < pgRules.length - 1) [pgRules[i + 1], pgRules[i]] = [pgRules[i], pgRules[i + 1]];
+  renderPgEditor(); renderPgOutput();
+});
+$('#pg-add').addEventListener('click', () => { pgRules.push({ type: 'hostssl', db: '', user: '', addr: '', method: 'scram-sha-256', options: '' }); renderPgEditor(); renderPgOutput(); });
+document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => { pgRules.push({ ...PG_PRESETS[b.dataset.preset] }); renderPgEditor(); renderPgOutput(); }));
+
+/* ---------- init ---------- */
+renderCron(); renderSsh(); renderK8s(); renderHsts(); renderPgEditor(); renderPgOutput();
+showTab(location.hash.replace('#', ''));
+window.addEventListener('hashchange', () => showTab(location.hash.replace('#', '')));
+</script>
+<script type="application/json" id="finister-tools-manifest">
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "manifestVersion": "1.0.0",
+ "publisher": "Finister Global Trust",
+ "credit": "Finister Global Trust, founder Marque Treyvaughn Finister",
+ "set": null,
+ "setName": "Ops Bench",
+ "page": "https://claude.ai/artifact/47196aac-5135-4ad1-b246-a1f1775253e9",
+ "calling": "Each tool is window.FinisterTools[id].run(input): a JSON object in, a JSON object out. Success includes ok:true; failure is {ok:false, errors:[{code, message}]}. Tools marked async return a Promise of that object. File bytes go in as base64 strings.",
+ "tools": [
+  {
+   "id": "fgt.fu-ops-bench.cron-systemd",
+   "name": "Cron to systemd timer",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Ops Bench",
+   "description": "Turns a five-field cron line (or @hourly, @daily, @reboot and the other @ shortcuts) into a systemd .service and .timer pair with OnCalendar lines, plus the install and check commands and the next five run times. Options: system or user scope, the user to run as, a description, a time zone appended to OnCalendar, a random delay, Persistent=, waiting for the network and a set of hardening lines. It rejects cron lines it cannot parse, bad unit and user names and bad time zones, and notes how cron and systemd differ (for example day-of-month with day-of-week, and MAILTO). The next run times are worked out from the cron fields as wall times on the clock of the machine running the tool, as the page uses the browser's clock, and do not apply the time zone setting; they start after \"from\" when given, otherwise after now. It writes text only; it does not install anything.",
+   "specs": [
+    "systemd.timer(5)",
+    "systemd.time(7)",
+    "crontab(5)"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "cron": {
+      "type": "string",
+      "description": "The cron schedule: five fields, or an @ shortcut. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": "0 3 * * 1-5"
+     },
+     "name": {
+      "type": "string",
+      "description": "Unit name (without .service or .timer). The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": "nightly-backup"
+     },
+     "command": {
+      "type": "string",
+      "description": "The command the service runs. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": "/usr/local/bin/backup.sh --full"
+     },
+     "scope": {
+      "enum": [
+       "system",
+       "user"
+      ],
+      "default": "system",
+      "description": "System units in /etc/systemd/system, or user units under ~/.config/systemd/user."
+     },
+     "user": {
+      "type": "string",
+      "description": "User the service runs as (system scope). The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": "deploy"
+     },
+     "description": {
+      "type": "string",
+      "description": "Unit description. Empty uses one built from the name. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": ""
+     },
+     "timeZone": {
+      "type": "string",
+      "description": "Time zone added to each OnCalendar line, such as UTC or Europe/Berlin. Empty uses the machine's zone. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": ""
+     },
+     "randomDelay": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": "0",
+      "description": "RandomizedDelaySec in seconds; the page reads the box with parseInt, and 0 or less leaves it out. The page's box is a number box: give a finite number, or \"\" for an empty box. Omitted uses the page's starting value."
+     },
+     "persistent": {
+      "type": "boolean",
+      "default": true,
+      "description": "Persistent=true: run a missed job at the next boot."
+     },
+     "network": {
+      "type": "boolean",
+      "default": true,
+      "description": "Wait for the network (network-online.target)."
+     },
+     "harden": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add the page's sandboxing lines to the service."
+     },
+     "from": {
+      "type": "string",
+      "description": "Optional start for the next run times, as a wall time YYYY-MM-DDTHH:MM or YYYY-MM-DDTHH:MM:SS (years 1000 to 9999) on the machine's clock. Omitted uses the current time, as the page does."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page reports errors."
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "enum": [
+         "ok",
+         "warn",
+         "bad"
+        ]
+       },
+       "title": {
+        "type": "string"
+       },
+       "sub": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "level",
+       "title",
+       "sub"
+      ],
+      "additionalProperties": false,
+      "description": "The page's status tag: its colour (ok, warn, bad), its title and its smaller line (null when the page shows none)."
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "bad",
+          "warn",
+          "ok",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Errors (bad) when the cron line cannot be converted, otherwise the page's notes (info)."
+     },
+     "onCalendar": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The OnCalendar values, one per timer line. Empty when there are errors."
+     },
+     "nextRuns": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "wallTime": {
+         "type": "string"
+        },
+        "weekday": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "wallTime",
+        "weekday"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Up to five next runs as wall times YYYY-MM-DDTHH:MM on the running machine's clock, with the weekday. Empty for @reboot or when there are errors."
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "name",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The unit files with their paths. Empty when there are errors."
+     },
+     "commands": {
+      "type": "string",
+      "description": "Commands to install, enable and check the timer. Empty when there are errors."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "status",
+     "messages",
+     "onCalendar",
+     "nextRuns",
+     "files",
+     "commands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "cron": "30 2 1 * MON",
+     "command": "pg_dump mydb | gzip > /var/backups/db.sql.gz",
+     "name": "monthly-dump",
+     "timeZone": "UTC",
+     "randomDelay": 600,
+     "harden": true,
+     "from": "2027-01-01T00:00"
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "status": {
+      "level": "warn",
+      "title": "Ready to install",
+      "sub": "2 schedule lines"
+     },
+     "messages": [
+      {
+       "level": "info",
+       "text": "Both day-of-month and day-of-week are set. Cron runs the job when either one matches, but a single systemd line requires both. Two OnCalendar lines reproduce the cron behaviour."
+      },
+      {
+       "level": "info",
+       "text": "The command uses shell features (pipes, redirects, variables, wildcards), so it is wrapped in /bin/sh -c. Use absolute paths inside it, because systemd starts with a minimal PATH."
+      },
+      {
+       "level": "info",
+       "text": "Cron emails output through MAILTO. systemd has no equivalent, so read output with journalctl, or add OnFailure= to alert you."
+      }
+     ],
+     "onCalendar": [
+      "*-*-01 02:30:00 UTC",
+      "Mon *-*-* 02:30:00 UTC"
+     ],
+     "nextRuns": [
+      {
+       "wallTime": "2027-01-01T02:30",
+       "weekday": "Fri"
+      },
+      {
+       "wallTime": "2027-01-04T02:30",
+       "weekday": "Mon"
+      },
+      {
+       "wallTime": "2027-01-11T02:30",
+       "weekday": "Mon"
+      },
+      {
+       "wallTime": "2027-01-18T02:30",
+       "weekday": "Mon"
+      },
+      {
+       "wallTime": "2027-01-25T02:30",
+       "weekday": "Mon"
+      }
+     ],
+     "files": [
+      {
+       "name": "/etc/systemd/system/monthly-dump.timer",
+       "text": "[Unit]\nDescription=Timer for Scheduled job monthly-dump\n\n[Timer]\nOnCalendar=*-*-01 02:30:00 UTC\nOnCalendar=Mon *-*-* 02:30:00 UTC\nPersistent=true\nRandomizedDelaySec=600\n\n[Install]\nWantedBy=timers.target\n"
+      },
+      {
+       "name": "/etc/systemd/system/monthly-dump.service",
+       "text": "[Unit]\nDescription=Scheduled job monthly-dump\nWants=network-online.target\nAfter=network-online.target\n\n[Service]\nType=oneshot\nUser=deploy\nExecStart=/bin/sh -c 'pg_dump mydb | gzip > /var/backups/db.sql.gz'\nNoNewPrivileges=true\nPrivateTmp=true\n"
+      }
+     ],
+     "commands": "# 1. Save the two files\n#    /etc/systemd/system/monthly-dump.timer\n#    /etc/systemd/system/monthly-dump.service\n# 2. Check them\nsystemd-analyze verify /etc/systemd/system/monthly-dump.service /etc/systemd/system/monthly-dump.timer\nsystemd-analyze calendar '*-*-01 02:30:00 UTC'\nsystemd-analyze calendar 'Mon *-*-* 02:30:00 UTC'\n# 3. Enable the timer\nsudo systemctl daemon-reload && sudo systemctl enable --now monthly-dump.timer\n# 4. Confirm the schedule, test once, read the log\nsudo systemctl list-timers monthly-dump.timer\nsudo systemctl start monthly-dump.service\njournalctl -u monthly-dump.service -e\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-ops-bench.ssh-key-check",
+   "name": "SSH public key check",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Ops Bench",
+   "description": "Reads OpenSSH public keys (one per line, with authorized_keys options in front, or RFC 4716 blocks) and decodes each one: key type, size, comment, options, the SHA256 fingerprint as ssh-keygen -l shows it, the hex digest, the key data length and type-specific facts such as the RSA exponent or ECDSA curve. It flags weak or deprecated keys (RSA under 2048 bits, DSA), warns about RSA under 3072 bits, unusual exponents and duplicate keys, notes security-key (FIDO2) keys and reports lines it cannot decode. It checks only the public key text; it cannot tell whether a key is in use or who holds the private key.",
+   "specs": [
+    "RFC 4253 section 6.6",
+    "RFC 4716",
+    "OpenSSH authorized_keys format"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "keys": {
+      "type": "string",
+      "description": "The keys to check. Omitted or blank shows the page's prompt. Line breaks are kept; CRLF and CR read as LF, as in a text area.",
+      "default": ""
+     },
+     "examples": {
+      "type": "boolean",
+      "default": false,
+      "description": "Check the page's built-in example keys instead (its Load examples button). Giving both keys and examples: true is refused."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "level": {
+          "enum": [
+           "ok",
+           "warn",
+           "bad"
+          ]
+         },
+         "title": {
+          "type": "string"
+         },
+         "sub": {
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "level",
+         "title",
+         "sub"
+        ],
+        "additionalProperties": false,
+        "description": "The page's status tag: its colour (ok, warn, bad), its title and its smaller line (null when the page shows none)."
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The status tag; null when the box is blank."
+     },
+     "prompt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The page's prompt when the box is blank; otherwise null."
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "bad",
+          "warn",
+          "ok",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "\"Every line was empty or a comment.\" when no key line was found; otherwise empty."
+     },
+     "keys": {
+      "type": "array",
+      "description": "One entry per key line, in order.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "line": {
+         "type": "string",
+         "description": "Where the key was read: \"Line N\" (counting every line of the input) or \"RFC 4716 block\"."
+        },
+        "ok": {
+         "type": "boolean"
+        },
+        "error": {
+         "type": "string",
+         "description": "Why the line could not be decoded (when ok is false)."
+        },
+        "keyType": {
+         "type": "string"
+        },
+        "bits": {
+         "type": "integer",
+         "description": "Key size in bits (0 when the page does not know it)."
+        },
+        "comment": {
+         "type": "string"
+        },
+        "options": {
+         "type": "string"
+        },
+        "facts": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "value": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "value"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "payloadBytes": {
+         "type": "integer"
+        },
+        "fingerprint": {
+         "type": "string"
+        },
+        "sha256Hex": {
+         "type": "string"
+        },
+        "findings": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "level": {
+            "enum": [
+             "bad",
+             "warn",
+             "ok",
+             "info"
+            ]
+           },
+           "text": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "level",
+           "text"
+          ],
+          "additionalProperties": false
+         },
+         "description": "The page's findings for this key."
+        }
+       },
+       "required": [
+        "line",
+        "ok"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "status",
+     "prompt",
+     "messages",
+     "keys"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "examples": true
+    },
+    "output": {
+     "ok": true,
+     "status": {
+      "level": "bad",
+      "title": "Problems found",
+      "sub": "3 keys checked"
+     },
+     "prompt": null,
+     "messages": [],
+     "keys": [
+      {
+       "line": "Line 1",
+       "ok": true,
+       "keyType": "ssh-ed25519",
+       "bits": 256,
+       "comment": "deploy@example-host",
+       "options": "",
+       "facts": [],
+       "payloadBytes": 51,
+       "fingerprint": "SHA256:vp+zBeW/xqoF+hOi6o8Vvk5+6PaS8oqh6ZWOq33faZo",
+       "sha256Hex": "be9fb305e5bfc6aa05fa13a2ea8f15be4e7ee8f692f28aa1e9958eab7ddf699a",
+       "findings": [
+        {
+         "level": "ok",
+         "text": "Ed25519 is a modern, fast key type and a good default."
+        }
+       ]
+      },
+      {
+       "line": "Line 2",
+       "ok": true,
+       "keyType": "ecdsa-sha2-nistp256",
+       "bits": 256,
+       "comment": "laptop",
+       "options": "",
+       "facts": [
+        {
+         "name": "Curve",
+         "value": "nistp256"
+        }
+       ],
+       "payloadBytes": 104,
+       "fingerprint": "SHA256:CT+G693VNIrYvO+uJT610Kc6s8tRyhK668+vAw9Ibos",
+       "sha256Hex": "093f86ebddd5348ad8bcefae253eb5d0a73ab3cb51ca12baebcfaf030f486e8b",
+       "findings": [
+        {
+         "level": "ok",
+         "text": "ECDSA on nistp256 is acceptable. Ed25519 is simpler to use safely."
+        }
+       ]
+      },
+      {
+       "line": "Line 3",
+       "ok": true,
+       "keyType": "ssh-rsa",
+       "bits": 1024,
+       "comment": "ci@example-host",
+       "options": "from=\"10.0.0.0/8\",no-port-forwarding",
+       "facts": [
+        {
+         "name": "Public exponent",
+         "value": "65537"
+        }
+       ],
+       "payloadBytes": 151,
+       "fingerprint": "SHA256:S1cNg/qPC5W4ORG6hsmlpTU2OzXjK6YjM5y0nA6Aiqw",
+       "sha256Hex": "4b570d83fa8f0b95b83911ba86c9a5a535363b35e32ba623339cb49c0e808aac",
+       "findings": [
+        {
+         "level": "bad",
+         "text": "RSA 1024-bit is below the 2048-bit minimum most services enforce. Generate a new key: ssh-keygen -t ed25519."
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-ops-bench.env-to-k8s",
+   "name": ".env to Kubernetes ConfigMap and Secret",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Ops Bench",
+   "description": "Reads a .env file and splits its keys between a Kubernetes ConfigMap and a Secret: keys whose names contain a sensitive word (the list can be changed), well-known connection-string keys, and values that look like a URL with a password or a private key go to the Secret; keys with a public client-side prefix (NEXT_PUBLIC_, VITE_ and similar) stay in the ConfigMap; keys can be forced either way. It writes both manifests (Secret as stringData or base64 data, optionally immutable), a combined file, the envFrom block for a container spec and kubectl commands, and lists where each key went and why. It warns about lines it cannot read, unclosed quotes, invalid key names (skipped), names envFrom will skip, $ references (copied literally) and repeated keys (the last value wins), and reports a bad base name or namespace and data over the 1 MiB limit. Base64 in a Secret is encoding, not encryption; the tool does not encrypt or upload anything.",
+   "specs": [
+    "Kubernetes ConfigMap",
+    "Kubernetes Secret",
+    "dotenv format"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "env": {
+      "type": "string",
+      "description": "The .env text. Omitted uses the page's sample file. Line breaks are kept; CRLF and CR read as LF, as in a text area."
+     },
+     "name": {
+      "type": "string",
+      "description": "Base name for the ConfigMap and Secret. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": "myapp"
+     },
+     "namespace": {
+      "type": "string",
+      "description": "Namespace. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": "production"
+     },
+     "format": {
+      "enum": [
+       "stringData",
+       "data"
+      ],
+      "default": "stringData",
+      "description": "Secret values as plain stringData, or base64 data."
+     },
+     "words": {
+      "type": "string",
+      "description": "Sensitive words, separated by commas or spaces; a key whose name contains one goes to the Secret. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": "SECRET, PASSWORD, PASSWD, PASS, PWD, TOKEN, KEY, APIKEY, PRIVATE, CREDENTIAL, CREDENTIALS, AUTH, DSN, SALT"
+     },
+     "alwaysSecret": {
+      "type": "string",
+      "description": "Keys that always go to the Secret, separated by commas or spaces. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": ""
+     },
+     "alwaysConfigMap": {
+      "type": "string",
+      "description": "Keys that always go to the ConfigMap, separated by commas or spaces. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": ""
+     },
+     "immutable": {
+      "type": "boolean",
+      "default": false,
+      "description": "Mark both objects immutable: true."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page reports errors."
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "enum": [
+         "ok",
+         "warn",
+         "bad"
+        ]
+       },
+       "title": {
+        "type": "string"
+       },
+       "sub": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "level",
+       "title",
+       "sub"
+      ],
+      "additionalProperties": false,
+      "description": "The page's status tag: its colour (ok, warn, bad), its title and its smaller line (null when the page shows none)."
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "bad",
+          "warn",
+          "ok",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Errors (bad), warnings (warn), then the page's note that base64 is not encryption (info) whenever manifests are shown."
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "key": {
+         "type": "string"
+        },
+        "goesTo": {
+         "enum": [
+          "ConfigMap",
+          "Secret"
+         ]
+        },
+        "reason": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "key",
+        "goesTo",
+        "reason"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Where each key went and why."
+     },
+     "configMapFile": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The ConfigMap file name the page shows; null when there is no ConfigMap."
+     },
+     "configMapYaml": {
+      "type": "string"
+     },
+     "configMapNote": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The page's note when no ConfigMap is made."
+     },
+     "secretFile": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The Secret file name the page shows; null when there is no Secret."
+     },
+     "secretYaml": {
+      "type": "string"
+     },
+     "secretNote": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The page's note when no Secret is made."
+     },
+     "combined": {
+      "type": "string",
+      "description": "Both documents in one file."
+     },
+     "envFrom": {
+      "type": "string",
+      "description": "The envFrom block for a container spec."
+     },
+     "commands": {
+      "type": "string",
+      "description": "kubectl commands."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "status",
+     "messages",
+     "rows",
+     "configMapFile",
+     "configMapYaml",
+     "configMapNote",
+     "secretFile",
+     "secretYaml",
+     "secretNote",
+     "combined",
+     "envFrom",
+     "commands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "env": "LOG_LEVEL=info\nSMTP_USER=mailer\nNEXT_PUBLIC_SITE_URL=https://shop.example.org\nCACHE_TTL=300",
+     "name": "shop",
+     "namespace": "web",
+     "alwaysSecret": "SMTP_USER",
+     "format": "data"
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "status": {
+      "level": "ok",
+      "title": "Manifests ready",
+      "sub": "3 in ConfigMap, 1 in Secret"
+     },
+     "messages": [
+      {
+       "level": "info",
+       "text": "Base64 in a Secret is encoding, not encryption. Do not commit the Secret manifest. Use Sealed Secrets, External Secrets or SOPS for anything in Git."
+      }
+     ],
+     "rows": [
+      {
+       "key": "LOG_LEVEL",
+       "goesTo": "ConfigMap",
+       "reason": "No sensitive signal"
+      },
+      {
+       "key": "SMTP_USER",
+       "goesTo": "Secret",
+       "reason": "You forced it into the Secret"
+      },
+      {
+       "key": "NEXT_PUBLIC_SITE_URL",
+       "goesTo": "ConfigMap",
+       "reason": "Public client-side prefix"
+      },
+      {
+       "key": "CACHE_TTL",
+       "goesTo": "ConfigMap",
+       "reason": "No sensitive signal"
+      }
+     ],
+     "configMapFile": "shop-config.yaml",
+     "configMapYaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: shop-config\n  namespace: web\ndata:\n  LOG_LEVEL: \"info\"\n  NEXT_PUBLIC_SITE_URL: \"https://shop.example.org\"\n  CACHE_TTL: \"300\"\n",
+     "configMapNote": null,
+     "secretFile": "shop-secret.yaml",
+     "secretYaml": "apiVersion: v1\nkind: Secret\nmetadata:\n  name: shop-secret\n  namespace: web\ntype: Opaque\ndata:\n  SMTP_USER: \"bWFpbGVy\"\n",
+     "secretNote": null,
+     "combined": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: shop-config\n  namespace: web\ndata:\n  LOG_LEVEL: \"info\"\n  NEXT_PUBLIC_SITE_URL: \"https://shop.example.org\"\n  CACHE_TTL: \"300\"\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: shop-secret\n  namespace: web\ntype: Opaque\ndata:\n  SMTP_USER: \"bWFpbGVy\"\n",
+     "envFrom": "envFrom:\n  - configMapRef:\n      name: shop-config\n  - secretRef:\n      name: shop-secret\n",
+     "commands": "# Validate against the API server without changing anything\nkubectl apply -n web --dry-run=server -f manifests.yaml\n# Apply\nkubectl apply -n web -f manifests.yaml\n# Check the result\nkubectl get configmap shop-config -n web -o yaml\nkubectl get secret shop-secret -n web\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-ops-bench.hsts",
+   "name": "HSTS header builder",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Ops Bench",
+   "description": "Builds a Strict-Transport-Security header from a max-age, includeSubDomains and preload, checks it against the HSTS preload list's header requirements, and gives the config for nginx, Apache, Caddy or Cloudflare, a curl command to check the live site, the preload submission address and a stepped rollout plan. It can also audit a header you paste (repeated directives, missing or bad max-age, unknown directives, preload requirements). It checks only the header text; it does not visit the site or the preload list, which also requires a valid certificate and an HTTP to HTTPS redirect.",
+   "specs": [
+    "RFC 6797",
+    "hstspreload.org submission requirements"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "maxAge": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "default": "2",
+      "description": "max-age as a count of the chosen unit. The page's box is a number box: give a finite number, or \"\" for an empty box. Omitted uses the page's starting value."
+     },
+     "unit": {
+      "enum": [
+       "seconds",
+       "days",
+       "weeks",
+       "years"
+      ],
+      "default": "years",
+      "description": "The max-age unit; a year is 365 days."
+     },
+     "includeSubDomains": {
+      "type": "boolean",
+      "default": true
+     },
+     "preload": {
+      "type": "boolean",
+      "default": true
+     },
+     "server": {
+      "enum": [
+       "nginx",
+       "apache",
+       "caddy",
+       "cloudflare"
+      ],
+      "default": "nginx",
+      "description": "Which server config to show."
+     },
+     "domain": {
+      "type": "string",
+      "description": "Domain for the server config, the curl check and the preload address. Empty, or text with anything other than letters, digits, dots and hyphens, uses example.com. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": ""
+     },
+     "audit": {
+      "type": "string",
+      "description": "A header value to audit, as the page's audit box; surrounding spaces are trimmed and empty skips the audit. The text goes into the page's one-line box, which drops line breaks (CR and LF).",
+      "default": ""
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when the page reports errors."
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "enum": [
+         "ok",
+         "warn",
+         "bad"
+        ]
+       },
+       "title": {
+        "type": "string"
+       },
+       "sub": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "level",
+       "title",
+       "sub"
+      ],
+      "additionalProperties": false,
+      "description": "The page's status tag: its colour (ok, warn, bad), its title and its smaller line (null when the page shows none)."
+     },
+     "messages": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "bad",
+          "warn",
+          "ok",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Errors (bad) when the header cannot be built; otherwise empty."
+     },
+     "header": {
+      "type": "string",
+      "description": "The Strict-Transport-Security value. Empty when there are errors."
+     },
+     "seconds": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "max-age in seconds; null when there are errors."
+     },
+     "preloadChecks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "bad",
+          "warn",
+          "ok",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The preload list requirements for this header."
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "bad",
+          "warn",
+          "ok",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's other findings."
+     },
+     "serverConfig": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "server": {
+          "type": "string"
+         },
+         "label": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "server",
+         "label",
+         "text"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The chosen server's config with the page's label; null when there are errors."
+     },
+     "verify": {
+      "type": "string",
+      "description": "curl command to check the live header. Empty when there are errors."
+     },
+     "preloadUrl": {
+      "type": "string",
+      "description": "The preload list submission address for the domain. Empty when there are errors."
+     },
+     "rollout": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "type": "string"
+        },
+        "maxAge": {
+         "type": "string"
+        },
+        "seconds": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "when",
+        "maxAge",
+        "seconds"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's safer rollout steps."
+     },
+     "audit": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "level": {
+             "enum": [
+              "bad",
+              "warn",
+              "ok",
+              "info"
+             ]
+            },
+            "text": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "level",
+            "text"
+           ],
+           "additionalProperties": false
+          },
+          "description": "Findings for the pasted header, then its preload checks."
+         }
+        },
+        "required": [
+         "findings"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The audit of the pasted header; null when the audit box is empty."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "status",
+     "messages",
+     "header",
+     "seconds",
+     "preloadChecks",
+     "findings",
+     "serverConfig",
+     "verify",
+     "preloadUrl",
+     "rollout",
+     "audit"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "maxAge": 6,
+     "unit": "weeks",
+     "preload": false,
+     "domain": "shop.example.org",
+     "server": "caddy",
+     "audit": "max-age=300; includeSubDomains; includeSubDomains"
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "status": {
+      "level": "ok",
+      "title": "Header ready",
+      "sub": "6 weeks"
+     },
+     "messages": [],
+     "header": "max-age=3628800; includeSubDomains",
+     "seconds": 3628800,
+     "preloadChecks": [
+      {
+       "level": "bad",
+       "text": "max-age is at least 31,536,000 seconds (1 year). Yours is 3,628,800."
+      },
+      {
+       "level": "ok",
+       "text": "includeSubDomains is set."
+      },
+      {
+       "level": "bad",
+       "text": "The preload directive is required for preload."
+      }
+     ],
+     "findings": [
+      {
+       "level": "warn",
+       "text": "includeSubDomains forces HTTPS on every subdomain, including internal tools, mail hosts and staging. Confirm they all serve valid certificates first."
+      },
+      {
+       "level": "info",
+       "text": "Browsers only honour this header over HTTPS. Send it once per response, because when a response has several copies only the first counts."
+      }
+     ],
+     "serverConfig": {
+      "server": "caddy",
+      "label": "Caddyfile",
+      "text": "shop.example.org, www.shop.example.org {\n    header Strict-Transport-Security \"max-age=3628800; includeSubDomains\"\n}\n\n# Caddy redirects HTTP to HTTPS automatically. Nothing else is needed.\n"
+     },
+     "verify": "curl -sI https://shop.example.org | grep -i strict-transport-security",
+     "preloadUrl": "https://hstspreload.org/?domain=shop.example.org",
+     "rollout": [
+      {
+       "when": "Day 1",
+       "maxAge": "5 minutes",
+       "seconds": 300
+      },
+      {
+       "when": "After 1 day",
+       "maxAge": "1 day",
+       "seconds": 86400
+      },
+      {
+       "when": "After 1 week",
+       "maxAge": "1 week",
+       "seconds": 604800
+      },
+      {
+       "when": "After 1 month",
+       "maxAge": "30 days",
+       "seconds": 2592000
+      },
+      {
+       "when": "Final",
+       "maxAge": "2 years",
+       "seconds": 63072000
+      }
+     ],
+     "audit": {
+      "findings": [
+       {
+        "level": "bad",
+        "text": "\"includesubdomains\" appears more than once. Browsers must ignore a header with repeated directives."
+       },
+       {
+        "level": "info",
+        "text": "max-age is 300 seconds (5 minutes)."
+       },
+       {
+        "level": "bad",
+        "text": "max-age is at least 31,536,000 seconds (1 year). Yours is 300."
+       },
+       {
+        "level": "ok",
+        "text": "includeSubDomains is set."
+       },
+       {
+        "level": "bad",
+        "text": "The preload directive is required for preload."
+       }
+      ]
+     }
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  },
+  {
+   "id": "fgt.fu-ops-bench.pg-hba",
+   "name": "pg_hba.conf builder",
+   "version": "1.0.0",
+   "set": null,
+   "setName": "Ops Bench",
+   "description": "Builds a PostgreSQL pg_hba.conf from an ordered list of rules (connection type, database, user, address, method, options), checking each one: required fields, address and CIDR syntax, methods that do not fit the connection type, trust and password over the network, wide-open addresses, deprecated md5, host rules that allow unencrypted connections, and rules that can never match because an earlier rule already covers them. Rules with errors are left out of the file. It also gives the page's notes and its apply and verify commands. It writes text only; it does not connect to a server.",
+   "specs": [
+    "PostgreSQL pg_hba.conf",
+    "PostgreSQL client authentication methods"
+   ],
+   "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "rules": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "preset": {
+         "enum": [
+          "peer",
+          "app",
+          "repl",
+          "deny"
+         ],
+         "description": "Start from one of the page's preset rules; the other fields change it. Without a preset the rule starts as the page's Add rule row: hostssl, empty database, user and address, scram-sha-256."
+        },
+        "type": {
+         "enum": [
+          "local",
+          "host",
+          "hostssl",
+          "hostnossl"
+         ]
+        },
+        "database": {
+         "type": "string",
+         "description": "Database column (all, sameuser, a name, or a comma list). The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+        },
+        "user": {
+         "type": "string",
+         "description": "User column (all, a role, +group, or a comma list). The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+        },
+        "address": {
+         "type": "string",
+         "description": "Address column (CIDR, IP, hostname or all). The page disables this box for local rules but keeps its text. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+        },
+        "method": {
+         "enum": [
+          "scram-sha-256",
+          "md5",
+          "password",
+          "peer",
+          "ident",
+          "trust",
+          "reject",
+          "cert",
+          "gss"
+         ]
+        },
+        "options": {
+         "type": "string",
+         "description": "Options column, such as clientcert=verify-full. The text goes into the page's one-line box, which drops line breaks (CR and LF)."
+        }
+       },
+       "required": [],
+       "additionalProperties": false
+      },
+      "description": "The rules in order. Omitted uses the page's starting rules (the peer and app presets); an empty list is the page with no rules."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": true
+     },
+     "valid": {
+      "type": "boolean",
+      "description": "False when any rule has errors."
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "enum": [
+         "ok",
+         "warn",
+         "bad"
+        ]
+       },
+       "title": {
+        "type": "string"
+       },
+       "sub": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "level",
+       "title",
+       "sub"
+      ],
+      "additionalProperties": false,
+      "description": "The page's status tag: its colour (ok, warn, bad), its title and its smaller line (null when the page shows none)."
+     },
+     "editorNote": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The page's note when there are no rules."
+     },
+     "rules": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "rule": {
+         "type": "integer"
+        },
+        "inFile": {
+         "type": "boolean"
+        },
+        "messages": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "level": {
+            "enum": [
+             "bad",
+             "warn",
+             "ok",
+             "info"
+            ]
+           },
+           "text": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "level",
+           "text"
+          ],
+          "additionalProperties": false
+         },
+         "description": "Errors (bad), then findings, for this rule."
+        }
+       },
+       "required": [
+        "rule",
+        "inFile",
+        "messages"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Each rule's checks, numbered from 1."
+     },
+     "file": {
+      "type": "string",
+      "description": "The pg_hba.conf text."
+     },
+     "notes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "level": {
+         "enum": [
+          "bad",
+          "warn",
+          "ok",
+          "info"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "level",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "description": "The page's notes (info)."
+     },
+     "commands": {
+      "type": "string",
+      "description": "The page's apply and verify commands."
+     }
+    },
+    "required": [
+     "ok",
+     "valid",
+     "status",
+     "editorNote",
+     "rules",
+     "file",
+     "notes",
+     "commands"
+    ],
+    "additionalProperties": false
+   },
+   "example": {
+    "input": {
+     "rules": [
+      {
+       "preset": "peer"
+      },
+      {
+       "type": "host",
+       "database": "all",
+       "user": "all",
+       "address": "0.0.0.0/0",
+       "method": "trust"
+      },
+      {
+       "preset": "app"
+      }
+     ]
+    },
+    "output": {
+     "ok": true,
+     "valid": true,
+     "status": {
+      "level": "bad",
+      "title": "Ready, but risky",
+      "sub": "3 rules, checked in order"
+     },
+     "editorNote": null,
+     "rules": [
+      {
+       "rule": 1,
+       "inFile": true,
+       "messages": []
+      },
+      {
+       "rule": 2,
+       "inFile": true,
+       "messages": [
+        {
+         "level": "bad",
+         "text": "trust on a TCP rule accepts connections with no password from any address on the network. Use scram-sha-256 instead."
+        }
+       ]
+      },
+      {
+       "rule": 3,
+       "inFile": true,
+       "messages": [
+        {
+         "level": "warn",
+         "text": "Unreachable. Rule 2 already matches every connection this rule would, and the first match wins. Move this rule above rule 2 or remove it."
+        }
+       ]
+      }
+     ],
+     "file": "# TYPE   DATABASE  USER      ADDRESS      METHOD\nlocal    all       postgres               peer\nhost     all       all       0.0.0.0/0    trust\nhostssl  appdb     appuser   10.0.0.0/16  scram-sha-256\n",
+     "notes": [
+      {
+       "level": "info",
+       "text": "scram-sha-256 needs roles whose passwords are stored as SCRAM. Check password_encryption = scram-sha-256, and re-set any password that was stored as md5 with ALTER ROLE ... PASSWORD."
+      },
+      {
+       "level": "info",
+       "text": "hostssl and cert only match when ssl = on and the certificate files are configured in postgresql.conf."
+      },
+      {
+       "level": "info",
+       "text": "A connection that matches no rule is rejected with \"no pg_hba.conf entry\". Read the client host, user, database and SSL state in that error to see which rule is missing."
+      }
+     ],
+     "commands": "# Find the file PostgreSQL is actually using\npsql -U postgres -c \"SHOW hba_file;\"\n# After editing it, check for syntax errors (PostgreSQL 10+, superuser)\npsql -U postgres -c \"SELECT line_number, error FROM pg_hba_file_rules WHERE error IS NOT NULL;\"\n# Reload without dropping connections\npsql -U postgres -c \"SELECT pg_reload_conf();\"\n"
+    }
+   },
+   "credit": "Finister Global Trust, founder Marque Treyvaughn Finister"
+  }
+ ]
+}
+</script>
+<script id="finister-tools-layer">
+/* Finister link-ready layer: every tool on window.FinisterTools[id].run(input), JSON in, JSON out. Uses the same engine functions as the page. Finister Global Trust, founder Marque Treyvaughn Finister. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var T = root.FinisterTools = root.FinisterTools || {};
+  function E(code, message) { var e = new Error(message); e.code = code; return e; }
+  function fail(e) { return { ok: false, errors: [{ code: (e && e.code) || 'E_RUNTIME', message: String((e && e.message) || e) }] }; }
+  function hexOf(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function plainReplacer(k, v) { if (typeof v === 'bigint') return v.toString(); if (v instanceof Uint8Array || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && v.BYTES_PER_ELEMENT === 1)) return hexOf(v); if (v instanceof ArrayBuffer) return hexOf(new Uint8Array(v)); if (v instanceof Map) return Object.fromEntries(v); if (v instanceof Set) return Array.from(v); if (typeof v === 'number' && !isFinite(v)) return String(v); return v; }
+  function plain(x) { return JSON.parse(JSON.stringify(x === undefined ? null : x, plainReplacer)); }
+  function done(out) { return Object.assign({ ok: true }, plain(out === undefined ? {} : out)); }
+  function reg(id, fn) {
+    T[id] = { id: id, run: function (input) {
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) return fail(E('E_INPUT', 'Input must be a JSON object.'));
+      try { var r = fn(input); return (r && typeof r.then === 'function') ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
+    } };
+  }
+  function req(o, k, type) { if (o[k] === undefined || o[k] === null || o[k] === '') throw E('E_MISSING', 'Missing required field "' + k + '".'); return typed(o, k, type); }
+  function opt(o, k, type, dflt) { return (o[k] === undefined || o[k] === null) ? dflt : typed(o, k, type); }
+  function typed(o, k, type) { var v = o[k];
+    if (type === 'integer' ? !(typeof v === 'number' && Number.isInteger(v)) : type === 'array' ? !Array.isArray(v) : typeof v !== type) throw E('E_TYPE', 'Field "' + k + '" must be ' + (type === 'integer' ? 'an integer' : 'a' + (/^[aeiou]/.test(type) ? 'n ' : ' ') + type) + '.');
+    return v; }
+  function oneOf(o, k, list, dflt) { var v = o[k] === undefined || o[k] === null ? dflt : o[k]; if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.join(', ') + '.'); return v; }
+  function b64ToBytes(s, k) { s = String(s).replace(/\s/g, ''); if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(s)) throw E('E_BASE64', 'Field "' + (k || 'base64') + '" is not valid base64.'); s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function bytesToB64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return (typeof btoa === 'function') ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); }
+  // Ops Bench (idSet fu-ops-bench). The page keeps its five engines as top-level functions in its engines script
+  // (buildSystemdUnits, analyzeSshInput, compileEnvToK8s, buildHsts with auditHsts, buildPgHba), which touch no DOM. The
+  // page shows one tab at a time, reads its boxes, calls the engine, and shows a status tag, findings and code blocks.
+  // Each tool puts its JSON values in as the page's boxes would hold them, calls the same function, and returns what the
+  // page shows.
+  var EN = root.FinisterEngineOpsBench, SAMP = root.FinisterOpsBenchSamples;
+  if (!EN || typeof EN.buildSystemdUnits !== 'function' || !SAMP) throw new Error('Ops Bench engines did not load.');
+  var P = 'fgt.fu-ops-bench.';
+
+  function known(i, keys) { Object.keys(i).forEach(function (k) { if (keys.indexOf(k) < 0) throw E('E_INPUT', 'Unknown field "' + k + '".'); }); }
+  function tb(i, k, d) {   // a one-line text box: drops line breaks as the box does
+    var v = i[k]; if (v === undefined || v === null) return d;
+    if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string.');
+    return v.replace(/[\r\n]/g, '');
+  }
+  function ta(i, k, d) {   // a text area: line breaks kept, CRLF and CR read as LF as a browser text area does
+    var v = i[k]; if (v === undefined || v === null) return d;
+    if (typeof v !== 'string') throw E('E_TYPE', 'Field "' + k + '" must be a string.');
+    return v.replace(/\r\n?/g, '\n');
+  }
+  function nbox(i, k, d) { // a number box (type=number): omitted is the page's starting value; '' is an empty box
+    var v = i[k]; if (v === undefined || v === null) return d;
+    if (v === '') return '';
+    if (typeof v !== 'number' || !isFinite(v)) throw E('E_TYPE', 'Field "' + k + '" must be a finite number or "" (an empty box).');
+    return String(v);
+  }
+  function sel(i, k, d, list) { var v = i[k]; if (v === undefined || v === null) return d;
+    if (list.indexOf(v) < 0) throw E('E_VALUE', 'Field "' + k + '" must be one of: ' + list.map(function (x) { return JSON.stringify(x); }).join(', ') + '.'); return v; }
+  function flag(i, k, d) { return opt(i, k, 'boolean', d); }
+  function call(f, args) { try { return f.apply(null, args); } catch (e) { throw E('E_ENGINE', 'Engine error: ' + ((e && e.message) || e)); } }
+  function strs(a) { return Array.isArray(a) && a.every(function (t) { return typeof t === 'string'; }); }
+  function bad(w) { return E('E_ENGINE', 'Unexpected engine output' + (w ? ' (' + w + ')' : '') + '.'); }
+  function lv(list, level) { return list.map(function (t) { return { level: level, text: t }; }); }
+  function finds(a, w) {
+    if (!Array.isArray(a)) throw bad(w);
+    return a.map(function (f) { if (!f || typeof f.text !== 'string' || ['bad', 'warn', 'ok', 'info'].indexOf(f.level) < 0) throw bad(w); return { level: f.level, text: f.text }; });
+  }
+  function worst(items) { return items.some(function (f) { return f.level === 'bad'; }) ? 'bad' : items.some(function (f) { return f.level === 'warn'; }) ? 'warn' : 'ok'; }
+  function tag(level, title, sub) { return { level: level, title: title, sub: sub === undefined || sub === '' ? null : sub }; }
+  function pl(n, word, plural) { return n + ' ' + (n > 1 ? (plural || word + 's') : word); }
+
+  // ---- 1. Cron to systemd timer ----
+  var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function wall(s) {       // YYYY-MM-DDTHH:MM[:SS] as a wall time on this machine's clock
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(s);
+    if (!m) throw E('E_VALUE', 'Field "from" must be a wall time written YYYY-MM-DDTHH:MM or YYYY-MM-DDTHH:MM:SS.');
+    var y = +m[1], mo = +m[2], d = +m[3], h = +m[4], mi = +m[5], se = m[6] === undefined ? 0 : +m[6];
+    var dim = [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (y < 1000 || mo < 1 || mo > 12 || d < 1 || d > dim[mo - 1] || h > 23 || mi > 59 || se > 59) throw E('E_RANGE', 'Field "from" is not a real date and time (years 1000 to 9999).');
+    return new Date(y, mo - 1, d, h, mi, se);
+  }
+  function wallOut(t) {
+    if (!t || typeof t.getFullYear !== 'function' || !isFinite(t.getTime())) throw bad('cron next runs');
+    return { wallTime: t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()) + 'T' + p2(t.getHours()) + ':' + p2(t.getMinutes()), weekday: DOW[t.getDay()] };
+  }
+  reg(P + 'cron-systemd', function (i) {
+    known(i, ['cron', 'name', 'command', 'scope', 'user', 'description', 'timeZone', 'randomDelay', 'persistent', 'network', 'harden', 'from']);
+    var from = (i.from === undefined || i.from === null) ? null : wall(typed(i, 'from', 'string'));
+    var delay = nbox(i, 'randomDelay', '0');
+    var r = call(EN.buildSystemdUnits, [{ cron: tb(i, 'cron', '0 3 * * 1-5'), name: tb(i, 'name', 'nightly-backup'), command: tb(i, 'command', '/usr/local/bin/backup.sh --full'),
+      user: tb(i, 'user', 'deploy'), scope: sel(i, 'scope', 'system', ['system', 'user']), desc: tb(i, 'description', ''), tz: tb(i, 'timeZone', ''),
+      delay: parseInt(delay || '0', 10), persistent: flag(i, 'persistent', true), network: flag(i, 'network', true), harden: flag(i, 'harden', false) }]);
+    if (!r || !strs(r.errors) || !strs(r.notes)) throw bad('cron');
+    if (r.errors.length) return { valid: false, status: tag('bad', 'Needs a fix'), messages: lv(r.errors, 'bad'), onCalendar: [], nextRuns: [], files: [], commands: '' };
+    if (!strs(r.lines) || !Array.isArray(r.files) || typeof r.commands !== 'string' || !r.model) throw bad('cron');
+    var next = from ? call(EN.nextCronRuns, [r.model, from, 5]) : r.next;
+    if (!Array.isArray(next)) throw bad('cron next runs');
+    var n = r.lines.length;
+    return { valid: true,
+      status: tag(r.notes.length > 1 ? 'warn' : 'ok', 'Ready to install', r.model.reboot ? 'Runs after boot' : pl(n, 'schedule line')),
+      messages: lv(r.notes, 'info'), onCalendar: r.lines.slice(), nextRuns: next.map(wallOut),
+      files: r.files.map(function (f) { if (!f || typeof f.name !== 'string' || typeof f.text !== 'string') throw bad('cron files'); return { name: f.name, text: f.text }; }),
+      commands: r.commands };
+  });
+
+  // ---- 2. SSH public key check ----
+  reg(P + 'ssh-key-check', function (i) {
+    known(i, ['keys', 'examples']);
+    var ex = flag(i, 'examples', false);
+    if (ex && i.keys !== undefined && i.keys !== null) throw E('E_INPUT', 'Give "keys" or "examples": true, not both. The page\'s Load examples button replaces the box.');
+    var src = ex ? String(SAMP.ssh) : ta(i, 'keys', '');
+    if (!src.trim()) return { status: null, prompt: 'Paste a public key on the left, or load the examples to see what a result looks like.', messages: [], keys: [] };
+    var res = call(EN.analyzeSshInput, [src]);
+    if (!Array.isArray(res)) throw bad('ssh');
+    if (!res.length) return { status: tag('bad', 'No keys found'), prompt: null, messages: [{ level: 'bad', text: 'Every line was empty or a comment.' }], keys: [] };
+    var all = [], keys = res.map(function (r) {
+      if (!r || typeof r.line !== 'string') throw bad('ssh');
+      if (r.error) { if (typeof r.error !== 'string') throw bad('ssh'); all.push({ level: 'bad' }); return { line: r.line, ok: false, error: r.error }; }
+      var k = r.result;
+      if (!k || typeof k.keyType !== 'string' || typeof k.fingerprint !== 'string' || !Array.isArray(k.facts)) throw bad('ssh');
+      var f = finds(k.findings, 'ssh'); all = all.concat(f);
+      return { line: r.line, ok: true, keyType: k.keyType, bits: k.bits, comment: k.comment, options: k.options,
+        facts: k.facts.map(function (x) { return { name: String(x[0]), value: String(x[1]) }; }), payloadBytes: k.payloadBytes,
+        fingerprint: k.fingerprint, sha256Hex: k.sha256Hex, findings: f };
+    });
+    var level = worst(all);
+    return { status: tag(level, level === 'ok' ? 'Keys look good' : level === 'warn' ? 'Keys need a look' : 'Problems found', pl(res.length, 'key') + ' checked'),
+      prompt: null, messages: [], keys: keys };
+  });
+
+  // ---- 3. .env to Kubernetes ConfigMap and Secret ----
+  var WORDS = 'SECRET, PASSWORD, PASSWD, PASS, PWD, TOKEN, KEY, APIKEY, PRIVATE, CREDENTIAL, CREDENTIALS, AUTH, DSN, SALT';
+  var B64NOTE = 'Base64 in a Secret is encoding, not encryption. Do not commit the Secret manifest. Use Sealed Secrets, External Secrets or SOPS for anything in Git.';
+  reg(P + 'env-to-k8s', function (i) {
+    known(i, ['env', 'name', 'namespace', 'format', 'words', 'alwaysSecret', 'alwaysConfigMap', 'immutable']);
+    var env = ta(i, 'env', String(SAMP.env)), name = tb(i, 'name', 'myapp');
+    var r = call(EN.compileEnvToK8s, [env, { name: name, namespace: tb(i, 'namespace', 'production'), format: sel(i, 'format', 'stringData', ['stringData', 'data']),
+      words: tb(i, 'words', WORDS), forceSecret: tb(i, 'alwaysSecret', ''), forceConfig: tb(i, 'alwaysConfigMap', ''), immutable: flag(i, 'immutable', false) }]);
+    if (!r || !strs(r.errors) || !strs(r.warnings) || !Array.isArray(r.rows)) throw bad('k8s');
+    var empty = { rows: [], configMapFile: null, configMapYaml: '', configMapNote: null, secretFile: null, secretYaml: '', secretNote: null, combined: '', envFrom: '', commands: '' };
+    if (r.errors.length && !r.rows.length) return Object.assign({ valid: false, status: tag('bad', 'Needs a fix'), messages: lv(r.errors, 'bad').concat(lv(r.warnings, 'warn')) }, empty);
+    if (typeof r.configMapYaml !== 'string' || typeof r.secretYaml !== 'string' || typeof r.combined !== 'string' || typeof r.envFrom !== 'string' || typeof r.commands !== 'string' || !r.counts) throw bad('k8s');
+    var level = r.errors.length ? 'bad' : r.warnings.length ? 'warn' : 'ok', base = name.trim();
+    return { valid: r.errors.length === 0,
+      status: tag(level, level === 'ok' ? 'Manifests ready' : level === 'warn' ? 'Ready, with checks' : 'Needs a fix', r.counts.cm + ' in ConfigMap, ' + r.counts.sec + ' in Secret'),
+      messages: lv(r.errors, 'bad').concat(lv(r.warnings, 'warn'), [{ level: 'info', text: B64NOTE }]),
+      rows: r.rows.map(function (x) { return { key: x.key, goesTo: x.secret ? 'Secret' : 'ConfigMap', reason: x.reason }; }),
+      configMapFile: r.configMapYaml ? base + '-config.yaml' : null, configMapYaml: r.configMapYaml,
+      configMapNote: r.configMapYaml ? null : 'No ConfigMap is created because every key was classified as sensitive.',
+      secretFile: r.secretYaml ? base + '-secret.yaml' : null, secretYaml: r.secretYaml,
+      secretNote: r.secretYaml ? null : 'No Secret is created because no key looked sensitive. Add words or force keys in the form if that is wrong.',
+      combined: r.combined, envFrom: r.envFrom, commands: r.commands };
+  });
+
+  // ---- 4. HSTS header builder ----
+  var SERVERS = { nginx: 'nginx.conf', apache: 'apache vhost', caddy: 'Caddyfile', cloudflare: 'Cloudflare dashboard' };
+  reg(P + 'hsts', function (i) {
+    known(i, ['maxAge', 'unit', 'includeSubDomains', 'preload', 'server', 'domain', 'audit']);
+    var pre = flag(i, 'preload', true), server = sel(i, 'server', 'nginx', Object.keys(SERVERS)), audit = tb(i, 'audit', '').trim();
+    var r = call(EN.buildHsts, [{ value: nbox(i, 'maxAge', '2'), unit: sel(i, 'unit', 'years', ['seconds', 'days', 'weeks', 'years']),
+      includeSubDomains: flag(i, 'includeSubDomains', true), preload: pre, domain: tb(i, 'domain', '') }]);
+    if (!r || !strs(r.errors)) throw bad('hsts');
+    var out;
+    if (r.errors.length) out = { valid: false, status: tag('bad', 'Needs a fix'), messages: lv(r.errors, 'bad'), header: '', seconds: null, preloadChecks: [], findings: [], serverConfig: null, verify: '', preloadUrl: '', rollout: [] };
+    else {
+      if (typeof r.header !== 'string' || !Number.isSafeInteger(r.seconds) || !r.snippets || typeof r.snippets[server] !== 'string' || !Array.isArray(r.rollout)) throw bad('hsts');
+      var f = finds(r.findings, 'hsts');
+      var level = pre ? (r.preloadReady ? 'warn' : 'bad') : (f.some(function (x) { return x.level === 'bad'; }) ? 'bad' : 'ok');
+      out = { valid: true,
+        status: tag(level, pre ? (r.preloadReady ? 'Meets preload requirements' : 'Does not meet preload requirements') : 'Header ready', call(EN.humanDuration, [r.seconds])),
+        messages: [], header: r.header, seconds: r.seconds, preloadChecks: finds(r.checks, 'hsts'), findings: f,
+        serverConfig: { server: server, label: SERVERS[server], text: r.snippets[server] }, verify: r.verify, preloadUrl: r.preloadUrl,
+        rollout: r.rollout.map(function (x) { return { when: x.when, maxAge: x.label, seconds: x.seconds }; }) };
+    }
+    out.audit = null;
+    if (audit) {
+      var a = call(EN.auditHsts, [audit]);
+      if (!a) throw bad('hsts audit');
+      if (a.maxAge !== undefined && a.maxAge !== null && !isFinite(a.maxAge)) throw E('E_RANGE', 'The audited max-age is too large for the page to show as a number.');
+      out.audit = { findings: finds(a.findings, 'hsts audit').concat(finds(a.checks, 'hsts audit')) };
+    }
+    return out;
+  });
+
+  // ---- 5. pg_hba.conf builder ----
+  var TYPES = EN.PG_TYPES.slice(), METHODS = EN.PG_METHODS.slice(), PRESETS = ['peer', 'app', 'repl', 'deny'];
+  function preset(k) { var p = SAMP.pg[k]; return { type: p.type, db: p.db, user: p.user, addr: p.addr, method: p.method, options: p.options }; }
+  reg(P + 'pg-hba', function (i) {
+    known(i, ['rules']);
+    var rules;
+    if (i.rules === undefined || i.rules === null) rules = [preset('peer'), preset('app')];
+    else rules = typed(i, 'rules', 'array').map(function (t, n) {
+      if (t === null || typeof t !== 'object' || Array.isArray(t)) throw E('E_TYPE', 'rules[' + n + '] must be an object.');
+      known(t, ['preset', 'type', 'database', 'user', 'address', 'method', 'options']);
+      var b = (t.preset === undefined || t.preset === null) ? { type: 'hostssl', db: '', user: '', addr: '', method: 'scram-sha-256', options: '' } : preset(sel(t, 'preset', null, PRESETS));
+      return { type: sel(t, 'type', b.type, TYPES), db: tb(t, 'database', b.db), user: tb(t, 'user', b.user), addr: tb(t, 'address', b.addr),
+        method: sel(t, 'method', b.method, METHODS), options: tb(t, 'options', b.options) };
+    });
+    var b = call(EN.buildPgHba, [rules]);
+    if (!b || !Array.isArray(b.results) || b.results.length !== rules.length || typeof b.file !== 'string' || !strs(b.notes) || typeof b.commands !== 'string') throw bad('pg_hba');
+    var errN = 0, all = [];
+    var per = b.results.map(function (r, n) {
+      if (!r || !strs(r.errors)) throw bad('pg_hba');
+      var f = finds(r.findings, 'pg_hba'); all = all.concat(f);
+      if (r.errors.length) errN++;
+      return { rule: n + 1, inFile: !r.errors.length, messages: lv(r.errors, 'bad').concat(f) };
+    });
+    var st;
+    if (errN) st = tag('bad', errN + ' rule' + (errN > 1 ? 's need' : ' needs') + ' a fix', 'Those rules are left out of the file');
+    else if (!rules.length) st = tag('warn', 'No rules');
+    else { var l = worst(all); st = tag(l, l === 'ok' ? 'Rules look consistent' : l === 'warn' ? 'Ready, with checks' : 'Ready, but risky', pl(rules.length, 'rule') + ', checked in order'); }
+    return { valid: errN === 0, status: st, editorNote: rules.length ? null : 'No rules yet. Add one below. With no rules, every connection is rejected.',
+      rules: per, file: b.file, notes: lv(b.notes, 'info'), commands: b.commands };
+  });
+
+})();
+</script>
+</body>
+</html>
