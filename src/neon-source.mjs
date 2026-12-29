@@ -3,6 +3,10 @@
 // The runner reads key hashes only; the keys themselves never leave the database.
 // Finister Global Trust, founder Marque Treyvaughn Finister.
 
+import { createHash } from 'node:crypto';
+
+const hasZeroChar = (x) => typeof x === 'string' ? x.includes('\0') : !!x && typeof x === 'object' && Object.entries(x).some(([k, v]) => k.includes('\0') || hasZeroChar(v));
+
 export function neonSql(url) {
   if (!url) throw new Error('DATABASE_URL is not set');
   const host = new URL(url).hostname.replace(/^[^.]+\./, 'api.');
@@ -62,6 +66,36 @@ export function neonSource(env, fetchImpl = fetch) {
         where (runner_pages.sha256, runner_pages.path) is distinct from (excluded.sha256, excluded.path)
         returning page_url`, [JSON.stringify(list), commit]);
       return { commit, listed: list.length, pinned: rows.length };
+    },
+    // Lists the tools of pinned pages that have no row in finister_tools yet, from each page's own manifest, so a
+    // published page's tools reach the live tool list without anyone adding rows by hand. At most `max` pages a
+    // tick. It only adds rows: a tool id that is already listed is left exactly as it is.
+    async autoList(max = 40) {
+      const pages = await one(sql, `select coalesce(json_agg(x order by x.pinned_at, x.page_url), '[]')::text j from (select p.page_url, p.sha256, p.commit, p.path, p.pinned_at from public.runner_pages p
+        where not exists (select 1 from public.finister_tools f where f.page_url = p.page_url) order by p.pinned_at, p.page_url limit $1) x`, [max]);
+      const out = { pages: pages.length, added: 0, skipped: [] };
+      for (const p of pages) {
+        try {
+          const text = await this.code(p);
+          if (createHash('sha256').update(text).digest('hex') !== p.sha256) throw new Error('code hash does not match its pin');
+          const m = JSON.parse(text).manifest;
+          const rows = [];
+          for (const t of m.tools) {
+            const example = t.example || (Array.isArray(t.examples) ? t.examples[0] : null);
+            const row = { tool_id: t.id, name: t.name, version: t.version || '1.0.0', set_number: t.set ?? m.set ?? null, set_name: t.setName || m.setName || null, description: t.description || null,
+              specs: t.specs || [], input_schema: t.inputSchema, output_schema: t.outputSchema, example, credit: t.credit || m.credit, page_url: p.page_url };
+            // Postgres can't store a zero character inside jsonb; such a tool needs a different example first.
+            if (hasZeroChar(row)) out.skipped.push({ id: t.id, why: 'zero character in its example or schema' }); else rows.push(row);
+          }
+          if (!rows.length) continue;
+          const ins = await sql(`insert into public.finister_tools (tool_id, name, version, set_number, set_name, description, specs, input_schema, output_schema, example, credit, page_url)
+            select v.tool_id, v.name, v.version, v.set_number, v.set_name, v.description, array(select jsonb_array_elements_text(v.specs)), v.input_schema, v.output_schema, v.example, v.credit, v.page_url
+            from jsonb_to_recordset($1::jsonb) as v(tool_id text, name text, version text, set_number int, set_name text, description text, specs jsonb, input_schema jsonb, output_schema jsonb, example jsonb, credit text, page_url text)
+            on conflict (tool_id) do nothing returning tool_id`, [JSON.stringify(rows)]);
+          out.added += ins.length;
+        } catch (e) { out.skipped.push({ page: p.page_url, why: String(e && e.message).slice(0, 120) }); }
+      }
+      return out;
     },
     // The last full scheduled tick that recorded its signature: when it ran, whether it passed, and the signature
     // of the tool list and pins it checked. A few hundred bytes; the tick uses it to skip reading the tool list.

@@ -83,9 +83,9 @@ Not built yet: the checkout page buyers pay on, and sending a new key to the buy
 
 ## Add pages (the sync)
 
-1. Save each link-ready page's HTML anywhere (for example `/mnt/project-files/dev-suites/pages/`). Its rows should already be in `finister_tools`.
+1. Save each link-ready page's HTML anywhere (for example `/mnt/project-files/dev-suites/pages/`). It needs no rows in `finister_tools`: the hourly tick adds them from the page's manifest.
 2. `node scripts/sync.mjs --push <folder or files>`. It packs each page, runs every example in the page's manifest through the packed code, keeps only pages where all pass, and commits and pushes `pages/` with `pages/index.json`.
-3. That's all. A Neon trigger calls `/v1/tick` every hour: it pins every page `pages/index.json` on main lists (new or changed) to main's commit and the file's SHA-256, picks up new rows, tests every row's example, runs the keyed end-to-end check and records the result in `runner_checks`. To make a page live at once, run the `dist/sync.sql` the script also writes.
+3. That's all. A Neon trigger calls `/v1/tick` every hour: it pins every page `pages/index.json` on main lists (new or changed) to main's commit and the file's SHA-256, adds a row for each tool of a pinned page that isn't listed yet (up to 40 pages an hour, never changing a row that exists), tests every row's example, runs the keyed end-to-end check and records the result in `runner_checks`. To make a page live at once, run the `dist/sync.sql` the script also writes.
 
 Latest tick: `select at, ok, detail from runner_checks order by id desc limit 1;`
 

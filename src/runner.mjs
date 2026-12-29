@@ -307,6 +307,11 @@ export function createRunner(store, env = {}, log = (o) => console.log(JSON.stri
   app.all('/v1/tick', async (c) => {
     let pins = null;
     if (opts.autoPin) { try { pins = await opts.autoPin(); } catch (e) { pins = { error: String(e && e.message).slice(0, 200) }; } }
+    // Tools of newly pinned pages that aren't in the tool list yet. New rows change the signature, so this tick is a full one.
+    if (opts.autoList && pins && !pins.error && !pins.stale) {
+      try { const l = await opts.autoList(); if (l.added || l.skipped.length) pins = { ...pins, listed_tools: l.added, ...(l.skipped.length ? { not_listed: l.skipped } : {}) }; }
+      catch (e) { pins = { ...pins, list_error: String(e && e.message).slice(0, 200) }; }
+    }
     let sig = null;
     if (opts.signature && opts.lastTick && !(store.state && store.state.testedAt) && !(pins && pins.pinned)) {
       let prev = null;
