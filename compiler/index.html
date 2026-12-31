@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta data-finister-csp http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Cd2Ykqqp8Lzvr/egqKHOEclcEzINqh+5G60MEPxFa50=' 'sha256-htRaE1O0iyZo+S7TVwa+lr/43WM8QWV/B06VKpBEwnE='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'none'; connect-src 'self' https://br-sweet-glade-bdk1d7x0-guard.compute.c-8.us-east-2.aws.neon.tech https:; worker-src 'self' blob:; frame-src 'self'; manifest-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta data-finister-csp http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Cd2Ykqqp8Lzvr/egqKHOEclcEzINqh+5G60MEPxFa50=' 'sha256-95peRuBpcVI1qKKUfpScG75pRrvQgvsQSWMv3mOV5kU='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'none'; connect-src 'self' https://br-sweet-glade-bdk1d7x0-guard.compute.c-8.us-east-2.aws.neon.tech https:; worker-src 'self' blob:; frame-src 'self'; manifest-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta data-finister-csp name="referrer" content="same-origin">
 <script data-finister-csp src="/Finister-tools/csp-report.js"></script>
 <meta name="fin-frame" content="frame.html">
@@ -652,13 +652,21 @@ function kindOf(ps){
   if(ts.length===2&&ts.includes('string')&&(ts.includes('number')||ts.includes('integer')))return 'numstr';
   return 'json';
 }
-function buildForm(schema){
+// A text field gets a box with several lines when the calculator's own example, or its description, has one entry per line.
+// A one-line box would silently join those lines.
+function fieldKind(ps,k,examples){
+  const kind=kindOf(ps);
+  if(kind!=='str'&&kind!=='numstr')return kind;
+  if((examples||[]).some(e=>e&&e.input&&typeof e.input[k]==='string'&&/[\r\n]/.test(e.input[k])))return 'text';
+  return kind==='str'&&/\b(?:one|each)\b[^.;]{0,40}\b(?:per|a) line\b/i.test(String(ps.description||''))?'text':kind;
+}
+function buildForm(schema,examples){
   const root=schema||{};
   const props=root.properties||{},req=new Set(root.required||[]);
   const node=document.createElement('div');
   const ctrls=[];let extra={};
   Object.keys(props).forEach((k,ix)=>{
-    const ps=deref(props[k],root),kind=kindOf(ps),fid='fld-'+ix;
+    const ps=deref(props[k],root),kind=fieldKind(ps,k,examples),fid='fld-'+ix;
     const box=document.createElement('div');box.className='field';
     const ts=typesOf(ps);
     const hint=[ps.description,ps.default!==undefined?'Default '+JSON.stringify(ps.default):'',kind==='json'?'JSON'+(ts.includes('string')?', or plain text':''):''].filter(Boolean).join(' · ');
@@ -691,7 +699,7 @@ function buildForm(schema){
         catch(e){return ts.includes('string')||!ts.length?{has:true,value:raw}:{has:true,value:raw,warn:k+' is not valid JSON.'}}
       },
       set(v){
-        if(v===undefined){el.value='';return}
+        if(v===undefined||(v===null&&(kind==='num'||kind==='numstr'||kind==='str'||kind==='text'))){el.value='';return}
         if(kind==='enum'){const i=ps.enum.findIndex(x=>RT.canon(x)===RT.canon(v));el.value=i<0?'':String(i);return}
         if(kind==='bool'){el.value=v===true?'true':v===false?'false':'';return}
         if(kind==='str'||kind==='text'||kind==='numstr'||kind==='num'){el.value=typeof v==='string'?v:typeof v==='number'?String(v):JSON.stringify(v);return}
@@ -738,7 +746,7 @@ async function openTool(id){
   let m;
   try{m=await meta(id)}catch(e){if(current===id)$('#tp-body').innerHTML='<div class="msg bad">'+esc(e.message)+'</div>';return}
   if(current!==id)return;
-  const form=buildForm(m.inputSchema);
+  const form=buildForm(m.inputSchema,m.examples);
   panel={id,meta:m,form,jsonMode:!form.count};
   const body=$('#tp-body');
   body.innerHTML='<div class="row">'+(m.examples.length>1?'<select id="tp-ex" aria-label="Example" style="width:auto">'+m.examples.map((e,i)=>'<option value="'+i+'">Example '+(i+1)+'</option>').join('')+'</select>':'')+
