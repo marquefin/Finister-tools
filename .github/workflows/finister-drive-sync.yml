@@ -1,1 +1,151 @@
-# placeholder
+name: Sync Finister Drive Releases to GitHub Pages
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: finister-drive-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-drive-to-gh-pages:
+    runs-on: ubuntu-latest
+    env:
+      STAGE1_FOLDER_ID: 1KH3se9E3_t8JQDAYshBoDYg9QT8vwvYH
+      STAGE2_FOLDER_ID: 1LxILPSau2z7Ico4INbteI8AYjA_5ASez
+      GOOGLE_DRIVE_API_KEY: ${{ secrets.GOOGLE_DRIVE_API_KEY }}
+      GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+
+    steps:
+      - name: Check out gh-pages branch
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Sync Stage One & Stage Two HTML files from Drive
+        run: |
+          python3 - << 'PYEOF'
+          import json
+          import os
+          import re
+          import sys
+          import urllib.parse
+          import urllib.request
+          from pathlib import Path
+
+          api_key = os.environ.get("GOOGLE_DRIVE_API_KEY", "").strip()
+          sa_json = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip()
+
+          if not api_key and not sa_json:
+              print("::warning::Missing GOOGLE_DRIVE_API_KEY or GDRIVE_SERVICE_ACCOUNT_JSON secret. Skipping Drive pull.")
+              sys.exit(0)
+
+          token = None
+          if sa_json:
+              import subprocess
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "google-auth"])
+              from google.oauth2 import service_account
+              import google.auth.transport.requests
+              info = json.loads(sa_json)
+              creds = service_account.Credentials.from_service_account_info(
+                  info, scopes=["https://www.googleapis.com/auth/drive.readonly"]
+              )
+              creds.refresh(google.auth.transport.requests.Request())
+              token = creds.token
+
+          def drive_get(url):
+              req = urllib.request.Request(url)
+              if token:
+                  req.add_header("Authorization", f"Bearer {token}")
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  return resp.read()
+
+          def list_html_files(folder_id):
+              files = []
+              page_token = None
+              q = f"'{folder_id}' in parents and trashed = false"
+              while True:
+                  params = {
+                      "q": q,
+                      "pageSize": "1000",
+                      "fields": "nextPageToken,files(id,name,mimeType,modifiedTime,size)"
+                  }
+                  if page_token:
+                      params["pageToken"] = page_token
+                  if not token:
+                      params["key"] = api_key
+                  url = "https://www.googleapis.com/drive/v3/files?" + urllib.parse.urlencode(params)
+                  data = json.loads(drive_get(url).decode("utf-8"))
+                  for f in data.get("files", []):
+                      if f.get("name", "").lower().endswith(".html"):
+                          files.append(f)
+                  page_token = data.get("nextPageToken")
+                  if not page_token:
+                      break
+              return files
+
+          RESERVED_PATTERN = re.compile(r"^fat-300[1-9](?:[-_.]|$)", re.IGNORECASE)
+
+          def sync_folder(folder_id, target_dir):
+              out = Path(target_dir)
+              out.mkdir(parents=True, exist_ok=True)
+              files = list_html_files(folder_id)
+              print(f"Found {len(files)} HTML files in Drive folder {folder_id}")
+              synced = []
+              for f in sorted(files, key=lambda x: x["name"].lower()):
+                  name = f["name"]
+                  if RESERVED_PATTERN.match(name):
+                      print(f"SKIP reserved planner ID: {name}")
+                      continue
+                  dest = out / name
+                  params = {"alt": "media"}
+                  if not token:
+                      params["key"] = api_key
+                  url = f"https://www.googleapis.com/drive/v3/files/{f['id']}?" + urllib.parse.urlencode(params)
+                  if not dest.exists():
+                      content = drive_get(url)
+                      dest.write_bytes(content)
+                  synced.append(name)
+              return synced
+
+          s1_files = sync_folder(os.environ["STAGE1_FOLDER_ID"], "stage-1")
+          s2_files = sync_folder(os.environ["STAGE2_FOLDER_ID"], "stage-2")
+          print(f"Synced manifest: stage-1={len(s1_files)}, stage-2={len(s2_files)}")
+
+          catalog_dir = Path("catalog")
+          catalog_dir.mkdir(parents=True, exist_ok=True)
+          if Path("stage-2/finister_searchable_index.html").exists():
+              (catalog_dir / "index.html").write_bytes(
+                  Path("stage-2/finister_searchable_index.html").read_bytes()
+              )
+          manifest = {
+              "stage1_count": len(s1_files),
+              "stage2_count": len(s2_files),
+              "stage1": s1_files,
+              "stage2": s2_files,
+          }
+          (catalog_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+          PYEOF
+
+      - name: Commit and push updated releases to gh-pages
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No new files to publish."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stage-1 stage-2 catalog
+          git commit -m "chore: auto-sync Stage One & Stage Two HTML releases from Drive"
+          git push origin gh-pages
