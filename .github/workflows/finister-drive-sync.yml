@@ -18,6 +18,7 @@ jobs:
     env:
       STAGE1_FOLDER_ID: 1KH3se9E3_t8JQDAYshBoDYg9QT8vwvYH
       STAGE2_FOLDER_ID: 1LxILPSau2z7Ico4INbteI8AYjA_5ASez
+      STAGE2_STAGING_FOLDER_ID: 1pc3l49GT1WV8ZoYB7nRACs2seX00zSKQ
       GOOGLE_DRIVE_API_KEY: ${{ secrets.GOOGLE_DRIVE_API_KEY }}
       GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
 
@@ -33,13 +34,14 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Sync Stage One & Stage Two HTML files from Drive
+      - name: Sync Stage One, Stage Two Releases & Private Staging HTML files from Drive
         run: |
           python3 - << 'PYEOF'
           import json
           import os
           import re
           import sys
+          import urllib.error
           import urllib.parse
           import urllib.request
           from pathlib import Path
@@ -48,7 +50,7 @@ jobs:
           sa_json = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip()
 
           if not api_key and not sa_json:
-              print("::warning::Missing GOOGLE_DRIVE_API_KEY or GDRIVE_SERVICE_ACCOUNT_JSON secret. Skipping Drive pull.")
+              print("::warning::Missing GDRIVE_SERVICE_ACCOUNT_JSON (or GOOGLE_DRIVE_API_KEY) secret. Skipping Drive pull.")
               sys.exit(0)
 
           token = None
@@ -97,30 +99,51 @@ jobs:
 
           RESERVED_PATTERN = re.compile(r"^fat-300[1-9](?:[-_.]|$)", re.IGNORECASE)
 
-          def sync_folder(folder_id, target_dir):
+          def sync_folders(folder_specs, target_dir):
               out = Path(target_dir)
               out.mkdir(parents=True, exist_ok=True)
-              files = list_html_files(folder_id)
-              print(f"Found {len(files)} HTML files in Drive folder {folder_id}")
-              synced = []
-              for f in sorted(files, key=lambda x: x["name"].lower()):
-                  name = f["name"]
-                  if RESERVED_PATTERN.match(name):
-                      print(f"SKIP reserved planner ID: {name}")
+              seen_lower = {}
+              for label, folder_id, requires_sa in folder_specs:
+                  if requires_sa and not token:
+                      print(f"::warning::Skipping {label} ({folder_id}): requires GDRIVE_SERVICE_ACCOUNT_JSON secret.")
                       continue
-                  dest = out / name
-                  params = {"alt": "media"}
-                  if not token:
-                      params["key"] = api_key
-                  url = f"https://www.googleapis.com/drive/v3/files/{f['id']}?" + urllib.parse.urlencode(params)
-                  if not dest.exists():
-                      content = drive_get(url)
-                      dest.write_bytes(content)
-                  synced.append(name)
-              return synced
+                  try:
+                      files = list_html_files(folder_id)
+                  except urllib.error.HTTPError as exc:
+                      print(f"::warning::Failed to list {label} ({folder_id}): HTTP {exc.code}")
+                      continue
+                  print(f"Found {len(files)} HTML files in {label} ({folder_id})")
+                  for f in sorted(files, key=lambda x: x["name"].lower()):
+                      name = f["name"]
+                      key = name.lower()
+                      if RESERVED_PATTERN.match(name):
+                          print(f"SKIP reserved planner ID: {name}")
+                          continue
+                      if key in seen_lower:
+                          print(f"DEDUP skip {name} from {label} (already sourced from {seen_lower[key]})")
+                          continue
+                      seen_lower[key] = label
+                      dest = out / name
+                      params = {"alt": "media"}
+                      if not token:
+                          params["key"] = api_key
+                      url = f"https://www.googleapis.com/drive/v3/files/{f['id']}?" + urllib.parse.urlencode(params)
+                      if not dest.exists():
+                          content = drive_get(url)
+                          dest.write_bytes(content)
+              return sorted(seen_lower.keys())
 
-          s1_files = sync_folder(os.environ["STAGE1_FOLDER_ID"], "stage-1")
-          s2_files = sync_folder(os.environ["STAGE2_FOLDER_ID"], "stage-2")
+          s1_files = sync_folders(
+              [("Stage One Releases", os.environ["STAGE1_FOLDER_ID"], False)],
+              "stage-1",
+          )
+          s2_files = sync_folders(
+              [
+                  ("Stage Two Public Releases", os.environ["STAGE2_FOLDER_ID"], False),
+                  ("Stage Two Private Staging", os.environ["STAGE2_STAGING_FOLDER_ID"], True),
+              ],
+              "stage-2",
+          )
           print(f"Synced manifest: stage-1={len(s1_files)}, stage-2={len(s2_files)}")
 
           catalog_dir = Path("catalog")
