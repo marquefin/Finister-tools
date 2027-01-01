@@ -6,19 +6,201 @@ on:
     - cron: '15 * * * *'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: finister-drive-sync
   cancel-in-progress: false
 
+env:
+  STAGE1_FOLDER_ID: 1KH3se9E3_t8JQDAYshBoDYg9QT8vwvYH
+  STAGE2_FOLDER_ID: 1LxILPSau2z7Ico4INbteI8AYjA_5ASez
+  STAGE2_STAGING_FOLDER_ID: 1pc3l49GT1WV8ZoYB7nRACs2seX00zSKQ
+  SYNC_SCRIPT: |
+    import hashlib
+    import json
+    import os
+    import re
+    import subprocess
+    import sys
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    from pathlib import Path
+
+    # MODE=check   counts new Drive files. Logs are public, so it prints no names.
+    # MODE=publish copies only the files that were waiting when the run was approved.
+    mode = os.environ["MODE"]
+    api_key = os.environ.get("GOOGLE_DRIVE_API_KEY", "").strip()
+    sa_json = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip()
+
+
+    def set_outputs(**values):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            for key, value in values.items():
+                fh.write(f"{key}={value}\n")
+
+
+    if not api_key and not sa_json:
+        if mode == "publish":
+            sys.exit("::error::The Drive secret is missing. Nothing was published.")
+        print("::warning::Missing GDRIVE_SERVICE_ACCOUNT_JSON (or GOOGLE_DRIVE_API_KEY) secret. Skipping Drive pull.")
+        set_outputs(count=0, waiting="")
+        sys.exit(0)
+
+    token = None
+    if sa_json:
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "google-auth"])
+        from google.oauth2 import service_account
+        import google.auth.transport.requests
+        creds = service_account.Credentials.from_service_account_info(
+            json.loads(sa_json), scopes=["https://www.googleapis.com/auth/drive.readonly"]
+        )
+        creds.refresh(google.auth.transport.requests.Request())
+        token = creds.token
+
+
+    def drive_get(path, params):
+        if not token:
+            params = {**params, "key": api_key}
+        req = urllib.request.Request(
+            "https://www.googleapis.com/drive/v3/files" + path + "?" + urllib.parse.urlencode(params)
+        )
+        if token:
+            req.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.read()
+
+
+    def list_html_files(folder_id):
+        files = []
+        page_token = None
+        while True:
+            params = {
+                "q": f"'{folder_id}' in parents and trashed = false",
+                "pageSize": "1000",
+                "fields": "nextPageToken,files(id,name,mimeType,modifiedTime,size,md5Checksum)",
+            }
+            if page_token:
+                params["pageToken"] = page_token
+            data = json.loads(drive_get("", params).decode("utf-8"))
+            files += [f for f in data.get("files", []) if f.get("name", "").lower().endswith(".html")]
+            page_token = data.get("nextPageToken")
+            if not page_token:
+                return files
+
+
+    RESERVED_PATTERN = re.compile(r"^fat-300[1-9](?:[-_.]|$)", re.IGNORECASE)
+
+
+    def find_new(folder_specs, target_dir):
+        """Return (names already on the site, files that are not on it yet)."""
+        seen = set()
+        on_site = []
+        new = []
+        reserved = duplicates = 0
+        for label, folder_id, requires_sa in folder_specs:
+            if requires_sa and not token:
+                print(f"::warning::Skipping {label} ({folder_id}): requires GDRIVE_SERVICE_ACCOUNT_JSON secret.")
+                continue
+            try:
+                files = list_html_files(folder_id)
+            except urllib.error.HTTPError as exc:
+                print(f"::warning::Failed to list {label} ({folder_id}): HTTP {exc.code}")
+                continue
+            before = len(new)
+            for f in sorted(files, key=lambda x: x["name"].lower()):
+                key = f["name"].lower()
+                if RESERVED_PATTERN.match(f["name"]):
+                    reserved += 1
+                elif key in seen:
+                    duplicates += 1
+                else:
+                    seen.add(key)
+                    f["dest"] = Path(target_dir) / f["name"]
+                    if f["dest"].exists():
+                        on_site.append(key)
+                    else:
+                        new.append(f)
+            print(f"{label}: {len(files)} HTML files, {len(new) - before} new")
+        print(f"{target_dir}: skipped {reserved} reserved planner IDs and {duplicates} duplicates")
+        return on_site, new
+
+
+    def fingerprint(f):
+        """Changes if the file's place, name or contents change. Reveals none of them."""
+        parts = [str(f["dest"]), f["id"], f.get("md5Checksum", ""), f["modifiedTime"]]
+        return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:32]
+
+
+    s1_on_site, s1_new = find_new(
+        [("Stage One Releases", os.environ["STAGE1_FOLDER_ID"], False)],
+        "stage-1",
+    )
+    s2_on_site, s2_new = find_new(
+        [
+            ("Stage Two Public Releases", os.environ["STAGE2_FOLDER_ID"], False),
+            ("Stage Two Private Staging", os.environ["STAGE2_STAGING_FOLDER_ID"], True),
+        ],
+        "stage-2",
+    )
+    new = {fingerprint(f): f for f in s1_new + s2_new}
+
+    if mode == "check":
+        set_outputs(count=len(new), waiting=",".join(sorted(new)))
+        summary = (
+            f"{len(new)} new files are waiting for approval: {len(s1_new)} for stage-1, {len(s2_new)} for stage-2."
+            if new
+            else "No new files to publish."
+        )
+        print(summary)
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+            fh.write(summary + "\n")
+        sys.exit(0)
+
+    approved = {x for x in os.environ.get("APPROVED", "").split(",") if x}
+    if not approved or not approved <= set(new):
+        sys.exit(
+            "::error::The waiting files changed after this run asked for approval. "
+            "Nothing was published. The next run will ask again."
+        )
+    for mark in approved:
+        f = new[mark]
+        content = drive_get("/" + urllib.parse.quote(f["id"]), {"alt": "media"})
+        if f.get("md5Checksum") and hashlib.md5(content).hexdigest() != f["md5Checksum"]:
+            sys.exit("::error::A file changed while it was being copied. Nothing was published.")
+        f["dest"].parent.mkdir(parents=True, exist_ok=True)
+        f["dest"].write_bytes(content)
+    if len(new) > len(approved):
+        print(f"{len(new) - len(approved)} newer files were left for the next approval.")
+
+    s1_files = sorted(s1_on_site + [f["name"].lower() for f in s1_new if fingerprint(f) in approved])
+    s2_files = sorted(s2_on_site + [f["name"].lower() for f in s2_new if fingerprint(f) in approved])
+    print(f"Synced manifest: stage-1={len(s1_files)}, stage-2={len(s2_files)}")
+
+    for folder in ("stage-1", "stage-2", "catalog"):
+        Path(folder).mkdir(parents=True, exist_ok=True)
+    index = Path("stage-2/finister_searchable_index.html")
+    if index.exists():
+        Path("catalog/index.html").write_bytes(index.read_bytes())
+    manifest = {
+        "stage1_count": len(s1_files),
+        "stage2_count": len(s2_files),
+        "stage1": s1_files,
+        "stage2": s2_files,
+    }
+    Path("catalog/manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
 jobs:
-  sync-drive-to-gh-pages:
+  check-for-new-files:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      count: ${{ steps.check.outputs.count }}
+      waiting: ${{ steps.check.outputs.waiting }}
     env:
-      STAGE1_FOLDER_ID: 1KH3se9E3_t8JQDAYshBoDYg9QT8vwvYH
-      STAGE2_FOLDER_ID: 1LxILPSau2z7Ico4INbteI8AYjA_5ASez
-      STAGE2_STAGING_FOLDER_ID: 1pc3l49GT1WV8ZoYB7nRACs2seX00zSKQ
       GOOGLE_DRIVE_API_KEY: ${{ secrets.GOOGLE_DRIVE_API_KEY }}
       GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
 
@@ -34,132 +216,58 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Sync Stage One, Stage Two Releases & Private Staging HTML files from Drive
+      - name: Count new Drive files
+        id: check
+        env:
+          MODE: check
+        run: printf '%s' "$SYNC_SCRIPT" | python3 -
+
+      - name: Check that approval is required
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COUNT: ${{ steps.check.outputs.count }}
         run: |
-          python3 - << 'PYEOF'
-          import json
-          import os
-          import re
-          import sys
-          import urllib.error
-          import urllib.parse
-          import urllib.request
-          from pathlib import Path
+          # GitHub creates a missing environment with no protection, so stop
+          # unless drive-publish exists and has a required reviewer.
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/drive-publish" \
+            --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length') || reviewers=0
+          if [ "$reviewers" -gt 0 ] 2>/dev/null; then
+            echo "Approval is on. Required reviewers: $reviewers."
+          elif [ "$COUNT" = "0" ]; then
+            echo "::warning::The drive-publish environment has no required reviewer. New files won't be published until it has one."
+          else
+            echo "::error::The drive-publish environment has no required reviewer. Nothing was published."
+            exit 1
+          fi
 
-          api_key = os.environ.get("GOOGLE_DRIVE_API_KEY", "").strip()
-          sa_json = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip()
+  publish-to-gh-pages:
+    needs: check-for-new-files
+    if: needs.check-for-new-files.outputs.count != '0'
+    runs-on: ubuntu-latest
+    environment: drive-publish
+    permissions:
+      contents: write
+    env:
+      GOOGLE_DRIVE_API_KEY: ${{ secrets.GOOGLE_DRIVE_API_KEY }}
+      GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
 
-          if not api_key and not sa_json:
-              print("::warning::Missing GDRIVE_SERVICE_ACCOUNT_JSON (or GOOGLE_DRIVE_API_KEY) secret. Skipping Drive pull.")
-              sys.exit(0)
+    steps:
+      - name: Check out gh-pages branch
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 1
 
-          token = None
-          if sa_json:
-              import subprocess
-              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "google-auth"])
-              from google.oauth2 import service_account
-              import google.auth.transport.requests
-              info = json.loads(sa_json)
-              creds = service_account.Credentials.from_service_account_info(
-                  info, scopes=["https://www.googleapis.com/auth/drive.readonly"]
-              )
-              creds.refresh(google.auth.transport.requests.Request())
-              token = creds.token
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
-          def drive_get(url):
-              req = urllib.request.Request(url)
-              if token:
-                  req.add_header("Authorization", f"Bearer {token}")
-              with urllib.request.urlopen(req, timeout=60) as resp:
-                  return resp.read()
-
-          def list_html_files(folder_id):
-              files = []
-              page_token = None
-              q = f"'{folder_id}' in parents and trashed = false"
-              while True:
-                  params = {
-                      "q": q,
-                      "pageSize": "1000",
-                      "fields": "nextPageToken,files(id,name,mimeType,modifiedTime,size)"
-                  }
-                  if page_token:
-                      params["pageToken"] = page_token
-                  if not token:
-                      params["key"] = api_key
-                  url = "https://www.googleapis.com/drive/v3/files?" + urllib.parse.urlencode(params)
-                  data = json.loads(drive_get(url).decode("utf-8"))
-                  for f in data.get("files", []):
-                      if f.get("name", "").lower().endswith(".html"):
-                          files.append(f)
-                  page_token = data.get("nextPageToken")
-                  if not page_token:
-                      break
-              return files
-
-          RESERVED_PATTERN = re.compile(r"^fat-300[1-9](?:[-_.]|$)", re.IGNORECASE)
-
-          def sync_folders(folder_specs, target_dir):
-              out = Path(target_dir)
-              out.mkdir(parents=True, exist_ok=True)
-              seen_lower = {}
-              for label, folder_id, requires_sa in folder_specs:
-                  if requires_sa and not token:
-                      print(f"::warning::Skipping {label} ({folder_id}): requires GDRIVE_SERVICE_ACCOUNT_JSON secret.")
-                      continue
-                  try:
-                      files = list_html_files(folder_id)
-                  except urllib.error.HTTPError as exc:
-                      print(f"::warning::Failed to list {label} ({folder_id}): HTTP {exc.code}")
-                      continue
-                  print(f"Found {len(files)} HTML files in {label} ({folder_id})")
-                  for f in sorted(files, key=lambda x: x["name"].lower()):
-                      name = f["name"]
-                      key = name.lower()
-                      if RESERVED_PATTERN.match(name):
-                          print(f"SKIP reserved planner ID: {name}")
-                          continue
-                      if key in seen_lower:
-                          print(f"DEDUP skip {name} from {label} (already sourced from {seen_lower[key]})")
-                          continue
-                      seen_lower[key] = label
-                      dest = out / name
-                      params = {"alt": "media"}
-                      if not token:
-                          params["key"] = api_key
-                      url = f"https://www.googleapis.com/drive/v3/files/{f['id']}?" + urllib.parse.urlencode(params)
-                      if not dest.exists():
-                          content = drive_get(url)
-                          dest.write_bytes(content)
-              return sorted(seen_lower.keys())
-
-          s1_files = sync_folders(
-              [("Stage One Releases", os.environ["STAGE1_FOLDER_ID"], False)],
-              "stage-1",
-          )
-          s2_files = sync_folders(
-              [
-                  ("Stage Two Public Releases", os.environ["STAGE2_FOLDER_ID"], False),
-                  ("Stage Two Private Staging", os.environ["STAGE2_STAGING_FOLDER_ID"], True),
-              ],
-              "stage-2",
-          )
-          print(f"Synced manifest: stage-1={len(s1_files)}, stage-2={len(s2_files)}")
-
-          catalog_dir = Path("catalog")
-          catalog_dir.mkdir(parents=True, exist_ok=True)
-          if Path("stage-2/finister_searchable_index.html").exists():
-              (catalog_dir / "index.html").write_bytes(
-                  Path("stage-2/finister_searchable_index.html").read_bytes()
-              )
-          manifest = {
-              "stage1_count": len(s1_files),
-              "stage2_count": len(s2_files),
-              "stage1": s1_files,
-              "stage2": s2_files,
-          }
-          (catalog_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-          PYEOF
+      - name: Copy the approved files from Drive
+        env:
+          MODE: publish
+          APPROVED: ${{ needs.check-for-new-files.outputs.waiting }}
+        run: printf '%s' "$SYNC_SCRIPT" | python3 -
 
       - name: Commit and push updated releases to gh-pages
         run: |
