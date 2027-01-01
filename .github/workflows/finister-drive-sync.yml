@@ -18,11 +18,13 @@ env:
   STAGE2_STAGING_FOLDER_ID: 1pc3l49GT1WV8ZoYB7nRACs2seX00zSKQ
   SYNC_SCRIPT: |
     import hashlib
+    import http.client
     import json
     import os
     import re
     import subprocess
     import sys
+    import time
     import urllib.error
     import urllib.parse
     import urllib.request
@@ -164,18 +166,76 @@ env:
             "::error::The waiting files changed after this run asked for approval. "
             "Nothing was published. The next run will ask again."
         )
-    for mark in approved:
-        f = new[mark]
-        content = drive_get("/" + urllib.parse.quote(f["id"]), {"alt": "media"})
-        if f.get("md5Checksum") and hashlib.md5(content).hexdigest() != f["md5Checksum"]:
-            sys.exit("::error::A file changed while it was being copied. Nothing was published.")
-        f["dest"].parent.mkdir(parents=True, exist_ok=True)
-        f["dest"].write_bytes(content)
+
+
+    def refusal(exc):
+        """Return (reason, whether waiting can help) for a failed download."""
+        if not isinstance(exc, urllib.error.HTTPError):
+            return type(exc).__name__, True
+        try:
+            reason = json.loads(exc.read().decode("utf-8"))["error"]["errors"][0]["reason"]
+        except Exception:
+            # Google's block on automated traffic answers with a web page, not JSON.
+            return f"HTTP {exc.code} without a reason", True
+        return f"HTTP {exc.code} {reason}", exc.code == 429 or exc.code >= 500 or "ateLimitExceeded" in reason
+
+
+    WAITS = [60, 120, 300, 600]
+
+
+    def copy_approved(files):
+        """Copy what Google allows, waiting when it refuses. Return the copied files."""
+        copied = []
+        in_a_row = 0
+        waits = list(WAITS)
+        deadline = time.monotonic() + 2 * 60 * 60
+        queue = list(files)
+        while queue:
+            f = queue[0]
+            try:
+                content = drive_get("/" + urllib.parse.quote(f["id"]), {"alt": "media"})
+            except (OSError, http.client.HTTPException) as exc:
+                reason, can_wait = refusal(exc)
+                if can_wait:
+                    if not waits or time.monotonic() > deadline:
+                        print(f"Google still refuses after waiting ({reason}). Stopping here.")
+                        break
+                    print(f"After {len(copied)} files Google refused ({reason}). Waiting {waits[0]} seconds.", flush=True)
+                    time.sleep(waits.pop(0))
+                    continue
+                print(f"One file was refused ({reason}).")
+            else:
+                waits = list(WAITS)
+                if f.get("md5Checksum") in (None, hashlib.md5(content).hexdigest()):
+                    f["dest"].parent.mkdir(parents=True, exist_ok=True)
+                    f["dest"].write_bytes(content)
+                    copied.append(f)
+                    in_a_row = 0
+                    queue.pop(0)
+                    time.sleep(0.3)
+                    continue
+                print("One file changed after approval.")
+            queue.pop(0)
+            in_a_row += 1
+            if in_a_row == 10:
+                print("Ten files in a row failed. Stopping here.")
+                break
+        if not copied:
+            sys.exit("::error::Google let no files through. Nothing was published.")
+        if len(copied) < len(files):
+            print(
+                f"::warning::Copied {len(copied)} of {len(files)} approved files. "
+                "The next run will ask for approval of the rest."
+            )
+        return copied
+
+
+    copied = copy_approved(sorted((new[mark] for mark in approved), key=lambda f: str(f["dest"])))
     if len(new) > len(approved):
         print(f"{len(new) - len(approved)} newer files were left for the next approval.")
 
-    s1_files = sorted(s1_on_site + [f["name"].lower() for f in s1_new if fingerprint(f) in approved])
-    s2_files = sorted(s2_on_site + [f["name"].lower() for f in s2_new if fingerprint(f) in approved])
+    s1_files = sorted(s1_on_site + [f["name"].lower() for f in s1_new if f in copied])
+    s2_files = sorted(s2_on_site + [f["name"].lower() for f in s2_new if f in copied])
     print(f"Synced manifest: stage-1={len(s1_files)}, stage-2={len(s2_files)}")
 
     for folder in ("stage-1", "stage-2", "catalog"):
